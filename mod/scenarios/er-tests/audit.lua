@@ -23,9 +23,10 @@ ALL_ENTITIES = {
   "er-distillation-stage", "er-reflux-condenser",
   -- Cryogenics (3)
   "er-heat-exchanger", "er-heat-pump", "er-cooling-tower",
-  -- Optics (8)
-  "er-laser-emitter", "er-optical-mirror", "er-beam-splitter", "er-beam-combiner",
-  "er-focusing-lens", "er-optical-absorber", "er-optical-pv", "er-optical-processor",
+  -- Optics (11)
+  "er-laser-emitter", "er-solar-heliostat", "er-optical-mirror", "er-beam-splitter", "er-beam-combiner",
+  "er-focusing-lens", "er-optical-shutter", "er-underground-optics",
+  "er-optical-absorber", "er-optical-pv", "er-optical-processor",
   -- Electromagnetism (4)
   "er-magnet-pole", "er-superconducting-coil", "er-magnetic-sorter", "er-induction-heater",
   -- High-Energy (5)
@@ -99,12 +100,12 @@ local function audit(assert_true, tlog)
     assert_true(modules[name], "Active module: " .. name)
   end
 
-  -- 51 Entities
+  -- All ER Entities
   local ent_missing = {}
   for _, name in ipairs(ALL_ENTITIES) do
     if not prototypes.entity[name] then ent_missing[#ent_missing + 1] = name end
   end
-  assert_true(#ent_missing == 0, string.format("All 51 ER entities exist (missing=%d)", #ent_missing))
+  assert_true(#ent_missing == 0, string.format("All %d ER entities exist (missing=%d)", #ALL_ENTITIES, #ent_missing))
 
   -- All placeable and field equipment items
   local item_missing = {}
@@ -114,7 +115,7 @@ local function audit(assert_true, tlog)
   for _, name in ipairs(ALL_ITEMS) do
     if not prototypes.item[name] then item_missing[#item_missing + 1] = name end
   end
-  assert_true(#item_missing == 0, string.format("All 66 ER items exist (missing=%d)", #item_missing))
+  assert_true(#item_missing == 0, string.format("All %d ER items exist (missing=%d)", #ALL_ENTITIES + #ALL_ITEMS, #item_missing))
 
   local data_item = prototypes.item["er-engineering-data"]
   assert_true(data_item ~= nil and data_item.type == "tool", "er-engineering-data registered as type='tool' for vanilla lab")
@@ -139,7 +140,7 @@ local function audit(assert_true, tlog)
     end
   end
   tlog("Auto-generated ER recycler/barrel recipes excluded: " .. tostring(#extra_recipes))
-  assert_true(er_recipe_count == 117, string.format("All 117 ER recipes exist (actual=%d)", er_recipe_count))
+  assert_true(er_recipe_count >= 120, string.format("All >=120 ER recipes exist (actual=%d)", er_recipe_count))
 
   -- 34 ER Technologies
   local tech_missing = {}

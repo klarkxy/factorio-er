@@ -86,6 +86,7 @@ local trial_test = require("__engineering-revolution__/scenarios/er-tests/trial"
 local startup_test = require("__engineering-revolution__/scenarios/er-tests/startup")
 local defense_test = require("__engineering-revolution__/scenarios/er-tests/defense")
 local armor = require("__engineering-revolution__/scenarios/er-tests/armor")
+local optics_suite = require("__engineering-revolution__/scenarios/er-tests/optics_suite")
 
 -- Arena Builder (flat grass + long shoreline water strip at y in [-25, -20])
 -- ============================================================================
@@ -731,6 +732,13 @@ script.on_event(defines.events.on_tick, function(event)
   local mode = script.test_arg or ""
 
   if mode == "trial" then trial_test.tick(tick) return end
+  if mode == "optics" then
+    if optics_suite.tick_standalone(tick, assert_true, assert_near, tlog) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      script.finish_test(not state.failed)
+    end
+    return
+  end
   if mode == "defense" or mode == "startup" then
     local suite = mode == "startup" and startup_test or defense_test
     if suite.tick(tick, assert_true) then
@@ -754,14 +762,20 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
-  -- Tick 1: Build arena, run Suite 1 Audit, and spawn all rigs for Suites 2-6
+  -- Tick 1: Build arena, run Suite 1 Audit, run isolated PR-1e Optics Suite, and spawn all rigs for Suites 2-6
   if tick == 1 then
     local surface = game.surfaces[1]
     build_arena(surface, 5, -100, 80, -28, 76)
     audit.run(assert_true, tlog)
+    optics_suite.run_instant_checks(surface, assert_true, assert_near, tlog)
     setup_all_rigs(surface)
+    optics_suite.setup_hazard_rig(surface)
     armor.run(assert_true)
     return
+  end
+
+  if tick == 35 or tick == 50 or tick == 185 then
+    optics_suite.check_hazard_tick(tick, assert_true, assert_near)
   end
 
   -- Tick 120 (2s): Initial steady-state checks across Playtests 1, 3, Optics, EM, HE Linear & Uncooled Ring, Cryo Heat Pump Active, GUI Inspector
@@ -845,8 +859,8 @@ script.on_event(defines.events.on_tick, function(event)
         insp_bad[#insp_bad + 1] = name
       end
     end
-    assert_true(insp_ok == #audit.entities, string.format("GUI Inspector get_inspector_data valid on ALL 51 ER entities (%d/51, bad=%s)",
-      insp_ok, table.concat(insp_bad, ",")))
+    assert_true(insp_ok == #audit.entities, string.format("GUI Inspector get_inspector_data valid on ALL %d ER entities (%d/%d, bad=%s)",
+      #audit.entities, insp_ok, #audit.entities, table.concat(insp_bad, ",")))
     return
   end
 

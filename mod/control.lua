@@ -45,9 +45,23 @@ for _, method in ipairs({
   "on_selected_entity_changed", "on_gui_opened", "on_gui_closed", "on_gui_click",
   "on_gui_value_changed", "on_player_created", "on_player_joined_game", "on_player_removed",
   "on_player_changed_surface", "on_player_left_game", "on_runtime_mod_setting_changed",
-  "on_script_trigger_effect", "on_forces_merged"
+  "on_script_trigger_effect", "on_forces_merged", "on_player_cursor_stack_changed", "on_pre_build"
 }) do
   script.on_event(defines.events[method], function(event) dispatch(method, event) end)
+end
+
+for _, input_name in ipairs({
+  "er-optics-input-rotate", "er-optics-input-reverse-rotate",
+  "er-optics-input-flip-h", "er-optics-input-flip-v",
+  "er-optics-input-pipette", "er-optics-input-build", "er-optics-input-build-ghost"
+}) do
+  if prototypes.custom_input and prototypes.custom_input[input_name] then
+    script.on_event(input_name, function(event)
+      if modules.optics and modules.optics.on_custom_input then
+        modules.optics.on_custom_input(event)
+      end
+    end)
+  end
 end
 
 -- Sample the power grid before allocating shaft power. Settle slower processes
@@ -126,10 +140,53 @@ remote.add_interface("engineering_revolution", {
     process_step(tick)
     if modules.endgame and modules.endgame.update then modules.endgame.update(tick, 60) end
   end,
+  sync_optics = function()
+    modules.optics.update(game.tick, 30)
+  end,
+  optics_action = function(unit_number, action_id)
+    if modules.optics and modules.optics.on_gui_action then
+      modules.optics.on_gui_action(unit_number, action_id)
+      return true
+    end
+    return false
+  end,
   start_joint_trial = function(unit_number, tier)
     if modules.endgame and modules.endgame.start_trial then
       return modules.endgame.start_trial(unit_number, tier or 1)
     end
     return false
+  end,
+  get_received_beam = function(unit_number)
+    if modules.optics and modules.optics.get_received_beam then
+      return modules.optics.get_received_beam(unit_number)
+    end
+    return 0, 1.0, 0, 15.0
+  end,
+  trace_optics_preview = function(surface_index, pos, dir, kind)
+    if modules.optics and modules.optics.trace_preview then
+      local surf = game.surfaces[surface_index or 1]
+      local segs, hazards = modules.optics.trace_preview(surf, pos, dir, kind)
+      local h_units = {}
+      for i = 1, #(hazards or {}) do
+        local e = hazards[i]
+        if e and e.valid then
+          h_units[#h_units + 1] = { unit_number = e.unit_number, name = e.name, position = e.position }
+        end
+      end
+      return { segment_count = #(segs or {}), segments = segs, hazards = h_units }
+    end
+    return nil
+  end,
+  set_optics_cursor_state = function(player_index, pos, dir)
+    if modules.optics and modules.optics.set_player_cursor_state then
+      return modules.optics.set_player_cursor_state(player_index, pos, dir)
+    end
+    return false
+  end,
+  get_optics_diagnostics = function()
+    if modules.optics and modules.optics.get_diagnostics then
+      return modules.optics.get_diagnostics()
+    end
+    return nil
   end
 })

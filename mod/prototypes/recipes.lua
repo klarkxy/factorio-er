@@ -308,6 +308,24 @@ add_building_recipe("er-optical-processor", false, 8.0, {
   item_ing("steel-plate", 15)
 }, 1, "optics", 8)
 
+add_building_recipe("er-solar-heliostat", false, 3.0, {
+  item_ing("steel-plate", 6),
+  item_ing("copper-plate", 6),
+  item_ing("iron-gear-wheel", 4)
+}, 1, "optics", 9)
+
+add_building_recipe("er-optical-shutter", false, 2.0, {
+  item_ing("er-precision-frame", 1),
+  item_ing("electronic-circuit", 3),
+  item_ing("copper-plate", 4)
+}, 1, "optics", 10)
+
+add_building_recipe("er-underground-optics", false, 3.0, {
+  item_ing("er-precision-frame", 2),
+  item_ing("steel-plate", 4),
+  item_ing("pipe", 2)
+}, 2, "optics", 11)
+
 -- Domain 9: Electromagnetism (4)
 add_building_recipe("er-magnet-pole", false, 4.0, {
   item_ing("er-precision-frame", 2),

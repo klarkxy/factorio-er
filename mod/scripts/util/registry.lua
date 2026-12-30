@@ -14,7 +14,11 @@ return function(bus, dispatch)
   local grid = bus.grid
 
   local function register(entity, event)
-    if not (entity and entity.valid and tracked[entity.name] and entity.unit_number) then return end
+    if not (entity and entity.valid) then return end
+    if not (tracked[entity.name] and entity.unit_number) then
+      if event then dispatch("on_world_entity_changed", entity) end
+      return
+    end
     local er, unit = bus.storage.get(), entity.unit_number
     if er.entities[unit] then return end
     er.entities[unit] = {
@@ -25,7 +29,7 @@ return function(bus, dispatch)
     dispatch("on_built", entity)
     if event then
       controls.restore(er, entity, event)
-      if entity.name == "er-clutch" then bus.modules.defense.on_controls_changed(entity) end
+      dispatch("on_controls_changed", entity)
     end
   end
 
@@ -35,18 +39,28 @@ return function(bus, dispatch)
     if not rec then return end
     grid.unregister_entity(unit, rec.surface_index, rec.bounds)
     er.entities[unit] = nil
-    dispatch("on_removed", rec.entity, unit)
+    dispatch("on_removed", rec.entity, unit, rec.surface_index, rec.bounds)
   end
 
   local function moved(event)
     local entity = event.entity
-    if not (entity and entity.valid and entity.unit_number) then return end
+    if not (entity and entity.valid) then return end
+    if not entity.unit_number then
+      dispatch("on_world_entity_changed", entity)
+      return
+    end
     local unit = entity.unit_number
     local rec = bus.storage.get().entities[unit]
-    if not rec then return end
+    if not rec then
+      dispatch("on_world_entity_changed", entity)
+      return
+    end
     grid.unregister_entity(unit, rec.surface_index, rec.bounds)
     rec.direction, rec.surface_index, rec.position = entity.direction, entity.surface_index, entity.position
     rec.bounds = grid.register_entity(entity)
+    if event.name == defines.events.on_player_flipped_entity then
+      dispatch("on_flipped", entity, event.horizontal)
+    end
     dispatch("on_rotated", entity, event.previous_direction)
   end
 
@@ -58,11 +72,20 @@ return function(bus, dispatch)
   script.on_event({E.on_player_mined_entity, E.on_robot_mined_entity, E.on_entity_died,
                    E.script_raised_destroy}, function(event)
     local entity = event.entity
-    if entity and entity.valid and entity.unit_number then remove(entity.unit_number) end
+    if not (entity and entity.valid) then return end
+    if entity.unit_number and bus.storage.get().entities[entity.unit_number] then
+      remove(entity.unit_number)
+    else
+      dispatch("on_world_entity_changed", entity)
+    end
   end)
   script.on_event(E.on_object_destroyed, function(event)
     local rec = bus.storage.get().entities[event.useful_id]
-    if rec and rec.registration == event.registration_number then remove(event.useful_id) end
+    if rec and rec.registration == event.registration_number then
+      remove(event.useful_id)
+    else
+      dispatch("on_untracked_destroyed", event)
+    end
   end)
   script.on_event({E.on_player_rotated_entity, E.on_player_flipped_entity, E.script_raised_teleported}, moved)
   script.on_event(E.on_player_setup_blueprint, controls.save)
