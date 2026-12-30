@@ -2,34 +2,27 @@
 
 简体中文 · [English](README.en.md)
 
-![河岸上的水轮机通过一根长轴带动岸边的齿轮](docs/images/waterwheel.webp)
+![岸边水轮机通过传动轴带动齿轮](docs/images/waterwheel.webp)
 
-《工程革命》是《异星工厂》2.1 的大型工业改造模组。从最初的水力车间到后期的粒子加速器，整个流程都可以在地面上完成。
+《工程革命》是《异星工厂》2.1 的地面工业改造模组。《太空时代》和品质均为可选内容。
 
-模组重排了原版科技树，保留了熟悉的原料、零件和物流系统。新增内容以工业设备为主，共有 50 种设备、4 种其他物品和 5 种流体。
+工厂从河岸开始。把两台制造机接到同一台水轮机上，一台做齿轮，一台做管道。停掉管道的供料，齿轮机就能分到更多转速。通电以后，旧轴线仍能用来制卡，供研究中心消耗。
 
-## 供能与生产
+## 从哪里开始
 
-工厂在通电以前就能实现自动化。水轮机和蒸汽机通过传动轴驱动制造机、矿机和鼓风机。同一条轴上，正在工作的设备共享动力。即使到了电气化以后，早期车间的传动轴仍然能用来驱动轧钢机。
-
-冶炼、蒸汽动力和石油化工可以共用一座供热站。各道工序对温度的要求不同，一座车间排出的余热，在另一座车间可能正好够用。工业热泵的冷热两端也各有用途。
-
-同样是生产齿轮，车间里可以用传送带送来的铁板，也可以直接用管道送来的铁水。炼油厂则能根据用油需求，调整轻重油品的产出比例。
-
-## 大型工程
-
-工业激光可以跨过已有的厂房，为多处加工台供能。磁场覆盖范围内的分选机和感应熔炉可以共用一组磁体。
-
-粒子加速器由多个部件组成，小规模的装置就能投入生产，往后可以逐段扩建，供多座车间使用。
-
-通关目标是完成一次全厂联合试车。试车期间，工厂需要在负荷变化时维持供货。
+- **想自己建厂**，新开一局自由模式。点左上角的书本图标，查看工程手册里的下一步和接线示例。通关目标是通过地面联合试车。
+- **想先试一试**，进入[互动沙盒](docs/PLAYER_GUIDE.md#互动沙盒)。从「工区导览」前往传动区，断开再闭合离合器，观察齿轮机的转速。沙盒会展示后期设备。
 
 ## 安装
 
-需要 Factorio 2.1，无需《太空时代》。建议新开一局自由模式。
+[下载源码](https://github.com/klarkxy/factorio-er/archive/refs/heads/main.zip)并解压，或克隆仓库。只把其中的 `mod` 文件夹复制到 [Factorio 的模组目录](docs/PLAYER_GUIDE.md#安装位置)，改名为 `engineering-revolution`。确认 `mods/engineering-revolution/info.json` 存在，启动游戏并启用「工程革命」。
 
-1. [下载源码](https://github.com/klarkxy/factorio-er/archive/refs/heads/main.zip)并解压，或克隆本仓库。
-2. 把里面的 `mod` 文件夹复制到 [Factorio 的 mods 目录](docs/PLAYER_GUIDE.md#安装位置)，改名为 `engineering-revolution`。
-3. 确认 `mods/engineering-revolution/info.json` 存在。启动游戏，在模组列表中启用「工程革命」。
+Windows 玩家也可以[建立独立试玩配置](docs/PLAYER_GUIDE.md#独立试玩配置)，把试玩模组和存档与日常游戏分开。
 
-[玩家手册](docs/PLAYER_GUIDE.md) · [反馈问题](https://github.com/klarkxy/factorio-er/issues) · [开发文档（含剧透）](docs/dev/README.md)
+## 查阅
+
+[开局与操作](docs/PLAYER_GUIDE.md) · [设备排障](docs/REFERENCE.md) · [防务与污染](docs/DEFENSE.md) · [工程装甲](docs/ARMOR.md) · [可选委托](docs/PROJECTS.md)
+
+[资源与工期推算](docs/BALANCE.md)和[联合试车供货表](docs/TRIAL.md)包含后期内容。
+
+[反馈问题](https://github.com/klarkxy/factorio-er/issues) · [开发文档](docs/dev/README.md)

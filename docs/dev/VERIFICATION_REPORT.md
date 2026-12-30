@@ -1,3 +1,27 @@
+# Engineering Revolution 0.1.0 verification
+
+[Developer index](README.md) · [Test scenarios](../../mod/scenarios/er-tests/) · [Balance calculations](../../tools/balance/README.md)
+
+The December 30, 2026 local build uses Factorio 2.1.28. All tests use disposable worlds, isolated write paths and separate mod directories. The play profile contains the base game, its built-in content and Engineering Revolution. The test scenarios are excluded from the player zip.
+
+| Check | Base | Quality alone | All official expansions |
+| --- | ---: | ---: | ---: |
+| Integrated systems, geometry, blueprints, equipment, recipe reachability | 183 passed | 183 passed | 183 passed |
+| Vertical starter row, live card production and red research | 26 passed | — | 26 passed |
+| Pollution, radar, interlocks, steam and pulse fire | 19 passed | — | 19 passed |
+| Full-length commissioning, consumption, retry and force ownership | 1,516 passed | — | 1,516 passed |
+
+The 22-node victory route needs no military, purple or yellow cards. The reachability check includes prerequisites, producers and ingredients. The separate startup scenario actually manufactures gears and circuits and researches with unpowered labs. The trial suite runs all three tiers using automatic delivery. The economy capture checks the item and fluid debits every second. Five default terrain samples and 21 production lines inform the [planning model](../BALANCE.en.md).
+
+The Windows client rendered the handbook, cards, live inspector, optical plant, firing range and trial hub at 1366×768 or 1600×900. The three Windows shortcut modes were exercised in a separate profile. The scenario tests also exercised a real player controller and native widgets. Some clicks were invoked through their handlers. The tests do not establish physical mouse targeting for every control, a two-client multiplayer session or a complete timed campaign.
+
+The benchmark world had 1,005 registered machines and 28 shaft networks. Before spreading updates, 21 of 1,800 measured updates exceeded 16.67 ms. In two intermediate staggered samples, 6 and 5 exceeded that time. The final scheduling and rendering revision was also measured three times on the same save with detailed timing enabled. The average update costs were 0.880, 1.044 and 0.981 ms. Individual peaks were 26.7, 35.6 and 31.6 ms. The three checksums agreed. These are simulation costs for a synthetic early snapshot, not promised frame rates. Other active jobs affect the measurement.
+
+## Historical reference
+
+The original record below predates the current changes. Its old timing, machine counts and API notes are kept for comparison. Use the [current commands](README.md) to reproduce the integrated and focused checks.
+
+
 # Verification
 
 [Developer docs](README.md) / Verification · [Architecture](ARCHITECTURE.md) · [Scenario source](../../mod/scenarios/er-tests/control.lua)
