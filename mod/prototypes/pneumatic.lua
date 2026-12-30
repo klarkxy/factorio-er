@@ -1,0 +1,129 @@
+-- Engineering Revolution: Pneumatic Domain Prototypes (4 Entities)
+-- Entities: er-blower, er-electric-fan, er-air-duct, er-cooling-fin
+
+local gfx = require("prototypes.sounds_and_sprites")
+
+local function tint_sprite_tree(node, tint)
+  if type(node) ~= "table" then return end
+  if node.filename then
+    node.tint = tint
+  end
+  for _, v in pairs(node) do
+    if type(v) == "table" then
+      tint_sprite_tree(v, tint)
+    end
+  end
+end
+
+local HEAT_PIPE_SPRITE_KEYS = {
+  "single",
+  "straight_vertical",
+  "straight_horizontal",
+  "corner_right_down",
+  "corner_left_down",
+  "corner_right_up",
+  "corner_left_up",
+  "t_up",
+  "t_right",
+  "t_down",
+  "t_left",
+  "ending_up",
+  "ending_down",
+  "ending_right",
+  "ending_left",
+  "cross"
+}
+
+-- 4. ER Cooling Fin (1x1 heat-pipe with 50kJ specific_heat, passive + airflow-boosted heat rejection)
+local er_cooling_fin = table.deepcopy(data.raw["heat-pipe"]["heat-pipe"])
+er_cooling_fin.name = "er-cooling-fin"
+er_cooling_fin.icons = gfx.icons("er-cooling-fin", "pneumatic")
+er_cooling_fin.icon = nil
+er_cooling_fin.icon_size = nil
+er_cooling_fin.minable = { mining_time = 0.1, result = "er-cooling-fin" }
+er_cooling_fin.fast_replaceable_group = "heat-pipe"
+er_cooling_fin.next_upgrade = nil
+er_cooling_fin.heat_buffer = {
+  max_temperature = 1000,
+  specific_heat = "50kJ",
+  max_transfer = "100MW",
+  default_temperature = 15,
+  minimum_glow_temperature = 350,
+  connections = {
+    { position = { 0, 0 }, direction = defines.direction.north },
+    { position = { 0, 0 }, direction = defines.direction.east  },
+    { position = { 0, 0 }, direction = defines.direction.south },
+    { position = { 0, 0 }, direction = defines.direction.west  }
+  }
+}
+
+if gfx.USE_CUSTOM_SPRITES then
+  local fin_sp = gfx.entity_sprite("er-cooling-fin", 1, 1)
+  local fin_glow = gfx.entity_sprite("er-cooling-fin", 1, 1, {
+    tint = { r = 0.55, g = 0.85, b = 1.0, a = 0.6 },
+    no_shadow = true
+  })
+  local conn, glow = {}, {}
+  for _, key in ipairs(HEAT_PIPE_SPRITE_KEYS) do
+    conn[key] = table.deepcopy(fin_sp)
+    glow[key] = table.deepcopy(fin_glow)
+  end
+  er_cooling_fin.connection_sprites = conn
+  er_cooling_fin.heat_glow_sprites = glow
+else
+  tint_sprite_tree(er_cooling_fin.connection_sprites, { r = 0.55, g = 0.85, b = 1.0, a = 1.0 })
+end
+
+data:extend({
+  -- 1. ER Blower (2x2 RPM-driven directional airflow cone 2x6)
+  {
+    type = "simple-entity-with-owner",
+    name = "er-blower",
+    icons = gfx.icons("er-blower", "pneumatic"),
+    flags = { "placeable-neutral", "placeable-player", "player-creation" },
+    minable = { mining_time = 0.2, result = "er-blower" },
+    max_health = 200,
+    collision_box = { { -0.8, -0.8 }, { 0.8, 0.8 } },
+    selection_box = { { -1.0, -1.0 }, { 1.0, 1.0 } },
+    picture = gfx.entity_sprite_4way("er-blower", 2, 2),
+    working_sound = gfx.working_sound("pneumatic")
+  },
+
+  -- 2. ER Electric Fan (2x2 electric 250kW directional airflow cone 2x8, strength 1.5)
+  {
+    type = "electric-energy-interface",
+    name = "er-electric-fan",
+    icons = gfx.icons("er-electric-fan", "pneumatic"),
+    flags = { "placeable-neutral", "placeable-player", "player-creation" },
+    minable = { mining_time = 0.2, result = "er-electric-fan" },
+    max_health = 200,
+    gui_mode = "none",
+    collision_box = { { -0.8, -0.8 }, { 0.8, 0.8 } },
+    selection_box = { { -1.0, -1.0 }, { 1.0, 1.0 } },
+    energy_source = {
+      type = "electric",
+      usage_priority = "secondary-input",
+      buffer_capacity = "500kJ",
+      input_flow_limit = "500kW"
+    },
+    energy_production = "0W",
+    energy_usage = "250kW",
+    pictures = gfx.entity_sprite_4way("er-electric-fan", 2, 2),
+    working_sound = gfx.working_sound("pneumatic")
+  },
+
+  -- 3. ER Air Duct (1x1 directional airflow conduit, up to 16 tiles, 4% decay/tile)
+  {
+    type = "simple-entity-with-owner",
+    name = "er-air-duct",
+    icons = gfx.icons("er-air-duct", "pneumatic"),
+    flags = { "placeable-neutral", "placeable-player", "player-creation" },
+    minable = { mining_time = 0.1, result = "er-air-duct" },
+    max_health = 100,
+    collision_box = { { -0.4, -0.4 }, { 0.4, 0.4 } },
+    selection_box = { { -0.5, -0.5 }, { 0.5, 0.5 } },
+    picture = gfx.entity_sprite_4way("er-air-duct", 1, 1)
+  },
+
+  er_cooling_fin
+})
