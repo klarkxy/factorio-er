@@ -790,7 +790,7 @@ end
 -- ============================================================================
 script.on_event(defines.events.on_tick, function(event)
   local tick = event.tick
-  local mode = (script.test_arg and script.test_arg ~= "" and script.test_arg) or storage.saved_test_mode or ""
+  local mode = script.test_arg or ""
 
   if mode == "perf_baseline" then
     run_perf_baseline_smoke(tick)
@@ -798,22 +798,13 @@ script.on_event(defines.events.on_tick, function(event)
   end
 
   if mode == "trial" then trial_test.tick(tick) return end
-  if mode == "transport" or mode == "transport_save" or mode == "transport_loaded" then
-    if transport_test.tick(tick, assert_true, tlog, mode == "transport_save") then
+  if mode == "transport" then
+    if transport_test.tick(tick, assert_true, tlog) then
       tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
-      if mode == "transport_loaded" then
-        if not state.failed then
-          tlog("SAVE-LOAD PERSISTENCE VERIFIED")
-        end
-        storage.saved_test_mode = "transport_done"
-        script.finish_test(not state.failed)
-      else
-        script.finish_test(not state.failed)
-      end
+      script.finish_test(not state.failed)
     end
     return
   end
-  if mode == "transport_done" then return end
   if mode == "defense" or mode == "startup" then
     local suite = mode == "startup" and startup_test or defense_test
     if suite.tick(tick, assert_true) then

@@ -157,5 +157,9 @@ remote.add_interface("engineering_revolution", {
   end,
   set_airport_config = function(unit_number, cfg)
     return modules.transport.set_airport_config(unit_number, cfg)
+  end,
+  rescan = function()
+    rescan()
+    return true
   end
 })

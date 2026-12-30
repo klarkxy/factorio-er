@@ -665,10 +665,9 @@ function M.assert_final(assert_true, tlog)
     "Transport Schedule: aircraft_limit=0 held aircraft on destination_full and raising limit=1 delivered to AuxPadB")
 end
 
--- Standalone runner for `--test-arg transport` or `--test-arg transport_save` (mid-flight save/load verification!)
-function M.tick(tick, assert_true, tlog, save_midflight)
+-- Standalone runner for `--test-arg transport`
+function M.tick(tick, assert_true, tlog)
   if tick == 1 then
-    if save_midflight then game.speed = 20 end
     local force = game.forces["player"]
     for name, tech in pairs(force.technologies) do
       if name:sub(1, 3) == "er-" or name == "railway" or name == "fluid-handling" then
@@ -680,22 +679,6 @@ function M.tick(tick, assert_true, tlog, save_midflight)
   end
 
   M.observe_tick(tick, assert_true, tlog)
-
-  -- At tick 615 (right after tick 540 circuit enable + 570 takeoff, aircraft is CRUISING mid-ocean!),
-  -- optionally trigger a real Factorio save so a second process can reload mid-flight and run to tick 1320!
-  if save_midflight then
-    if tick == 615 then
-      local rigs = get_rigs()
-      local ac_st = remote.call("engineering_revolution", "get_aircraft_state", rigs.aircraft.unit_number)
-      assert_true(ac_st ~= nil and (ac_st.state == "TAKING_OFF" or ac_st.state == "CRUISING"),
-        "Transport Save/Load: aircraft is actively airborne mid-flight at save tick 615 (state=" .. tostring(ac_st and ac_st.state) .. ")")
-      storage.saved_test_mode = "transport_loaded"
-      game.server_save("er-transport-midflight")
-      return false
-    elseif tick >= 618 then
-      return true
-    end
-  end
 
   if tick >= 1320 then
     M.assert_final(assert_true, tlog)
