@@ -217,18 +217,22 @@ local function trace_ray(opt, surface_index, src_entity, src_unit, is_emitter, d
   local name = hit_rec.name
   hit_rec.last_in_watts = (hit_rec.last_in_watts or 0) + watts
 
+  local rem_range = max_range - dist
+
   if name == "er-optical-mirror" then
+    if rem_range <= 0 then return end
     local out_dir = reflect_mirror(node_entity.direction, dir)
     local out_w = watts * MIRROR_EFFICIENCY
     hit_rec.last_out_watts = (hit_rec.last_out_watts or 0) + out_w
-    trace_ray(opt, surface_index, node_entity, hit_unit, false, out_dir, out_w, focus, max_range, bounces + 1, visited_combiners, segments, combiner_acc, recv_acc, stats)
+    trace_ray(opt, surface_index, node_entity, hit_unit, false, out_dir, out_w, focus, rem_range, bounces + 1, visited_combiners, segments, combiner_acc, recv_acc, stats)
 
   elseif name == "er-beam-splitter" then
+    if rem_range <= 0 then return end
     local half_w = watts * 0.5
     local cw_dir = bus.grid.rotate_cw(dir)
     hit_rec.last_out_watts = (hit_rec.last_out_watts or 0) + watts
-    trace_ray(opt, surface_index, node_entity, hit_unit, false, dir, half_w, focus, max_range, bounces + 1, visited_combiners, segments, combiner_acc, recv_acc, stats)
-    trace_ray(opt, surface_index, node_entity, hit_unit, false, cw_dir, half_w, focus, max_range, bounces + 1, visited_combiners, segments, combiner_acc, recv_acc, stats)
+    trace_ray(opt, surface_index, node_entity, hit_unit, false, dir, half_w, focus, rem_range, bounces + 1, visited_combiners, segments, combiner_acc, recv_acc, stats)
+    trace_ray(opt, surface_index, node_entity, hit_unit, false, cw_dir, half_w, focus, rem_range, bounces + 1, visited_combiners, segments, combiner_acc, recv_acc, stats)
 
   elseif name == "er-focusing-lens" then
     local out_w = watts * LENS_EFFICIENCY
@@ -238,6 +242,7 @@ local function trace_ray(opt, surface_index, src_entity, src_unit, is_emitter, d
     trace_ray(opt, surface_index, node_entity, hit_unit, false, dir, out_w, out_focus, FOCUSED_BEAM_RANGE, bounces + 1, visited_combiners, segments, combiner_acc, recv_acc, stats)
 
   elseif name == "er-beam-combiner" then
+    if rem_range <= 0 then return end
     -- Accept beams from any side except directly into the combiner's output face
     local cdir = bus.grid.snap_cardinal(node_entity.direction)
     if bus.grid.snap_cardinal(dir) == bus.grid.opposite(cdir) then
@@ -248,12 +253,12 @@ local function trace_ray(opt, surface_index, src_entity, src_unit, is_emitter, d
     end
     local cacc = combiner_acc[hit_unit]
     if not cacc then
-      cacc = { watts = 0, weighted_focus = 0, max_range = BASE_BEAM_RANGE, bounces = bounces + 1, visited = {} }
+      cacc = { watts = 0, weighted_focus = 0, max_range = rem_range, bounces = bounces + 1, visited = {} }
       combiner_acc[hit_unit] = cacc
     end
     cacc.watts = cacc.watts + watts
     cacc.weighted_focus = cacc.weighted_focus + watts * focus
-    if max_range < cacc.max_range then cacc.max_range = max_range end
+    if rem_range < cacc.max_range then cacc.max_range = rem_range end
     if bounces + 1 > cacc.bounces then cacc.bounces = bounces + 1 end
     for k in pairs(visited_combiners) do
       cacc.visited[k] = true
@@ -379,8 +384,13 @@ local function rebuild_beam_graph(opt)
   end
 end
 
-local function apply_receivers(opt, dt_ticks)
-  local dt_s = dt_ticks / 60.0
+local function apply_receivers(opt, tick, dt_ticks)
+  local eff_dt = dt_ticks
+  if opt.last_sim_tick ~= nil then
+    eff_dt = math.max(0, math.min(120, tick - opt.last_sim_tick))
+  end
+  opt.last_sim_tick = tick
+  local dt_s = eff_dt / 60.0
   local thermal = bus.modules.thermal
 
   for unit, rec in pairs(opt.receivers) do
@@ -394,7 +404,7 @@ local function apply_receivers(opt, dt_ticks)
       if rec.name == "er-optical-absorber" then
         local heat_w = watts * energy.OPTICAL_ABSORBER_EFFICIENCY
         rec.thermal_watts = heat_w
-        if heat_w > 0 then
+        if heat_w > 0 and dt_s > 0 then
           local joules = heat_w * dt_s
           if thermal and thermal.add_heat_joules then
             thermal.add_heat_joules(ent, joules)
@@ -520,10 +530,10 @@ function M.on_rotated(entity, _prev_dir)
   end
 end
 
-function M.update(_tick, dt_ticks)
+function M.update(tick, dt_ticks)
   local opt = get_opt()
 
-  -- Detect emitter power / cooling changes so beams refresh immediately without constant redraws
+  -- Detect emitter power / cooling changes and invalid nodes so beams refresh immediately
   if not opt.dirty then
     for unit, rec in pairs(opt.emitters) do
       local ent = rec.entity
@@ -532,10 +542,23 @@ function M.update(_tick, dt_ticks)
         opt.dirty = true
       else
         local beam_w, cooled = get_emitter_output_watts(ent)
-        if math.abs(beam_w - (rec.beam_watts or -1)) > 500.0 or cooled ~= rec.cooled then
+        local prev_w = rec.beam_watts or 0
+        if (beam_w == 0) ~= (prev_w == 0)
+           or math.abs(beam_w - prev_w) > 500.0
+           or cooled ~= rec.cooled then
           opt.dirty = true
           break
         end
+      end
+    end
+  end
+
+  if not opt.dirty then
+    for unit, rec in pairs(opt.nodes) do
+      if not (rec.entity and rec.entity.valid) then
+        opt.nodes[unit] = nil
+        opt.dirty = true
+        break
       end
     end
   end
@@ -544,7 +567,7 @@ function M.update(_tick, dt_ticks)
     rebuild_beam_graph(opt)
   end
 
-  apply_receivers(opt, dt_ticks)
+  apply_receivers(opt, tick, dt_ticks)
 end
 
 -- ============================================================================
@@ -604,7 +627,16 @@ function M.get_inspector_data(unit_number)
     elseif node.name == "er-beam-splitter" then
       metrics[#metrics + 1] = { label = "Split Ratio", value = "50% Straight / 50% CW 90°" }
     elseif node.name == "er-beam-combiner" then
-      metrics[#metrics + 1] = { label = "Combine Efficiency", value = "96% (W/S/E -> Facing)" }
+      local dir_names = { [NORTH] = "N", [EAST] = "E", [SOUTH] = "S", [WEST] = "W" }
+      local cdir = bus.grid.snap_cardinal(node.entity.direction)
+      local in_ccw = dir_names[bus.grid.rotate_ccw(cdir)] or "W"
+      local in_opp = dir_names[bus.grid.opposite(cdir)] or "S"
+      local in_cw  = dir_names[bus.grid.rotate_cw(cdir)] or "E"
+      local out_lbl = dir_names[cdir] or "N"
+      metrics[#metrics + 1] = {
+        label = "Combine Efficiency",
+        value = string.format("96%% (%s/%s/%s -> %s)", in_ccw, in_opp, in_cw, out_lbl)
+      }
       metrics[#metrics + 1] = { label = "Output Focus", value = string.format("%.2fx", node.last_focus_out or 1.0) }
     elseif node.name == "er-focusing-lens" then
       metrics[#metrics + 1] = { label = "Output Focus", value = string.format("%.2fx (max 4.0x)", node.last_focus_out or 1.0) }

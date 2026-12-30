@@ -176,13 +176,17 @@ local function trace_extraction_branch(he, surface_index, ext_entity, ext_unit, 
       if is_powered(hit_rec.entity) then
         mev = mev + CAVITY_GAIN_MEV
       end
+      hit_rec.beam_mev = math.max(hit_rec.beam_mev or 0, mev)
       cur_ent = hit_rec.entity
       cur_unit = hit_unit
     elseif kind == "magnet" and not seen[hit_unit] then
       seen[hit_unit] = true
       if not is_powered(hit_rec.entity) then return nil, mev end
-      local limit = get_magnet_rigidity(hit_rec.entity)
+      local limit, field = get_magnet_rigidity(hit_rec.entity)
+      hit_rec.rigidity_mev = limit
+      hit_rec.field_tesla = field
       mev = math.min(mev, limit)
+      hit_rec.beam_mev = math.max(hit_rec.beam_mev or 0, mev)
       local next_dir = compute_bend_exit(hit_rec.entity.direction, cur_dir)
       if not next_dir then return nil, mev end
       cur_dir = next_dir
@@ -196,8 +200,8 @@ local function trace_extraction_branch(he, surface_index, ext_entity, ext_unit, 
 end
 
 local function rebuild_beamlines(he)
-  -- Prune invalid entries & reset runtime telemetry
-  local function prune_and_reset(tbl)
+  -- Prune invalid entries, snapshot power state, and reset runtime telemetry
+  local function prune_and_reset(tbl, track_power)
     for unit, rec in pairs(tbl) do
       if not (rec.entity and rec.entity.valid) then
         tbl[unit] = nil
@@ -205,14 +209,18 @@ local function rebuild_beamlines(he)
         rec.beam_mev = 0
         rec.ring_id = nil
         rec.current = 0
+        rec.last_beam_dir = nil
+        if track_power then
+          rec.powered = is_powered(rec.entity)
+        end
       end
     end
   end
-  prune_and_reset(he.injectors)
-  prune_and_reset(he.cavities)
-  prune_and_reset(he.magnets)
-  prune_and_reset(he.extractors)
-  prune_and_reset(he.targets)
+  prune_and_reset(he.injectors, true)
+  prune_and_reset(he.cavities, true)
+  prune_and_reset(he.magnets, true)
+  prune_and_reset(he.extractors, false)
+  prune_and_reset(he.targets, false)
 
   he.rings = {}
   he.next_ring_id = 1
@@ -220,11 +228,23 @@ local function rebuild_beamlines(he)
   local ring_by_sig = {}
   local ring_found_force = nil
 
-  -- Track best delivery per target: target_unit -> { mev, current, ring_id }
+  -- Track best delivery per target: prefer meeting recipe req_mev, then highest throughput (mev * current)
   local target_beams = {}
   local function offer_target(tunit, mev, current, ring_id)
     local prev = target_beams[tunit]
-    if not prev or (mev * current) > (prev.mev * prev.current) or (mev > prev.mev and prev.mev < HIGH_ENERGY_REQ_MEV) then
+    if not prev then
+      target_beams[tunit] = { mev = mev, current = current, ring_id = ring_id }
+      return
+    end
+    local trec = he.targets[tunit]
+    local req = (trec and trec.entity and trec.entity.valid) and (select(1, get_recipe_req_mev(trec.entity))) or LOW_ENERGY_REQ_MEV
+    local cand_meets = (mev >= req and current > 0)
+    local prev_meets = (prev.mev >= req and prev.current > 0)
+    if cand_meets ~= prev_meets then
+      if cand_meets then
+        target_beams[tunit] = { mev = mev, current = current, ring_id = ring_id }
+      end
+    elseif (mev * current) > (prev.mev * prev.current) or ((mev * current) == (prev.mev * prev.current) and mev > prev.mev) then
       target_beams[tunit] = { mev = mev, current = current, ring_id = ring_id }
     end
   end
@@ -298,6 +318,7 @@ local function rebuild_beamlines(he)
 
         elseif kind == "extractor" then
           hit_rec.beam_mev = math.max(hit_rec.beam_mev or 0, mev)
+          hit_rec.last_beam_dir = cur_dir
           local bdir = compute_extractor_branch(hit_rec.entity.direction, cur_dir)
           hit_rec.branch_dir = bdir
           linear_extractors[#linear_extractors + 1] = {
@@ -309,8 +330,13 @@ local function rebuild_beamlines(he)
           }
 
         elseif kind == "injector" then
-          -- Allow returning ring beam to pass cleanly through an inline injector
-          next_dir = bus.grid.snap_cardinal(hit_rec.entity.direction)
+          -- Only allow returning ring beam to pass through an inline injector facing the SAME direction
+          local idir = bus.grid.snap_cardinal(hit_rec.entity.direction)
+          if idir == cur_dir then
+            next_dir = idir
+          else
+            stop_trace = true
+          end
         end
 
         if not stop_trace then
@@ -356,6 +382,7 @@ local function rebuild_beamlines(he)
       if closed_ring then
         local ring_units = {}
         local cavity_count = 0
+        local magnet_count = 0
         local rigidity_cap = SUPER_RIGIDITY_MEV
         local ring_extractors = {}
 
@@ -364,7 +391,8 @@ local function rebuild_beamlines(he)
           ring_units[#ring_units + 1] = step.unit
           if step.kind == "cavity" and is_powered(step.rec.entity) then
             cavity_count = cavity_count + 1
-          elseif step.kind == "magnet" then
+          elseif step.kind == "magnet" and is_powered(step.rec.entity) then
+            magnet_count = magnet_count + 1
             local limit = step.rec.rigidity_mev or BASE_RIGIDITY_MEV
             if limit < rigidity_cap then
               rigidity_cap = limit
@@ -374,76 +402,86 @@ local function rebuild_beamlines(he)
           end
         end
 
-        table.sort(ring_units)
-        local sig = table.concat(ring_units, ",")
+        -- A physical 2D closed ring must traverse at least 4 powered bending magnets
+        if magnet_count >= 4 then
+          table.sort(ring_units)
+          local sig = table.concat(ring_units, ",")
 
-        if not ring_by_sig[sig] then
-          local ring_id = he.next_ring_id
-          he.next_ring_id = ring_id + 1
+          if not ring_by_sig[sig] then
+            local ring_id = he.next_ring_id
+            he.next_ring_id = ring_id + 1
 
-          local raw_mev = (cavity_count > 0)
-            and (INJECTOR_MEV + CAVITY_GAIN_MEV * cavity_count * RING_MAX_LAPS)
-            or  closed_ring.entry_mev
-          local ring_mev = math.min(rigidity_cap, raw_mev)
+            local base_mev = math.max(INJECTOR_MEV, closed_ring.entry_mev or INJECTOR_MEV)
+            local raw_mev = (cavity_count > 0)
+              and (base_mev + CAVITY_GAIN_MEV * cavity_count * RING_MAX_LAPS)
+              or  base_mev
+            local ring_mev = math.min(rigidity_cap, raw_mev)
 
-          -- Trace all extraction branches leaving this ring
-          local extracted_targets = {}
-          local seen_targets = {}
-          for _, ext_step in ipairs(ring_extractors) do
-            local bdir = ext_step.rec.branch_dir
-            if bdir then
-              local tunit, branch_mev = trace_extraction_branch(he, closed_ring.sidx, ext_step.rec.entity, ext_step.unit, bdir, ring_mev, segments)
-              if tunit and not seen_targets[tunit] then
-                seen_targets[tunit] = true
-                extracted_targets[#extracted_targets + 1] = { unit = tunit, mev = branch_mev }
+            -- Trace all extraction branches leaving this ring (keep highest branch MeV per target)
+            local extracted_targets = {}
+            local target_idx = {}
+            for _, ext_step in ipairs(ring_extractors) do
+              local bdir = ext_step.rec.branch_dir
+              if bdir then
+                local tunit, branch_mev = trace_extraction_branch(he, closed_ring.sidx, ext_step.rec.entity, ext_step.unit, bdir, ring_mev, segments)
+                if tunit then
+                  local existing = target_idx[tunit]
+                  if not existing then
+                    local idx = #extracted_targets + 1
+                    target_idx[tunit] = idx
+                    extracted_targets[idx] = { unit = tunit, mev = branch_mev }
+                  elseif branch_mev > extracted_targets[existing].mev then
+                    extracted_targets[existing].mev = branch_mev
+                  end
+                end
               end
             end
-          end
 
-          -- Compute beam current sharing across targets on this ring
-          local active_k = 0
-          for _, et in ipairs(extracted_targets) do
-            local trec = he.targets[et.unit]
-            if trec and trec.entity and trec.entity.valid and trec.entity.get_recipe() ~= nil then
-              active_k = active_k + 1
+            -- Compute beam current sharing across targets on this ring
+            local active_k = 0
+            for _, et in ipairs(extracted_targets) do
+              local trec = he.targets[et.unit]
+              if trec and trec.entity and trec.entity.valid and trec.entity.get_recipe() ~= nil then
+                active_k = active_k + 1
+              end
             end
-          end
-          local divisor = math.max(1, active_k > 0 and active_k or #extracted_targets)
-          local refill_factor = math.min(2.0, 0.5 + 0.25 * math.max(1, cavity_count))
-          local current_per_target = refill_factor / divisor
+            local divisor = math.max(1, active_k > 0 and active_k or #extracted_targets)
+            local refill_factor = math.min(2.0, 0.5 + 0.25 * math.max(1, cavity_count))
+            local current_per_target = refill_factor / divisor
 
-          local ring_info = {
-            id = ring_id,
-            cavity_count = cavity_count,
-            rigidity_cap = rigidity_cap,
-            mev = ring_mev,
-            target_count = #extracted_targets,
-            active_targets = active_k,
-            current_per_target = current_per_target
-          }
-          he.rings[ring_id] = ring_info
-          ring_by_sig[sig] = ring_info
-          ring_found_force = inj_ent.force
-
-          -- Tag ring components & add bright ring segments
-          for i = closed_ring.start_idx, #path do
-            local step = path[i]
-            step.rec.ring_id = ring_id
-            step.rec.beam_mev = ring_mev
-            local next_step = path[(i < #path) and (i + 1) or closed_ring.start_idx]
-            local p1 = step.rec.entity.position
-            local p2 = next_step.rec.entity.position
-            segments[#segments + 1] = {
-              surface_index = closed_ring.sidx,
-              from = { x = p1.x, y = p1.y },
-              to = { x = p2.x, y = p2.y },
+            local ring_info = {
+              id = ring_id,
+              cavity_count = cavity_count,
+              rigidity_cap = rigidity_cap,
               mev = ring_mev,
-              is_ring = true
+              target_count = #extracted_targets,
+              active_targets = active_k,
+              current_per_target = current_per_target
             }
-          end
+            he.rings[ring_id] = ring_info
+            ring_by_sig[sig] = ring_info
+            ring_found_force = inj_ent.force
 
-          for _, et in ipairs(extracted_targets) do
-            offer_target(et.unit, et.mev, current_per_target, ring_id)
+            -- Tag ring components & add bright ring segments
+            for i = closed_ring.start_idx, #path do
+              local step = path[i]
+              step.rec.ring_id = ring_id
+              step.rec.beam_mev = ring_mev
+              local next_step = path[(i < #path) and (i + 1) or closed_ring.start_idx]
+              local p1 = step.rec.entity.position
+              local p2 = next_step.rec.entity.position
+              segments[#segments + 1] = {
+                surface_index = closed_ring.sidx,
+                from = { x = p1.x, y = p1.y },
+                to = { x = p2.x, y = p2.y },
+                mev = ring_mev,
+                is_ring = true
+              }
+            end
+
+            for _, et in ipairs(extracted_targets) do
+              offer_target(et.unit, et.mev, current_per_target, ring_id)
+            end
           end
         end
 
@@ -543,10 +581,13 @@ local function apply_targets(he)
       rec.recipe_name = rname
 
       if not req_mev then
-        -- No recipe selected: keep enabled cleanly so vanilla shows "No recipe"
-        ent.disabled_by_script = false
-        ent.custom_status = nil
+        -- Keep target script-disabled until a recipe & valid beam are both present
+        ent.disabled_by_script = true
         ent.local_effect = nil
+        ent.custom_status = {
+          diode = defines.entity_status_diode.yellow,
+          label = string.format("Select recipe (Beam: %.0f MeV)", mev)
+        }
         rec.speed_mult = 0
       elseif mev < req_mev or current <= 0 then
         ent.disabled_by_script = true
@@ -606,6 +647,11 @@ function M.on_built(entity)
     he.extractors[unit] = rec
   elseif kind == "target" then
     he.targets[unit] = rec
+    entity.disabled_by_script = true
+    entity.custom_status = {
+      diode = defines.entity_status_diode.red,
+      label = "No particle beam (0 MeV)"
+    }
   end
   he.dirty = true
 end
@@ -649,6 +695,16 @@ function M.update(tick, _dt_ticks)
         end
       end
       if he.dirty then break end
+    end
+  end
+
+  if not he.dirty then
+    for unit, rec in pairs(he.extractors) do
+      if not (rec.entity and rec.entity.valid) then
+        he.extractors[unit] = nil
+        he.dirty = true
+        break
+      end
     end
   end
 
@@ -759,7 +815,7 @@ function M.get_inspector_data(unit_number)
       status_level = "error"
       status_text = string.format("Insufficient Beam (%.0f / %.0f MeV)", mev, req)
       if req >= HIGH_ENERGY_REQ_MEV and mev <= BASE_RIGIDITY_MEV then
-        bottlenecks[#bottlenecks + 1] = "Requires closed recirculating ring with Superconducting Coils (>= 8 T) on Bending Magnets"
+        bottlenecks[#bottlenecks + 1] = "Requires >= 150 MeV (build a Superconducting Ring with >= 8 T Bending Magnets, or chain 6+ Accelerator Cavities)"
       else
         bottlenecks[#bottlenecks + 1] = "Connect a Particle Injector + Accelerator Cavity (>= 30 MeV linear or closed ring)"
       end
@@ -836,19 +892,24 @@ function M.get_selection_overlay(entity)
       }
     }
   elseif kind == "extractor" then
-    local cw = grid.dir_vector(grid.rotate_cw(dir))
+    local he = get_he()
+    local rec = entity.unit_number and he.extractors[entity.unit_number] or nil
+    local main_dir = (rec and rec.last_beam_dir) or dir
+    local bdir = (rec and rec.branch_dir) or compute_extractor_branch(dir, main_dir)
+    local mv = grid.dir_vector(main_dir)
+    local bv = grid.dir_vector(bdir)
     return {
       {
         type = "line",
         from = { x = p.x, y = p.y },
-        to = { x = p.x + v.x * 10, y = p.y + v.y * 10 },
+        to = { x = p.x + mv.x * 10, y = p.y + mv.y * 10 },
         color = col,
         width = 2.5
       },
       {
         type = "line",
         from = { x = p.x, y = p.y },
-        to = { x = p.x + cw.x * 10, y = p.y + cw.y * 10 },
+        to = { x = p.x + bv.x * 10, y = p.y + bv.y * 10 },
         color = { r = 1.00, g = 0.65, b = 0.90, a = 0.80 },
         width = 2.5
       }

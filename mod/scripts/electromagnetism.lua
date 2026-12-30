@@ -30,33 +30,61 @@ local function get_em()
   return bus.storage.get().em
 end
 
+local function has_stagnant_chilled_fluid(entity)
+  local fc = entity.fluids_count or 0
+  for i = 1, fc do
+    local f = entity.get_fluid(i)
+    if f and f.name == "er-thermal-coolant" and (f.amount or 0) > 0.05 and (f.temperature or 15.0) < 0.0 then
+      return true
+    end
+  end
+  return false
+end
+
+local function has_active_heat_pump_aura(entity)
+  local er = bus and bus.storage and bus.storage.get()
+  local pumps = er and er.cryogenics and er.cryogenics.pumps
+  if not pumps then return false end
+  local sidx = entity.surface_index
+  local pos = entity.position
+  for _, prec in pairs(pumps) do
+    if prec.active and prec.entity and prec.entity.valid and prec.surface_index == sidx then
+      if math.abs(pos.x - (prec.x or prec.entity.position.x)) <= 5.0
+         and math.abs(pos.y - (prec.y or prec.entity.position.y)) <= 5.0 then
+        return true
+      end
+    end
+  end
+  return false
+end
+
 local function is_coil_actively_cooled(entity)
   if not (entity and entity.valid) then return false, "invalid" end
 
-  -- 1. Native recipe running (chilled coolant circulation recipe)
+  -- 1. Actively consuming chilled coolant via its cooling recipe (requires real power + flow)
   if entity.status == defines.entity_status.working then
     return true, "coolant_recipe"
   end
 
-  -- Remaining checks require electrical power
+  -- Remaining checks strictly require electrical power
   if (entity.energy or 0) <= 0 then
     return false, "no_power"
   end
 
-  -- 2. Cryogenic cold aura from cryogenics module (e.g. nearby active heat pump)
-  local cryo = bus and bus.modules and bus.modules.cryogenics
-  if cryo and cryo.is_entity_cooled then
-    local ok, cooled = pcall(cryo.is_entity_cooled, entity)
-    if ok and cooled then
-      return true, "cryo_aura"
-    end
+  -- 2. Active cryogenic aura from a nearby working chilling er-heat-pump (<= 5 tiles, < 0 C)
+  if has_active_heat_pump_aura(entity) then
+    return true, "cryo_aura"
   end
 
-  -- 3. Chilled er-thermal-coolant (< 0 C) physically present in fluid input
-  if (entity.fluids_count or 0) >= 1 then
-    local f = entity.get_fluid(1)
-    if f and f.name == "er-thermal-coolant" and (f.amount or 0) >= 1.0 and (f.temperature or 15.0) < 0.0 then
-      return true, "chilled_fluid"
+  -- Fallback to cryogenics.is_entity_cooled ONLY when entity has no stagnant internal chilled fluid
+  -- and the cooling source is truly cryogenic (< 0 C, never room-temperature cooling fins!)
+  if not has_stagnant_chilled_fluid(entity) then
+    local cryo = bus and bus.modules and bus.modules.cryogenics
+    if cryo and cryo.is_entity_cooled then
+      local ok, cooled, temp_c = pcall(cryo.is_entity_cooled, entity)
+      if ok and cooled and (temp_c or 15.0) < 0.0 then
+        return true, "cryo_aura"
+      end
     end
   end
 

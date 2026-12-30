@@ -18,6 +18,20 @@ local function standard_effect_receiver()
   }
 end
 
+if not data.raw.item["er-joint-trial-hub"] then
+  data:extend({
+    {
+      type = "item",
+      name = "er-joint-trial-hub",
+      icons = gfx.icons("er-joint-trial-hub", "endgame"),
+      subgroup = "er-endgame",
+      order = "z[er-joint-trial-hub]",
+      place_result = "er-joint-trial-hub",
+      stack_size = 50
+    }
+  })
+end
+
 data:extend({
   -- Ground Joint-Run Trial Hub (5x5 assembling-machine, 5 MW, accepts steam + er-thermal-coolant)
   {

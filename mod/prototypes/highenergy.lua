@@ -19,6 +19,32 @@ local function standard_effect_receiver()
   }
 end
 
+local function ensure_fallback_item(id)
+  if not data.raw.item[id] then
+    data:extend({
+      {
+        type = "item",
+        name = id,
+        icons = gfx.icons(id, "highenergy"),
+        subgroup = "er-highenergy",
+        order = "z[" .. id .. "]",
+        place_result = id,
+        stack_size = 50
+      }
+    })
+  end
+end
+
+for _, id in ipairs({
+  "er-particle-injector",
+  "er-accelerator-cavity",
+  "er-bending-magnet",
+  "er-beam-extractor",
+  "er-particle-target"
+}) do
+  ensure_fallback_item(id)
+end
+
 data:extend({
   -- 1. Particle Injector (3x3 EEI, 2 MW -> injects 10 MeV beam in facing direction)
   {

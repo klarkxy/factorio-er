@@ -34,6 +34,36 @@ local function make_optical_node(name, max_health)
   }
 end
 
+local function ensure_fallback_item(id)
+  if not data.raw.item[id] then
+    data:extend({
+      {
+        type = "item",
+        name = id,
+        icons = gfx.icons(id, "optics"),
+        subgroup = "er-optics",
+        order = "z[" .. id .. "]",
+        place_result = id,
+        stack_size = 50
+      }
+    })
+  end
+end
+
+local OPTICS_IDS = {
+  "er-laser-emitter",
+  "er-optical-mirror",
+  "er-beam-splitter",
+  "er-beam-combiner",
+  "er-focusing-lens",
+  "er-optical-absorber",
+  "er-optical-pv",
+  "er-optical-processor"
+}
+for _, id in ipairs(OPTICS_IDS) do
+  ensure_fallback_item(id)
+end
+
 data:extend({
   -- 1. Laser Emitter (3x3 EEI, 2 MW base -> 1.4 MW beam; 4 MW cryo-cooled -> 2.8 MW beam)
   {

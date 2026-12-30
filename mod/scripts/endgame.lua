@@ -76,6 +76,25 @@ local function format_missing_list(missing)
   return table.concat(parts, ", ")
 end
 
+local function consume_entity_fluid(ent, fluid_name, amount)
+  local remaining = amount or 0
+  if remaining <= 0 then return 0 end
+  local fc = ent.fluids_count or 0
+  local removed_total = 0
+  for i = 1, fc do
+    if remaining <= 0 then break end
+    local f = ent.get_fluid(i)
+    if f and f.name == fluid_name and (f.amount or 0) > 0 then
+      local take = math.min(remaining, f.amount)
+      local res = ent.remove_fluid(i, take)
+      local taken = (type(res) == "table" and res.amount) or (type(res) == "number" and res) or 0
+      removed_total = removed_total + taken
+      remaining = remaining - taken
+    end
+  end
+  return removed_total
+end
+
 local function try_assign_trial_recipe(entity, tier)
   if not (entity and entity.valid) then return end
   if entity.get_recipe() ~= nil then return end
@@ -84,6 +103,12 @@ local function try_assign_trial_recipe(entity, tier)
   pcall(function()
     entity.set_recipe(rname)
   end)
+end
+
+local function get_recipe_trial_tier(recipe)
+  if not (recipe and recipe.name) then return nil end
+  local t = recipe.name:match("^er%-joint%-trial%-tier%-(%d+)$")
+  return t and tonumber(t) or nil
 end
 
 local function evaluate_phase_second(hub_rec, tick)
@@ -98,33 +123,36 @@ local function evaluate_phase_second(hub_rec, tick)
     return false, missing
   end
 
-  -- 2. Check if the Hub is actively crafting its Joint-Run recipe right now
+  -- 2. Native crafting check: MUST match active trial tier (or higher) AND show real forward progress!
+  local recipe = ent.get_recipe()
+  local recipe_tier = get_recipe_trial_tier(recipe)
   local cur_products = ent.products_finished or 0
   local cur_progress = ent.crafting_progress or 0
-  local delta_products = cur_products - (hub_rec.last_products or 0)
-  local delta_progress = cur_progress - (hub_rec.last_progress or 0)
+  local total_work = cur_products + cur_progress
+  local delta_products = cur_products - (hub_rec.last_products or cur_products)
+  local delta_work = total_work - (hub_rec.last_total_work or total_work)
   hub_rec.last_products = cur_products
   hub_rec.last_progress = cur_progress
+  hub_rec.last_total_work = total_work
 
-  local actively_crafting = (delta_products > 0)
-    or (ent.status == defines.entity_status.working and (delta_progress > 0.0001 or ent.is_crafting()))
+  local tier_matches = (recipe_tier ~= nil and recipe_tier >= hub_rec.tier)
+  local actively_advancing = tier_matches
+    and (delta_products > 0 or delta_work > 0.0001)
+    and ent.status ~= defines.entity_status.no_ingredients
+    and ent.status ~= defines.entity_status.item_ingredient_shortage
+    and ent.status ~= defines.entity_status.fluid_ingredient_shortage
 
-  if actively_crafting then
-    -- Native crafting is already consuming the full Joint-Run recipe ingredients & fluids!
-    -- Still verify fluids for Phases 2 & 3 are flowing (no dry pipes while finishing an old batch)
+  if actively_advancing then
+    -- Verify Phases 2 & 3 still have live fluid supply (prevents finishing a pre-buffered batch on dry pipes)
     if #phase_def.fluids > 0 then
-      local fluid_shortage = (ent.status == defines.entity_status.fluid_ingredient_shortage)
-      if fluid_shortage then
-        for _, fl in ipairs(phase_def.fluids) do
-          local need = fl.per_sec * scale
-          local have = ent.get_fluid_count(fl.name)
-          if have < need then
-            missing[#missing + 1] = { kind = "fluid", name = fl.name, have = have, need = need }
-          end
+      for _, fl in ipairs(phase_def.fluids) do
+        local have = ent.get_fluid_count(fl.name)
+        if have <= 0 and delta_products <= 0 then
+          missing[#missing + 1] = { kind = "fluid", name = fl.name, have = have, need = fl.per_sec * scale }
         end
-        if #missing > 0 then
-          return false, missing
-        end
+      end
+      if #missing > 0 then
+        return false, missing
       end
     end
     return true, missing
@@ -165,7 +193,7 @@ local function evaluate_phase_second(hub_rec, tick)
     end
   end
   for _, fc in ipairs(fluid_checks) do
-    ent.remove_fluid({ name = fc.name, amount = fc.amount })
+    consume_entity_fluid(ent, fc.name, fc.amount)
   end
 
   return true, missing
@@ -209,8 +237,11 @@ function M.start_trial(unit_number, tier_or_opts, duration_override)
   rec.deficit_log = {}
   rec.last_failure = nil
   rec.started_tick = game.tick
+  rec.last_trial_tick = game.tick
+  rec.tick_accum = 0
   rec.last_products = rec.entity.products_finished or 0
   rec.last_progress = rec.entity.crafting_progress or 0
+  rec.last_total_work = rec.last_products + rec.last_progress
 
   local force = rec.entity.force
   if force and force.valid then
@@ -230,6 +261,8 @@ function M.abort_trial(unit_number)
   end
   rec.status = "idle"
   rec.deficit_streak = 0
+  rec.tick_accum = 0
+  rec.entity.custom_status = nil
   if rec.entity.force and rec.entity.force.valid then
     rec.entity.force.print("[Engineering Revolution] Ground Joint-Run Trial aborted by engineer.")
   end
@@ -295,98 +328,105 @@ function M.update(tick, _dt_ticks)
     if not (ent and ent.valid) then
       eg.hubs[unit] = nil
     elseif rec.status == "running" then
-      local ok, missing = evaluate_phase_second(rec, tick)
-      if ok then
-        rec.deficit_streak = 0
-        rec.phase_elapsed = (rec.phase_elapsed or 0) + 1
-        ent.custom_status = {
-          diode = defines.entity_status_diode.green,
-          label = string.format("Trial T%d P%d/3 (%d/%ds)", rec.tier, rec.phase, rec.phase_elapsed, rec.phase_duration)
-        }
+      local prev_t = rec.last_trial_tick
+      rec.last_trial_tick = tick
+      local step_ticks = prev_t and math.max(0, tick - prev_t) or 60
+      rec.tick_accum = (rec.tick_accum or 0) + step_ticks
+      while rec.status == "running" and rec.tick_accum >= 60 do
+        rec.tick_accum = rec.tick_accum - 60
+        local ok, missing = evaluate_phase_second(rec, tick)
+        if ok then
+          rec.deficit_streak = 0
+          rec.phase_elapsed = (rec.phase_elapsed or 0) + 1
+          ent.custom_status = {
+            diode = defines.entity_status_diode.green,
+            label = string.format("Trial T%d P%d/3 (%d/%ds)", rec.tier, rec.phase, rec.phase_elapsed, rec.phase_duration)
+          }
 
-        if rec.phase_elapsed >= rec.phase_duration then
-          rec.phase = rec.phase + 1
-          rec.phase_elapsed = 0
-          if rec.phase > 3 then
-            -- Trial Completed!
-            rec.status = "completed"
-            rec.completed_tick = tick
-            eg.trials_completed = (eg.trials_completed or 0) + 1
-            ent.custom_status = {
-              diode = defines.entity_status_diode.green,
-              label = string.format("Trial Tier %d COMPLETE!", rec.tier)
-            }
+          if rec.phase_elapsed >= rec.phase_duration then
+            rec.phase = rec.phase + 1
+            rec.phase_elapsed = 0
+            if rec.phase > 3 then
+              -- Trial Completed!
+              rec.status = "completed"
+              rec.completed_tick = tick
+              eg.trials_completed = (eg.trials_completed or 0) + 1
+              ent.custom_status = {
+                diode = defines.entity_status_diode.green,
+                label = string.format("Trial Tier %d COMPLETE!", rec.tier)
+              }
 
-            local force = ent.force
-            if force and force.valid then
-              force.print(string.format(
-                "[Engineering Revolution] VICTORY! Ground Joint-Run Trial (Tier %d) completed! Total trials won: %d.",
-                rec.tier, eg.trials_completed
-              ))
-              local ms = bus.modules.milestones
-              if ms and ms.trigger then
-                ms.trigger(force, "first_joint_trial_victory")
+              local force = ent.force
+              if force and force.valid then
+                force.print(string.format(
+                  "[Engineering Revolution] VICTORY! Ground Joint-Run Trial (Tier %d) completed! Total trials won: %d.",
+                  rec.tier, eg.trials_completed
+                ))
+                local ms = bus.modules.milestones
+                if ms and ms.trigger then
+                  ms.trigger(force, "first_joint_trial_victory")
+                end
+              end
+
+              if rec.tier == 1 and not eg.victory_declared then
+                eg.victory_declared = true
+                game.set_game_state{
+                  game_finished = true,
+                  player_won = true,
+                  can_continue = true
+                }
+              end
+            else
+              local force = ent.force
+              if force and force.valid then
+                force.print(string.format(
+                  "[Engineering Revolution] Trial Tier %d advancing to Phase %d/3: %s!",
+                  rec.tier, rec.phase, PHASES[rec.phase].name
+                ))
               end
             end
-
-            if rec.tier == 1 and not eg.victory_declared then
-              eg.victory_declared = true
-              game.set_game_state{
-                game_finished = true,
-                player_won = true,
-                can_continue = true
-              }
-            end
-          else
-            local force = ent.force
-            if force and force.valid then
-              force.print(string.format(
-                "[Engineering Revolution] Trial Tier %d advancing to Phase %d/3: %s!",
-                rec.tier, rec.phase, PHASES[rec.phase].name
-              ))
-            end
           end
-        end
-      else
-        rec.deficit_streak = (rec.deficit_streak or 0) + 1
-        local log_entry = {
-          tick = tick,
-          phase = rec.phase,
-          phase_name = PHASES[rec.phase].name,
-          elapsed = rec.phase_elapsed,
-          missing = missing
-        }
-        rec.deficit_log[#rec.deficit_log + 1] = log_entry
-        if #rec.deficit_log > MAX_DEFICIT_LOG then
-          table.remove(rec.deficit_log, 1)
-        end
-
-        ent.custom_status = {
-          diode = defines.entity_status_diode.yellow,
-          label = string.format("Deficit %d/%ds: %s", rec.deficit_streak, rec.grace_window, format_missing_list(missing))
-        }
-
-        if rec.deficit_streak >= rec.grace_window then
-          -- Clean non-destructive failure with full diagnostics
-          rec.status = "failed"
-          rec.last_failure = {
+        else
+          rec.deficit_streak = (rec.deficit_streak or 0) + 1
+          local log_entry = {
             tick = tick,
-            tier = rec.tier,
             phase = rec.phase,
             phase_name = PHASES[rec.phase].name,
             elapsed = rec.phase_elapsed,
             missing = missing
           }
+          rec.deficit_log[#rec.deficit_log + 1] = log_entry
+          if #rec.deficit_log > MAX_DEFICIT_LOG then
+            table.remove(rec.deficit_log, 1)
+          end
+
           ent.custom_status = {
-            diode = defines.entity_status_diode.red,
-            label = string.format("Trial Failed (P%d): %s", rec.phase, format_missing_list(missing))
+            diode = defines.entity_status_diode.yellow,
+            label = string.format("Deficit %d/%ds: %s", rec.deficit_streak, rec.grace_window, format_missing_list(missing))
           }
-          local force = ent.force
-          if force and force.valid then
-            force.print(string.format(
-              "[Engineering Revolution] Ground Joint-Run Trial (Tier %d) FAILED in Phase %d (%s) after %ds outage. Zero structures harmed. Deficits: %s",
-              rec.tier, rec.phase, PHASES[rec.phase].name, rec.grace_window, format_missing_list(missing)
-            ))
+
+          if rec.deficit_streak >= rec.grace_window then
+            -- Clean non-destructive failure with full diagnostics
+            rec.status = "failed"
+            rec.last_failure = {
+              tick = tick,
+              tier = rec.tier,
+              phase = rec.phase,
+              phase_name = PHASES[rec.phase].name,
+              elapsed = rec.phase_elapsed,
+              missing = missing
+            }
+            ent.custom_status = {
+              diode = defines.entity_status_diode.red,
+              label = string.format("Trial Failed (P%d): %s", rec.phase, format_missing_list(missing))
+            }
+            local force = ent.force
+            if force and force.valid then
+              force.print(string.format(
+                "[Engineering Revolution] Ground Joint-Run Trial (Tier %d) FAILED in Phase %d (%s) after %ds outage. Zero structures harmed. Deficits: %s",
+                rec.tier, rec.phase, PHASES[rec.phase].name, rec.grace_window, format_missing_list(missing)
+              ))
+            end
           end
         end
       end

@@ -19,6 +19,37 @@ local function standard_effect_receiver()
   }
 end
 
+if not data.raw["recipe-category"]["er-cryo-cooling"] then
+  data:extend({
+    { type = "recipe-category", name = "er-cryo-cooling" }
+  })
+end
+
+local function ensure_fallback_item(id)
+  if not data.raw.item[id] then
+    data:extend({
+      {
+        type = "item",
+        name = id,
+        icons = gfx.icons(id, "electromagnetism"),
+        subgroup = "er-electromagnetism",
+        order = "z[" .. id .. "]",
+        place_result = id,
+        stack_size = 50
+      }
+    })
+  end
+end
+
+for _, id in ipairs({
+  "er-magnet-pole",
+  "er-superconducting-coil",
+  "er-magnetic-sorter",
+  "er-induction-heater"
+}) do
+  ensure_fallback_item(id)
+end
+
 data:extend({
   -- 1. Magnet Pole (2x2 EEI, 500 kW -> 3.0 Tesla over radius 5 tiles / 11x11)
   {
@@ -53,7 +84,7 @@ data:extend({
     max_health = 350,
     collision_box = { { -0.8, -0.8 }, { 0.8, 0.8 } },
     selection_box = { { -1.0, -1.0 }, { 1.0, 1.0 } },
-    crafting_categories = { "er-cryo-exchange" },
+    crafting_categories = { "er-cryo-cooling" },
     crafting_speed = 1.0,
     energy_usage = "100kW",
     energy_source = {
