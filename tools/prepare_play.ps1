@@ -1,4 +1,4 @@
-#requires -Version 7.2
+﻿#requires -Version 7.2
 <#
 Build a self-contained Windows play profile outside AppData. The launcher uses
 the existing Steam installation. No changes to Steam, existing saves or mods.
@@ -9,10 +9,14 @@ param(
   [Parameter(Mandatory)][string]$Destination,
   [Parameter(Mandatory)][string]$FactorioExe,
   [uint32]$Seed = 427520,
+  [switch]$QualityOnly,
   [switch]$SpaceAge,
   [switch]$PackageOnly
 )
 $ErrorActionPreference = 'Stop'
+if ($QualityOnly -and $SpaceAge) {
+  throw 'Choose at most one preset switch: -QualityOnly or -SpaceAge.'
+}
 $src = Join-Path (Split-Path -Parent $PSScriptRoot) 'mod'
 $meta = Get-Content -LiteralPath (Join-Path $src 'info.json') -Raw | ConvertFrom-Json
 if ($meta.name -ne 'engineering-revolution' -or $meta.version -notmatch '^\d+\.\d+\.\d+$') {
@@ -63,6 +67,7 @@ if ($PackageOnly) { return }
 [void][IO.Directory]::CreateDirectory($profile)
 [void][IO.Directory]::CreateDirectory($install)
 $active = @('base', $meta.name)
+if ($QualityOnly) { $active += @('quality') }
 if ($SpaceAge) { $active += @('elevated-rails', 'quality', 'space-age') }
 $all = @('base', 'quality', 'elevated-rails', 'space-age', $meta.name)
 @{ mods=@($all | ForEach-Object { @{name=$_;enabled=($_ -in $active)} }) } |
@@ -103,9 +108,9 @@ if ($exe -match '[^\x20-\x7e]') { $run = @('@chcp 65001 >nul') + $run }
 $run | Set-Content -LiteralPath $gameCommand -Encoding utf8NoBOM
 $shell = New-Object -ComObject WScript.Shell
 foreach ($entry in @(
-    @('工程革命 · 继续游戏','menu','进入主菜单，从个人存档继续。'),
-    @('工程革命 · 标准开局','new','新开一局，标准地图与虫群。请另存自己的进度。'),
-    @('工程革命 · 互动沙盒','sandbox','直接前往六个工区和联合试车场。')
+    @('异星工厂：巨构 · 继续游戏','menu','进入主菜单，从个人存档继续。'),
+    @('异星工厂：巨构 · 标准开局','new','新开一局，标准地图与虫群。请另存自己的进度。'),
+    @('异星工厂：巨构 · 互动沙盒','sandbox','直接前往六个工区和联合试车场。')
 )) {
   $path = Join-Path $dest ($entry[0] + '.lnk')
   $link = $shell.CreateShortcut($path)

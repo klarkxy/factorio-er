@@ -2347,6 +2347,87 @@
       "icon": "__engineering-revolution__/graphics/icons/er-joint-trial-hub.png",
       "icon_size": 64,
       "directions": null
+    },
+    "er-solar-heliostat": {
+      "domain": "optics",
+      "tile_w": 2,
+      "tile_h": 2,
+      "width": 128,
+      "height": 128,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-solar-heliostat.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-solar-heliostat-shadow.png",
+        "width": 128,
+        "height": 128,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-solar-heliostat.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-optical-shutter": {
+      "domain": "optics",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-shutter.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-optical-shutter-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-optical-shutter.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-underground-optics": {
+      "domain": "optics",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-optics.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-underground-optics-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-underground-optics.png",
+      "icon_size": 64,
+      "directions": null
     }
   },
   "icons": {
@@ -2762,6 +2843,76 @@
       "icon_size": 64,
       "width": 64,
       "height": 64
+    },
+    "er-steam-turret": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-steam-turret.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-induction-magazine": {
+      "kind": "ammo",
+      "filename": "__engineering-revolution__/graphics/icons/er-induction-magazine.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-pulse-rocket": {
+      "kind": "ammo",
+      "filename": "__engineering-revolution__/graphics/icons/er-pulse-rocket.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-work-suit": {
+      "kind": "armor",
+      "filename": "__engineering-revolution__/graphics/icons/er-work-suit.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-mobility-armor": {
+      "kind": "armor",
+      "filename": "__engineering-revolution__/graphics/icons/er-mobility-armor.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-engineering-exosuit": {
+      "kind": "armor",
+      "filename": "__engineering-revolution__/graphics/icons/er-engineering-exosuit.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-research-card": {
+      "kind": "tool",
+      "filename": "__engineering-revolution__/graphics/icons/er-research-card.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-solar-heliostat": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-solar-heliostat.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-optical-shutter": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-optical-shutter.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-underground-optics": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-underground-optics.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
     }
   },
   "technologies": {
@@ -2830,6 +2981,787 @@
       "icon_size": 256,
       "width": 256,
       "height": 256
+    },
+    "er-steam-turret": {
+      "filename": "__engineering-revolution__/graphics/technology/er-steam-turret.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-induction-magazine": {
+      "filename": "__engineering-revolution__/graphics/technology/er-induction-magazine.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-pulse-rocket": {
+      "filename": "__engineering-revolution__/graphics/technology/er-pulse-rocket.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-work-suit": {
+      "filename": "__engineering-revolution__/graphics/technology/er-work-suit.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-mobility-armor": {
+      "filename": "__engineering-revolution__/graphics/technology/er-mobility-armor.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-engineering-exosuit": {
+      "filename": "__engineering-revolution__/graphics/technology/er-engineering-exosuit.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-research-card": {
+      "filename": "__engineering-revolution__/graphics/technology/er-research-card.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    }
+  },
+  "misc": {
+    "ground-victory": {
+      "filename": "__engineering-revolution__/graphics/ground-victory.png",
+      "rel_path": "graphics/ground-victory.png",
+      "width": 400,
+      "height": 600,
+      "mode": "RGBA"
+    },
+    "thumbnail": {
+      "filename": "__engineering-revolution__/thumbnail.png",
+      "rel_path": "thumbnail.png",
+      "width": 144,
+      "height": 144,
+      "mode": "RGB"
+    }
+  },
+  "sprites": {
+    "er-optical-mirror-v0": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-v0.png",
+      "rel_path": "graphics/entity/er-optical-mirror-v0.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-optical-mirror-v0-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-v0-shadow.png",
+      "rel_path": "graphics/entity/er-optical-mirror-v0-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-optical-mirror-v1": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-v1.png",
+      "rel_path": "graphics/entity/er-optical-mirror-v1.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-optical-mirror-v1-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-v1-shadow.png",
+      "rel_path": "graphics/entity/er-optical-mirror-v1-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-optical-mirror-v2": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-v2.png",
+      "rel_path": "graphics/entity/er-optical-mirror-v2.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-optical-mirror-v2-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-v2-shadow.png",
+      "rel_path": "graphics/entity/er-optical-mirror-v2-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-optical-mirror-v3": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-v3.png",
+      "rel_path": "graphics/entity/er-optical-mirror-v3.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-optical-mirror-v3-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-v3-shadow.png",
+      "rel_path": "graphics/entity/er-optical-mirror-v3-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-optical-mirror-v4": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-v4.png",
+      "rel_path": "graphics/entity/er-optical-mirror-v4.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-optical-mirror-v4-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-v4-shadow.png",
+      "rel_path": "graphics/entity/er-optical-mirror-v4-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-optical-mirror-v5": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-v5.png",
+      "rel_path": "graphics/entity/er-optical-mirror-v5.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-optical-mirror-v5-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-v5-shadow.png",
+      "rel_path": "graphics/entity/er-optical-mirror-v5-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-optical-mirror-v6": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-v6.png",
+      "rel_path": "graphics/entity/er-optical-mirror-v6.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-optical-mirror-v6-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-v6-shadow.png",
+      "rel_path": "graphics/entity/er-optical-mirror-v6-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-optical-mirror-v7": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-v7.png",
+      "rel_path": "graphics/entity/er-optical-mirror-v7.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-optical-mirror-v7-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-v7-shadow.png",
+      "rel_path": "graphics/entity/er-optical-mirror-v7-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-beam-splitter-v0": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-v0.png",
+      "rel_path": "graphics/entity/er-beam-splitter-v0.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-beam-splitter-v0-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-v0-shadow.png",
+      "rel_path": "graphics/entity/er-beam-splitter-v0-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-beam-splitter-v1": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-v1.png",
+      "rel_path": "graphics/entity/er-beam-splitter-v1.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-beam-splitter-v1-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-v1-shadow.png",
+      "rel_path": "graphics/entity/er-beam-splitter-v1-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-beam-splitter-v2": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-v2.png",
+      "rel_path": "graphics/entity/er-beam-splitter-v2.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-beam-splitter-v2-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-v2-shadow.png",
+      "rel_path": "graphics/entity/er-beam-splitter-v2-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-beam-splitter-v3": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-v3.png",
+      "rel_path": "graphics/entity/er-beam-splitter-v3.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-beam-splitter-v3-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-v3-shadow.png",
+      "rel_path": "graphics/entity/er-beam-splitter-v3-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-beam-splitter-v4": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-v4.png",
+      "rel_path": "graphics/entity/er-beam-splitter-v4.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-beam-splitter-v4-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-v4-shadow.png",
+      "rel_path": "graphics/entity/er-beam-splitter-v4-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-beam-splitter-v5": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-v5.png",
+      "rel_path": "graphics/entity/er-beam-splitter-v5.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-beam-splitter-v5-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-v5-shadow.png",
+      "rel_path": "graphics/entity/er-beam-splitter-v5-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-beam-splitter-v6": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-v6.png",
+      "rel_path": "graphics/entity/er-beam-splitter-v6.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-beam-splitter-v6-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-v6-shadow.png",
+      "rel_path": "graphics/entity/er-beam-splitter-v6-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-beam-splitter-v7": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-v7.png",
+      "rel_path": "graphics/entity/er-beam-splitter-v7.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-beam-splitter-v7-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-v7-shadow.png",
+      "rel_path": "graphics/entity/er-beam-splitter-v7-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-beam-combiner-v0": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-v0.png",
+      "rel_path": "graphics/entity/er-beam-combiner-v0.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-beam-combiner-v0-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-v0-shadow.png",
+      "rel_path": "graphics/entity/er-beam-combiner-v0-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-beam-combiner-v1": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-v1.png",
+      "rel_path": "graphics/entity/er-beam-combiner-v1.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-beam-combiner-v1-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-v1-shadow.png",
+      "rel_path": "graphics/entity/er-beam-combiner-v1-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-beam-combiner-v2": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-v2.png",
+      "rel_path": "graphics/entity/er-beam-combiner-v2.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-beam-combiner-v2-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-v2-shadow.png",
+      "rel_path": "graphics/entity/er-beam-combiner-v2-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-beam-combiner-v3": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-v3.png",
+      "rel_path": "graphics/entity/er-beam-combiner-v3.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-beam-combiner-v3-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-v3-shadow.png",
+      "rel_path": "graphics/entity/er-beam-combiner-v3-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-beam-combiner-v4": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-v4.png",
+      "rel_path": "graphics/entity/er-beam-combiner-v4.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-beam-combiner-v4-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-v4-shadow.png",
+      "rel_path": "graphics/entity/er-beam-combiner-v4-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-beam-combiner-v5": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-v5.png",
+      "rel_path": "graphics/entity/er-beam-combiner-v5.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-beam-combiner-v5-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-v5-shadow.png",
+      "rel_path": "graphics/entity/er-beam-combiner-v5-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-beam-combiner-v6": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-v6.png",
+      "rel_path": "graphics/entity/er-beam-combiner-v6.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-beam-combiner-v6-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-v6-shadow.png",
+      "rel_path": "graphics/entity/er-beam-combiner-v6-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-beam-combiner-v7": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-v7.png",
+      "rel_path": "graphics/entity/er-beam-combiner-v7.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-beam-combiner-v7-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-v7-shadow.png",
+      "rel_path": "graphics/entity/er-beam-combiner-v7-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-focusing-lens-v0": {
+      "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-v0.png",
+      "rel_path": "graphics/entity/er-focusing-lens-v0.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-focusing-lens-v0-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-v0-shadow.png",
+      "rel_path": "graphics/entity/er-focusing-lens-v0-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-focusing-lens-v1": {
+      "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-v1.png",
+      "rel_path": "graphics/entity/er-focusing-lens-v1.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-focusing-lens-v1-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-v1-shadow.png",
+      "rel_path": "graphics/entity/er-focusing-lens-v1-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-focusing-lens-v2": {
+      "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-v2.png",
+      "rel_path": "graphics/entity/er-focusing-lens-v2.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-focusing-lens-v2-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-v2-shadow.png",
+      "rel_path": "graphics/entity/er-focusing-lens-v2-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-focusing-lens-v3": {
+      "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-v3.png",
+      "rel_path": "graphics/entity/er-focusing-lens-v3.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-focusing-lens-v3-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-v3-shadow.png",
+      "rel_path": "graphics/entity/er-focusing-lens-v3-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-focusing-lens-v4": {
+      "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-v4.png",
+      "rel_path": "graphics/entity/er-focusing-lens-v4.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-focusing-lens-v4-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-v4-shadow.png",
+      "rel_path": "graphics/entity/er-focusing-lens-v4-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-focusing-lens-v5": {
+      "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-v5.png",
+      "rel_path": "graphics/entity/er-focusing-lens-v5.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-focusing-lens-v5-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-v5-shadow.png",
+      "rel_path": "graphics/entity/er-focusing-lens-v5-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-focusing-lens-v6": {
+      "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-v6.png",
+      "rel_path": "graphics/entity/er-focusing-lens-v6.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-focusing-lens-v6-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-v6-shadow.png",
+      "rel_path": "graphics/entity/er-focusing-lens-v6-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-focusing-lens-v7": {
+      "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-v7.png",
+      "rel_path": "graphics/entity/er-focusing-lens-v7.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-focusing-lens-v7-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-v7-shadow.png",
+      "rel_path": "graphics/entity/er-focusing-lens-v7-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-solar-heliostat-v0": {
+      "filename": "__engineering-revolution__/graphics/entity/er-solar-heliostat-v0.png",
+      "rel_path": "graphics/entity/er-solar-heliostat-v0.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-solar-heliostat-v0-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-solar-heliostat-v0-shadow.png",
+      "rel_path": "graphics/entity/er-solar-heliostat-v0-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-solar-heliostat-v1": {
+      "filename": "__engineering-revolution__/graphics/entity/er-solar-heliostat-v1.png",
+      "rel_path": "graphics/entity/er-solar-heliostat-v1.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-solar-heliostat-v1-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-solar-heliostat-v1-shadow.png",
+      "rel_path": "graphics/entity/er-solar-heliostat-v1-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-solar-heliostat-v2": {
+      "filename": "__engineering-revolution__/graphics/entity/er-solar-heliostat-v2.png",
+      "rel_path": "graphics/entity/er-solar-heliostat-v2.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-solar-heliostat-v2-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-solar-heliostat-v2-shadow.png",
+      "rel_path": "graphics/entity/er-solar-heliostat-v2-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-solar-heliostat-v3": {
+      "filename": "__engineering-revolution__/graphics/entity/er-solar-heliostat-v3.png",
+      "rel_path": "graphics/entity/er-solar-heliostat-v3.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-solar-heliostat-v3-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-solar-heliostat-v3-shadow.png",
+      "rel_path": "graphics/entity/er-solar-heliostat-v3-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-solar-heliostat-v4": {
+      "filename": "__engineering-revolution__/graphics/entity/er-solar-heliostat-v4.png",
+      "rel_path": "graphics/entity/er-solar-heliostat-v4.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-solar-heliostat-v4-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-solar-heliostat-v4-shadow.png",
+      "rel_path": "graphics/entity/er-solar-heliostat-v4-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-solar-heliostat-v5": {
+      "filename": "__engineering-revolution__/graphics/entity/er-solar-heliostat-v5.png",
+      "rel_path": "graphics/entity/er-solar-heliostat-v5.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-solar-heliostat-v5-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-solar-heliostat-v5-shadow.png",
+      "rel_path": "graphics/entity/er-solar-heliostat-v5-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-solar-heliostat-v6": {
+      "filename": "__engineering-revolution__/graphics/entity/er-solar-heliostat-v6.png",
+      "rel_path": "graphics/entity/er-solar-heliostat-v6.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-solar-heliostat-v6-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-solar-heliostat-v6-shadow.png",
+      "rel_path": "graphics/entity/er-solar-heliostat-v6-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-solar-heliostat-v7": {
+      "filename": "__engineering-revolution__/graphics/entity/er-solar-heliostat-v7.png",
+      "rel_path": "graphics/entity/er-solar-heliostat-v7.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-solar-heliostat-v7-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-solar-heliostat-v7-shadow.png",
+      "rel_path": "graphics/entity/er-solar-heliostat-v7-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-underground-optics-v0": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-optics-v0.png",
+      "rel_path": "graphics/entity/er-underground-optics-v0.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-underground-optics-v0-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-optics-v0-shadow.png",
+      "rel_path": "graphics/entity/er-underground-optics-v0-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-underground-optics-v1": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-optics-v1.png",
+      "rel_path": "graphics/entity/er-underground-optics-v1.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-underground-optics-v1-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-optics-v1-shadow.png",
+      "rel_path": "graphics/entity/er-underground-optics-v1-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-underground-optics-v2": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-optics-v2.png",
+      "rel_path": "graphics/entity/er-underground-optics-v2.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-underground-optics-v2-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-optics-v2-shadow.png",
+      "rel_path": "graphics/entity/er-underground-optics-v2-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-underground-optics-v3": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-optics-v3.png",
+      "rel_path": "graphics/entity/er-underground-optics-v3.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-underground-optics-v3-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-optics-v3-shadow.png",
+      "rel_path": "graphics/entity/er-underground-optics-v3-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-underground-optics-v4": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-optics-v4.png",
+      "rel_path": "graphics/entity/er-underground-optics-v4.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-underground-optics-v4-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-optics-v4-shadow.png",
+      "rel_path": "graphics/entity/er-underground-optics-v4-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-underground-optics-v5": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-optics-v5.png",
+      "rel_path": "graphics/entity/er-underground-optics-v5.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-underground-optics-v5-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-optics-v5-shadow.png",
+      "rel_path": "graphics/entity/er-underground-optics-v5-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-underground-optics-v6": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-optics-v6.png",
+      "rel_path": "graphics/entity/er-underground-optics-v6.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-underground-optics-v6-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-optics-v6-shadow.png",
+      "rel_path": "graphics/entity/er-underground-optics-v6-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-underground-optics-v7": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-optics-v7.png",
+      "rel_path": "graphics/entity/er-underground-optics-v7.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-underground-optics-v7-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-optics-v7-shadow.png",
+      "rel_path": "graphics/entity/er-underground-optics-v7-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-focusing-lens-base": {
+      "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-base.png",
+      "rel_path": "graphics/entity/er-focusing-lens-base.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-focusing-lens-base-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-base-shadow.png",
+      "rel_path": "graphics/entity/er-focusing-lens-base-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-optical-shutter-closed": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-shutter-closed.png",
+      "rel_path": "graphics/entity/er-optical-shutter-closed.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-optical-shutter-closed-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-shutter-closed-shadow.png",
+      "rel_path": "graphics/entity/er-optical-shutter-closed-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-optic-beam-halo": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optic-beam-halo.png",
+      "rel_path": "graphics/entity/er-optic-beam-halo.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-optic-beam-core": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optic-beam-core.png",
+      "rel_path": "graphics/entity/er-optic-beam-core.png",
+      "width": 64,
+      "height": 1024,
+      "is_shadow": false
+    },
+    "er-optic-beam-flare": {
+      "filename": "__engineering-revolution__/graphics/entity/er-optic-beam-flare.png",
+      "rel_path": "graphics/entity/er-optic-beam-flare.png",
+      "width": 512,
+      "height": 512,
+      "is_shadow": false
     }
   }
 }

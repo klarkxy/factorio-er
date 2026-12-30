@@ -35,7 +35,13 @@ script.on_init(function()
 end)
 
 script.on_configuration_changed(function(data)
-  er_storage.migrate()
+  local change = data and data.mod_changes and data.mod_changes["engineering-revolution"]
+  er_storage.migrate({
+    source = "on_configuration_changed",
+    mod_version = (change and change.new_version)
+      or (script.active_mods and script.active_mods["engineering-revolution"])
+      or "0.1.0"
+  })
   campaign.on_configuration_changed(data)
   dispatch("on_configuration_changed", data)
   rescan()
@@ -127,11 +133,14 @@ remote.add_interface("engineering_revolution", {
   end,
   get_storage_summary = function()
     local er = er_storage.get()
+    local history = er.migration_history or {}
     return {
       version = er.version,
       entity_count = table_size(er.entities),
       mech_networks = table_size(er.mechanical.networks),
-      trials_completed = er.endgame.trials_completed
+      trials_completed = er.endgame.trials_completed,
+      migration_count = #history,
+      migration_history = history
     }
   end,
   force_sync = function()
