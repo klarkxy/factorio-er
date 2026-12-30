@@ -163,13 +163,16 @@ add_entity_group("cryogenics", "er-cryogenics", {
   "er-cooling-tower"
 })
 
--- Domain 8: Optics (8)
+-- Domain 8: Optics (11)
 add_entity_group("optics", "er-optics", {
   "er-laser-emitter",
+  "er-solar-heliostat",
   "er-optical-mirror",
   "er-beam-splitter",
   "er-beam-combiner",
   "er-focusing-lens",
+  "er-optical-shutter",
+  "er-underground-optics",
   "er-optical-absorber",
   "er-optical-pv",
   "er-optical-processor"

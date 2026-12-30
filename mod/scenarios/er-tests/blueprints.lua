@@ -66,6 +66,38 @@ function M.run(check)
         "Malformed tag does not override existing controls")
   for _, ent in ipairs({src, dest, revived, clone}) do ent.destroy{raise_destroy=true} end
 
+  -- Verify real engine blueprint paste, ghost revival & copy_settings on 8-way er-beam-splitter and er-optical-shutter
+  local sp_src = create("er-beam-splitter", 2.5, 8.5)
+  local sp_dst = create("er-beam-splitter", 5.5, 8.5)
+  local sp_map = bp.create_blueprint{surface=s, force=p.force, area={{2,8},{3,9}}}
+  check(sp_map[1] == sp_src, "Blueprint source mapped to beam splitter")
+  bp.set_blueprint_entity_tag(1, "er-controls", { name = "er-beam-splitter", mode = "refract_45_cw" })
+  stamp(sp_src.position, nil)
+  check(accepts(sp_src, "Optical Mode", "Refract +45° CW (96%)"), "Blueprint paste applies refract_45_cw to beam splitter")
+  sp_dst.copy_settings(sp_src, p)
+  check(accepts(sp_dst, "Optical Mode", "Refract +45° CW (96%)"), "Settings copy-paste preserves refract_45_cw on beam splitter")
+  bp.set_blueprint_entity_tag(1, "er-controls", { name = "er-beam-splitter", mode = "refract_45_ccw" })
+  bp.build_blueprint{surface=s, force=p.force, position=sp_dst.position, by_player=p}
+  local sp_ghost = bp.build_blueprint{surface=s, force=p.force, position={-4.5, 8.5}, direction=defines.direction.east, by_player=p}[1]
+  local _, sp_revived = sp_ghost.revive{raise_revive=true}
+  check(accepts(sp_dst, "Optical Mode", "Refract -45° CCW (96%)")
+    and sp_revived and sp_revived.direction == defines.direction.east
+    and accepts(sp_revived, "Optical Mode", "Refract -45° CCW (96%)"),
+    "Blueprint paste and rotated ghost revival apply refract_45_ccw on beam splitter")
+  sp_revived.destroy{raise_destroy=true}
+
+  local sh_src = create("er-optical-shutter", 2.5, 10.5)
+  local sh_dst = create("er-optical-shutter", 5.5, 10.5)
+  local sh_map = bp.create_blueprint{surface=s, force=p.force, area={{2,10},{3,11}}}
+  check(sh_map[1] == sh_src, "Blueprint source mapped to optical shutter")
+  bp.set_blueprint_entity_tag(1, "er-controls", { name = "er-optical-shutter", open = false, circuit_mode = false })
+  stamp(sh_src.position, nil)
+  check(accepts(sh_src, "Shutter State", "Closed (0 W Safe Dump)"), "Blueprint paste applies closed manual state to optical shutter")
+  sh_dst.copy_settings(sh_src, p)
+  check(accepts(sh_dst, "Shutter State", "Closed (0 W Safe Dump)"), "Settings copy-paste preserves manual/circuit state on optical shutter")
+
+  for _, ent in ipairs({sp_src, sp_dst, sh_src, sh_dst}) do ent.destroy{raise_destroy=true} end
+
   -- Also verify Industrial Gearbox (er-gearbox) ratio tag persistence across blueprint, ghost revival, clone & settings paste
   local gb_src = create("er-gearbox", 2.5, 4.5)
   local gb_dst = create("er-gearbox", 5.5, 4.5)

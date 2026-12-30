@@ -67,11 +67,13 @@ The **20 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | `er-clutch` | Boolean `enabled` and `mode` in `manual`, `air`, `alarm` |
 | `er-gearbox` | `ratio` in `torque_2_1`, `speed_1_2` |
 | `er-power-splitter` *(legacy)* | `ratio` in `50/50`, `25/75`, `75/25`, `priority_north` |
+| `er-beam-splitter` | `mode` in `split_50_50`, `refract_45_cw`, `refract_45_ccw` |
+| `er-optical-shutter` | Booleans `open` and `circuit_mode` |
 | `er-distillation-stage` | `bias` in `low`, `balanced`, `high` |
 | `radar` | Boolean `watch` for alerts |
 | `er-airport` | `station_name`, `enabled`, `circuit_enable`, `circuit_condition`, `aircraft_limit`, `use_circuit_limit`, `limit_signal`, `priority`, `output_signals` |
 
-`on_player_setup_blueprint` maps entity indices to a writable blueprint record or stack. A new build or revived ghost restores tags after registration. A clone can read its source. **Overlaying an existing building** runs `on_blueprint_settings_pasted` without a build event. The registry checks the player's force when supplied, skips ghosts until revival and refreshes position and ports on a direction change or mirror. Otherwise it dispatches `on_controls_changed`. Ordinary same-force settings paste uses `on_entity_settings_pasted`, then the domain paste and control-change hooks. The tag excludes inventories, fuel, flywheel energy, sensor readings, trial progress, pins and entity references.
+`on_player_setup_blueprint` maps entity indices to a writable blueprint record or stack. A new build or revived ghost restores tags after registration. A clone can read its source. **Overlaying an existing building** runs `on_blueprint_settings_pasted` without a build event. The registry checks the player's force when supplied, skips ghosts until revival, dispatches `on_flipped` when `event.mirrored` is set, refreshes position and ports on a direction change or mirror, and dispatches `on_controls_changed` whenever `entity` remains valid. Ordinary same-force settings paste uses `on_entity_settings_pasted`, then the domain paste and control-change hooks. The tag excludes inventories, fuel, flywheel energy, sensor readings, trial progress, pins and entity references.
 
 ## Update order
 
@@ -171,7 +173,7 @@ The [hub](../../mod/prototypes/endgame.lua) is a 5×5 assembling machine. [Endga
 
 The GUI asks `get_inspector_data(unit, true)` for localized text, checking research and defense first. Remote inspection calls `get_inspector_data(unit)` in module order. Preserve the English labels and machine-readable values used by scenarios. A record includes `title`, `domain`, `status_level` (`ok`, `warn` or `error`), `status_text`, `metrics` with label/value pairs and optional `bottlenecks` and `actions`. A title may be a LocalisedString. A domain returns `nil` for unhandled units.
 
-[control.lua](../../mod/control.lua) registers twenty-four methods on `engineering_revolution`.
+[control.lua](../../mod/control.lua) registers thirty methods on `engineering_revolution`.
 
 | Method | Contract |
 | --- | --- |
@@ -181,6 +183,12 @@ The GUI asks `get_inspector_data(unit, true)` for localized text, checking resea
 | `focus_inspector(player_index, unit)` | Focuses a tracked unit for a connected player on the same force and surface, subject to inspector mode. Returns a boolean. Pass `nil` to clear the old target. |
 | `open_guide(player_index, page_id)` | Opens the handbook for a valid player. A missing or unknown page resolves to `home`. Returns a boolean. |
 | `force_sync()` | Runs the mechanical step at the configured interval, all eight processes once in table order regardless of offset, then `endgame.update` at the current tick. It can change state. It skips the separate defense pass, milestones, commissions and GUI refresh. Endgame aliases `update` to `on_tick` and rejects duplicate samples. |
+| `sync_optics()` | Synchronously updates and rebuilds the event-driven 8-way optical beam graph at the current game tick. |
+| `optics_action(unit, action_id)` | Invokes an optical GUI action (`cycle_splitter_mode`, `toggle_shutter_open`, `toggle_shutter_circuit`) on unit `unit`. |
+| `get_received_beam(unit)` | Returns `(watts, focus, irradiance, max_temp_c)` received by optical receiver `unit`. |
+| `trace_optics_preview(surface_index, pos, dir, kind)` | Traces projected 8-way beam segments and endangered buildings (`I >= 500 kW`) for a candidate placement. |
+| `set_optics_cursor_state(player_index, pos, dir)` | Updates cursor position/direction for a player's live pre-placement optical danger preview and returns hazard count. |
+| `get_optics_diagnostics()` | Returns optical dirty flag, rebuild count, active segment count, render count, hazard count and watched tile count. |
 | `start_joint_trial(unit, tier_or_opts)` | Defaults to tier 1 and returns success plus a message. A table may specify `tier` and the test override `duration_override` or `phase_duration` in seconds per phase. Invalid tiers and a second start on a running hub are rejected. |
 | `equip_starter_loadout(target)` | Equips `er-starter-suit` (`6×4` grid with `4×` solar panels, pre-charged `20 MJ` battery and `er-starter-roboport`) plus `10` construction robots and `10` repair packs on a player or character when the armor slot is empty. |
 | `get_equipment_carrier_state(target)` | Returns `scanner` (charted radius and surveyed resource totals) and `monitor` (repaired HP and fault count) state for a player or grid-equipped vehicle carrier. |

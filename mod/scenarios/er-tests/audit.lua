@@ -27,9 +27,10 @@ ALL_ENTITIES = {
   "er-distillation-stage", "er-reflux-condenser",
   -- Cryogenics (3)
   "er-heat-exchanger", "er-heat-pump", "er-cooling-tower",
-  -- Optics (8)
-  "er-laser-emitter", "er-optical-mirror", "er-beam-splitter", "er-beam-combiner",
-  "er-focusing-lens", "er-optical-absorber", "er-optical-pv", "er-optical-processor",
+  -- Optics (11)
+  "er-laser-emitter", "er-solar-heliostat", "er-optical-mirror", "er-beam-splitter", "er-beam-combiner",
+  "er-focusing-lens", "er-optical-shutter", "er-underground-optics",
+  "er-optical-absorber", "er-optical-pv", "er-optical-processor",
   -- Electromagnetism (4)
   "er-magnet-pole", "er-superconducting-coil", "er-magnetic-sorter", "er-induction-heater",
   -- High-Energy (5)
@@ -126,12 +127,12 @@ local function audit(assert_true, tlog)
     assert_true(modules[name], "Active module: " .. name)
   end
 
-  -- 67 Active Placeable ER Entities (+ 3 deprecated mechanical migration aliases still loadable)
+  -- 70 Active Placeable ER Entities (+ 3 deprecated mechanical migration aliases still loadable)
   local ent_missing = {}
   for _, name in ipairs(ALL_ENTITIES) do
     if not prototypes.entity[name] then ent_missing[#ent_missing + 1] = name end
   end
-  assert_true(#ent_missing == 0, string.format("All 67 active ER entities exist (missing=%d)", #ent_missing))
+  assert_true(#ent_missing == 0, string.format("All %d active ER entities exist (missing=%d)", #ALL_ENTITIES, #ent_missing))
   for _, legacy_id in ipairs({ "er-shaft-corner", "er-shaft-junction", "er-power-splitter" }) do
     assert_true(prototypes.entity[legacy_id] ~= nil and prototypes.recipe[legacy_id] == nil,
       "Legacy " .. legacy_id .. " retired from active recipes while preserving entity migration safety")
@@ -153,7 +154,7 @@ local function audit(assert_true, tlog)
   for _, name in ipairs(ALL_ITEMS) do
     if not prototypes.item[name] then item_missing[#item_missing + 1] = name end
   end
-  assert_true(#item_missing == 0, string.format("All 118 active ER items exist (missing=%d)", #item_missing))
+  assert_true(#item_missing == 0, string.format("All %d active ER items exist (missing=%d)", #ALL_ENTITIES + #ALL_ITEMS, #item_missing))
 
   local data_item = prototypes.item["er-engineering-data"]
   assert_true(data_item ~= nil and data_item.type == "tool", "er-engineering-data registered as type='tool' for vanilla lab")
@@ -178,7 +179,7 @@ local function audit(assert_true, tlog)
     end
   end
   tlog("Auto-generated/retired ER recipes excluded: " .. tostring(#extra_recipes))
-  assert_true(er_recipe_count == 149, string.format("All 149 active ER recipes exist (actual=%d)", er_recipe_count))
+  assert_true(er_recipe_count == 152, string.format("All 152 active ER recipes exist (actual=%d)", er_recipe_count))
 
   -- 39 ER Technologies
   local tech_missing = {}
@@ -258,7 +259,7 @@ local function audit(assert_true, tlog)
       orphan_recipes[#orphan_recipes + 1] = rname
     end
   end
-  assert_true(#orphan_recipes == 0, string.format("All 149 active ER recipes have a source technology or start enabled (orphans=%d)", #orphan_recipes))
+  assert_true(#orphan_recipes == 0, string.format("All %d active ER recipes have a source technology or start enabled (orphans=%d)", er_recipe_count, #orphan_recipes))
 
   -- Verify retired er-air-duct is never unlocked by any technology
   local duct_unlocked = false

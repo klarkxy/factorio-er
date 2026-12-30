@@ -70,12 +70,15 @@ M.ENTITY_SPECS = {
   ["er-heat-pump"]            = { w = 3, h = 3, domain = "cryogenics",       directional = false },
   ["er-cooling-tower"]        = { w = 3, h = 3, domain = "cryogenics",       directional = false },
 
-  -- Optics (8)
+  -- Optics (8 + 3 Megastructures 8-way additions)
   ["er-laser-emitter"]        = { w = 3, h = 3, domain = "optics",           directional = true  },
   ["er-optical-mirror"]       = { w = 1, h = 1, domain = "optics",           directional = true  },
   ["er-beam-splitter"]        = { w = 1, h = 1, domain = "optics",           directional = false },
   ["er-beam-combiner"]        = { w = 1, h = 1, domain = "optics",           directional = true  },
-  ["er-focusing-lens"]        = { w = 1, h = 1, domain = "optics",           directional = false },
+  ["er-focusing-lens"]        = { w = 2, h = 2, domain = "optics",           directional = false },
+  ["er-solar-heliostat"]      = { w = 2, h = 2, domain = "optics",           directional = false },
+  ["er-optical-shutter"]      = { w = 1, h = 1, domain = "optics",           directional = false },
+  ["er-underground-optics"]   = { w = 1, h = 1, domain = "optics",           directional = false },
   ["er-optical-absorber"]     = { w = 2, h = 2, domain = "optics",           directional = false },
   ["er-optical-pv"]           = { w = 2, h = 2, domain = "optics",           directional = false },
   ["er-optical-processor"]    = { w = 3, h = 3, domain = "optics",           directional = false },
@@ -235,7 +238,21 @@ function M.entity_sprite(id, tile_w, tile_h, opts)
   if not M.USE_CUSTOM_SPRITES then
     return make_fallback_sprite(w, h, domain, opts)
   end
-  return make_custom_sprite(id, nil, w, h, opts)
+  return make_custom_sprite(id, (opts and opts.suffix) or nil, w, h, opts)
+end
+
+-- 8-way SpriteVariations (1..8 corresponding to N, NE, E, SE, S, SW, W, NW via -v0..-v7)
+function M.entity_pictures_8way(id, tile_w, tile_h, opts)
+  local w, h, domain = resolve_spec(id, tile_w, tile_h, opts)
+  local variations = {}
+  for i = 0, 7 do
+    if not M.USE_CUSTOM_SPRITES then
+      variations[i + 1] = make_fallback_sprite(w, h, domain, opts)
+    else
+      variations[i + 1] = make_custom_sprite(id, "-v" .. tostring(i), w, h, opts)
+    end
+  end
+  return variations
 end
 
 function M.entity_sprite_4way(id, tile_w, tile_h, opts)
