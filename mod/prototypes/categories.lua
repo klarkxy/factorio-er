@@ -1,0 +1,41 @@
+-- Engineering Revolution: Item Groups, Subgroups & Recipe Categories
+
+data:extend({
+  {
+    type = "item-group",
+    name = "engineering-revolution",
+    order = "c-er",
+    icon = "__base__/graphics/icons/assembling-machine-2.png",
+    icon_size = 64
+  },
+
+  -- Item Subgroups (ordered by progression / domain)
+  { type = "item-subgroup", name = "er-thermal",          group = "engineering-revolution", order = "a-thermal" },
+  { type = "item-subgroup", name = "er-mechanical",       group = "engineering-revolution", order = "b-mechanical" },
+  { type = "item-subgroup", name = "er-pneumatic",        group = "engineering-revolution", order = "c-pneumatic" },
+  { type = "item-subgroup", name = "er-power",            group = "engineering-revolution", order = "d-power" },
+  { type = "item-subgroup", name = "er-metallurgy",       group = "engineering-revolution", order = "e-metallurgy" },
+  { type = "item-subgroup", name = "er-chemistry",        group = "engineering-revolution", order = "f-chemistry" },
+  { type = "item-subgroup", name = "er-cryogenics",       group = "engineering-revolution", order = "g-cryogenics" },
+  { type = "item-subgroup", name = "er-optics",           group = "engineering-revolution", order = "h-optics" },
+  { type = "item-subgroup", name = "er-electromagnetism", group = "engineering-revolution", order = "i-em" },
+  { type = "item-subgroup", name = "er-highenergy",       group = "engineering-revolution", order = "j-highenergy" },
+  { type = "item-subgroup", name = "er-endgame",          group = "engineering-revolution", order = "k-endgame" },
+  { type = "item-subgroup", name = "er-intermediates",    group = "engineering-revolution", order = "l-intermediates" },
+  { type = "item-subgroup", name = "er-fluids",           group = "engineering-revolution", order = "m-fluids" },
+
+  -- Recipe Categories
+  { type = "recipe-category", name = "er-mechanical-crafting" },
+  { type = "recipe-category", name = "er-central-smelting" },
+  { type = "recipe-category", name = "er-blast-smelting" },
+  { type = "recipe-category", name = "er-casting" },
+  { type = "recipe-category", name = "er-rolling" },
+  { type = "recipe-category", name = "er-distillation" },
+  { type = "recipe-category", name = "er-reflux" },
+  { type = "recipe-category", name = "er-cryo-exchange" },
+  { type = "recipe-category", name = "er-optical-processing" },
+  { type = "recipe-category", name = "er-magnetic-sorting" },
+  { type = "recipe-category", name = "er-induction-smelting" },
+  { type = "recipe-category", name = "er-particle-processing" },
+  { type = "recipe-category", name = "er-joint-trial" }
+})

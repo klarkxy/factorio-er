@@ -1,0 +1,339 @@
+-- Engineering Revolution: Unified Sprite, Icon & Sound Helper Library
+-- Set USE_CUSTOM_SPRITES = true once art-director populates mod/graphics/**.
+-- All custom entity sprites follow exact tile_w*64 x tile_h*64 dimensions at scale = 0.5.
+
+local M = {}
+
+M.USE_CUSTOM_SPRITES = false
+
+M.DOMAIN_COLORS = {
+  thermal          = { r = 1.00, g = 0.52, b = 0.18, a = 1.0 },
+  mechanical       = { r = 0.85, g = 0.72, b = 0.36, a = 1.0 },
+  pneumatic        = { r = 0.55, g = 0.82, b = 0.96, a = 1.0 },
+  metallurgy       = { r = 0.95, g = 0.36, b = 0.16, a = 1.0 },
+  power            = { r = 0.32, g = 0.74, b = 1.00, a = 1.0 },
+  chemistry        = { r = 0.88, g = 0.82, b = 0.25, a = 1.0 },
+  cryogenics       = { r = 0.30, g = 0.88, b = 0.95, a = 1.0 },
+  optics           = { r = 0.35, g = 1.00, b = 0.58, a = 1.0 },
+  electromagnetism = { r = 0.52, g = 0.45, b = 1.00, a = 1.0 },
+  highenergy       = { r = 0.90, g = 0.32, b = 1.00, a = 1.0 },
+  endgame          = { r = 1.00, g = 0.85, b = 0.30, a = 1.0 },
+  intermediates    = { r = 0.80, g = 0.84, b = 0.88, a = 1.0 },
+  fluids           = { r = 0.90, g = 0.60, b = 0.30, a = 1.0 }
+}
+
+-- Canonical Entity Footprint & Sprite Registry (45 entities)
+M.ENTITY_SPECS = {
+  -- Thermal (6)
+  ["er-combustion-chamber"]   = { w = 3, h = 3, domain = "thermal",          directional = false },
+  ["er-heat-pipe"]            = { w = 1, h = 1, domain = "thermal",          directional = false },
+  ["er-central-smelter"]      = { w = 3, h = 3, domain = "thermal",          directional = false },
+  ["er-heat-boiler"]          = { w = 3, h = 2, domain = "thermal",          directional = false },
+  ["er-thermal-accumulator"]  = { w = 3, h = 3, domain = "thermal",          directional = false },
+  ["er-waste-heat-recoverer"] = { w = 2, h = 2, domain = "thermal",          directional = false },
+
+  -- Mechanical (10)
+  ["er-waterwheel"]           = { w = 3, h = 3, domain = "mechanical",       directional = true  },
+  ["er-mechanical-assembler"] = { w = 3, h = 3, domain = "mechanical",       directional = false },
+  ["er-mechanical-drill"]     = { w = 3, h = 3, domain = "mechanical",       directional = false },
+  ["er-steam-engine"]         = { w = 3, h = 3, domain = "mechanical",       directional = false },
+  ["er-shaft"]                = { w = 1, h = 1, domain = "mechanical",       directional = true  },
+  ["er-shaft-corner"]         = { w = 1, h = 1, domain = "mechanical",       directional = true  },
+  ["er-shaft-junction"]       = { w = 1, h = 1, domain = "mechanical",       directional = false },
+  ["er-clutch"]               = { w = 1, h = 1, domain = "mechanical",       directional = false },
+  ["er-power-splitter"]       = { w = 1, h = 1, domain = "mechanical",       directional = false },
+  ["er-flywheel"]             = { w = 3, h = 3, domain = "mechanical",       directional = false },
+
+  -- Pneumatic (4)
+  ["er-blower"]               = { w = 2, h = 2, domain = "pneumatic",        directional = true  },
+  ["er-electric-fan"]         = { w = 2, h = 2, domain = "pneumatic",        directional = true  },
+  ["er-air-duct"]             = { w = 1, h = 1, domain = "pneumatic",        directional = true  },
+  ["er-cooling-fin"]          = { w = 1, h = 1, domain = "pneumatic",        directional = false },
+
+  -- Metallurgy (4)
+  ["er-blast-furnace"]        = { w = 4, h = 4, domain = "metallurgy",       directional = false },
+  ["er-molten-pool"]          = { w = 3, h = 3, domain = "metallurgy",       directional = false },
+  ["er-casting-machine"]      = { w = 3, h = 3, domain = "metallurgy",       directional = false },
+  ["er-rolling-mill"]         = { w = 3, h = 3, domain = "metallurgy",       directional = false },
+
+  -- Power (3)
+  ["er-generator"]            = { w = 3, h = 3, domain = "power",            directional = false },
+  ["er-electric-motor"]       = { w = 3, h = 3, domain = "power",            directional = false },
+  ["er-electric-heater"]      = { w = 2, h = 2, domain = "power",            directional = false },
+
+  -- Chemistry (2)
+  ["er-distillation-stage"]   = { w = 3, h = 3, domain = "chemistry",        directional = false },
+  ["er-reflux-condenser"]     = { w = 3, h = 3, domain = "chemistry",        directional = false },
+
+  -- Cryogenics (3)
+  ["er-heat-exchanger"]       = { w = 3, h = 3, domain = "cryogenics",       directional = false },
+  ["er-heat-pump"]            = { w = 3, h = 3, domain = "cryogenics",       directional = false },
+  ["er-cooling-tower"]        = { w = 3, h = 3, domain = "cryogenics",       directional = false },
+
+  -- Optics (8)
+  ["er-laser-emitter"]        = { w = 3, h = 3, domain = "optics",           directional = false },
+  ["er-optical-mirror"]       = { w = 1, h = 1, domain = "optics",           directional = true  },
+  ["er-beam-splitter"]        = { w = 1, h = 1, domain = "optics",           directional = true  },
+  ["er-beam-combiner"]        = { w = 1, h = 1, domain = "optics",           directional = true  },
+  ["er-focusing-lens"]        = { w = 1, h = 1, domain = "optics",           directional = true  },
+  ["er-optical-absorber"]     = { w = 2, h = 2, domain = "optics",           directional = false },
+  ["er-optical-pv"]           = { w = 2, h = 2, domain = "optics",           directional = false },
+  ["er-optical-processor"]    = { w = 3, h = 3, domain = "optics",           directional = false },
+
+  -- Electromagnetism (4)
+  ["er-magnet-pole"]          = { w = 2, h = 2, domain = "electromagnetism", directional = false },
+  ["er-superconducting-coil"] = { w = 2, h = 2, domain = "electromagnetism", directional = false },
+  ["er-magnetic-sorter"]      = { w = 3, h = 3, domain = "electromagnetism", directional = false },
+  ["er-induction-heater"]     = { w = 3, h = 3, domain = "electromagnetism", directional = false },
+
+  -- High-Energy (5)
+  ["er-particle-injector"]    = { w = 3, h = 3, domain = "highenergy",       directional = false },
+  ["er-accelerator-cavity"]   = { w = 3, h = 3, domain = "highenergy",       directional = false },
+  ["er-bending-magnet"]       = { w = 3, h = 3, domain = "highenergy",       directional = true  },
+  ["er-beam-extractor"]       = { w = 3, h = 3, domain = "highenergy",       directional = false },
+  ["er-particle-target"]      = { w = 3, h = 3, domain = "highenergy",       directional = false },
+
+  -- Endgame (1)
+  ["er-joint-trial-hub"]      = { w = 5, h = 5, domain = "endgame",          directional = false }
+}
+
+local FALLBACK_ICONS = {
+  thermal          = "__base__/graphics/icons/nuclear-reactor.png",
+  mechanical       = "__base__/graphics/icons/assembling-machine-1.png",
+  pneumatic        = "__base__/graphics/icons/pump.png",
+  metallurgy       = "__base__/graphics/icons/steel-furnace.png",
+  power            = "__base__/graphics/icons/steam-engine.png",
+  chemistry        = "__base__/graphics/icons/chemical-plant.png",
+  cryogenics       = "__base__/graphics/icons/heat-boiler.png",
+  optics           = "__base__/graphics/icons/laser-turret.png",
+  electromagnetism = "__base__/graphics/icons/beacon.png",
+  highenergy       = "__base__/graphics/icons/centrifuge.png",
+  endgame          = "__base__/graphics/icons/lab.png",
+  intermediates    = "__base__/graphics/icons/iron-gear-wheel.png",
+  fluids           = "__base__/graphics/icons/fluid/steam.png"
+}
+
+local FALLBACK_TECH_ICON = "__base__/graphics/technology/automation-1.png"
+
+local function resolve_spec(id, tile_w, tile_h, opts)
+  local spec = M.ENTITY_SPECS[id]
+  local w = tile_w or (spec and spec.w) or 1
+  local h = tile_h or (spec and spec.h) or 1
+  local domain = (opts and opts.domain) or (spec and spec.domain) or "mechanical"
+  local directional = (opts and opts.directional ~= nil) and opts.directional or (spec and spec.directional) or false
+  return w, h, domain, directional
+end
+
+function M.icons(id, domain)
+  local spec = M.ENTITY_SPECS[id]
+  local dom = domain or (spec and spec.domain) or "mechanical"
+  if M.USE_CUSTOM_SPRITES then
+    return {
+      {
+        icon = "__engineering-revolution__/graphics/icons/" .. id .. ".png",
+        icon_size = 64
+      }
+    }
+  end
+  return {
+    {
+      icon = FALLBACK_ICONS[dom] or "__base__/graphics/icons/iron-gear-wheel.png",
+      icon_size = 64,
+      tint = M.DOMAIN_COLORS[dom]
+    }
+  }
+end
+
+function M.tech_icons(id, domain)
+  local dom = domain or "mechanical"
+  if M.USE_CUSTOM_SPRITES then
+    return {
+      {
+        icon = "__engineering-revolution__/graphics/technology/" .. id .. ".png",
+        icon_size = 256
+      }
+    }
+  end
+  return {
+    {
+      icon = FALLBACK_TECH_ICON,
+      icon_size = 256,
+      tint = M.DOMAIN_COLORS[dom]
+    }
+  }
+end
+
+local function make_fallback_sprite(w, h, domain, opts)
+  local tint = (opts and opts.tint) or M.DOMAIN_COLORS[domain] or { r = 0.8, g = 0.8, b = 0.8, a = 1 }
+  -- Use vanilla 64x64 iron-chest / assembling-machine icon scaled cleanly to footprint
+  local scale_x = w * 0.5
+  local scale_y = h * 0.5
+  local scale = math.min(scale_x, scale_y)
+  return {
+    filename = "__base__/graphics/icons/assembling-machine-2.png",
+    priority = "high",
+    width = 64,
+    height = 64,
+    scale = scale,
+    shift = (opts and opts.shift) or { 0, 0 },
+    tint = tint
+  }
+end
+
+local function make_custom_sprite(id, suffix, w, h, opts)
+  local px_w = w * 64
+  local px_h = h * 64
+  local suf = suffix or ""
+  local file = "__engineering-revolution__/graphics/entity/" .. id .. suf .. ".png"
+  local shadow_file = "__engineering-revolution__/graphics/entity/" .. id .. suf .. "-shadow.png"
+  local main = {
+    filename = file,
+    priority = "high",
+    width = px_w,
+    height = px_h,
+    scale = 0.5,
+    shift = (opts and opts.shift) or { 0, 0 }
+  }
+  if opts and opts.no_shadow then
+    return main
+  end
+  return {
+    layers = {
+      main,
+      {
+        filename = shadow_file,
+        priority = "high",
+        width = px_w,
+        height = px_h,
+        scale = 0.5,
+        shift = (opts and opts.shadow_shift) or { 0, 0 },
+        draw_as_shadow = true
+      }
+    }
+  }
+end
+
+function M.entity_sprite(id, tile_w, tile_h, opts)
+  local w, h, domain = resolve_spec(id, tile_w, tile_h, opts)
+  if not M.USE_CUSTOM_SPRITES then
+    return make_fallback_sprite(w, h, domain, opts)
+  end
+  return make_custom_sprite(id, nil, w, h, opts)
+end
+
+function M.entity_sprite_4way(id, tile_w, tile_h, opts)
+  local w, h, domain, directional = resolve_spec(id, tile_w, tile_h, opts)
+  if not M.USE_CUSTOM_SPRITES then
+    local sp = make_fallback_sprite(w, h, domain, opts)
+    return { north = sp, east = sp, south = sp, west = sp }
+  end
+  if directional then
+    return {
+      north = make_custom_sprite(id, "-n", w, h, opts),
+      east  = make_custom_sprite(id, "-e", w, h, opts),
+      south = make_custom_sprite(id, "-s", w, h, opts),
+      west  = make_custom_sprite(id, "-w", w, h, opts)
+    }
+  end
+  local sp = make_custom_sprite(id, nil, w, h, opts)
+  return { north = sp, east = sp, south = sp, west = sp }
+end
+
+function M.entity_animation(id, tile_w, tile_h, opts)
+  local sp = M.entity_sprite(id, tile_w, tile_h, opts)
+  if sp.layers then
+    for _, layer in ipairs(sp.layers) do
+      layer.frame_count = 1
+      layer.line_length = 1
+    end
+  else
+    sp.frame_count = 1
+    sp.line_length = 1
+  end
+  return sp
+end
+
+function M.entity_animation_4way(id, tile_w, tile_h, opts)
+  local s4 = M.entity_sprite_4way(id, tile_w, tile_h, opts)
+  for _, dir in ipairs({ "north", "east", "south", "west" }) do
+    local sp = s4[dir]
+    if sp.layers then
+      for _, layer in ipairs(sp.layers) do
+        layer.frame_count = 1
+        layer.line_length = 1
+      end
+    else
+      sp.frame_count = 1
+      sp.line_length = 1
+    end
+  end
+  return s4
+end
+
+function M.crafting_graphics_set(id, tile_w, tile_h, opts)
+  return {
+    animation = M.entity_animation_4way(id, tile_w, tile_h, opts)
+  }
+end
+
+function M.mining_graphics_set(id, tile_w, tile_h, opts)
+  return {
+    animation = M.entity_animation_4way(id, tile_w, tile_h, opts)
+  }
+end
+
+function M.boiler_pictures(id, tile_w, tile_h, opts)
+  local w, h, domain = resolve_spec(id, tile_w, tile_h, opts)
+  if not M.USE_CUSTOM_SPRITES then
+    local anim = M.entity_animation(id, w, h, opts)
+    local pic_set = { structure = anim }
+    return { north = pic_set, east = pic_set, south = pic_set, west = pic_set }
+  end
+  local function anim_for(suf, aw, ah)
+    local sp = make_custom_sprite(id, suf, aw, ah, opts)
+    if sp.layers then
+      for _, layer in ipairs(sp.layers) do
+        layer.frame_count = 1
+        layer.line_length = 1
+      end
+    else
+      sp.frame_count = 1
+      sp.line_length = 1
+    end
+    return { structure = sp }
+  end
+  if w ~= h then
+    return {
+      north = anim_for("-n", w, h),
+      east  = anim_for("-e", h, w),
+      south = anim_for("-s", w, h),
+      west  = anim_for("-w", h, w)
+    }
+  end
+  local pic = anim_for(nil, w, h)
+  return { north = pic, east = pic, south = pic, west = pic }
+end
+
+function M.working_sound(kind)
+  local map = {
+    mechanical       = { filename = "__base__/sound/assembling-machine-t1-1.ogg", volume = 0.45 },
+    thermal          = { filename = "__base__/sound/furnace.ogg", volume = 0.55 },
+    pneumatic        = { filename = "__base__/sound/steam-engine-90bpm.ogg", volume = 0.35 },
+    metallurgy       = { filename = "__base__/sound/electric-furnace.ogg", volume = 0.55 },
+    power            = { filename = "__base__/sound/steam-turbine.ogg", volume = 0.45 },
+    chemistry        = { filename = "__base__/sound/chemical-plant.ogg", volume = 0.45 },
+    cryogenics       = { filename = "__base__/sound/heat-pipe.ogg", volume = 0.40 },
+    optics           = { filename = "__base__/sound/lab.ogg", volume = 0.40 },
+    electromagnetism = { filename = "__base__/sound/beacon-1.ogg", volume = 0.45 },
+    highenergy       = { filename = "__base__/sound/centrifuge-1.ogg", volume = 0.50 },
+    endgame          = { filename = "__base__/sound/lab.ogg", volume = 0.50 }
+  }
+  return {
+    sound = map[kind] or map.mechanical,
+    audible_distance_modifier = 0.5,
+    fade_in_ticks = 4,
+    fade_out_ticks = 20
+  }
+end
+
+return M

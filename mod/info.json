@@ -1,0 +1,13 @@
+{
+  "name": "engineering-revolution",
+  "version": "0.1.0",
+  "title": "Engineering Revolution (工程革命)",
+  "author": "Engineering Revolution Team",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1.0",
+    "? quality",
+    "? space-age"
+  ],
+  "description": "Complete ground-industrial overhaul mod across 10 interconnected engineering domains: Thermal, Mechanical, Pneumatic, Metallurgy, Power, Chemistry, Cryogenics, Optics, Electromagnetism, and High-Energy."
+}
