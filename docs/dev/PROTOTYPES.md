@@ -246,7 +246,7 @@ Suits have independent recipes. Personal armors (`armor` + `er-engineering-grid`
 | `er-field-roboport` | 野外施工机库 | `roboport-equipment` | 2×2, radius 24, 6 robots and 2 chargers (`er-engineering-grid`) |
 | `er-robo-fast-charger` | 工程无人机快充列 | `roboport-equipment` | 2×1, +4 × 800 kW high-current charging pads (`er-engineering-grid`) |
 | `er-servo-boots` | 伺服助力靴 | `movement-bonus-equipment` | 1×2, +7% personal movement, 50 kW (`armor` only) |
-| `er-vehicle-overdrive` | 载具传动超速器 | `movement-bonus-equipment` | 2×2, +25% vehicle speed/accel, 250 kW (`er-vehicle-grid` only) |
+| `er-vehicle-overdrive` | 载具传动超速器 | `movement-bonus-equipment` | 2×2, +25% vehicle speed/accel, 180 kW (`er-vehicle-grid` only) |
 | `er-flux-shield` | 脉冲磁盾 | `energy-shield-equipment` | 2×2, 80 shield points, 25 kJ per point (`er-engineering-grid`) |
 | `er-point-defense-turret` | 点防御激光拦截塔 | `active-defense-equipment` | 2×2, automatic 4 shots/s 18-tile optical interceptor (`er-engineering-grid`) |
 | `er-portable-radar-scanner` | 便携勘探雷达 | `active-defense-equipment` | 2×2, 120 kW chunk reveal and mineral survey (`er-engineering-grid`) |
@@ -368,12 +368,12 @@ The [base recipe and research snapshot](../../tools/balance/baseline.json) gives
 | `er-work-suit` | 60 × 15 s · RG | `er-electrification` | Suit (`6×6`), thermal pack, flywheel cell and servo boots |
 | `er-mobility-armor` | 180 × 30 s · RGB | `er-work-suit`, `er-precision-engineering`, `battery` | Mobility armor (`8×8`) |
 | `er-field-roboport` | 150 × 20 s · RGB | `er-mobility-armor`, `construction-robotics` | Field roboport, drone fast charger and auto-repair monitor |
-| `er-vehicle-engineering` | 120 × 20 s · RGB | `er-work-suit`, `automobilism`, `radar`, `electric-engine` | Vehicle drivetrain overdrive and portable radar scanner |
+| `er-vehicle-engineering` | 160 × 25 s · RGB | `er-mobility-armor`, `automobilism`, `radar` | Vehicle drivetrain overdrive and portable radar scanner |
 | `er-flux-shield` | 300 × 30 s · RGBE | `er-mobility-armor`, `er-superconductivity` | Flux shield and 40 MJ supercapacitor bank |
 | `er-solar-concentrator` | 250 × 30 s · RGBE | `er-mobility-armor`, `er-industrial-optics` | Solar concentrator |
-| `er-point-defense-turret` | 320 × 30 s · RGBE | `er-mobility-armor`, `er-industrial-optics`, `laser-turret` | Point-defense optical interceptor |
+| `er-point-defense-turret` | 220 × 30 s · RGBE | `er-solar-concentrator` | Point-defense optical interceptor |
 | `er-engineering-exosuit` | 900 × 45 s · RGBYE | `er-mobility-armor`, `er-particle-acceleration`, `utility-science-pack` | Engineering exosuit (`10×12`) |
-| `er-portable-fusion-core` | 750 × 45 s · RGBYE | `er-engineering-exosuit`, `er-superconductivity` | 1.2 MW portable fusion core |
+| `er-portable-fusion-core` | 600 × 45 s · RGBYE | `er-engineering-exosuit` | 1.2 MW portable fusion core |
 | `er-field-commissioning` | Craft 1 `er-engineering-exosuit` | `er-engineering-exosuit` | Force gains +2 build and reach distance |
 | `er-field-engineering-1` | `1000 × 3^(L−1)` units, 45 s · RGBPYE | `er-field-commissioning`, `er-field-roboport`, `er-flux-shield`, `er-solar-concentrator`, `er-ground-joint-trial`, `production-science-pack` | Levels 1–3, each +1 build and reach distance and +20% handcrafting speed |
 

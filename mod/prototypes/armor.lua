@@ -76,8 +76,9 @@ for _, grid_name in ipairs({
   end
 end
 
--- Allow eligible vanilla & Space Age equipment to transfer into vehicle engineering grids.
--- Legged movement, belt-immunity, and character toolbelts stay strictly in "armor".
+-- Tag eligible vanilla & Space Age equipment prototypes with "er-engineering-grid" so they can
+-- transfer into vehicle engineering grids, while leaving movement-bonus-equipment (exoskeletons),
+-- belt-immunity-equipment, and inventory-bonus-equipment (toolbelts) strictly in "armor".
 for _, eq_type in ipairs({
   "solar-panel-equipment", "generator-equipment", "battery-equipment",
   "roboport-equipment", "energy-shield-equipment", "active-defense-equipment",
@@ -89,8 +90,11 @@ for _, eq_type in ipairs({
   end
 end
 
--- Enable mobile construction & engineering grids on ground vehicles, rail locomotives,
--- and future ships/aircraft (#32) without mutating shared vanilla armor grids.
+-- Assign dedicated vehicle grids on ground vehicles and rail locomotives without mutating shared
+-- vanilla armor grids (`tank` and `power-armor` share `medium-equipment-grid` in vanilla).
+-- Note: `prototypes.transport` loads immediately after `prototypes.armor` in `data.lua` and assigns
+-- `er-transport-equipment-grid` (defined above with `{"er-engineering-grid", "er-vehicle-grid"}`)
+-- directly to `er-cargo-ship` and `er-cargo-aircraft`.
 if data.raw.car["car"] then
   data.raw.car["car"].equipment_grid = "er-car-equipment-grid"
   data.raw.car["car"].trash_inventory_size = math.max(data.raw.car["car"].trash_inventory_size or 0, 20)
@@ -102,23 +106,6 @@ end
 if data.raw.locomotive["locomotive"] then
   data.raw.locomotive["locomotive"].equipment_grid = "er-locomotive-equipment-grid"
   data.raw.locomotive["locomotive"].allow_robot_dispatch_in_automatic_mode = true
-end
-for _, veh_spec in ipairs({
-  { kind = "locomotive", name = "er-cargo-ship", grid = "er-vehicle-equipment-grid" },
-  { kind = "car", name = "er-cargo-aircraft", grid = "er-vehicle-equipment-grid" }
-}) do
-  local veh = data.raw[veh_spec.kind] and data.raw[veh_spec.kind][veh_spec.name]
-  if veh then
-    if not veh.equipment_grid then
-      veh.equipment_grid = veh_spec.grid
-    else
-      local g = data.raw["equipment-grid"][veh.equipment_grid]
-      if g and g.equipment_categories then
-        append_unique(g.equipment_categories, "er-engineering-grid")
-        append_unique(g.equipment_categories, "er-vehicle-grid")
-      end
-    end
-  end
 end
 
 local function marked_icon(source, badge, domain, tech)

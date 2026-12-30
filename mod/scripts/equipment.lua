@@ -58,22 +58,27 @@ function M.equip_starter_loadout(target)
 
   local armor_inv = holder.get_inventory(defines.inventory.character_armor)
   local main_inv = holder.get_main_inventory()
-  if not armor_inv then return false end
+  if not (armor_inv and armor_inv.is_empty() and prototypes.item["er-starter-suit"]) then
+    return false
+  end
 
-  local equipped = false
-  if armor_inv.is_empty() and prototypes.item["er-starter-suit"] then
-    armor_inv[1].set_stack({ name = "er-starter-suit", count = 1 })
-    local grid = armor_inv[1].grid
-    if grid then
-      for _, pos in ipairs({ { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }) do
-        grid.put({ name = "solar-panel-equipment", position = pos })
-      end
-      local bat = grid.put({ name = "battery-equipment", position = { 2, 0 } })
-      if bat then bat.energy = bat.max_energy end
-      local port = grid.put({ name = "er-starter-roboport", position = { 3, 0 } })
-      if port then port.energy = port.max_energy end
-    end
-    equipped = true
+  local ok_set = armor_inv[1].set_stack({ name = "er-starter-suit", count = 1 })
+  local grid = ok_set and armor_inv[1].valid_for_read and armor_inv[1].grid or nil
+  if not grid then
+    armor_inv.clear()
+    return false
+  end
+
+  for _, pos in ipairs({ { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }) do
+    grid.put({ name = "solar-panel-equipment", position = pos })
+  end
+  local bat = grid.put({ name = "battery-equipment", position = { 2, 0 } })
+  if bat then bat.energy = bat.max_energy end
+  local port = grid.put({ name = "er-starter-roboport", position = { 3, 0 } })
+  if port then port.energy = port.max_energy end
+  if not (bat and port) then
+    armor_inv.clear()
+    return false
   end
 
   if main_inv then
@@ -90,16 +95,25 @@ function M.equip_starter_loadout(target)
     end
   end
 
-  return equipped
+  return true
+end
+
+local function try_provision_freeplay_player(player_index)
+  local st = eq_state()
+  if st.provisioned_players[player_index] then return end
+  -- Only auto-equip in Freeplay so custom workshops/test scenarios keep explicit inventories.
+  if not remote.interfaces.freeplay then return end
+  if M.equip_starter_loadout(player_index) then
+    st.provisioned_players[player_index] = true
+  end
 end
 
 function M.on_player_created(event)
-  local st = eq_state()
-  if st.provisioned_players[event.player_index] then return end
-  -- Only auto-equip in Freeplay so custom workshops/test scenarios keep explicit inventories.
-  if not remote.interfaces.freeplay then return end
-  st.provisioned_players[event.player_index] = true
-  M.equip_starter_loadout(event.player_index)
+  try_provision_freeplay_player(event.player_index)
+end
+
+function M.on_player_joined_game(event)
+  try_provision_freeplay_player(event.player_index)
 end
 
 function M.on_player_removed(event)
@@ -149,19 +163,18 @@ function M.on_object_destroyed(registration_number, useful_id)
   end
 end
 
-local function find_repair_pack_stack(carrier)
+local function collect_carrier_inventories(carrier)
+  local invs = {}
   if carrier.type == "character" then
     local inv = carrier.get_main_inventory()
-    local st = inv and inv.find_item_stack("repair-pack")
-    if st and st.valid_for_read then return st end
-    return nil
+    if inv then invs[#invs + 1] = inv end
+    return invs
   end
 
   for _, inv_id in ipairs({ defines.inventory.car_trunk, defines.inventory.spider_trunk, defines.inventory.cargo_wagon }) do
     if inv_id then
       local inv = carrier.get_inventory(inv_id)
-      local st = inv and inv.find_item_stack("repair-pack")
-      if st and st.valid_for_read then return st end
+      if inv then invs[#invs + 1] = inv end
     end
   end
 
@@ -169,13 +182,42 @@ local function find_repair_pack_stack(carrier)
     for _, wagon in ipairs(carrier.train.cargo_wagons or {}) do
       if wagon and wagon.valid then
         local inv = wagon.get_inventory(defines.inventory.cargo_wagon)
-        local st = inv and inv.find_item_stack("repair-pack")
-        if st and st.valid_for_read then return st end
+        if inv then invs[#invs + 1] = inv end
       end
     end
   end
 
-  return nil
+  return invs
+end
+
+local function total_repair_pack_durability(invs)
+  local total = 0
+  for _, inv in ipairs(invs) do
+    for i = 1, #inv do
+      local st = inv[i]
+      if st and st.valid_for_read and st.name == "repair-pack" then
+        local proto_dur = st.prototype.get_durability(st.quality) or 300
+        total = total + ((st.count - 1) * proto_dur) + (st.durability or proto_dur)
+      end
+    end
+  end
+  return total
+end
+
+local function drain_repair_pack_durability(invs, amount)
+  local rem = amount
+  for _, inv in ipairs(invs) do
+    while rem > 1e-6 do
+      local pack = inv.find_item_stack("repair-pack")
+      if not (pack and pack.valid_for_read) then break end
+      local proto_dur = pack.prototype.get_durability(pack.quality) or 300
+      local cur_dur = pack.durability or proto_dur
+      local step = math.min(rem, cur_dur)
+      pack.drain_durability(step)
+      rem = rem - step
+    end
+    if rem <= 1e-6 then break end
+  end
 end
 
 local function get_carrier_grid(carrier)
@@ -281,14 +323,13 @@ local function run_monitor(st, key, carrier, monitors, tick)
           mon_idx = mon_idx + 1
         end
         if mon_idx <= #monitors then
-          local pack = find_repair_pack_stack(carrier)
-          if pack then
+          local invs = collect_carrier_inventories(carrier)
+          local avail_dur = total_repair_pack_durability(invs)
+          if avail_dur > 0 then
             local missing = ent.max_health - ent.health
-            local proto_dur = pack.prototype.get_durability(pack.quality) or 300
-            local avail_dur = ((pack.count - 1) * proto_dur) + (pack.durability or proto_dur)
             local heal = math.min(missing, REPAIR_HP_PER_STEP, avail_dur / DURABILITY_PER_HP)
             if heal > 0 then
-              pack.drain_durability(heal * DURABILITY_PER_HP)
+              drain_repair_pack_durability(invs, heal * DURABILITY_PER_HP)
               monitors[mon_idx].energy = math.max(0, monitors[mon_idx].energy - REPAIR_ACTION_J)
               ent.health = math.min(ent.max_health, ent.health + heal)
               repaired_count = repaired_count + 1
@@ -364,19 +405,30 @@ function M.get_carrier_state(target)
   local st = eq_state()
   local key
   if type(target) == "number" then
-    -- Support either player_index (if player exists and no vehicle matches) or vehicle unit_number
-    if st.vehicles[target] then
+    if st.vehicles[target] or st.scanner_state["unit:" .. tostring(target)] or st.monitor_state["unit:" .. tostring(target)] then
       key = "unit:" .. tostring(target)
-    else
+    elseif game.get_player(target) then
       key = "player:" .. tostring(target)
+    else
+      key = "unit:" .. tostring(target)
     end
   elseif type(target) == "string" then
-    key = target
-  elseif type(target) == "table" and target.valid then
-    if target.object_name == "LuaPlayer" then
-      key = "player:" .. tostring(target.index)
-    else
-      key = carrier_key(target)
+    if target:match("^player:%d+$") or target:match("^unit:%d+$") then
+      key = target
+    end
+  elseif type(target) == "table" or type(target) == "userdata" then
+    if target.object_name then
+      if target.valid then
+        if target.object_name == "LuaPlayer" then
+          key = "player:" .. tostring(target.index)
+        else
+          key = carrier_key(target)
+        end
+      end
+    elseif type(target.unit_number) == "number" then
+      key = "unit:" .. tostring(target.unit_number)
+    elseif type(target.player_index) == "number" and game.get_player(target.player_index) then
+      key = "player:" .. tostring(target.player_index)
     end
   end
   if not key then return nil end

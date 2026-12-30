@@ -209,16 +209,16 @@ local SHARED_MODULES = {
 }
 
 local function ensure_armor_arena(s)
-  s.request_to_generate_chunks({ -138, 10 }, 2)
+  s.request_to_generate_chunks({ -138, 24 }, 3)
   s.force_generate_chunk_requests()
   local tiles = {}
   for x = -158, -116 do
-    for y = -24, 44 do
+    for y = -24, 72 do
       tiles[#tiles + 1] = { name = "grass-1", position = { x, y } }
     end
   end
   s.set_tiles(tiles)
-  for _, e in ipairs(s.find_entities({ { -158, -24 }, { -116, 44 } })) do
+  for _, e in ipairs(s.find_entities({ { -158, -24 }, { -116, 72 } })) do
     if e.type ~= "character" then e.destroy() end
   end
 end
@@ -324,12 +324,19 @@ local function setup_live_field_trials(check)
     and p.character.get_main_inventory().get_item_count("construction-robot") >= 10
     and p.character.get_main_inventory().get_item_count("repair-pack") >= 10,
     "Starter loadout equips er-starter-suit with pre-charged 20 MJ battery, starter roboport, 10 bots and 10 repair packs")
-  p.teleport({ -126.5, 4.5 }, s)
-  p.character.insert({ name = "wooden-chest", count = 2 })
-  assert(s.create_entity({ name = "entity-ghost", inner_name = "wooden-chest", position = { -123.5, 4.5 }, force = "player" }))
+  -- Re-calling equip_starter_loadout with occupied armor slot must return false without duplicating items.
+  p.character.get_main_inventory().remove({ name = "repair-pack", count = 5 })
+  local ok_dup = remote.call("engineering_revolution", "equip_starter_loadout", p.index)
+  check((not ok_dup) and p.character.get_main_inventory().get_item_count("repair-pack") == 5,
+    "equip_starter_loadout returns false without topping up consumables when armor slot is occupied")
 
-  -- 2. Mobile construction car with fusion core + field roboport + fast charger + scanner + monitor + point defense!
-  local base_car = assert(s.create_entity({ name = "car", position = { -140, 22 }, direction = defines.direction.north, force = "player", raise_built = true }))
+  -- Keep player 1 at y = -20.5 (> 52 tiles north of chunk {-5, 1} y in [32, 63]) so player vision never charts {-5, 1}.
+  p.teleport({ -124.5, -20.5 }, s)
+  p.character.insert({ name = "wooden-chest", count = 2 })
+  assert(s.create_entity({ name = "entity-ghost", inner_name = "wooden-chest", position = { -121.5, -20.5 }, force = "player" }))
+
+  -- 2. Mobile construction car in chunk {-5, 1} ({-144, 54}) with fusion core + field roboport + fast charger + scanner + monitor + point defense!
+  local base_car = assert(s.create_entity({ name = "car", position = { -144, 54 }, direction = defines.direction.north, force = "player", raise_built = true }))
   local cg = base_car.grid
   assert(cg.put({ name = "er-portable-fusion-core", position = { 0, 0 } }))
   local crp = assert(cg.put({ name = "er-field-roboport", position = { 4, 0 } }))
@@ -345,21 +352,27 @@ local function setup_live_field_trials(check)
 
   base_car.insert({ name = "construction-robot", count = 6 })
   base_car.insert({ name = "repair-pack", count = 3 })
+  local car_trunk = base_car.get_inventory(defines.inventory.car_trunk)
+  local first_pack = car_trunk and car_trunk.find_item_stack("repair-pack")
+  if first_pack then first_pack.durability = 25 end -- exercises cross-stack partial durability drain (75 > 25)
   base_car.insert({ name = "steel-chest", count = 2 })
 
   -- Ghost chest for vehicle construction bots
-  assert(s.create_entity({ name = "entity-ghost", inner_name = "steel-chest", position = { -135.5, 22.5 }, force = "player" }))
-  -- Damaged wall for field auto-repair
-  local damaged_wall = assert(s.create_entity({ name = "stone-wall", position = { -139.5, 26.5 }, force = "player" }))
+  assert(s.create_entity({ name = "entity-ghost", inner_name = "steel-chest", position = { -139.5, 54.5 }, force = "player" }))
+  -- Damaged wall for field auto-repair (placed at distance 25 from base_car: outside 24-tile er-field-roboport build zone,
+  -- Wait: er-auto-repair-monitor radius is 20 tiles, so place damaged_wall at {-143.5, 58.5} and assert monitor.total_repaired_hp > 0!)
+  local damaged_wall = assert(s.create_entity({ name = "stone-wall", position = { -143.5, 58.5 }, force = "player" }))
   damaged_wall.health = 100
   -- Stalled ER machine (< 2.0 T magnetic sorter -> status_level == "error") for engineering fault detection
-  local fault_sorter = assert(s.create_entity({ name = "er-magnetic-sorter", position = { -145.5, 26.5 }, force = "player", raise_built = true }))
+  local fault_sorter = assert(s.create_entity({ name = "er-magnetic-sorter", position = { -149.5, 58.5 }, force = "player", raise_built = true }))
   fault_sorter.set_recipe("er-mag-sort-iron")
-  -- Local ore patch + unchart chunk {-5, 0} (x in [-160, -129], y in [0, 31]) to prove portable radar scanner re-charts & surveys deposits
-  s.create_entity({ name = "iron-ore", position = { -137.5, 19.5 }, amount = 3200 })
-  p.force.unchart_chunk({ -5, 0 }, s)
+  -- Local ore patch + unchart chunk {-5, 1} (x in [-160, -129], y in [32, 63]) far outside player 1 vision!
+  s.create_entity({ name = "iron-ore", position = { -141.5, 51.5 }, amount = 3200 })
+  p.force.unchart_chunk({ -5, 1 }, s)
+  check(not p.force.is_chunk_charted(s, { -5, 1 }),
+    "Chunk {-5, 1} starts uncharted outside player vision before er-portable-radar-scanner sweep")
   -- Stationary biter within 18-tile point-defense range
-  local biter = assert(s.create_entity({ name = "small-biter", position = { -134, 18 }, force = "enemy" }))
+  local biter = assert(s.create_entity({ name = "small-biter", position = { -138, 50 }, force = "enemy" }))
   biter.commandable.set_command({ type = defines.command.stop, distraction = defines.distraction.none })
 
   -- 3. Drivetrain Overdrive live speed trial (two cars driving North across clear grass x=-150 & x=-146, y=0 -> -18)
@@ -407,22 +420,24 @@ function M.verify_live(check)
   local s = game.surfaces[1]
   local force = game.forces.player
 
-  local player_built = s.find_entity("wooden-chest", { -123.5, 4.5 })
+  local player_built = s.find_entity("wooden-chest", { -121.5, -20.5 })
   check(player_built ~= nil, "Starter suit personal construction bots built wooden-chest immediately from tick 1")
 
-  local car_built = s.find_entity("steel-chest", { -135.5, 22.5 })
+  local car_built = s.find_entity("steel-chest", { -139.5, 54.5 })
   check(car_built ~= nil, "Mobile construction car autonomously built distant steel-chest ghost")
 
-  check(live.damaged_wall.valid and live.damaged_wall.health > 250,
-    string.format("er-auto-repair-monitor repaired damaged wall using car trunk repair packs (hp=%.0f/350)", live.damaged_wall.health))
+  local state_info = remote.call("engineering_revolution", "get_equipment_carrier_state", { unit_number = live.base_car.unit_number })
+  check(live.damaged_wall.valid and live.damaged_wall.health > 250
+    and state_info and state_info.monitor and (state_info.monitor.total_repaired_hp or 0) >= 150,
+    string.format("er-auto-repair-monitor directly repaired damaged wall (hp=%.0f/350, monitor_healed=%.0f)",
+      live.damaged_wall.health, (state_info and state_info.monitor and state_info.monitor.total_repaired_hp) or 0))
   local trunk = live.base_car.get_inventory(defines.inventory.car_trunk)
   local pack_stack = trunk and trunk.find_item_stack("repair-pack")
-  check(pack_stack ~= nil and (trunk.get_item_count("repair-pack") < 3 or pack_stack.durability < 300),
-    "er-auto-repair-monitor consumed real repair-pack durability (no free HP)")
+  check(pack_stack ~= nil and trunk.get_item_count("repair-pack") <= 2,
+    "er-auto-repair-monitor drained durability across partial repair-pack stack boundary (no free HP)")
 
-  local state_info = remote.call("engineering_revolution", "get_equipment_carrier_state", live.base_car.unit_number)
   check(state_info and state_info.scanner and (state_info.scanner.resources["iron-ore"] or 0) >= 3200
-    and force.is_chunk_charted(s, { -5, 0 }),
+    and force.is_chunk_charted(s, { -5, 1 }),
     "er-portable-radar-scanner charted surrounding chunks and surveyed local iron-ore deposit")
   check(state_info and state_info.monitor and (state_info.monitor.fault_count or 0) >= 1
     and state_info.monitor.last_fault_name == "er-magnetic-sorter",
