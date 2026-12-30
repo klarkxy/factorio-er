@@ -9,6 +9,13 @@ data:extend({
     order = "a[mechanical]-a[rpm-cap]"
   },
   {
+    type = "bool-setting",
+    name = "er-replace-menu-simulations",
+    setting_type = "startup",
+    default_value = true,
+    order = "a[general]-b[menu-simulations]"
+  },
+  {
     type = "int-setting",
     name = "er-mechanical-update-interval",
     setting_type = "runtime-global",
