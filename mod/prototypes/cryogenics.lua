@@ -1,0 +1,195 @@
+-- Engineering Revolution: Domain 7 — Cryogenics & Thermal Exchange Prototypes
+-- Entities: er-heat-exchanger (3x3), er-heat-pump (3x3), er-cooling-tower (3x3)
+-- Note: Placeable type="item" prototypes are defined centrally in mod/prototypes/items.lua.
+
+local gfx = require("prototypes.sounds_and_sprites")
+
+local FULL_ALLOWED_EFFECTS = { "speed", "consumption", "productivity", "pollution", "quality" }
+
+local function make_effect_receiver()
+  return {
+    uses_local_effects = true,
+    uses_module_effects = true,
+    uses_beacon_effects = false,
+    uses_surface_effects = true,
+    speed_limits = { low = -0.9999, high = 1000 }
+  }
+end
+
+data:extend({
+  -- ==========================================================================
+  -- 1. er-heat-exchanger (3x3 assembling-machine, void passive counter-flow)
+  --    True counter-flow layout:
+  --      Hot stream:  In1 W {-1, -1}  --->  Out1 E {1, -1}
+  --      Cold stream: Out2 W {-1, 1}  <---  In2 E {1, 1}
+  --    Placing two exchangers side-by-side connects Hot Out -> Hot In AND Cold Out -> Cold In
+  --    with zero crossing pipes, unlocking multi-stage counterflow efficiency!
+  -- ==========================================================================
+  {
+    type = "assembling-machine",
+    name = "er-heat-exchanger",
+    icons = gfx.icons("er-heat-exchanger", "cryogenics"),
+    flags = { "placeable-neutral", "placeable-player", "player-creation" },
+    minable = { mining_time = 0.35, result = "er-heat-exchanger" },
+    max_health = 350,
+    corpse = "medium-remnants",
+    collision_box = { { -1.2, -1.2 }, { 1.2, 1.2 } },
+    selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
+    crafting_categories = { "er-cryo-exchange" },
+    crafting_speed = 1.0,
+    energy_usage = "1W",
+    energy_source = { type = "void" },
+    fluid_boxes = {
+      -- Index 1 (Input #1): Hot stream IN (West-North)
+      {
+        production_type = "input",
+        volume = 1000,
+        pipe_connections = {
+          { flow_direction = "input", direction = defines.direction.west, position = { -1, -1 } }
+        }
+      },
+      -- Index 2 (Input #2): Cold stream IN (East-South)
+      {
+        production_type = "input",
+        volume = 1000,
+        pipe_connections = {
+          { flow_direction = "input", direction = defines.direction.east, position = { 1, 1 } }
+        }
+      },
+      -- Index 3 (Output #1): Hot stream OUT / cooled (East-North)
+      {
+        production_type = "output",
+        volume = 1000,
+        pipe_connections = {
+          { flow_direction = "output", direction = defines.direction.east, position = { 1, -1 } }
+        }
+      },
+      -- Index 4 (Output #2): Cold stream OUT / warmed (West-South)
+      {
+        production_type = "output",
+        volume = 1000,
+        pipe_connections = {
+          { flow_direction = "output", direction = defines.direction.west, position = { -1, 1 } }
+        }
+      }
+    },
+    allowed_effects = FULL_ALLOWED_EFFECTS,
+    effect_receiver = make_effect_receiver(),
+    module_slots = 0,
+    working_sound = gfx.working_sound("cryogenics"),
+    graphics_set = gfx.crafting_graphics_set("er-heat-exchanger", 3, 3)
+  },
+
+  -- ==========================================================================
+  -- 2. er-heat-pump (3x3 assembling-machine, electric 1MW, Q_hot == Q_cold + W)
+  --    2 inputs (Cold In W {-1,-1}, Hot Sink In W {-1,1})
+  --    2 outputs (Chilled Out E {1,-1} -80°C, Heated Out E {1,1} 200°C/steam)
+  --    Projects 5-tile cryogenic aura while actively working.
+  -- ==========================================================================
+  {
+    type = "assembling-machine",
+    name = "er-heat-pump",
+    icons = gfx.icons("er-heat-pump", "cryogenics"),
+    flags = { "placeable-neutral", "placeable-player", "player-creation" },
+    minable = { mining_time = 0.4, result = "er-heat-pump" },
+    max_health = 400,
+    corpse = "medium-remnants",
+    collision_box = { { -1.2, -1.2 }, { 1.2, 1.2 } },
+    selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
+    crafting_categories = { "er-cryo-exchange" },
+    crafting_speed = 1.0,
+    energy_usage = "1MW",
+    energy_source = {
+      type = "electric",
+      usage_priority = "secondary-input",
+      emissions_per_minute = { pollution = 0 }
+    },
+    fluid_boxes = {
+      -- Index 1 (Input #1): Cold-side coolant IN (West-North)
+      {
+        production_type = "input",
+        volume = 1000,
+        pipe_connections = {
+          { flow_direction = "input", direction = defines.direction.west, position = { -1, -1 } }
+        }
+      },
+      -- Index 2 (Input #2): Hot-sink coolant/water IN (West-South)
+      {
+        production_type = "input",
+        volume = 1000,
+        pipe_connections = {
+          { flow_direction = "input", direction = defines.direction.west, position = { -1, 1 } }
+        }
+      },
+      -- Index 3 (Output #1): Chilled coolant OUT (-80°C, East-North)
+      {
+        production_type = "output",
+        volume = 1000,
+        pipe_connections = {
+          { flow_direction = "output", direction = defines.direction.east, position = { 1, -1 } }
+        }
+      },
+      -- Index 4 (Output #2): Heated coolant/steam OUT (East-South; stalls if blocked!)
+      {
+        production_type = "output",
+        volume = 1000,
+        pipe_connections = {
+          { flow_direction = "output", direction = defines.direction.east, position = { 1, 1 } }
+        }
+      }
+    },
+    allowed_effects = FULL_ALLOWED_EFFECTS,
+    effect_receiver = make_effect_receiver(),
+    module_slots = 2,
+    working_sound = gfx.working_sound("cryogenics"),
+    graphics_set = gfx.crafting_graphics_set("er-heat-pump", 3, 3)
+  },
+
+  -- ==========================================================================
+  -- 3. er-cooling-tower (3x3 assembling-machine, electric 150kW, airflow-boosted)
+  --    Rejects hot coolant / steam back to ambient 15°C coolant / water.
+  -- ==========================================================================
+  {
+    type = "assembling-machine",
+    name = "er-cooling-tower",
+    icons = gfx.icons("er-cooling-tower", "cryogenics"),
+    flags = { "placeable-neutral", "placeable-player", "player-creation" },
+    minable = { mining_time = 0.35, result = "er-cooling-tower" },
+    max_health = 350,
+    corpse = "medium-remnants",
+    collision_box = { { -1.2, -1.2 }, { 1.2, 1.2 } },
+    selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
+    crafting_categories = { "er-cryo-exchange" },
+    crafting_speed = 1.0,
+    energy_usage = "150kW",
+    energy_source = {
+      type = "electric",
+      usage_priority = "secondary-input",
+      emissions_per_minute = { pollution = 0 }
+    },
+    fluid_boxes = {
+      -- Input #1: Hot coolant / steam pass-through (West & East)
+      {
+        production_type = "input",
+        volume = 1000,
+        pipe_connections = {
+          { flow_direction = "input-output", direction = defines.direction.west, position = { -1, 0 } },
+          { flow_direction = "input-output", direction = defines.direction.east, position = {  1, 0 } }
+        }
+      },
+      -- Output #1: Cooled ambient 15°C coolant / water (South)
+      {
+        production_type = "output",
+        volume = 1000,
+        pipe_connections = {
+          { flow_direction = "output", direction = defines.direction.south, position = { 0, 1 } }
+        }
+      }
+    },
+    allowed_effects = FULL_ALLOWED_EFFECTS,
+    effect_receiver = make_effect_receiver(),
+    module_slots = 2,
+    working_sound = gfx.working_sound("cryogenics"),
+    graphics_set = gfx.crafting_graphics_set("er-cooling-tower", 3, 3)
+  }
+})
