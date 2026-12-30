@@ -2893,6 +2893,13 @@
       "width": 64,
       "height": 64
     },
+    "er-starter-suit": {
+      "kind": "armor",
+      "filename": "__engineering-revolution__/graphics/icons/er-starter-suit.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
     "er-combustion-engine": {
       "kind": "entity",
       "filename": "__engineering-revolution__/graphics/icons/er-combustion-engine.png",

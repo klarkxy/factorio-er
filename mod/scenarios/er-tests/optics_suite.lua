@@ -461,7 +461,7 @@ end
 function M.setup_hazard_rig(surface)
   surface.request_to_generate_chunks({ 188, 76 }, 3)
   surface.force_generate_chunk_requests()
-  prepare_flat_zone(surface, 160, 60, 215, 95)
+  prepare_flat_zone(surface, 160, 60, 215, 102)
   -- Cryo-cooled 2.8 MW laser emitter (piped -50 C coolant adjacent on West!) + Focusing Lens (2x focus -> I ~ 5.2 MW!)
   -- DPS = 40 * (5.2e6 / 5e5)^0.85 ~ 293 HP/s -> burns through a damaged friendly stone-wall & enemy biter rapidly!
   local em, pwr, sub = power_emitter(surface, 168.5, 76.5, D.E)
@@ -505,10 +505,10 @@ function M.setup_hazard_rig(surface)
     constant = 0
   }
 
-  -- Also test live gate opening & closing on a watched beam tile (y = 92.5)!
-  local gate_helio = place(surface, { name = "er-solar-heliostat", position = { 168.0, 92.0 }, direction = D.E })
-  local gate_ent = place(surface, { name = "gate", position = { 173.5, 92.5 }, direction = D.N, force = "player" })
-  local gate_pv = place(surface, { name = "er-optical-pv", position = { 178.0, 92.0 } })
+  -- Also test live gate opening & closing on a watched beam tile (y = 98.5, powered laser emitter so 100% daylight-independent)!
+  local gate_em = power_emitter(surface, 168.5, 98.5, D.E)
+  local gate_ent = place(surface, { name = "gate", position = { 173.5, 98.5 }, direction = D.N, force = "player" })
+  local gate_pv = place(surface, { name = "er-optical-pv", position = { 178.0, 98.0 } })
   remote.call("engineering_revolution", "sync_optics")
 
   ctx = {
@@ -527,9 +527,10 @@ function M.setup_hazard_rig(surface)
     sh_ent = sh_ent,
     sh_cc = sh_cc,
     sh_pv = sh_pv,
-    gate_helio = gate_helio,
+    gate_em = gate_em,
     gate_ent = gate_ent,
     gate_pv = gate_pv,
+    gate_open_watts = 0,
     t1_wall_blocked = (remote.call("engineering_revolution", "get_received_beam", downstream_pv.unit_number) == 0),
     t1_gate_blocked = (remote.call("engineering_revolution", "get_received_beam", gate_pv.unit_number) == 0),
     checked_initial_block = false,
@@ -549,7 +550,8 @@ function M.check_hazard_tick(tick, assert_true, assert_near)
       "Optics Hazard Occlusion: friendly stone-wall remains standing at tick 35 and blocks downstream PV (0 W)")
 
     local w_gate_open = remote.call("engineering_revolution", "get_received_beam", ctx.gate_pv.unit_number)
-    assert_true(ctx.t1_gate_blocked and w_gate_open > 350e3,
+    ctx.gate_open_watts = w_gate_open
+    assert_true(ctx.t1_gate_blocked and w_gate_open > 1.30e6,
       "Optics Gate Polling: closed gate blocked beam (0 W) and opening gate automatically passed beam")
 
     local w_sh0 = remote.call("engineering_revolution", "get_received_beam", ctx.sh_pv.unit_number)
@@ -581,11 +583,11 @@ function M.check_hazard_tick(tick, assert_true, assert_near)
         w_punched / 1e6))
 
     local w_gate_reclosed = remote.call("engineering_revolution", "get_received_beam", ctx.gate_pv.unit_number)
-    assert_near(w_gate_reclosed, 0.0, 1.0,
-      "Optics Gate Polling: gate closing again automatically re-blocks beam (0 W)")
+    assert_true(ctx.gate_open_watts > 1.30e6 and math.abs(w_gate_reclosed) < 1.0,
+      "Optics Gate Polling: gate closing again automatically re-blocks beam (1.34 MW -> 0 W)")
 
     -- Verify zero residual renders when entire hazard rig is removed!
-    clear_zone(ctx.surface, 160, 60, 215, 98)
+    clear_zone(ctx.surface, 160, 60, 215, 102)
     return true
   end
 

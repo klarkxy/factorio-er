@@ -47,8 +47,12 @@ ALL_ITEMS = {
   "er-precision-frame", "er-superconducting-wire",
   "er-high-energy-matrix", "er-engineering-data",
   "er-induction-magazine", "er-pulse-rocket",
-  "er-work-suit", "er-mobility-armor", "er-engineering-exosuit", "er-thermal-pack",
-  "er-servo-boots", "er-flywheel-cell", "er-field-roboport", "er-flux-shield", "er-solar-concentrator",
+  "er-starter-suit", "er-work-suit", "er-mobility-armor", "er-engineering-exosuit",
+  "er-thermal-pack", "er-servo-boots", "er-vehicle-overdrive",
+  "er-flywheel-cell", "er-supercapacitor-bank",
+  "er-starter-roboport", "er-field-roboport", "er-robo-fast-charger",
+  "er-flux-shield", "er-solar-concentrator", "er-portable-fusion-core",
+  "er-point-defense-turret", "er-portable-radar-scanner", "er-auto-repair-monitor",
   "er-canal-excavator-charge", "er-shipping-lane", "er-aviation-fuel",
   -- 16 Independent solid resource items
   "er-tin-ore", "er-lead-ore", "er-zinc-ore", "er-bauxite-ore",
@@ -101,6 +105,9 @@ ALL_TECHS = {
   "er-mobility-armor",
   "er-solar-concentrator",
   "er-work-suit",
+  "er-vehicle-engineering",
+  "er-point-defense-turret",
+  "er-portable-fusion-core",
   "er-field-engineering-1",
   "er-maritime-shipping",
   "er-aviation-logistics",
@@ -115,7 +122,7 @@ local function audit(assert_true, tlog)
   for _, name in ipairs(loaded) do modules[name] = true end
   for _, name in ipairs({
     "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy", "chemistry", "cryogenics",
-    "electromagnetism", "optics", "highenergy", "endgame", "terrain", "transport", "milestones", "commissions", "motion", "research", "gui"
+    "electromagnetism", "optics", "highenergy", "endgame", "terrain", "transport", "milestones", "commissions", "equipment", "motion", "research", "gui"
   }) do
     assert_true(modules[name], "Active module: " .. name)
   end
@@ -172,14 +179,14 @@ local function audit(assert_true, tlog)
     end
   end
   tlog("Auto-generated/retired ER recipes excluded: " .. tostring(#extra_recipes))
-  assert_true(er_recipe_count == 143, string.format("All 143 active ER recipes exist (actual=%d)", er_recipe_count))
+  assert_true(er_recipe_count == 152, string.format("All 152 active ER recipes exist (actual=%d)", er_recipe_count))
 
-  -- 36 ER Technologies
+  -- 39 ER Technologies
   local tech_missing = {}
   for _, name in ipairs(ALL_TECHS) do
     if not prototypes.technology[name] then tech_missing[#tech_missing + 1] = name end
   end
-  assert_true(#tech_missing == 0, string.format("All 36 ER technologies exist (missing=%d)", #tech_missing))
+  assert_true(#tech_missing == 0, string.format("All 39 ER technologies exist (missing=%d)", #tech_missing))
 
   -- Tech Tree DAG: Cycle Check (Kahn topological sort across ALL technologies) + Reachability
   local indeg = {}
@@ -228,7 +235,7 @@ local function audit(assert_true, tlog)
   for _, name in ipairs(ALL_TECHS) do
     if not reachable[name] then unreachable_er[#unreachable_er + 1] = name end
   end
-  assert_true(#unreachable_er == 0, string.format("All 36 ER technologies reachable from start (unreachable=%d)", #unreachable_er))
+  assert_true(#unreachable_er == 0, string.format("All 39 ER technologies reachable from start (unreachable=%d)", #unreachable_er))
 
   -- Verify every ER recipe is either enabled at start OR unlocked by at least one reachable technology
   local unlocked_recipes = {}

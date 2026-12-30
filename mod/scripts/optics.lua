@@ -1607,10 +1607,11 @@ function M.trace_preview(surface, pos, dir, kind)
   }
 
   if kind == "er-laser-emitter" or kind == "er-solar-heliostat" then
+    local daylight = compute_surface_daylight(surface)
     local solar_mult = surface.solar_power_multiplier or 1.0
     local p0 = (kind == "er-laser-emitter")
       and (BASE_EMITTER_ELEC_W * energy.LASER_EFFICIENCY)
-      or  (HELIOSTAT_PEAK_W * solar_mult)
+      or  (HELIOSTAT_PEAK_W * daylight * solar_mult)
     ctx.preview_ovr = {
       role = "source_body",
       name = kind,

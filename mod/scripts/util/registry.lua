@@ -73,6 +73,9 @@ return function(bus, dispatch)
     if event and bus.modules.transport and bus.modules.transport.guard_rail_build(entity, event) then
       return
     end
+    if entity.unit_number and entity.grid and bus.modules.equipment then
+      bus.modules.equipment.register_vehicle(entity)
+    end
     if not (tracked[entity.name] and entity.unit_number) then
       notify_spatial(entity)
       if event then dispatch("on_world_entity_changed", entity) end
@@ -174,6 +177,9 @@ return function(bus, dispatch)
                    E.script_raised_destroy}, function(event)
     local entity = event.entity
     if entity and entity.valid then
+      if entity.unit_number and bus.modules.equipment then
+        bus.modules.equipment.unregister_vehicle(entity.unit_number)
+      end
       if entity.unit_number and bus.storage.get().entities[entity.unit_number] then
         remove(entity.unit_number)
       else
@@ -183,6 +189,9 @@ return function(bus, dispatch)
     end
   end)
   script.on_event(E.on_object_destroyed, function(event)
+    if bus.modules.equipment then
+      bus.modules.equipment.on_object_destroyed(event.registration_number, event.useful_id)
+    end
     local rec = bus.storage.get().entities[event.useful_id]
     if rec and rec.registration == event.registration_number then
       remove(event.useful_id)
@@ -215,7 +224,9 @@ return function(bus, dispatch)
     if rec.direction ~= entity.direction or event.mirrored then
       moved(event)
     end
-    dispatch("on_controls_changed", entity)
+    if entity and entity.valid then
+      dispatch("on_controls_changed", entity)
+    end
   end)
   script.on_event(E.on_entity_settings_pasted, function(event)
     local er = bus.storage.get()
@@ -248,6 +259,11 @@ return function(bus, dispatch)
     end
     for _, surface in pairs(game.surfaces) do
       for _, entity in pairs(surface.find_entities_filtered{name=names}) do register(entity) end
+      if bus.modules.equipment then
+        for _, veh in pairs(surface.find_entities_filtered{type={"car", "locomotive", "spider-vehicle"}}) do
+          if veh.valid and veh.grid then bus.modules.equipment.register_vehicle(veh) end
+        end
+      end
     end
   end
 end
