@@ -158,3 +158,33 @@ if not (data.raw.fluid and data.raw.fluid["er-coal-gas"]) then
     }
   })
 end
+
+-- Industrial Liquid Byproducts (#26: Industrial Wastewater & Acid Leach Effluent)
+data:extend({
+  {
+    type = "fluid",
+    name = "er-wastewater",
+    subgroup = "er-fluids",
+    order = "h[er-wastewater]",
+    icons = gfx.icons("er-wastewater", "fluids"),
+    default_temperature = 15,
+    max_temperature = 200,
+    heat_capacity = "2kJ",
+    base_color = { r = 0.38, g = 0.46, b = 0.28 },
+    flow_color = { r = 0.62, g = 0.72, b = 0.46 },
+    auto_barrel = false
+  },
+  {
+    type = "fluid",
+    name = "er-acid-effluent",
+    subgroup = "er-fluids",
+    order = "i[er-acid-effluent]",
+    icons = gfx.icons("er-acid-effluent", "fluids"),
+    default_temperature = 15,
+    max_temperature = 200,
+    heat_capacity = "2kJ",
+    base_color = { r = 0.54, g = 0.62, b = 0.18 },
+    flow_color = { r = 0.78, g = 0.88, b = 0.34 },
+    auto_barrel = false
+  }
+})

@@ -47,6 +47,7 @@ local tracked = {
 for name in pairs(gfx.ENTITY_SPECS) do tracked[name] = true end
 for name in pairs(gfx.TECH_PROD_SPECS or {}) do tracked[name] = true end
 for name in pairs(gfx.MECH_V2_SPECS or {}) do tracked[name] = true end
+for name in pairs(gfx.MAT_BYPROD_SPECS or {}) do tracked[name] = true end
 for name, proto in pairs(prototypes.entity) do
   if name:sub(1, 3) == "er-" and not name:match("^er%-quality%-hopper") and not NON_TRACKED_TYPES[proto.type] then
     tracked[name] = true

@@ -25,7 +25,9 @@ data:extend({
   { type = "item-subgroup", name = "er-science-cards",       group = "engineering-revolution", order = "k2-science-cards" },
   { type = "item-subgroup", name = "er-raw-resources",       group = "engineering-revolution", order = "l0a-raw-resources" },
   { type = "item-subgroup", name = "er-composite-resources", group = "engineering-revolution", order = "l0b-composite-resources" },
+  { type = "item-subgroup", name = "er-specialty-materials", group = "engineering-revolution", order = "l0c-specialty-materials" },
   { type = "item-subgroup", name = "er-intermediates",       group = "engineering-revolution", order = "l-intermediates" },
+  { type = "item-subgroup", name = "er-byproducts",          group = "engineering-revolution", order = "l2-byproducts" },
   { type = "item-subgroup", name = "er-fluids",              group = "engineering-revolution", order = "m-fluids" },
   { type = "item-subgroup", name = "er-terrain",             group = "engineering-revolution", order = "n-terrain" },
 
@@ -48,5 +50,9 @@ data:extend({
   { type = "recipe-category", name = "er-induction-smelting" },
   { type = "recipe-category", name = "er-particle-processing" },
   { type = "recipe-category", name = "er-joint-trial" },
-  { type = "recipe-category", name = "er-underground-heat-passive" }
+  { type = "recipe-category", name = "er-underground-heat-passive" },
+  { type = "recipe-category", name = "er-solid-disposal" },
+  { type = "recipe-category", name = "er-gas-disposal" },
+  { type = "recipe-category", name = "er-liquid-disposal" },
+  { type = "recipe-category", name = "er-scrap-recycling" }
 })

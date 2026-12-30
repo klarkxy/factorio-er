@@ -1,13 +1,13 @@
 -- Factorio: Megastructures — Issue #27 (PR-2d): Mixed-Quality Input Hopper, 5 Industrial Modules,
 -- and Public-Facility Connection Propagation Verification Suite.
--- Placed in dedicated virgin far-eastern corridor x in [210, 290], y in [0, 80] (OX = 220).
+-- Placed in dedicated virgin far-eastern corridor x in [263, 347], y in [0, 80] (OX = 275).
 -- Runs inside default `er-tests` across ALL 3 presets (Base, -QualityOnly, -EnableOptionalMods)
 -- AND standalone via `-TestArg quality_modules -TestTicks 900`.
 
 local M = {}
 
 local API = "engineering_revolution"
-local OX = 220
+local OX = 275
 
 local N = defines.direction.north
 local E = defines.direction.east
@@ -179,7 +179,7 @@ function M.setup(surface, assert_true, assert_near, tlog)
     end
   end
 
-  surface.request_to_generate_chunks({ 250, 40 }, 4)
+  surface.request_to_generate_chunks({ 305, 40 }, 4)
   surface.force_generate_chunk_requests()
   local tiles = {}
   for x = -12 + OX, 72 + OX do
