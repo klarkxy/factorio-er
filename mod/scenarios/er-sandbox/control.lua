@@ -153,6 +153,26 @@ local function build_sandbox()
   local sp_ms = place(surface, { name = "infinity-pipe", position = { -46.5, 10.5 } })
   sp_ms.set_infinity_pipe_filter({ name = "er-molten-steel", percentage = 1.0, temperature = 1600, mode = "at-least" })
 
+  -- Reflux Chemistry (Distillation Stage + Chilled Reflux Condenser + Heat Source)
+  local ch_stage = place(surface, { name = "er-distillation-stage", position = { -36.5, 14.5 }, direction = defines.direction.north })
+  ch_stage.set_recipe("er-distill-crude-light-bias")
+  ch_stage.temperature = 400
+  place(surface, { name = "er-heat-pipe", position = { -35.5, 16.5 } })
+  local ch_heater = place(surface, { name = "er-electric-heater", position = { -34.0, 17.0 } })
+  ch_heater.temperature = 450
+  local ch_oil = place(surface, { name = "infinity-pipe", position = { -38.5, 14.5 } })
+  ch_oil.set_infinity_pipe_filter({ name = "crude-oil", percentage = 1.0, temperature = 25, mode = "at-least" })
+  for ox = -37.5, -35.5, 1 do
+    local vp = place(surface, { name = "infinity-pipe", position = { ox, 12.5 } })
+    vp.set_infinity_pipe_filter({ name = "water", percentage = 0.0, mode = "at-most" })
+  end
+  local ch_cond = place(surface, { name = "er-reflux-condenser", position = { -36.5, 17.5 }, direction = defines.direction.north })
+  ch_cond.set_recipe("er-condense-reflux-cryo")
+  local ch_loil = place(surface, { name = "infinity-pipe", position = { -36.5, 19.5 } })
+  ch_loil.set_infinity_pipe_filter({ name = "light-oil", percentage = 1.0, temperature = 25, mode = "at-least" })
+  local ch_cool = place(surface, { name = "infinity-pipe", position = { -38.5, 17.5 } })
+  ch_cool.set_infinity_pipe_filter({ name = "er-thermal-coolant", percentage = 1.0, temperature = -40, mode = "at-least" })
+
   -- Counterflow Cryogenics (300C / 0C passive crossover)
   place(surface, { name = "er-heat-exchanger", position = { -26.5, 14.5 }, direction = defines.direction.north })
   place(surface, { name = "er-heat-exchanger", position = { -23.5, 14.5 }, direction = defines.direction.north })
@@ -181,6 +201,9 @@ local function build_sandbox()
     spawn_power_hub(surface, px, 22)
     spawn_power_hub(surface, px, 40)
   end
+  -- Ensure north superconducting coils & particle target (y = 9.5..11.0) have full substation coverage
+  surface.create_entity{ name = "substation", position = { 20, 11 }, force = "player" }
+  surface.create_entity{ name = "substation", position = { 45, 11 }, force = "player" }
 
   -- Optics
   place(surface, { name = "er-laser-emitter", position = { 4.5, 14.5 }, direction = defines.direction.east })
@@ -218,17 +241,25 @@ local function build_sandbox()
     op.set_infinity_pipe_filter({ name = "er-thermal-coolant", percentage = 0.0, mode = "at-most" })
   end
 
-  -- Ground Joint-Run Trial Hub (pre-supplied so player can click "Start Trial Tier 1" immediately!)
+  -- Ground Joint-Run Trial Hub (idle with NO recipe until player clicks "Start Trial Tier 1";
+  -- surrounded by stocked supply chests + bulk inserters so materials never drain while exploring!)
   local hub = place(surface, { name = "er-joint-trial-hub", position = { 18.5, 42.5 } })
-  hub.set_recipe("er-joint-trial-tier-1")
-  hub.insert({ name = "iron-plate", count = 500 })
-  hub.insert({ name = "copper-plate", count = 500 })
-  hub.insert({ name = "steel-plate", count = 250 })
-  hub.insert({ name = "iron-gear-wheel", count = 250 })
-  hub.insert({ name = "er-precision-frame", count = 150 })
-  hub.insert({ name = "processing-unit", count = 150 })
-  hub.insert({ name = "er-high-energy-matrix", count = 150 })
-  hub.insert({ name = "er-engineering-data", count = 150 })
+  hub.set_recipe(nil)
+  local supply_items = {
+    { name = "iron-plate",            dx = -2, dy = -4, ins_dy = -3, dir = defines.direction.north },
+    { name = "copper-plate",          dx = -1, dy = -4, ins_dy = -3, dir = defines.direction.north },
+    { name = "steel-plate",           dx =  0, dy = -4, ins_dy = -3, dir = defines.direction.north },
+    { name = "iron-gear-wheel",       dx =  1, dy = -4, ins_dy = -3, dir = defines.direction.north },
+    { name = "er-precision-frame",    dx = -2, dy =  4, ins_dy =  3, dir = defines.direction.south },
+    { name = "processing-unit",       dx = -1, dy =  4, ins_dy =  3, dir = defines.direction.south },
+    { name = "er-high-energy-matrix", dx =  0, dy =  4, ins_dy =  3, dir = defines.direction.south },
+    { name = "er-engineering-data",   dx =  1, dy =  4, ins_dy =  3, dir = defines.direction.south }
+  }
+  for _, s in ipairs(supply_items) do
+    local chest = place(surface, { name = "infinity-chest", position = { 18.5 + s.dx, 42.5 + s.dy } })
+    chest.set_infinity_container_filter(1, { name = s.name, count = 200, mode = "at-least" })
+    place(surface, { name = "fast-inserter", position = { 18.5 + s.dx, 42.5 + s.ins_dy }, direction = s.dir })
+  end
   local hst = place(surface, { name = "infinity-pipe", position = { 15.5, 41.5 } })
   hst.set_infinity_pipe_filter({ name = "steam", percentage = 1.0, temperature = 165, mode = "at-least" })
   local hcl = place(surface, { name = "infinity-pipe", position = { 21.5, 41.5 } })

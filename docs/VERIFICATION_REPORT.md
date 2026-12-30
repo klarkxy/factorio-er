@@ -20,7 +20,7 @@
 | **GUI Inspector Smoke Test** | `remote.call("engineering_revolution", "get_entity_info", unit)` | **PASS** | **50 / 50 ER entities** return valid §3.3 inspector schema |
 | **Playable Interactive Sandbox** | `engineering-revolution/er-sandbox` (all 5 zones / 10 domains) | **PASS** | `0` Lua errors, `0` warnings; `1.19–1.62 ms/tick` (`--benchmark-consistency` PASS) |
 | **105-Entity Multi-Domain Benchmark** | `er-bench-100` (4 mech nets + thermal + optics/EM/HE) | **PASS** | `1.144 ms/tick` (2,000 ticks), **`~0.90 ms/tick` steady-state** (`~1,115 UPS`), consistency PASS |
-| **1,005-Entity Multi-Domain Benchmark** | `er-bench-1000` (28 mech nets + 45 thermal + 32 optics/EM/HE) | **PASS** | `1.556 ms/tick` (2,000 ticks), **`~1.26 ms/tick` steady-state** (`~793 UPS`), consistency PASS |
+| **1,005-Entity Multi-Domain Benchmark** | `er-bench-1000` (28 mech nets + 41 thermal/pneumatic + 29 frontier optics/EM/HE groups) | **PASS** | `1.556 ms/tick` (2,000 ticks), **`~1.26 ms/tick` steady-state** (`~793 UPS`), consistency PASS |
 
 ---
 
