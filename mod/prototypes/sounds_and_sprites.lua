@@ -328,11 +328,19 @@ function M.working_sound(kind)
     highenergy       = { filename = "__base__/sound/centrifuge-1.ogg", volume = 0.50 },
     endgame          = { filename = "__base__/sound/lab.ogg", volume = 0.50 }
   }
+  local entry = map[kind] or map.mechanical
   return {
-    sound = map[kind] or map.mechanical,
-    audible_distance_modifier = 0.5,
-    fade_in_ticks = 4,
-    fade_out_ticks = 20
+    main_sounds = {
+      {
+        sound = {
+          filename = entry.filename,
+          volume = entry.volume,
+          audible_distance_modifier = 0.5
+        },
+        fade_in_ticks = 4,
+        fade_out_ticks = 20
+      }
+    }
   }
 end
 

@@ -3,93 +3,123 @@ param(
   [string]$TestArg = "",
   [int]$TestTicks = 3600,
   [switch]$SkipUnusedCheck,
-  [switch]$EnableOptionalMods
+  [switch]$EnableOptionalMods,
+  [switch]$Benchmark,
+  [int]$BenchmarkTicks = 1000,
+  [switch]$Heavy,
+  [switch]$VersionOnly,
+  [string]$WslDistro = "Ubuntu"
 )
 
 $ErrorActionPreference = "Stop"
 
-$RepoRoot    = Split-Path -Parent $PSScriptRoot
-$ModSource   = Join-Path $RepoRoot "mod"
-$FactorioExe = "H:\SteamLibrary\steamapps\common\Factorio\bin\x64\factorio.exe"
-$TempRoot    = "H:\Temp\factorio-er"
-$ModsDir     = Join-Path $TempRoot "mods"
-$DataDir     = Join-Path $TempRoot "data"
-$LogsDir     = Join-Path $TempRoot "logs"
-$ConfigPath  = Join-Path $TempRoot "config.ini"
-$ModLink     = Join-Path $ModsDir "engineering-revolution"
-$LogFile     = Join-Path $LogsDir "test-run.log"
+$RepoRoot  = Split-Path -Parent $PSScriptRoot
+$ModSource = Join-Path $RepoRoot "mod"
+$WslModSrc = ($ModSource -replace '\\', '/') -replace '^([A-Za-z]):', { "/mnt/" + $_.Groups[1].Value.ToLower() }
 
-if (-not (Test-Path $FactorioExe)) {
-  Write-Error "Factorio executable not found at $FactorioExe"
+$TempRoot  = "H:\Temp\factorio-er"
+$LogsDir   = Join-Path $TempRoot "logs"
+$LogFile   = Join-Path $LogsDir "test-run.log"
+$WslScript = Join-Path $TempRoot "run-wsl.sh"
+New-Item -ItemType Directory -Force -Path $LogsDir | Out-Null
+
+$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+
+if ($VersionOnly) {
+  $bashScript = @'
+#!/usr/bin/env bash
+set -euo pipefail
+BIN="$HOME/.cache/factorio-headless-2.1.28/factorio/bin/x64/factorio"
+if [ ! -x "$BIN" ]; then
+  echo "[run_tests] ERROR: WSL2 headless binary not found at $BIN" >&2
   exit 2
+fi
+"$BIN" --version
+'@ -replace "`r`n", "`n"
+  [System.IO.File]::WriteAllText($WslScript, $bashScript, $utf8NoBom)
+  & wsl -d $WslDistro -- bash /mnt/h/Temp/factorio-er/run-wsl.sh
+  exit $LASTEXITCODE
 }
 
-New-Item -ItemType Directory -Force -Path $ModsDir, $DataDir, $LogsDir | Out-Null
+$optBool    = if ($EnableOptionalMods) { "true" } else { "false" }
+$unusedFlag = if ($SkipUnusedCheck) { "" } else { "--check-unused-prototype-data" }
+$heavyFlag  = if ($Heavy) { "--benchmark-consistency" } else { "" }
+$mode       = if ($Benchmark) { "benchmark" } else { "test-scenario" }
+$testArgEsc = $TestArg.Replace("'", "'\''")
+$scenarioEsc = $Scenario.Replace("'", "'\''")
+$wslModEsc  = $WslModSrc.Replace("'", "'\''")
 
-# Refresh junction to live mod/ directory
-if (Test-Path $ModLink) {
-  $item = Get-Item $ModLink -Force
-  if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-    cmd /c rmdir "$ModLink" | Out-Null
-  } else {
-    Remove-Item -Recurse -Force $ModLink
-  }
+$bashScript = @"
+#!/usr/bin/env bash
+set -euo pipefail
+BIN="\$HOME/.cache/factorio-headless-2.1.28/factorio/bin/x64/factorio"
+if [ ! -x "\$BIN" ]; then
+  echo "[run_tests] ERROR: WSL2 Factorio 2.1.28 headless binary missing at \$BIN" >&2
+  exit 2
+fi
+
+RUN_DIR="/tmp/factorio-er-run"
+MODS_DIR="\$RUN_DIR/mods"
+DATA_DIR="\$RUN_DIR/data"
+CFG="\$RUN_DIR/config.ini"
+LOG_WIN="/mnt/h/Temp/factorio-er/logs/test-run.log"
+
+mkdir -p "\$MODS_DIR" "\$DATA_DIR" "\$(dirname "\$LOG_WIN")"
+ln -sfn '$wslModEsc' "\$MODS_DIR/engineering-revolution"
+
+cat > "\$MODS_DIR/mod-list.json" <<'JSON'
+{
+  "mods": [
+    { "name": "base", "enabled": true },
+    { "name": "elevated-rails", "enabled": $optBool },
+    { "name": "quality", "enabled": $optBool },
+    { "name": "space-age", "enabled": $optBool },
+    { "name": "engineering-revolution", "enabled": true }
+  ]
 }
-New-Item -ItemType Junction -Path $ModLink -Target $ModSource | Out-Null
+JSON
 
-# Isolated mod-list.json (base + engineering-revolution ONLY by default)
-$optEnabled = [bool]$EnableOptionalMods
-$modList = @{
-  mods = @(
-    @{ name = "base"; enabled = $true },
-    @{ name = "elevated-rails"; enabled = $optEnabled },
-    @{ name = "quality"; enabled = $optEnabled },
-    @{ name = "space-age"; enabled = $optEnabled },
-    @{ name = "engineering-revolution"; enabled = $true }
-  )
-} | ConvertTo-Json -Depth 4
-Set-Content -Path (Join-Path $ModsDir "mod-list.json") -Value $modList -Encoding UTF8
-
-# Isolated config.ini so Factorio NEVER writes to %APPDATA%\Factorio
-$configContent = @"
+cat > "\$CFG" <<INI
 [path]
-read-data=__PATH__executable__\..\..\data
-write-data=$DataDir
-"@
-Set-Content -Path $ConfigPath -Value $configContent -Encoding ASCII
+read-data=__PATH__executable__/../../data
+write-data=\$DATA_DIR
+INI
 
-$argsList = @(
-  "-c", $ConfigPath,
-  "--mod-directory", $ModsDir,
-  "--test-scenario", $Scenario,
-  "--test-ticks", "$TestTicks"
-)
-if (-not $SkipUnusedCheck) {
-  $argsList += "--check-unused-prototype-data"
-}
-if ($TestArg -ne "") {
-  $argsList += @("--test-arg", $TestArg)
-}
+set +e
+if [ "$mode" = "benchmark" ]; then
+  SAVE="\$RUN_DIR/bench-save.zip"
+  rm -f "\$SAVE"
+  CREATE_ARGS=()
+  if [ -n "$unusedFlag" ]; then CREATE_ARGS+=("$unusedFlag"); fi
+  "\$BIN" -c "\$CFG" --mod-directory "\$MODS_DIR" "\${CREATE_ARGS[@]}" --create "\$SAVE" > "\$LOG_WIN" 2>&1
+  RC=\$?
+  if [ \$RC -eq 0 ]; then
+    BENCH_ARGS=("--benchmark" "\$SAVE" "--benchmark-ticks" "$BenchmarkTicks")
+    if [ -n "$heavyFlag" ]; then BENCH_ARGS+=("$heavyFlag"); fi
+    "\$BIN" -c "\$CFG" --mod-directory "\$MODS_DIR" "\${BENCH_ARGS[@]}" >> "\$LOG_WIN" 2>&1
+    RC=\$?
+  fi
+else
+  EXTRA_ARGS=()
+  if [ -n "$unusedFlag" ]; then EXTRA_ARGS+=("$unusedFlag"); fi
+  if [ -n '$testArgEsc' ]; then EXTRA_ARGS+=("--test-arg" '$testArgEsc'); fi
+  "\$BIN" -c "\$CFG" --mod-directory "\$MODS_DIR" --test-scenario '$scenarioEsc' --test-ticks "$TestTicks" "\${EXTRA_ARGS[@]}" > "\$LOG_WIN" 2>&1
+  RC=\$?
+fi
+exit \$RC
+"@ -replace "`r`n", "`n"
 
-Write-Host "[run_tests] Executing Factorio 2.1.28 headless test scenario: $Scenario"
+[System.IO.File]::WriteAllText($WslScript, $bashScript, $utf8NoBom)
+
+Write-Host "[run_tests] Executing silent WSL2 Factorio 2.1.28 headless ($mode): $Scenario"
 Write-Host "[run_tests] Log: $LogFile"
 
-$proc = Start-Process -FilePath $FactorioExe `
-  -ArgumentList $argsList `
-  -NoNewWindow `
-  -Wait `
-  -PassThru `
-  -RedirectStandardOutput $LogFile `
-  -RedirectStandardError (Join-Path $LogsDir "test-err.log")
-
-$errText = Get-Content (Join-Path $LogsDir "test-err.log") -Raw -ErrorAction SilentlyContinue
-if ($errText) {
-  Add-Content -Path $LogFile -Value "`n--- STDERR ---`n$errText"
-}
+& wsl -d $WslDistro -- bash /mnt/h/Temp/factorio-er/run-wsl.sh
+$exitCode = $LASTEXITCODE
 
 $logLines = Get-Content $LogFile -ErrorAction SilentlyContinue
 $interesting = $logLines | Where-Object {
-  $_ -match "\[ER-TEST\]|Error|Warning|unused|Script @|finish_test|Goodbye"
+  $_ -match "\[ER-TEST\]|Error|Warning|unused|Script @|finish_test|Performed|avg:|min:|Goodbye|Version:"
 }
 if ($interesting) {
   $interesting | ForEach-Object { Write-Host $_ }
@@ -97,5 +127,5 @@ if ($interesting) {
   $logLines | Select-Object -Last 40 | ForEach-Object { Write-Host $_ }
 }
 
-Write-Host "[run_tests] Factorio exit code: $($proc.ExitCode)"
-exit $proc.ExitCode
+Write-Host "[run_tests] Factorio WSL2 headless exit code: $exitCode"
+exit $exitCode
