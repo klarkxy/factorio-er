@@ -147,6 +147,7 @@ Use `bus.modules` for calls within the mod. A module supplies a record only for 
 | Cryogenics | `is_entity_cooled(entity)` returns a boolean and °C. Coils also check active cooling. |
 | Electromagnetism | `get_entity_field(entity)` and `get_entity_superconducting_field(entity)` return tesla. Bending uses the superconducting contribution. |
 | Optics and high energy | `optics.get_received_beam(unit)` returns watts and focus. `highenergy.get_target_beam(unit)` returns MeV, current and ring ID. |
+| Protection (`#35`) | `protection.step(unit, deficit, k_up, k_down, reason_key, recovery_key)` and `protection.step_unit(entity, opts)` advance the deterministic 6-state envelope (`NOMINAL` / `WARNING` / `DERATED` / `TRIPPED` / `RECOVERING` -> auto-resume at `u <= 0.25`); `protection.get_state(unit)` / `protection.get_snapshot(unit)` and `protection.format_inspector_block(unit, localised)` expose cause, recovery condition and ETA. |
 | Endgame | `start_trial(unit, tier_or_opts, duration_override)`, `abort_trial(unit)` and `on_gui_action` for starting, stopping and collecting surplus |
 | Milestones | `trigger(force_or_name, id)` records the first occurrence, `is_unlocked(force_or_name, id)` reads it. `register_guide_page(page)` extends the handbook at load time. |
 
@@ -191,7 +192,7 @@ The [hub](../../mod/prototypes/endgame.lua) is a 5×5 assembling machine. [Endga
 
 The GUI asks `get_inspector_data(unit, true)` for localized text, checking research and defense first. Remote inspection calls `get_inspector_data(unit)` in module order. Preserve the English labels and machine-readable values used by scenarios. A record includes `title`, `domain`, `status_level` (`ok`, `warn` or `error`), `status_text`, `metrics` with label/value pairs and optional `bottlenecks` and `actions`. A title may be a LocalisedString. A domain returns `nil` for unhandled units.
 
-[control.lua](../../mod/control.lua) registers thirty-six methods on `engineering_revolution`.
+[control.lua](../../mod/control.lua) registers thirty-eight methods on `engineering_revolution`.
 
 | Method | Contract |
 | --- | --- |
@@ -230,6 +231,8 @@ The GUI asks `get_inspector_data(unit, true)` for localized text, checking resea
 | `control_element_action(unit, action_id)` | Invokes a zero-code left-panel operator action on a tracked control/instrumentation entity. |
 | `get_player_ui_state(player_index)` | Returns inspector focus/pin state, `saved_native_tooltip`, `tooltip_suppressed`, live `show_entity_tooltip` and active selection/cursor overlay counts. |
 | `set_player_inspector_mode(player_index, mode)` | Updates `er-inspector-mode` (`hover`, `open` or `off`) for a valid player from inside the owning mod context. |
+| `get_protection_state(unit)` | Returns a plain snapshot of `u`, `stability_pct`, `stress_pct`, `state` (`nominal`/`warning`/`derated`/`tripped`/`recovering`), `tripped`, `derate_mult`, `trip_count`, `recovery_pct`, `eta_sec`, `reason_key` and `recovery_key`. |
+| `step_protection_unit(unit, opts)` | Steps the shared deterministic protection state machine on tracked entity `unit` and returns its updated snapshot. |
 | `rescan()` | Re-runs registry entity pruning and surface discovery across all active surfaces. |
 
 For example, a scenario can pin a newly selected device and explicitly clear the previous panel if the device has no inspector.

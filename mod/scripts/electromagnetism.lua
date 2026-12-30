@@ -5,6 +5,7 @@
 
 local energy = require("scripts.util.energy")
 local inspect = require("scripts.util.inspector")
+local protection = require("scripts.util.protection")
 
 local M = {}
 local bus = nil
@@ -210,13 +211,54 @@ local function update_machines(em)
           rec.speed_mult = speed_mult
           rec.prod_bonus = prod_bonus
         else -- er-induction-heater
-          local speed_mult = 1.0 + 0.5 * field
-          local speed_bonus = math.max(energy.MIN_SPEED_BONUS, math.min(energy.MAX_SPEED_BONUS, speed_mult - 1.0))
-          ent.local_effect = {
-            speed = speed_bonus
-          }
-          rec.speed_mult = speed_mult
-          rec.prod_bonus = 0
+          -- Issue #35 Vacuum Induction Cooling & Power Envelope:
+          -- High-intensity superconducting induction (>= 8.0 T -> 5.0x+ melt rate) requires
+          -- active cooling (Cooling Fin / Cryo / Blower airflow A >= 0.25), and active melts
+          -- under electric brownout (< 85% buffer) accumulate vacuum-loss stress.
+          local buf_cap = ent.electric_buffer_size or 0
+          local elec_ratio = (buf_cap > 0) and ((ent.energy or 0) / buf_cap) or 1.0
+          local pneu = bus.modules and bus.modules.pneumatic
+          local air = (pneu and pneu.get_entity_airflow and pneu.get_entity_airflow(ent)) or 0
+          local cryo = bus.modules and bus.modules.cryogenics
+          local cooled = (cryo and cryo.is_entity_cooled and select(1, cryo.is_entity_cooled(ent))) or false
+          local in_inv = ent.get_inventory(defines.inventory.crafter_input)
+          local has_charge = ent.is_crafting() or (in_inv and not in_inv.is_empty())
+
+          local deficit = -1.0
+          local arg_str = nil
+          if has_charge and elec_ratio < 0.85 then
+            deficit = math.min(1.0, math.max(0.40, (0.90 - elec_ratio) / 0.50))
+            arg_str = string.format("%.0f%% power", elec_ratio * 100.0)
+          elseif field >= SUPER_PROD_TESLA and not cooled and air < 0.25 then
+            deficit = math.min(1.0, 0.70 + (field - SUPER_PROD_TESLA) / 6.0)
+            arg_str = string.format("%.1f T uncooled", field)
+          elseif elec_ratio < 0.95 then
+            deficit = -0.25
+          end
+
+          local _, derate_mult, p_rec = protection.step_unit(ent, {
+            deficit = deficit,
+            k_up = 1.0 / 15.0,
+            k_down = 0.75 / 12.0,
+            reason_key = "induction-overload",
+            recovery_key = "induction-cool-power",
+            reason_arg = arg_str,
+            manage_disable = true
+          })
+
+          if p_rec and p_rec.tripped then
+            ent.local_effect = nil
+            rec.speed_mult = 0
+            rec.prod_bonus = 0
+          else
+            local speed_mult = (1.0 + 0.5 * field) * derate_mult
+            local speed_bonus = math.max(energy.MIN_SPEED_BONUS, math.min(energy.MAX_SPEED_BONUS, speed_mult - 1.0))
+            ent.local_effect = {
+              speed = speed_bonus
+            }
+            rec.speed_mult = speed_mult
+            rec.prod_bonus = 0
+          end
         end
       end
     end
@@ -453,14 +495,14 @@ function M.get_inspector_data(unit_number, localised)
     if mach.name == "er-magnetic-sorter" then
       metrics[#metrics + 1] = { label = T("em-productivity", "High-Field Productivity"), value = prod }
     end
-    return {
+    return protection.augment_inspector_data(unit_number, {
       title = { "entity-name." .. mach.name },
       domain = "electromagnetism",
       status_text = status_text,
       status_level = level,
       metrics = metrics,
       bottlenecks = bottlenecks
-    }
+    }, localised)
   end
 
   return nil
