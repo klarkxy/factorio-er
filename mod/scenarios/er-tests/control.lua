@@ -85,6 +85,7 @@ local audit = require("__engineering-revolution__/scenarios/er-tests/audit")
 local trial_test = require("__engineering-revolution__/scenarios/er-tests/trial")
 local startup_test = require("__engineering-revolution__/scenarios/er-tests/startup")
 local defense_test = require("__engineering-revolution__/scenarios/er-tests/defense")
+local armor = require("__engineering-revolution__/scenarios/er-tests/armor")
 
 -- Arena Builder (flat grass + long shoreline water strip at y in [-25, -20])
 -- ============================================================================
@@ -759,6 +760,7 @@ script.on_event(defines.events.on_tick, function(event)
     build_arena(surface, 5, -100, 80, -28, 76)
     audit.run(assert_true, tlog)
     setup_all_rigs(surface)
+    armor.run(assert_true)
     return
   end
 
