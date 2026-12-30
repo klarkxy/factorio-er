@@ -1,11 +1,9 @@
--- Engineering Revolution: Comprehensive Wave 3 Automated Verification Suite
+-- Engineering Revolution: Integration and regression scenarios
 -- Covers ALL 10 Engineering Domains + Ground Endgame + Playtests 1-3 + Energy Conservation
--- + Prototype/Tech-DAG Audit + 50-Entity GUI Inspector Smoke Test + 100/1000-Machine Stress Modes.
+-- + Prototype/Tech-DAG Audit + 51-Entity GUI Inspector Smoke Test + 100/1000-Machine Stress Modes.
 -- Run strictly via silent WSL2 headless:
 --   pwsh -File .\tools\run_tests.ps1 -TestTicks 2400
 --   pwsh -File .\tools\run_tests.ps1 -EnableOptionalMods -TestTicks 2400
-
-local trial_test = require("__engineering-revolution__/scenarios/er-tests/trial")
 
 local state = {
   failed = false,
@@ -83,58 +81,11 @@ local function unlock_all_er_techs()
 end
 
 -- ============================================================================
--- Canonical Prototype Lists (50 Entities, 4 Custom Items, 5 Fluids, 17 ER Techs)
--- ============================================================================
-local ALL_50_ENTITIES = {
-  -- Thermal (6)
-  "er-combustion-chamber", "er-heat-pipe", "er-central-smelter",
-  "er-heat-boiler", "er-thermal-accumulator", "er-waste-heat-recoverer",
-  -- Mechanical (10)
-  "er-waterwheel", "er-mechanical-assembler", "er-mechanical-drill",
-  "er-steam-engine", "er-shaft", "er-shaft-corner", "er-shaft-junction",
-  "er-clutch", "er-power-splitter", "er-flywheel",
-  -- Pneumatic (4)
-  "er-blower", "er-electric-fan", "er-air-duct", "er-cooling-fin",
-  -- Power (3)
-  "er-generator", "er-electric-motor", "er-electric-heater",
-  -- Metallurgy (4)
-  "er-blast-furnace", "er-molten-pool", "er-casting-machine", "er-rolling-mill",
-  -- Chemistry (2)
-  "er-distillation-stage", "er-reflux-condenser",
-  -- Cryogenics (3)
-  "er-heat-exchanger", "er-heat-pump", "er-cooling-tower",
-  -- Optics (8)
-  "er-laser-emitter", "er-optical-mirror", "er-beam-splitter", "er-beam-combiner",
-  "er-focusing-lens", "er-optical-absorber", "er-optical-pv", "er-optical-processor",
-  -- Electromagnetism (4)
-  "er-magnet-pole", "er-superconducting-coil", "er-magnetic-sorter", "er-induction-heater",
-  -- High-Energy (5)
-  "er-particle-injector", "er-accelerator-cavity", "er-bending-magnet",
-  "er-beam-extractor", "er-particle-target",
-  -- Endgame (1)
-  "er-joint-trial-hub"
-}
+local audit = require("__engineering-revolution__/scenarios/er-tests/audit")
+local trial_test = require("__engineering-revolution__/scenarios/er-tests/trial")
+local startup_test = require("__engineering-revolution__/scenarios/er-tests/startup")
+local defense_test = require("__engineering-revolution__/scenarios/er-tests/defense")
 
-local ALL_4_ITEMS = {
-  "er-precision-frame", "er-superconducting-wire",
-  "er-high-energy-matrix", "er-engineering-data"
-}
-
-local ALL_5_FLUIDS = {
-  "er-molten-iron", "er-molten-copper", "er-molten-steel",
-  "er-thermal-coolant", "er-reflux-vapor"
-}
-
-local ALL_17_TECHS = {
-  "er-mechanical-transmission", "er-pneumatics", "er-thermal-engineering", "er-steam-power",
-  "er-electrification", "er-continuous-metallurgy", "er-reflux-chemistry",
-  "er-thermal-recovery", "er-cryogenics", "er-industrial-optics", "er-electromagnetism",
-  "er-particle-acceleration", "er-ground-joint-trial",
-  "er-infinite-mechanical-efficiency", "er-infinite-thermal-recovery",
-  "er-infinite-optical-focus", "er-infinite-beam-luminosity"
-}
-
--- ============================================================================
 -- Arena Builder (flat grass + long shoreline water strip at y in [-25, -20])
 -- ============================================================================
 local function build_arena(surface, radius_chunks, min_x, max_x, min_y, max_y)
@@ -155,148 +106,6 @@ local function build_arena(surface, radius_chunks, min_x, max_x, min_y, max_y)
       e.destroy()
     end
   end
-end
-
--- ============================================================================
--- SUITE 1: Prototype, Recipe, Tech-Tree DAG & Module Audit
--- ============================================================================
-local function run_suite_1_audit()
-  tlog("=== SUITE 1: Prototype, Tech-Tree DAG & Module Audit ===")
-
-  local loaded = remote.call("engineering_revolution", "get_loaded_modules")
-  assert_true(#loaded == 13, string.format("All 13 ER runtime modules loaded (count=%d)", #loaded))
-
-  -- 50 Entities
-  local ent_missing = {}
-  for _, name in ipairs(ALL_50_ENTITIES) do
-    if not prototypes.entity[name] then ent_missing[#ent_missing + 1] = name end
-  end
-  assert_true(#ent_missing == 0, string.format("All 50 ER entities exist (missing=%d)", #ent_missing))
-
-  -- 50 Placeable Items + 4 Custom Intermediates
-  local item_missing = {}
-  for _, name in ipairs(ALL_50_ENTITIES) do
-    if not prototypes.item[name] then item_missing[#item_missing + 1] = name end
-  end
-  for _, name in ipairs(ALL_4_ITEMS) do
-    if not prototypes.item[name] then item_missing[#item_missing + 1] = name end
-  end
-  assert_true(#item_missing == 0, string.format("All 54 ER items exist (missing=%d)", #item_missing))
-
-  local data_item = prototypes.item["er-engineering-data"]
-  assert_true(data_item ~= nil and data_item.type == "tool", "er-engineering-data registered as type='tool' for vanilla lab")
-
-  -- 5 Fluids
-  local fluid_missing = {}
-  for _, name in ipairs(ALL_5_FLUIDS) do
-    if not prototypes.fluid[name] then fluid_missing[#fluid_missing + 1] = name end
-  end
-  assert_true(#fluid_missing == 0, string.format("All 5 custom fluids exist (missing=%d)", #fluid_missing))
-
-  -- 102 ER Recipes (50 buildings + 41 core processes + 2 multi-stage distillation cuts + 9 per-phase trial recipes; excluding auto-generated recycler/barrel recipes)
-  local er_recipe_count = 0
-  local er_recipes = {}
-  local extra_recipes = {}
-  for name, rproto in pairs(prototypes.recipe) do
-    if name:sub(1, 3) == "er-" and not name:match("%-recycling$") and not name:match("%-barrel$") then
-      er_recipe_count = er_recipe_count + 1
-      er_recipes[name] = rproto
-    elseif name:sub(1, 3) == "er-" then
-      extra_recipes[#extra_recipes + 1] = name
-    end
-  end
-  tlog("Auto-generated ER recycler/barrel recipes excluded: " .. tostring(#extra_recipes))
-  assert_true(er_recipe_count == 102, string.format("All 102 ER recipes exist (actual=%d)", er_recipe_count))
-
-  -- 17 ER Technologies
-  local tech_missing = {}
-  for _, name in ipairs(ALL_17_TECHS) do
-    if not prototypes.technology[name] then tech_missing[#tech_missing + 1] = name end
-  end
-  assert_true(#tech_missing == 0, string.format("All 17 ER technologies exist (missing=%d)", #tech_missing))
-
-  -- Tech Tree DAG: Cycle Check (Kahn topological sort across ALL technologies) + Reachability
-  local indeg = {}
-  local dependents = {}
-  local total_techs = 0
-  for name, tproto in pairs(prototypes.technology) do
-    total_techs = total_techs + 1
-    indeg[name] = 0
-    dependents[name] = dependents[name] or {}
-  end
-  for name, tproto in pairs(prototypes.technology) do
-    for pname in pairs(tproto.prerequisites or {}) do
-      if indeg[pname] ~= nil then
-        indeg[name] = indeg[name] + 1
-        dependents[pname] = dependents[pname] or {}
-        dependents[pname][#dependents[pname] + 1] = name
-      end
-    end
-  end
-
-  local queue = {}
-  local reachable = {}
-  for name, deg in pairs(indeg) do
-    if deg == 0 then
-      queue[#queue + 1] = name
-      reachable[name] = true
-    end
-  end
-  local qhead = 1
-  local visited_count = 0
-  while qhead <= #queue do
-    local cur = queue[qhead]
-    qhead = qhead + 1
-    visited_count = visited_count + 1
-    for _, nxt in ipairs(dependents[cur] or {}) do
-      indeg[nxt] = indeg[nxt] - 1
-      if indeg[nxt] == 0 then
-        reachable[nxt] = true
-        queue[#queue + 1] = nxt
-      end
-    end
-  end
-  assert_true(visited_count == total_techs, string.format("Full tech tree DAG is 100%% cycle-free (%d/%d techs)", visited_count, total_techs))
-
-  local unreachable_er = {}
-  for _, name in ipairs(ALL_17_TECHS) do
-    if not reachable[name] then unreachable_er[#unreachable_er + 1] = name end
-  end
-  assert_true(#unreachable_er == 0, string.format("All 17 ER technologies reachable from start (unreachable=%d)", #unreachable_er))
-
-  -- Verify every ER recipe is either enabled at start OR unlocked by at least one reachable technology
-  local unlocked_recipes = {}
-  for rname, rproto in pairs(er_recipes) do
-    if rproto.enabled then
-      unlocked_recipes[rname] = true
-    end
-  end
-  for tname, tproto in pairs(prototypes.technology) do
-    if reachable[tname] then
-      for _, eff in ipairs(tproto.effects or {}) do
-        if eff.type == "unlock-recipe" and eff.recipe then
-          unlocked_recipes[eff.recipe] = true
-        end
-      end
-    end
-  end
-  local orphan_recipes = {}
-  for rname in pairs(er_recipes) do
-    if not unlocked_recipes[rname] then
-      orphan_recipes[#orphan_recipes + 1] = rname
-    end
-  end
-  assert_true(#orphan_recipes == 0, string.format("All 102 ER recipes craftable/unlockable (orphans=%d)", #orphan_recipes))
-
-  -- Verify vanilla lab accepts er-engineering-data and void energy for Stage 1
-  local lab_proto = prototypes.entity["lab"]
-  local lab_has_er_data = false
-  if lab_proto and lab_proto.lab_inputs then
-    for _, inp in ipairs(lab_proto.lab_inputs) do
-      if inp == "er-engineering-data" then lab_has_er_data = true end
-    end
-  end
-  assert_true(lab_has_er_data, "Vanilla lab accepts er-engineering-data for infinite ER technologies")
 end
 
 -- ============================================================================
@@ -798,7 +607,7 @@ local function setup_all_rigs(surface)
   local eg_hub = place(surface, { name = "er-joint-trial-hub", position = { -10.5, 62.5 } })
   state.rigs.endgame = { hub = eg_hub }
 
-  -- 6E: GUI Inspector Smoke Test — Spawn one of every remaining ER entity not already placed so we check ALL 50!
+  -- 6E: GUI Inspector Smoke Test — Spawn one of every remaining ER entity not already placed so we check ALL 51!
   local placed_by_name = {}
   for _, e in ipairs(surface.find_entities({ { -100, -30 }, { 90, 80 } })) do
     if e.valid and e.unit_number and e.name:sub(1, 3) == "er-" then
@@ -806,14 +615,14 @@ local function setup_all_rigs(surface)
     end
   end
   local sx = -60.5
-  for _, name in ipairs(ALL_50_ENTITIES) do
+  for _, name in ipairs(audit.entities) do
     if not placed_by_name[name] then
       local ent = place(surface, { name = name, position = { sx, 64.5 } })
       placed_by_name[name] = ent
       sx = sx + 5
     end
   end
-  state.rigs.all50 = placed_by_name
+  state.rigs.inspectors = placed_by_name
 end
 
 -- ============================================================================
@@ -919,7 +728,16 @@ end
 script.on_event(defines.events.on_tick, function(event)
   local tick = event.tick
   local mode = script.test_arg or ""
+
   if mode == "trial" then trial_test.tick(tick) return end
+  if mode == "defense" or mode == "startup" then
+    local suite = mode == "startup" and startup_test or defense_test
+    if suite.tick(tick, assert_true) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      script.finish_test(not state.failed)
+    end
+    return
+  end
 
   if mode == "stress100" or mode == "stress1000" then
     if tick == 1 then
@@ -929,7 +747,7 @@ script.on_event(defines.events.on_tick, function(event)
       game.auto_save(mode)
     elseif tick == 120 then
       local summary = remote.call("engineering_revolution", "get_storage_summary")
-      tlog(string.format("STRESS SAVE READY (%s): tracked=%d, mech_networks=%d", mode, summary.entity_count, summary.mech_networks))
+      tlog(string.format("STRESS SAMPLE COMPLETE (%s): tracked=%d, mech_networks=%d", mode, summary.entity_count, summary.mech_networks))
       script.finish_test(true)
     end
     return
@@ -939,7 +757,7 @@ script.on_event(defines.events.on_tick, function(event)
   if tick == 1 then
     local surface = game.surfaces[1]
     build_arena(surface, 5, -100, 80, -28, 76)
-    run_suite_1_audit()
+    audit.run(assert_true, tlog)
     setup_all_rigs(surface)
     return
   end
@@ -1013,11 +831,11 @@ script.on_event(defines.events.on_tick, function(event)
     local ok_fail_start = remote.call("engineering_revolution", "start_joint_trial", state.rigs.endgame.hub.unit_number, { tier = 1, duration_override = 6 })
     assert_true(ok_fail_start == true, "Endgame: started failure-diagnostic Joint Trial on empty Hub")
 
-    -- GUI Inspector smoke test across ALL 50 ER entities!
+    -- GUI Inspector smoke test across ALL 51 ER entities!
     local insp_ok = 0
     local insp_bad = {}
-    for _, name in ipairs(ALL_50_ENTITIES) do
-      local ent = state.rigs.all50[name]
+    for _, name in ipairs(audit.entities) do
+      local ent = state.rigs.inspectors[name]
       local info = (ent and ent.valid) and remote.call("engineering_revolution", "get_entity_info", ent.unit_number) or nil
       if info and info.title and info.domain and info.status_text and info.status_level and type(info.metrics) == "table" then
         insp_ok = insp_ok + 1
@@ -1025,7 +843,7 @@ script.on_event(defines.events.on_tick, function(event)
         insp_bad[#insp_bad + 1] = name
       end
     end
-    assert_true(insp_ok == 50, string.format("GUI Inspector get_inspector_data valid on ALL 50 ER entities (%d/50, bad=%s)",
+    assert_true(insp_ok == #audit.entities, string.format("GUI Inspector get_inspector_data valid on ALL 51 ER entities (%d/51, bad=%s)",
       insp_ok, table.concat(insp_bad, ",")))
     return
   end
@@ -1282,7 +1100,7 @@ script.on_event(defines.events.on_tick, function(event)
       end
       script.finish_test(false)
     else
-      tlog("ALL ENGINEERING REVOLUTION WAVE 3 VERIFICATION ASSERTIONS PASSED!")
+      tlog("ALL ENGINEERING REVOLUTION SCENARIO ASSERTIONS PASSED")
       script.finish_test(true)
     end
   end

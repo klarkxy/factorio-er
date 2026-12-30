@@ -58,8 +58,7 @@ local STARTING_VANILLA_RECIPES = {
   "offshore-pump",
   "copper-cable",
   "electronic-circuit",
-  "lab",
-  "automation-science-pack"
+  "lab"
 }
 
 for i = 1, #STARTING_VANILLA_RECIPES do
@@ -67,18 +66,6 @@ for i = 1, #STARTING_VANILLA_RECIPES do
   if rec then
     rec.enabled = true
   end
-end
-
-local function ensure_recipe_unlock(tech, recipe_name)
-  if not (tech and data.raw["recipe"] and data.raw["recipe"][recipe_name]) then return end
-  tech.effects = tech.effects or {}
-  for i = 1, #tech.effects do
-    local eff = tech.effects[i]
-    if eff.type == "unlock-recipe" and eff.recipe == recipe_name then
-      return
-    end
-  end
-  tech.effects[#tech.effects + 1] = { type = "unlock-recipe", recipe = recipe_name }
 end
 
 local function remove_recipe_unlocks(tech, remove_set)
@@ -182,8 +169,7 @@ local PACKS_RG = {
 -- 5. Restructure Vanilla Technologies Across ER Stages 0–7
 -- ============================================================================
 
--- Root science pack trigger: detach from `steam-power` and `electronics` so those
--- can sit cleanly under Stage 1 (`er-steam-power`) and Stage 2 (`er-electrification`)!
+-- Trigger after the first gears, whether hand-crafted or made on a shaft.
 local auto_sci = data.raw["technology"] and data.raw["technology"]["automation-science-pack"]
 if auto_sci then
   auto_sci.prerequisites = {}
@@ -199,9 +185,8 @@ set_prerequisites_safe("logistics", { "er-mechanical-transmission" })
 
 local logi_sci = data.raw["technology"] and data.raw["technology"]["logistic-science-pack"]
 if logi_sci then
-  set_prerequisites_safe("logistic-science-pack", { "er-mechanical-transmission", "automation-science-pack" })
-  -- Ensure `inserter` component is craftable for Green Science before Stage 2 Electrification
-  ensure_recipe_unlock(logi_sci, "inserter")
+  set_prerequisites_safe("logistic-science-pack", { "er-mechanical-transmission", "electronics" })
+  set_research_unit("logistic-science-pack", 35, 5, PACKS_RED)
 end
 
 set_prerequisites_safe("steel-processing", { "er-thermal-engineering" })
@@ -215,11 +200,11 @@ if vanilla_steam then
     ["offshore-pump"] = true
   })
   set_research_unit("steam-power", 45, 20, PACKS_RG)
-  set_prerequisites_safe("steam-power", { "er-steam-power", "er-electrification" })
+  set_prerequisites_safe("steam-power", { "er-electrification" })
 end
 
-set_prerequisites_safe("engine", { "er-steam-power", "steel-processing", "logistic-science-pack" })
-set_prerequisites_safe("fluid-handling", { "er-steam-power", "engine" })
+set_prerequisites_safe("engine", { "er-electrification" })
+set_prerequisites_safe("fluid-handling", { "engine" })
 
 -- Stage 2: Electrification reparentings
 -- Defer electric `assembling-machine-1` ("automation") behind `er-electrification`!
@@ -235,8 +220,11 @@ if vanilla_elec then
     ["electronic-circuit"] = true,
     ["lab"] = true
   })
-  set_research_unit("electronics", 40, 15, PACKS_RG)
-  set_prerequisites_safe("electronics", { "er-electrification" })
+  -- Crafting the early lab already needs circuits. Reward that work with the
+  -- inserter for green science, before the first electrical machines.
+  vanilla_elec.unit = nil
+  vanilla_elec.research_trigger = { type = "craft-item", item = "electronic-circuit", count = 5 }
+  set_prerequisites_safe("electronics", {})
 end
 
 if data.raw["technology"] and data.raw["technology"]["electric-mining-drill"] then
@@ -246,59 +234,41 @@ end
 
 if data.raw["technology"] and data.raw["technology"]["fast-inserter"] then
   set_research_unit("fast-inserter", 40, 15, PACKS_RG)
-  set_prerequisites_safe("fast-inserter", { "er-electrification", "electronics" })
+  set_prerequisites_safe("fast-inserter", { "er-electrification" })
 end
 
-set_prerequisites_safe("electric-energy-distribution-1", { "er-electrification", "steel-processing" })
-set_prerequisites_safe("circuit-network", { "er-electrification", "electronics" })
-set_prerequisites_safe("solar-energy", { "er-electrification", "steel-processing", "electronics" })
-set_prerequisites_safe("railway", { "er-electrification", "logistics-2", "engine" })
-add_prerequisite_safe("oil-gathering", "er-electrification")
+set_prerequisites_safe("electric-energy-distribution-1", { "er-electrification" })
+set_prerequisites_safe("circuit-network", { "er-electrification" })
+set_prerequisites_safe("solar-energy", { "er-electrification" })
+set_prerequisites_safe("railway", { "logistics-2", "engine" })
+add_prerequisite_safe("oil-gathering", "fluid-handling")
 add_prerequisite_safe("oil-processing", "oil-gathering")
 
 -- Stage 3: Continuous Production reparentings
-set_prerequisites_safe("advanced-material-processing", { "er-continuous-metallurgy", "steel-processing" })
-set_prerequisites_safe("automation-2", { "er-continuous-metallurgy", "automation" })
-set_prerequisites_safe("concrete", { "advanced-material-processing", "automation-2" })
+set_prerequisites_safe("advanced-material-processing", { "steel-processing", "logistic-science-pack" })
+set_prerequisites_safe("automation-2", { "automation", "steel-processing" })
+-- The starting mechanical assembler already handles fluid recipes.
+set_prerequisites_safe("concrete", { "fluid-handling" })
 
-set_prerequisites_safe("plastics", { "er-reflux-chemistry" })
-set_prerequisites_safe("sulfur-processing", { "er-reflux-chemistry" })
-set_prerequisites_safe("chemical-science-pack", { "er-reflux-chemistry", "advanced-circuit", "sulfur-processing" })
-set_prerequisites_safe("advanced-oil-processing", { "er-reflux-chemistry", "chemical-science-pack" })
+set_prerequisites_safe("plastics", { "oil-processing" })
+set_prerequisites_safe("sulfur-processing", { "oil-processing" })
+set_prerequisites_safe("chemical-science-pack", { "advanced-circuit", "sulfur-processing" })
+set_prerequisites_safe("advanced-oil-processing", { "chemical-science-pack" })
 
 -- Stage 4: Energy Recovery & Cryogenics reparentings
-set_prerequisites_safe("advanced-material-processing-2", { "er-thermal-recovery", "advanced-material-processing" })
-set_prerequisites_safe("electric-energy-accumulators", { "er-thermal-recovery", "electric-energy-distribution-1", "battery" })
+set_prerequisites_safe("advanced-material-processing-2", { "chemical-science-pack", "advanced-material-processing" })
+set_prerequisites_safe("electric-energy-accumulators", { "electric-energy-distribution-1", "battery" })
 
-set_prerequisites_safe("lubricant", { "er-cryogenics", "advanced-oil-processing" })
-set_prerequisites_safe("robotics", { "er-cryogenics", "electric-engine", "battery" })
-add_prerequisite_safe("production-science-pack", "er-cryogenics")
+set_prerequisites_safe("lubricant", { "advanced-oil-processing" })
+set_prerequisites_safe("robotics", { "electric-engine", "battery" })
 
--- Stage 4 -> 5 bridge: `laser` sits cleanly after `er-cryogenics` and feeds `er-industrial-optics`
-set_prerequisites_safe("laser", { "er-cryogenics", "battery", "chemical-science-pack" })
 
--- Stage 5: Precision Industry reparentings
-add_prerequisite_safe("processing-unit", "er-industrial-optics")
-add_prerequisite_safe("automation-3", "er-industrial-optics")
-add_prerequisite_safe("utility-science-pack", "er-industrial-optics")
-add_prerequisite_safe("utility-science-pack", "er-electromagnetism")
+-- Weapon lasers and refrigeration are independent upgrades.
+set_prerequisites_safe("laser", { "chemical-science-pack", "battery" })
 
-add_prerequisite_safe("electric-energy-distribution-2", "er-electromagnetism")
-add_prerequisite_safe("nuclear-power", "er-electromagnetism")
-
--- Stage 6 & 7: High-Energy & Optional Rocket Silo
-add_prerequisite_safe("effect-transmission", "er-particle-acceleration")
-add_prerequisite_safe("spidertron", "er-particle-acceleration")
-
-if mods and mods["space-age"] then
-  -- In Space Age, rocket-silo precedes planetary science packs; link safely to Stage 4 Cryogenics
-  add_prerequisite_safe("rocket-silo", "er-cryogenics")
-else
-  -- In ground overhaul (base / base + quality), rocket-silo remains an optional late-game project
-  -- alongside ER's primary Ground Joint-Run Trial (`er-ground-joint-trial`).
-  add_prerequisite_safe("rocket-silo", "er-particle-acceleration")
-  local silo_tech = data.raw["technology"] and data.raw["technology"]["rocket-silo"]
-  if silo_tech then
-    silo_tech.essential = false
-  end
+-- Keep the original advanced logistics, military, nuclear and space routes
+-- independently accessible. Finishing the ground trial needs no launches.
+if not mods["space-age"] then
+  local silo = data.raw.technology["rocket-silo"]
+  if silo then silo.essential = false end
 end
