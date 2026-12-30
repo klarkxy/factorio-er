@@ -155,16 +155,11 @@ solar.shape = { type = "full", width = 2, height = 2 }
 solar.sprite.scale = 1
 solar.power = "200kW"
 
-local function science(count, seconds, ...)
-  local ingredients = { { "automation-science-pack", 1 }, { "logistic-science-pack", 1 } }
-  for _, pack_name in ipairs({ ... }) do
-    ingredients[#ingredients + 1] = { pack_name, 1 }
-  end
-  return { count = count, time = seconds, ingredients = ingredients }
-end
+local catalog = require("prototypes.tech_catalog")
 
-local blue, purple, yellow, field = "chemical-science-pack", "production-science-pack",
-  "utility-science-pack", "er-engineering-data"
+local function science(count, seconds, card_codes)
+  return { count = count, time = seconds, ingredients = catalog.expand_cards(card_codes) }
+end
 
 local function research(name, icons, prerequisites, unit, recipes)
   local effects = {}
@@ -179,30 +174,31 @@ local function research(name, icons, prerequisites, unit, recipes)
 end
 
 research("er-work-suit", gfx.tech_icons("er-work-suit", "mechanical"),
-  { "er-electrification" }, science(60, 15),
+  { "er-electrification", "er-practice-material", "er-flywheel-storage" }, science(60, 15, "MT"),
   { "er-work-suit", "er-thermal-pack", "er-flywheel-cell", "er-servo-boots" })
 research("er-mobility-armor", gfx.tech_icons("er-mobility-armor", "power"),
-  { "er-work-suit", "er-precision-engineering", "battery" }, science(180, 30, blue))
+  { "er-work-suit", "er-field-robotics-grid", "er-industrial-electronics" }, science(160, 25, "MAE"))
 research("er-field-roboport",
   marked_icon(data.raw.technology["personal-roboport-equipment"], "er-precision-frame", "pneumatic", true),
-  { "er-mobility-armor", "construction-robotics" }, science(150, 20, blue))
+  { "er-mobility-armor" }, science(140, 20, "MAE"))
 research("er-flux-shield",
   marked_icon(data.raw.technology["energy-shield-equipment"], "er-superconducting-coil", "electromagnetism", true),
-  { "er-mobility-armor", "er-superconductivity" }, science(300, 30, blue, field))
+  { "er-mobility-armor", "er-superconductivity" }, science(240, 30, "MAFE"))
 research("er-solar-concentrator",
   marked_icon(data.raw.technology["solar-panel-equipment"], "er-focusing-lens", "optics", true),
-  { "er-mobility-armor", "er-industrial-optics" }, science(250, 30, blue, field))
+  { "er-mobility-armor", "er-industrial-optics" }, science(200, 25, "MEO"))
 research("er-engineering-exosuit", gfx.tech_icons("er-engineering-exosuit", "highenergy"),
-  { "er-mobility-armor", "er-particle-acceleration", yellow }, science(900, 45, blue, yellow, field))
+  { "er-mobility-armor", "er-exosuit-engineering", "er-particle-acceleration", "er-aerospace-structures" },
+  science(450, 40, "MAHE"))
 
 -- A native craft trigger rewards building the suit. These are force bonuses,
 -- independent of the currently equipped armor. Cap reach and crafting at three upgrades.
-local calibration = science(nil, 45, blue, purple, yellow, field)
-calibration.count_formula = "1000*3^(L-1)"
+local calibration = science(nil, 45, "MAFEO")
+calibration.count_formula = "500*2^(L-1)"
 data:extend({
   {
     type = "technology", name = "er-field-commissioning", order = "z-er-gear[commissioning]",
-    icons = marked_icon(data.raw.technology["power-armor-mk2"], "er-engineering-data", "intermediates", true),
+    icons = marked_icon(data.raw.technology["power-armor-mk2"], "er-card-mechanical", "intermediates", true),
     prerequisites = { "er-engineering-exosuit" },
     research_trigger = { type = "craft-item", item = "er-engineering-exosuit", count = 1 },
     effects = {
@@ -215,7 +211,7 @@ data:extend({
     icons = marked_icon(data.raw.technology["construction-robotics"], "er-high-energy-matrix", "highenergy", true),
     prerequisites = {
       "er-field-commissioning", "er-field-roboport", "er-flux-shield",
-      "er-solar-concentrator", "er-ground-joint-trial", purple
+      "er-solar-concentrator", "er-launch-complex"
     },
     max_level = 3, upgrade = true, unit = calibration,
     effects = {

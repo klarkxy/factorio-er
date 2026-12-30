@@ -14,7 +14,7 @@ Start with the ID in the [prototype index](PROTOTYPES.md). [data.lua](../../mod/
 | Change a reading or action | Domain inspector, [translation helper](../../mod/scripts/util/inspector.lua), [panel](../../mod/scripts/ui/panel.lua) and [overlays](../../mod/scripts/ui/panel_overlays.lua) | Keep remote metric names stable. Check both [Chinese](../../mod/locale/zh-CN/) and [English](../../mod/locale/en/) including the domain-specific CFG files. |
 | Change a demonstration | [Menu registry](../../mod/prototypes/menu_simulations.lua), [menu scenes](../../mod/menu-simulations/), [sandbox](../../mod/scenarios/er-sandbox/control.lua) and [range](../../mod/scripts/defense_lab.lua) | Keep scenario-only supplies, targets and navigation in the scenario. |
 
-The data stage requires every domain. It loads categories and graphics, then items, fluids and industrial prototypes, then recipes, technologies and vanilla overrides. [Defense](../../mod/prototypes/defense.lua) and [armor](../../mod/prototypes/armor.lua) add their own prototypes, recipes and research. [Cards](../../mod/prototypes/cards.lua) applies the shared science artwork to IDs already present. [Motion](../../mod/prototypes/motion.lua) and menu simulations load last. A missing required module stops loading.
+The data stage requires every domain. It loads categories and graphics, then items, fluids and industrial prototypes, then recipes, [canonical cross-disciplinary technologies](../../mod/prototypes/tech_catalog.lua) ([technologies.lua](../../mod/prototypes/technologies.lua)) and [vanilla overrides](../../mod/prototypes/vanilla_overhaul.lua). [Defense](../../mod/prototypes/defense.lua) and [armor](../../mod/prototypes/armor.lua) add their own prototypes, recipes and research. [Cards](../../mod/prototypes/cards.lua) styles the 8 flat `er-card-*` discipline cards and shared-machine route badges. [Motion](../../mod/prototypes/motion.lua) and menu simulations load last, followed by [data-updates.lua](../../mod/data-updates.lua) to reconcile optional DLC (`? quality`, `? elevated-rails`, `? space-age`) tech/recipe overrides. A missing required module stops loading.
 
 ## Runtime lifecycle
 
@@ -36,7 +36,7 @@ The **17 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | 12 | [endgame](../../mod/scripts/endgame.lua) | Trial timing, per-force victories and [supply accounting](../../mod/scripts/util/trial_supply.lua) |
 | 13 | [milestones](../../mod/scripts/milestones.lua) | Freeplay starter kit, first occurrences and handbook |
 | 14 | [commissions](../../mod/scripts/commissions.lua) | Optional force jobs, production checks, records and player gauges |
-| 15 | [research](../../mod/scripts/research.lua) | On-demand laboratory card statistics |
+| 15 | [research](../../mod/scripts/research.lua) | Unified `er-research-center` shaft-RPM bridge & on-demand 8-card laboratory flow statistics |
 | 16 | [motion](../../mod/scripts/motion.lua) | Working indicators driven by sampled machine state |
 | 17 | [gui](../../mod/scripts/gui.lua) | Inspector selection, pinning, action dispatch and overlays |
 
@@ -98,7 +98,7 @@ For example, at default settings tick 60 runs the per-tick hooks, defense, the m
 | North-facing entity | Local shaft ports |
 | --- | --- |
 | Waterwheel | West, east and south midpoints. The paddle overhang needs water and the body needs land. |
-| Assembler, drill, steam engine, motor, generator, flywheel, rolling mill | West and east midpoints at offsets (−1, 0) and (1, 0) |
+| Assembler, drill, steam engine, motor, generator, flywheel, rolling mill, crusher-screener, precision lathe, unified research center | West and east midpoints at offsets (−1, 0) and (1, 0) |
 | Straight shaft and corner | North/south and north/east respectively |
 | Junction and clutch | All four sides. An open clutch exposes no ports. |
 | Splitter | All four sides. The protected forward port rotates with the device, including in `priority_north` mode. |

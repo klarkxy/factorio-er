@@ -29,10 +29,13 @@ add_entity_group("thermal", "er-thermal", {
   "er-waste-heat-recoverer"
 })
 
--- Domain 2: Mechanical (10)
+-- Domain 2: Mechanical (10 base + 3 PR-1c shared process & research buildings)
 add_entity_group("mechanical", "er-mechanical", {
   "er-waterwheel",
   "er-mechanical-assembler",
+  "er-crusher-screener",
+  "er-precision-lathe",
+  "er-research-center",
   "er-mechanical-drill",
   "er-steam-engine",
   "er-shaft",
@@ -113,44 +116,88 @@ add_entity_group("endgame", "er-endgame", {
   "er-joint-trial-hub"
 })
 
--- Custom Intermediates (4 ONLY — strictly restrained!)
-items[#items + 1] = {
-  type = "item",
-  name = "er-precision-frame",
-  icons = gfx.icons("er-precision-frame", "intermediates"),
-  subgroup = "er-intermediates",
-  order = "01[er-precision-frame]",
-  stack_size = 50
+-- ============================================================================
+-- Universal Reusable Intermediates (#24, #26 — zero single-use filler parts)
+-- ============================================================================
+local UNIVERSAL_INTERMEDIATES = {
+  { name = "er-iron-rod",             stack_size = 100, order = "01[er-iron-rod]" },
+  { name = "er-steel-ball",           stack_size = 100, order = "02[er-steel-ball]" },
+  { name = "er-bearing",              stack_size = 100, order = "03[er-bearing]" },
+  { name = "er-electromagnetic-coil", stack_size = 100, order = "04[er-electromagnetic-coil]" },
+  { name = "er-small-motor",          stack_size = 50,  order = "05[er-small-motor]" },
+  { name = "er-precision-frame",      stack_size = 50,  order = "06[er-precision-frame]" },
+  { name = "er-glass-sheet",          stack_size = 100, order = "07[er-glass-sheet]" },
+  { name = "er-optical-glass",        stack_size = 50,  order = "08[er-optical-glass]" },
+  { name = "er-superconducting-wire", stack_size = 50,  order = "09[er-superconducting-wire]" },
+  { name = "er-high-energy-matrix",   stack_size = 50,  order = "10[er-high-energy-matrix]" }
 }
 
-items[#items + 1] = {
-  type = "item",
-  name = "er-superconducting-wire",
-  icons = gfx.icons("er-superconducting-wire", "intermediates"),
-  subgroup = "er-intermediates",
-  order = "02[er-superconducting-wire]",
-  stack_size = 50
+for _, spec in ipairs(UNIVERSAL_INTERMEDIATES) do
+  items[#items + 1] = {
+    type = "item",
+    name = spec.name,
+    icons = gfx.icons(spec.name, "intermediates"),
+    subgroup = "er-intermediates",
+    order = spec.order,
+    stack_size = spec.stack_size
+  }
+end
+
+-- Guarded Quartz Sand intermediate (merges cleanly when PR-1d natural mineral item is also present)
+if not (data.raw.item and data.raw.item["er-quartz-sand"]) then
+  items[#items + 1] = {
+    type = "item",
+    name = "er-quartz-sand",
+    icons = gfx.icons("er-quartz-sand", "intermediates"),
+    subgroup = "er-intermediates",
+    order = "06b[er-quartz-sand]",
+    stack_size = 50
+  }
+end
+
+-- ============================================================================
+-- 8 Flat, Tierless Discipline Science Cards (`ToolPrototype`, durability = 1, stack_size = 200)
+-- ============================================================================
+local DISCIPLINE_CARD_ORDER = {
+  "er-card-mechanical",
+  "er-card-thermal",
+  "er-card-material",
+  "er-card-fluid",
+  "er-card-chemical",
+  "er-card-electrical",
+  "er-card-optical",
+  "er-card-control"
 }
 
-items[#items + 1] = {
-  type = "item",
-  name = "er-high-energy-matrix",
-  icons = gfx.icons("er-high-energy-matrix", "intermediates"),
-  subgroup = "er-intermediates",
-  order = "03[er-high-energy-matrix]",
-  stack_size = 50
-}
+for _, card_id in ipairs(DISCIPLINE_CARD_ORDER) do
+  local cspec = gfx.DISCIPLINE_CARDS[card_id]
+  items[#items + 1] = {
+    type = "tool",
+    name = card_id,
+    icons = gfx.icons(card_id, "intermediates"),
+    subgroup = "er-science-cards",
+    order = cspec.order,
+    color_hint = { text = cspec.code },
+    durability = 1,
+    durability_description_key = "description.science-pack-remaining-amount-key",
+    durability_description_value = "description.science-pack-remaining-amount-value",
+    stack_size = 200
+  }
+end
 
+-- Legacy v0.1.0 `er-engineering-data` kept safely hidden in `data.raw.tool` (NEVER `= nil`!)
 items[#items + 1] = {
   type = "tool",
   name = "er-engineering-data",
   icons = gfx.icons("er-engineering-data", "intermediates"),
   subgroup = "er-intermediates",
-  order = "04[er-engineering-data]",
+  order = "z-legacy[er-engineering-data]",
   durability = 1,
   durability_description_key = "description.science-pack-remaining-amount-key",
   durability_description_value = "description.science-pack-remaining-amount-value",
-  stack_size = 50
+  stack_size = 50,
+  hidden = true,
+  hidden_in_factoriopedia = true
 }
 
 data:extend(items)

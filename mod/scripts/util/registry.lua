@@ -4,6 +4,8 @@ local gfx = require("prototypes.sounds_and_sprites")
 local controls = require("scripts.util.controls")
 local tracked = { ["stone-furnace"]=true, ["steel-furnace"]=true, radar=true, lab=true, biolab=true, ["er-steam-turret"]=true }
 for name in pairs(gfx.ENTITY_SPECS) do tracked[name] = true end
+for name in pairs(gfx.TECH_PROD_SPECS or {}) do tracked[name] = true end
+for name in pairs(gfx.MECH_V2_SPECS or {}) do tracked[name] = true end
 local names = {}
 for name in pairs(tracked) do
   if prototypes.entity[name] then names[#names + 1] = name end

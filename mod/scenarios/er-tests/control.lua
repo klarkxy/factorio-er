@@ -70,11 +70,8 @@ end
 
 local function unlock_all_er_techs()
   local force = game.forces["player"]
-  for name, tech in pairs(force.technologies) do
-    if name:sub(1, 3) == "er-" or name == "steel-processing" or name == "oil-processing"
-      or name == "advanced-oil-processing" or name == "automation" or name == "automation-2"
-      or name == "logistics" or name == "fluid-handling" or name == "electronics"
-      or name == "circuit-network" or name == "laser" or name == "uranium-processing" then
+  for _, tech in pairs(force.technologies) do
+    if tech.enabled and not tech.prototype.hidden then
       tech.researched = true
     end
   end
@@ -87,6 +84,7 @@ local startup_test = require("__engineering-revolution__/scenarios/er-tests/star
 local defense_test = require("__engineering-revolution__/scenarios/er-tests/defense")
 local armor = require("__engineering-revolution__/scenarios/er-tests/armor")
 local perf_suite = require("__engineering-revolution__/scenarios/er-tests/perf")
+local tech_prod_test = require("__engineering-revolution__/scenarios/er-tests/tech_production_test")
 
 -- Arena Builder (flat grass + long shoreline water strip at y in [-25, -20])
 -- ============================================================================
@@ -609,9 +607,9 @@ local function setup_all_rigs(surface)
   local eg_hub = place(surface, { name = "er-joint-trial-hub", position = { -10.5, 62.5 } })
   state.rigs.endgame = { hub = eg_hub }
 
-  -- 6E: GUI Inspector Smoke Test — Spawn one of every remaining ER entity not already placed so we check ALL 51!
+  -- 6E: GUI Inspector Smoke Test — Spawn one of every remaining ER entity not already placed so we check ALL!
   local placed_by_name = {}
-  for _, e in ipairs(surface.find_entities({ { -100, -30 }, { 90, 80 } })) do
+  for _, e in ipairs(surface.find_entities({ { -100, -30 }, { 115, 80 } })) do
     if e.valid and e.unit_number and e.name:sub(1, 3) == "er-" then
       placed_by_name[e.name] = e
     end
@@ -619,7 +617,7 @@ local function setup_all_rigs(surface)
   local sx = -60.5
   for _, name in ipairs(audit.entities) do
     if not placed_by_name[name] then
-      local ent = place(surface, { name = name, position = { sx, 64.5 } })
+      local ent = place(surface, { name = name, position = { sx, 72.5 } })
       placed_by_name[name] = ent
       sx = sx + 5
     end
@@ -793,6 +791,20 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
+  if mode == "tech_production" then
+    local surface = game.surfaces[1]
+    if tick == 1 then
+      build_arena(surface, 5, -100, 115, -28, 76)
+      tech_prod_test.run_static_audit(assert_true, tlog)
+      unlock_all_er_techs()
+      tech_prod_test.setup_live_rigs(surface, assert_true)
+    elseif tech_prod_test.on_tick(tick, surface, assert_true, tlog) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      script.finish_test(not state.failed)
+    end
+    return
+  end
+
   if mode == "trial" then trial_test.tick(tick) return end
   if mode == "defense" or mode == "startup" then
     local suite = mode == "startup" and startup_test or defense_test
@@ -817,15 +829,20 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
-  -- Tick 1: Build arena, run Suite 1 Audit, and spawn all rigs for Suites 2-6
+  -- Tick 1: Build arena, run Suite 1 Audit, and spawn all rigs for Suites 2-6 + PR-1c (#24)
   if tick == 1 then
     local surface = game.surfaces[1]
-    build_arena(surface, 5, -100, 80, -28, 76)
+    build_arena(surface, 5, -100, 115, -28, 76)
     audit.run(assert_true, tlog)
+    tech_prod_test.run_static_audit(assert_true, tlog)
+    unlock_all_er_techs()
+    tech_prod_test.setup_live_rigs(surface, assert_true)
     setup_all_rigs(surface)
     armor.run(assert_true)
     return
   end
+
+  tech_prod_test.on_tick(tick, game.surfaces[1], assert_true, tlog)
 
   -- Tick 120 (2s): Initial steady-state checks across Playtests 1, 3, Optics, EM, HE Linear & Uncooled Ring, Cryo Heat Pump Active, GUI Inspector
   if tick == 120 then
@@ -908,8 +925,8 @@ script.on_event(defines.events.on_tick, function(event)
         insp_bad[#insp_bad + 1] = name
       end
     end
-    assert_true(insp_ok == #audit.entities, string.format("GUI Inspector get_inspector_data valid on ALL 51 ER entities (%d/51, bad=%s)",
-      insp_ok, table.concat(insp_bad, ",")))
+    assert_true(insp_ok == #audit.entities, string.format("GUI Inspector get_inspector_data valid on ALL %d ER entities (%d/%d, bad=%s)",
+      #audit.entities, insp_ok, #audit.entities, table.concat(insp_bad, ",")))
     return
   end
 

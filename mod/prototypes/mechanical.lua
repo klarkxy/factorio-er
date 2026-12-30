@@ -228,8 +228,132 @@ data:extend({
     selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
     picture = gfx.entity_sprite_4way("er-flywheel", 3, 3),
     working_sound = gfx.working_sound("mechanical")
+  },
+
+  -- 11. ER Mechanical Crusher & Screener (3x3 shared mineral & material crushing/screening machine, W/E shaft)
+  {
+    type = "assembling-machine",
+    name = "er-crusher-screener",
+    icons = gfx.icons("er-crusher-screener", "mechanical"),
+    flags = { "placeable-neutral", "placeable-player", "player-creation" },
+    minable = { mining_time = 0.25, result = "er-crusher-screener" },
+    max_health = 350,
+    corpse = "medium-remnants",
+    collision_box = { { -1.2, -1.2 }, { 1.2, 1.2 } },
+    selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
+    crafting_categories = { "er-crushing-screening" },
+    crafting_speed = 1.0,
+    module_slots = 2,
+    energy_usage = "1W",
+    energy_source = { type = "void" },
+    allowed_effects = FULL_EFFECTS,
+    effect_receiver = make_effect_receiver(),
+    fluid_boxes = {
+      {
+        production_type = "input",
+        volume = 500,
+        pipe_connections = {
+          { flow_direction = "input", direction = defines.direction.north, position = { 0, -1 } }
+        },
+        secondary_draw_orders = { north = -1 }
+      }
+    },
+    fluid_boxes_off_when_no_fluid_recipe = false,
+    graphics_set = gfx.crafting_graphics_set("er-rolling-mill", 3, 3, {
+      tint = { r = 0.86, g = 0.78, b = 0.64, a = 1.0 }
+    }),
+    working_sound = gfx.working_sound("mechanical")
+  },
+
+  -- 12. ER Precision Lathe & Press (3x3 shared precision turning/hobbing/grinding machine, W/E shaft + N fluid)
+  {
+    type = "assembling-machine",
+    name = "er-precision-lathe",
+    icons = gfx.icons("er-precision-lathe", "mechanical"),
+    flags = { "placeable-neutral", "placeable-player", "player-creation" },
+    minable = { mining_time = 0.25, result = "er-precision-lathe" },
+    max_health = 350,
+    corpse = "medium-remnants",
+    collision_box = { { -1.2, -1.2 }, { 1.2, 1.2 } },
+    selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
+    crafting_categories = { "er-precision-machining" },
+    crafting_speed = 1.25,
+    module_slots = 2,
+    energy_usage = "1W",
+    energy_source = { type = "void" },
+    allowed_effects = FULL_EFFECTS,
+    effect_receiver = make_effect_receiver(),
+    fluid_boxes = {
+      {
+        production_type = "input",
+        volume = 500,
+        pipe_connections = {
+          { flow_direction = "input", direction = defines.direction.north, position = { 0, -1 } }
+        },
+        secondary_draw_orders = { north = -1 }
+      }
+    },
+    fluid_boxes_off_when_no_fluid_recipe = false,
+    graphics_set = gfx.crafting_graphics_set("er-mechanical-assembler", 3, 3, {
+      tint = { r = 0.76, g = 0.86, b = 0.96, a = 1.0 }
+    }),
+    working_sound = gfx.working_sound("mechanical")
   }
 })
+
+-- 13. ER Unified Research Center (3x3 shaft-powered lab accepting all 8 flat discipline cards)
+local base_lab = data.raw["lab"] and data.raw["lab"]["lab"]
+if base_lab then
+  local rc = table.deepcopy(base_lab)
+  rc.name = "er-research-center"
+  rc.icon = nil
+  rc.icon_size = nil
+  rc.icons = gfx.icons("er-research-center", "mechanical")
+  rc.minable = { mining_time = 0.3, result = "er-research-center" }
+  rc.max_health = 350
+  rc.fast_replaceable_group = "lab"
+  rc.next_upgrade = nil
+  rc.factoriopedia_simulation = nil
+  rc.collision_box = { { -1.2, -1.2 }, { 1.2, 1.2 } }
+  rc.selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } }
+  rc.energy_source = { type = "void" }
+  rc.energy_usage = "90kW"
+  rc.researching_speed = 1.0
+  rc.module_slots = 3
+  rc.allowed_effects = { "speed", "consumption", "productivity", "pollution" }
+  rc.effect_receiver = {
+    uses_local_effects = true,
+    uses_module_effects = true,
+    uses_beacon_effects = false,
+    uses_surface_effects = true
+  }
+  rc.inputs = {
+    "er-card-mechanical",
+    "er-card-thermal",
+    "er-card-material",
+    "er-card-fluid",
+    "er-card-chemical",
+    "er-card-electrical",
+    "er-card-optical",
+    "er-card-control"
+  }
+  -- Give the Research Center weathered cast-iron/brass industrial tinting so it matches mechanical rows
+  local function tint_lab_anim(anim, tint)
+    if type(anim) ~= "table" then return end
+    if anim.layers then
+      for _, layer in ipairs(anim.layers) do
+        if not layer.draw_as_shadow and not layer.draw_as_glow and not layer.draw_as_light then
+          layer.tint = tint
+        end
+      end
+    elseif not anim.draw_as_shadow then
+      anim.tint = tint
+    end
+  end
+  tint_lab_anim(rc.on_animation, { r = 0.94, g = 0.82, b = 0.62, a = 1.0 })
+  tint_lab_anim(rc.off_animation, { r = 0.86, g = 0.76, b = 0.58, a = 1.0 })
+  data:extend({ rc })
+end
 
 -- Standalone fallback items (no-op when prototypes/items.lua loads first)
 for i, id in ipairs({

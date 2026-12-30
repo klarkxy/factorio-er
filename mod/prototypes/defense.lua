@@ -1,26 +1,14 @@
 -- Cold-side equipment starts as a wet air scrubber. The same tower can be
 -- switched to heat rejection when closed coolant loops become available.
 local gfx = require("prototypes.sounds_and_sprites")
+local catalog = require("prototypes.tech_catalog")
 
 data:extend({
-  {
-    type = "technology", name = "er-industrial-ventilation",
-    icons = gfx.tech_icons("er-tech-pneumatic", "pneumatic"),
-    prerequisites = { "er-electrification", "er-pneumatics" },
-    effects = {
-      { type = "unlock-recipe", recipe = "er-cooling-tower" },
-      { type = "unlock-recipe", recipe = "er-wet-scrubbing" }
-    },
-    unit = {
-      count = 40, time = 15,
-      ingredients = { { "automation-science-pack", 1 }, { "logistic-science-pack", 1 } }
-    },
-    order = "b-er-2b[ventilation]"
-  },
   {
     type = "recipe", name = "er-wet-scrubbing",
     categories = { "er-cooling-tower" }, enabled = false,
     energy_required = 10, allow_productivity = false, allow_decomposition = false,
+    auto_recycle = false,
     hide_from_player_crafting = true, subgroup = "er-cryogenics",
     icons = gfx.icons("er-cooling-tower", "cryogenics"), order = "b-scrub",
     ingredients = {
@@ -39,22 +27,15 @@ local function set_icon(prototype, name)
   prototype.icons = nil
 end
 
-local function defensive_technology(name, art, order, prereqs, packs, cost, time, recipe)
-  local ingredients = {}
-  for _, pack in ipairs(packs) do
-    ingredients[#ingredients + 1] = { pack, 1 }
-  end
+local function defensive_technology(name, art, order, prereqs, card_codes, cost, time, recipe)
   return {
     type = "technology", name = name, order = "i-er-defense-" .. order,
     icon = "__engineering-revolution__/graphics/technology/" .. art .. ".png",
     icon_size = 256, prerequisites = prereqs,
     effects = { { type = "unlock-recipe", recipe = recipe } },
-    unit = { count = cost, time = time, ingredients = ingredients }
+    unit = { count = cost, time = time, ingredients = catalog.expand_cards(card_codes) }
   }
 end
-
-local red, green, blue = "automation-science-pack", "logistic-science-pack", "chemical-science-pack"
-local grey, field = "military-science-pack", "er-engineering-data"
 
 -- Retain the native animated gun mount and the matching eight-direction
 -- fluid connections. Ice-blue metal and condensation distinguish the nozzle.
@@ -166,6 +147,7 @@ data:extend({
     type = "recipe", name = "er-roll-piercing-rounds", enabled = false,
     categories = {"er-rolling"}, energy_required = 6, icons = roll_icons,
     subgroup = "er-metallurgy", order = "d-roll-04", allow_decomposition = false,
+    auto_recycle = false,
     ingredients = {
       item("firearm-magazine", 4), item("copper-plate", 3),
       {type = "fluid", name = "er-molten-steel", amount = 12}
@@ -180,12 +162,10 @@ data:extend({
     },
     results = { item(ammo.name, 4) }
   },
-  defensive_technology("er-steam-defense", jet.name, "a", { "er-steam-power", "gun-turret" },
-    {red}, 25, 15, jet.name),
   defensive_technology("er-ammunition-rolling", "er-tech-metallurgy", "b",
-    { "er-continuous-metallurgy", "military-2" }, {red, green}, 80, 20, "er-roll-piercing-rounds"),
+    { "er-continuous-metallurgy", "er-early-defense" }, "MAT", 80, 20, "er-roll-piercing-rounds"),
   defensive_technology("er-induction-ammunition", ammo.name, "c",
-    { "er-electromagnetism", "military-3" }, {red, green, grey, blue}, 300, 25, ammo.name)
+    { "er-superconductivity", "er-early-defense" }, "MAE", 220, 25, ammo.name)
 })
 
 -- A directable crowd-control alternative to explosives. The two concentric
@@ -235,7 +215,7 @@ data:extend({
     results = { item(pulse.name, 4) }
   },
   defensive_technology("er-pulse-rocketry", pulse.name, "d",
-    { "er-particle-acceleration", "rocketry" }, {red, green, grey, blue, field}, 600, 30, pulse.name)
+    { "er-particle-acceleration", "rocketry", "er-early-defense" }, "MAHE", 320, 30, pulse.name)
 })
 
 -- Native emissions scale with actual energy use. Extra burner fuel consumed

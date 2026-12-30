@@ -21,11 +21,14 @@ data:extend({
   { type = "item-subgroup", name = "er-electromagnetism", group = "engineering-revolution", order = "i-em" },
   { type = "item-subgroup", name = "er-highenergy",       group = "engineering-revolution", order = "j-highenergy" },
   { type = "item-subgroup", name = "er-endgame",          group = "engineering-revolution", order = "k-endgame" },
+  { type = "item-subgroup", name = "er-science-cards",    group = "engineering-revolution", order = "k2-science-cards" },
   { type = "item-subgroup", name = "er-intermediates",    group = "engineering-revolution", order = "l-intermediates" },
   { type = "item-subgroup", name = "er-fluids",           group = "engineering-revolution", order = "m-fluids" },
 
   -- Recipe Categories
   { type = "recipe-category", name = "er-mechanical-crafting" },
+  { type = "recipe-category", name = "er-crushing-screening" },
+  { type = "recipe-category", name = "er-precision-machining" },
   { type = "recipe-category", name = "er-central-smelting" },
   { type = "recipe-category", name = "er-blast-smelting" },
   { type = "recipe-category", name = "er-casting" },

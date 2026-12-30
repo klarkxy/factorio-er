@@ -44,9 +44,21 @@ topic("orbit", "er-superconductivity", "er-bending-magnet", "ring",
 topic("expo", "er-ground-joint-trial", "er-joint-trial-hub", "endgame",
   "er-precision-frame", 12, "er-engineering-data", 8)
 
+local TECH_FALLBACK = {
+  ["er-industrial-ventilation"] = "er-cryogenic-engineering",
+  ["er-reflux-chemistry"]       = "er-distillation-processing",
+  ["er-precision-engineering"]  = "er-precision-machining",
+  ["er-cryogenics"]             = "er-cryogenic-engineering",
+  ["er-electromagnetism"]       = "er-electrochemistry",
+  ["er-ground-joint-trial"]     = "er-launch-complex"
+}
+
 local function studied(force, name)
   local tech = force.technologies[name]
-  return tech and tech.researched
+  if tech and tech.researched then return true end
+  local alt = TECH_FALLBACK[name]
+  local alt_tech = alt and force.technologies[alt]
+  return alt_tech ~= nil and alt_tech.researched
 end
 
 local function available(force, row)
