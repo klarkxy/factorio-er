@@ -45,6 +45,7 @@ local tracked = {
   ["er-tanker-barge"] = true
 }
 for name in pairs(gfx.ENTITY_SPECS) do tracked[name] = true end
+for name in pairs(gfx.MECH_V2_SPECS or {}) do tracked[name] = true end
 for name, proto in pairs(prototypes.entity) do
   if name:sub(1, 3) == "er-" and not NON_TRACKED_TYPES[proto.type] then
     tracked[name] = true
@@ -90,6 +91,9 @@ return function(bus, dispatch)
     if event then
       controls.restore(er, entity, event)
       if entity.name == "er-clutch" then bus.modules.defense.on_controls_changed(entity) end
+      if entity.name == "er-gearbox" and bus.modules.mechanical.on_controls_changed then
+        bus.modules.mechanical.on_controls_changed(entity)
+      end
       if entity.name == "er-airport" and bus.modules.transport then
         bus.modules.transport.on_airport_updated(er.transport and er.transport.airports and er.transport.airports[unit])
       end

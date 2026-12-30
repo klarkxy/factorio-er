@@ -28,7 +28,7 @@ The **19 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | 2 | [pneumatic](../../mod/scripts/pneumatic.lua) | 4-way open blower and electric fan plumes, solid occlusion and conserved windwheel coupling |
 | 3 | [thermal](../../mod/scripts/thermal.lua) | 5-tier native `HeatBuffer` cores, underground heat spans, geothermal extraction, waste-heat recovery and dissipation |
 | 4 | [power](../../mod/scripts/power.lua) | Motor draw, generator demand and delivered power |
-| 5 | [mechanical](../../mod/scripts/mechanical.lua) | Shaft topology, readiness, splitters, flywheels and RPM allocation |
+| 5 | [mechanical](../../mod/scripts/mechanical.lua) | 2-stage dirty-flag BFS rigid-shaft RPM × torque solver, 16-mask auto-connecting `er-shaft`, underground spans, gearboxes, flywheels and pass-through inserter segments |
 | 6 | [metallurgy](../../mod/scripts/metallurgy.lua) | Blast furnace boost, melt handling and rolling |
 | 7 | [chemistry](../../mod/scripts/chemistry.lua) | Directed distillation links, reflux bias and chilled condensation |
 | 8 | [cryogenics](../../mod/scripts/cryogenics.lua) | Counterflow exchange, heat pumps, cooling towers and cooling coverage |
@@ -64,7 +64,8 @@ The **19 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | Entity | Fields |
 | --- | --- |
 | `er-clutch` | Boolean `enabled` and `mode` in `manual`, `air`, `alarm` |
-| `er-power-splitter` | `ratio` in `50/50`, `25/75`, `75/25`, `priority_north` |
+| `er-gearbox` | `ratio` in `torque_2_1`, `speed_1_2` |
+| `er-power-splitter` *(legacy)* | `ratio` in `50/50`, `25/75`, `75/25`, `priority_north` |
 | `er-distillation-stage` | `bias` in `low`, `balanced`, `high` |
 | `radar` | Boolean `watch` for alerts |
 | `er-airport` | `station_name`, `enabled`, `circuit_enable`, `circuit_condition`, `aircraft_limit`, `use_circuit_limit`, `limit_signal`, `priority`, `output_signals` |
@@ -103,18 +104,20 @@ For example, at default settings tick 60 runs the per-tick hooks, defense, the m
 
 | North-facing entity | Local shaft ports |
 | --- | --- |
-| Waterwheel | West, east and south midpoints. The paddle overhang needs water and the body needs land. |
-| Assembler, drill, steam engine, motor, generator, flywheel, rolling mill | West and east midpoints at offsets (−1, 0) and (1, 0) |
-| Straight shaft and corner | North/south and north/east respectively |
-| Junction and clutch | All four sides. An open clutch exposes no ports. |
-| Splitter | All four sides. The protected forward port rotates with the device, including in `priority_north` mode. |
+| Waterwheel, windmill, large windmill | West, east and south midpoints. Waterwheel needs north water overhang; windmills apply wake spacing and conserved blower wind coupling. |
+| Hand crank | West and east edges across both 2×2 rows |
+| Assembler, drill, combustion engine, steam engine, high-pressure turbine, motor, generator, flywheel, rolling mill | West and east midpoints at offsets (−1, 0) and (1, 0) |
+| Auto-connecting `er-shaft` and `er-clutch` | All four sides. `er-shaft` auto-selects its 16-mask housing & phase-locked rotor; an open clutch exposes no ports. |
+| `er-underground-shaft` | Surface port on north side; underground span pairs up to 6 tiles southward with facing exit. |
+| `er-gearbox` | Input on north side, stepped output (`torque_2_1` or `speed_1_2`, 96% efficiency) on south side. |
+| `er-mechanical-inserter`, `er-long-mechanical-inserter` | West and east pass-through `er-shaft` couplings merged into one C++ `fluid_segment_id` per contiguous row. |
 | Blower | Both tiles on each of the west, east and south edges. The jet exits north. |
 
 ### Starting from rest
 
-Through-shaft machines can conduct while idle. The mechanical module rebuilds dirty networks, checks load readiness, allocates protected branches and divides available RPM among ready consumers. A blocked output, absent recipe, ingredient shortage or circuit stop releases a machine's share. A positive startup `er-rpm-cap` limits individual allocations. Zero means unlimited.
+Through-shaft machines conduct regardless of recipe state. The mechanical module runs a 2-stage dirty-flag BFS into rigid sub-shafts and gearbox-linked components, evaluates prime-mover drive torque minus shaft/underground drag and flywheel inertia ($E = \frac{1}{2}I\omega^2$), and solves a shared rigid sub-shaft RPM with proportional overload slowdown $\alpha = \min(1, \tau_{\text{drive}}/\tau_{\text{demand}})$. A blocked output, absent recipe, ingredient shortage or circuit stop sheds that machine's torque demand without breaking conduction. A positive startup `er-rpm-cap` limits individual speeds. Zero means unlimited.
 
-At zero RPM, `disabled_by_script` stops a ready machine while inserters can still fill it. Check its current craft, recipe, inputs and output space to resume. For drills check the mining target or nearby resources and drop capacity. At 60 RPM a machine runs at base speed. The additive local speed bonus is `rpm / 60 - 1` subject to the [energy helper's bounds](../../mod/scripts/util/energy.lua). Keep local effects enabled on the receiving prototype. Preserve orientation when changing between solid and fluid recipes.
+At zero RPM, `disabled_by_script` pauses a consumer with `local_effect = nil` (never applying `-99.99%` / `1e-04` speed penalties) while inserters can still load ingredients. On a spinning shaft, unready machines stay enabled at the shaft's true `rpm / 60 - 1` speed bonus so native status and clean speed readings appear.
 
 ## Internal interfaces
 
@@ -122,7 +125,7 @@ Use `bus.modules` for calls within the mod. A module supplies a record only for 
 
 | Provider | Calls and units |
 | --- | --- |
-| Mechanical | `get_machine_rpm(unit)`, `get_network_info(unit)`, `set_external_rpm_source(unit, rpm)`, `set_generator_rpm_demand(unit, rpm)`, `get_generator_allocated_rpm(unit)` |
+| Mechanical | `get_machine_rpm(unit)`, `get_shaft_state(unit)`, `get_network_info(unit)`, `set_external_source(unit, rpm0, tau)`, `set_external_rpm_source(unit, rpm)`, `set_generator_rpm_demand(unit, rpm)`, `set_dynamic_load(unit, tau)`, `get_generator_allocated_rpm(unit)` |
 | Pneumatic | `get_airflow_at(surface_index, tx, ty)` samples a tile. `get_entity_airflow(entity)` / `get_airflow_at_entity(entity)` returns `(strength, blocker)`. `get_wind_coupling_boost(windmill)` returns `(torque_nm, gain_w, air)` bounded by `<= 0.525 * P_in`. |
 | Thermal and defense | `thermal.add_heat_joules(entity, joules, max_temp_override)` returns accepted joules; `thermal.get_temp_tier(temp_c)` classifies `90/165/350/750/1100 °C`. `defense.on_extra_fuel(entity, joules)` meters extra combustion emissions. |
 | Cryogenics | `is_entity_cooled(entity)` returns a boolean and °C. Coils also check active cooling. |
@@ -167,7 +170,7 @@ The [hub](../../mod/prototypes/endgame.lua) is a 5×5 assembling machine. [Endga
 
 The GUI asks `get_inspector_data(unit, true)` for localized text, checking research and defense first. Remote inspection calls `get_inspector_data(unit)` in module order. Preserve the English labels and machine-readable values used by scenarios. A record includes `title`, `domain`, `status_level` (`ok`, `warn` or `error`), `status_text`, `metrics` with label/value pairs and optional `bottlenecks` and `actions`. A title may be a LocalisedString. A domain returns `nil` for unhandled units.
 
-[control.lua](../../mod/control.lua) registers twenty methods on `engineering_revolution`.
+[control.lua](../../mod/control.lua) registers twenty-two methods on `engineering_revolution`.
 
 | Method | Contract |
 | --- | --- |
@@ -178,6 +181,8 @@ The GUI asks `get_inspector_data(unit, true)` for localized text, checking resea
 | `open_guide(player_index, page_id)` | Opens the handbook for a valid player. A missing or unknown page resolves to `home`. Returns a boolean. |
 | `force_sync()` | Runs the mechanical step at the configured interval, all eight processes once in table order regardless of offset, then `endgame.update` at the current tick. It can change state. It skips the separate defense pass, milestones, commissions and GUI refresh. Endgame aliases `update` to `on_tick` and rejects duplicate samples. |
 | `start_joint_trial(unit, tier_or_opts)` | Defaults to tier 1 and returns success plus a message. A table may specify `tier` and the test override `duration_override` or `phase_duration` in seconds per phase. Invalid tiers and a second start on a running hub are rejected. |
+| `set_mechanical_control(unit, opts)` | Updates `manual_engaged`, `gear_ratio_mode` (`torque_2_1` / `speed_1_2`) or `crank_until_tick` on tracked mechanical node `unit` and marks topology dirty. |
+| `get_mechanical_debug(unit)` | Returns a plain snapshot table of node, sub-shaft, network and pass-through inserter-segment telemetry for tracked mechanical node `unit`. |
 | `get_airflow_at(surface_index, tx, ty)` | Returns `(strength, direction)` of open-space airflow on tile `(tx, ty)`. |
 | `get_airflow_at_entity(entity)` | Returns `(strength, blocking_entity)` across `entity`'s tile bounds. |
 | `get_wind_coupling_boost(entity)` | Returns `(torque_boost_nm, gain_w, airflow)` for a windwheel in open airflow (`<= 0.525 * P_in`). |

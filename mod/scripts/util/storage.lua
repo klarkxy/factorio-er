@@ -59,6 +59,7 @@ function M.ensure(default_version)
   ensure_table(mech, "node_to_net")
   ensure_table(mech, "machine_state")
   ensure_table(mech, "nodes")
+  ensure_table(mech, "inserter_segments")
   if mech.next_net_id == nil then mech.next_net_id = 1 end
   if mech.dirty == nil then mech.dirty = true end
 

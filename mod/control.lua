@@ -149,6 +149,12 @@ remote.add_interface("engineering_revolution", {
     end
     return false
   end,
+  set_mechanical_control = function(unit_number, opts)
+    return modules.mechanical.set_control(unit_number, opts)
+  end,
+  get_mechanical_debug = function(unit_number)
+    return modules.mechanical.get_debug_snapshot(unit_number)
+  end,
   get_airflow_at = function(surface_index, tx, ty)
     return modules.pneumatic.get_airflow_at(surface_index, tx, ty)
   end,

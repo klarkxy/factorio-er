@@ -6,10 +6,10 @@ The [prototype audit](../../mod/scenarios/er-tests/audit.lua) defines the invent
 
 | Class | Count | Scope |
 | --- | ---: | --- |
-| Placeable ER entities | 61 | 53 active industrial buildings including the trial hub (retired `er-air-duct` hidden for migration safety), 6 macro-transport stations and vehicles, plus the steam turret and engineered rock embankment |
-| ER inventory items | 103 | 61 active placement items, 1 water-rail planner (`er-shipping-lane`), 1 aviation fuel, 24 solid raw and composite resource items, 1 terrain excavation capsule, 3 intermediates, 1 research tool, 2 ammunition items, 3 suits and 6 equipment items |
-| Fluids | 7 | Three melts, coolant, reflux vapor, natural gas and mineral brine |
-| Authored recipes | 134 | Active ER IDs excluding hidden retired recipes and generated `-recycling` / `-barrel` suffixes |
+| Placeable ER entities | 67 | 59 active industrial buildings including the trial hub (retired `er-air-duct`, `er-shaft-corner`, `er-shaft-junction`, `er-power-splitter` hidden for migration safety), 6 macro-transport stations and vehicles, plus the steam turret and engineered rock embankment |
+| ER inventory items | 109 | 67 active placement items, 1 water-rail planner (`er-shipping-lane`), 1 aviation fuel, 24 solid raw and composite resource items, 1 terrain excavation capsule, 3 intermediates, 1 research tool, 2 ammunition items, 3 suits and 6 equipment items |
+| Fluids | 8 | Three melts, coolant, reflux vapor, natural gas, mineral brine, plus hidden virtual `er-mech-drive` |
+| Authored recipes | 140 | Active ER IDs excluding hidden retired/internal recipes and generated `-recycling` / `-barrel` suffixes |
 | ER technologies | 36 | 21 in [technologies.lua](../../mod/prototypes/technologies.lua), 5 in [defense.lua](../../mod/prototypes/defense.lua), 8 in [armor.lua](../../mod/prototypes/armor.lua), 2 in [transport.lua](../../mod/prototypes/transport.lua) |
 
 ## Entities
@@ -39,16 +39,25 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 
 | ID | 中文 | Tiles | Type |
 | --- | --- | --- | --- |
+| `er-hand-crank` | 手摇曲柄台 | 2×2 | `simple-entity-with-owner` |
+| `er-windmill` | 小型风车 | 3×3 | `simple-entity-with-owner` |
+| `er-large-windmill` | 大型风力涡轮 | 5×5 | `simple-entity-with-owner` |
 | `er-waterwheel` | 岸边水轮机 | 3×3 | `simple-entity-with-owner` |
-| `er-mechanical-assembler` | 机械通用制造机 | 3×3 | `assembling-machine` |
-| `er-mechanical-drill` | 机械采矿机 | 3×3 | `mining-drill` |
+| `er-combustion-engine` | 内燃原动机 | 3×3 | `assembling-machine` |
 | `er-steam-engine` | 机械蒸汽机 | 3×3 | `storage-tank` |
-| `er-shaft` | 直通传动轴 | 1×1 | `simple-entity-with-owner` |
-| `er-shaft-corner` | 转角传动轴 | 1×1 | `simple-entity-with-owner` |
-| `er-shaft-junction` | 四通传动轴节 | 1×1 | `simple-entity-with-owner` |
+| `er-high-pressure-turbine` | 高压蒸汽轮机 | 3×5 | `storage-tank` |
+| `er-shaft` | 传动轴（16 掩码自动连接） | 1×1 | `simple-entity-with-owner` |
+| `er-underground-shaft` | 地下传动轴 | 1×1 | `pipe-to-ground` |
+| `er-gearbox` | 工业变速箱 | 1×1 | `simple-entity-with-owner` |
 | `er-clutch` | 可控离合器 | 1×1 | `lamp` |
-| `er-power-splitter` | 动力分配器 | 1×1 | `simple-entity-with-owner` |
 | `er-flywheel` | 储能飞轮 | 3×3 | `simple-entity-with-owner` |
+| `er-mechanical-inserter` | 贯通轴驱机械臂 | 1×1 | `inserter` |
+| `er-long-mechanical-inserter` | 贯通轴驱长臂机械臂 | 1×1 | `inserter` |
+| `er-mechanical-drill` | 机械采矿机 | 3×3 | `mining-drill` |
+| `er-mechanical-assembler` | 机械通用制造机 | 3×3 | `assembling-machine` |
+| `er-shaft-corner` *(retired / hidden)* | 转角传动轴（已合并隐藏） | 1×1 | `simple-entity-with-owner` |
+| `er-shaft-junction` *(retired / hidden)* | 四通传动轴节（已合并隐藏） | 1×1 | `simple-entity-with-owner` |
+| `er-power-splitter` *(retired / hidden)* | 动力分配器（已退役隐藏） | 1×1 | `simple-entity-with-owner` |
 
 ### Pneumatic
 
@@ -212,6 +221,7 @@ All **34 natural resources** on Nauvis are finite and depletable (`infinite = fa
 | `er-reflux-vapor` | 塔顶回流蒸汽 | `fluid` |
 | `er-natural-gas` | 天然气 | `fluid` |
 | `er-subterranean-brine` | 地下矿物卤水 | `fluid` |
+| `er-mech-drive` *(hidden virtual)* | 机械耦合介质（内部隐藏） | `fluid` |
 
 In addition to the table above, [items.lua](../../mod/prototypes/items.lua) generates **24 solid resource items** from [`resource_defs.lua`](../../mod/prototypes/resource_defs.lua): 16 independent ores in subgroup `er-raw-resources` (`er-tin-ore`, `er-lead-ore`, `er-zinc-ore`, `er-bauxite-ore`, `er-nickel-ore`, `er-titanium-ore`, `er-tungsten-ore`, `er-chromium-ore`, `er-gold-ore`, `er-thorium-ore`, `er-quartz-sand`, `er-limestone`, `er-graphite-ore`, `er-sulfur-deposit`, `er-fluorite-ore`, `er-peat-lignite`) and 8 composite ores in subgroup `er-composite-resources` (`er-polymetal-sulfide`, `er-ferro-manganese-nodule`, `er-cupro-nickel-matte-ore`, `er-titanomagnetite-ore`, `er-rare-earth-bastnasite`, `er-pegmatite-lithium-crystal`, `er-phosphorite-evaporite`, `er-oil-sand`).
 
@@ -251,7 +261,7 @@ The card art also covers `space-science-pack` and, where installed, `metallurgic
 
 ## Recipes
 
-[recipes.lua](../../mod/prototypes/recipes.lua) supplies 103 recipes, including the 50 industrial buildings. [Defense](../../mod/prototypes/defense.lua) adds five, [armor](../../mod/prototypes/armor.lua) adds nine, [terrain_tools.lua](../../mod/prototypes/terrain_tools.lua) adds three and [transport.lua](../../mod/prototypes/transport.lua) adds eight (note: counting active non-hidden recipes gives 134 total across all domains). The four initially enabled ER recipes are `er-waterwheel`, `er-mechanical-assembler`, `er-shaft` and `er-blower`.
+[recipes.lua](../../mod/prototypes/recipes.lua) supplies 115 active recipes (plus hidden internal `er-internal-combustion-cycle` and retired `er-air-duct`), [Defense](../../mod/prototypes/defense.lua) adds five, [armor](../../mod/prototypes/armor.lua) adds nine, [terrain_tools.lua](../../mod/prototypes/terrain_tools.lua) adds three and [transport.lua](../../mod/prototypes/transport.lua) adds eight (`140` active non-hidden ER recipes total across all domains). Initially enabled starter ER building recipes include `er-hand-crank`, `er-windmill`, `er-waterwheel`, `er-mechanical-assembler`, `er-shaft`, `er-blower`, `er-firebox`, `er-heat-pipe` and `er-basic-smelter` (plus early wood/stone fallbacks).
 
 ### Three ways to make engineering data
 

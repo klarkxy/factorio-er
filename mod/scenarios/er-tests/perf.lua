@@ -75,13 +75,13 @@ function M.setup_idle_factory(surface, target_count)
   for i = 0, 27 do
     local wx = -126.5 + i * 9
     place(surface, { name = "er-waterwheel", position = { wx, -18.5 }, direction = defines.direction.north })
-    -- Perpendicular shaft at y=-16.5 keeps all downstream machines geometrically isolated at 0 RPM.
-    place(surface, { name = "er-shaft", position = { wx, -16.5 }, direction = defines.direction.east })
+    -- Offset shaft at (wx + 1, -16.5) keeps all downstream machines geometrically isolated at 0 RPM.
+    place(surface, { name = "er-shaft", position = { wx + 1.0, -16.5 }, direction = defines.direction.east })
     total = total + 2
     for r = 1, 8 do
       if total >= math.floor(target_count * 0.50) then break end
       place(surface, { name = "er-shaft", position = { wx, -15.5 + (r - 1) * 3 }, direction = defines.direction.north })
-      place(surface, { name = "er-shaft-junction", position = { wx, -14.5 + (r - 1) * 3 } })
+      place(surface, { name = "er-shaft", position = { wx, -14.5 + (r - 1) * 3 } })
       place(surface, { name = "er-mechanical-assembler", position = { wx + 2.0, -14.5 + (r - 1) * 3 } })
       place(surface, { name = "er-mechanical-assembler", position = { wx + 5.0, -14.5 + (r - 1) * 3 } })
       total = total + 4
@@ -138,7 +138,7 @@ function M.setup_active_factory(surface, target_count, include_south_power)
     for r = 1, 8 do
       if total >= math.floor(target_count * 0.48) then break end
       place(surface, { name = "er-shaft", position = { wx, -16.5 + (r - 1) * 3 }, direction = defines.direction.north })
-      place(surface, { name = "er-shaft-junction", position = { wx, -15.5 + (r - 1) * 3 } })
+      place(surface, { name = "er-shaft", position = { wx, -15.5 + (r - 1) * 3 } })
       place(surface, { name = "er-shaft", position = { wx, -14.5 + (r - 1) * 3 }, direction = defines.direction.north })
       local a1 = place(surface, { name = "er-mechanical-assembler", position = { wx + 2.0, -15.5 + (r - 1) * 3 } })
       a1.set_recipe("iron-gear-wheel")
@@ -200,9 +200,9 @@ function M.collect_reconnect_links(surface)
   local specs = {}
   for i = 0, 27 do
     local pos = { -126.5 + i * 9, -15.5 }
-    local found = surface.find_entity("er-shaft-junction", pos)
+    local found = surface.find_entity("er-shaft", pos)
     if found then
-      specs[#specs + 1] = { name = "er-shaft-junction", position = pos, direction = found.direction }
+      specs[#specs + 1] = { name = "er-shaft", position = pos, direction = found.direction }
     end
   end
   for i = 0, 14 do
@@ -240,7 +240,7 @@ function M.burst_step(tick)
     local bx = -126.5 + col * 16
     local m = surface.create_entity({ name = "er-electric-motor", position = { bx, 150.5 }, direction = defines.direction.north, force = "player", raise_built = true })
     local s1 = surface.create_entity({ name = "er-shaft", position = { bx + 2.0, 150.5 }, direction = defines.direction.east, force = "player", raise_built = true })
-    local j1 = surface.create_entity({ name = "er-shaft-junction", position = { bx + 3.0, 150.5 }, force = "player", raise_built = true })
+    local j1 = surface.create_entity({ name = "er-shaft", position = { bx + 3.0, 150.5 }, force = "player", raise_built = true })
     local a1 = surface.create_entity({ name = "er-mechanical-assembler", position = { bx + 5.0, 150.5 }, force = "player", raise_built = true })
     if a1 then a1.set_recipe("iron-gear-wheel"); a1.insert({ name = "iron-plate", count = 100 }) end
     local a2 = surface.create_entity({ name = "er-mechanical-assembler", position = { bx + 8.0, 150.5 }, force = "player", raise_built = true })

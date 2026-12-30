@@ -67,9 +67,12 @@ local function condition(er, unit, e, kind)
   if kind == "flywheel" then
     local rate = math.abs(node.last_delta_rpm or 0)
     if rate > 0.1 then return RUN, rate end
+    if (node.stored_joules or 0) > 1000 and (node.sub_rpm or 0) > 0.5 then
+      return RUN, node.sub_rpm
+    end
   elseif (node.last_rpm_out or 0) > 0 then
     return RUN, node.last_rpm_out
-  elseif kind == "steam" and (node.potential_rpm or 0) <= 0 then
+  elseif kind == "steam" and (node.potential_tau or node.potential_rpm or 0) <= 0 then
     return STOP
   end
   return WAIT

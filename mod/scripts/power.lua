@@ -67,7 +67,14 @@ function M.update_pre_mechanical(tick, dt_ticks)
     local ent = rec.entity
     if ent and ent.valid then
       local cap = ent.electric_buffer_size or 5e6
-      local target_e = math.min(cap, math.max(700000.0, max_gen_elec_w * dt_sec * 1.1))
+      local shaft_cap_w = max_gen_elec_w
+      if torque_mode and mechanical and mechanical.get_network_info then
+        local net = mechanical.get_network_info(unit)
+        if net and (net.nom_root_rpm or 0) > 0 and (net.tau_avail or 0) > 0 then
+          shaft_cap_w = math.min(max_gen_elec_w, energy.mech_watts(net.nom_root_rpm, net.tau_avail) * energy.GENERATOR_EFFICIENCY)
+        end
+      end
+      local target_e = math.min(cap, math.max(150000.0, shaft_cap_w * dt_sec * 1.15))
       local cur_e = ent.energy or 0
       local deficit_j = math.max(0, target_e - cur_e)
       local demand_w = math.min(max_gen_elec_w, deficit_j / dt_sec)

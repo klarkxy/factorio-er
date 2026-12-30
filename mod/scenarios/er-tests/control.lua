@@ -86,6 +86,7 @@ local trial_test = require("__engineering-revolution__/scenarios/er-tests/trial"
 local startup_test = require("__engineering-revolution__/scenarios/er-tests/startup")
 local defense_test = require("__engineering-revolution__/scenarios/er-tests/defense")
 local armor = require("__engineering-revolution__/scenarios/er-tests/armor")
+local mech_v2_test = require("__engineering-revolution__/scenarios/er-tests/mechanical_v2")
 local transport_test = require("__engineering-revolution__/scenarios/er-tests/transport_test")
 local thermal_airflow_test = require("__engineering-revolution__/scenarios/er-tests/thermal_airflow")
 local perf_suite = require("__engineering-revolution__/scenarios/er-tests/perf")
@@ -170,26 +171,20 @@ local function setup_all_rigs(surface)
   cs_ins.insert({ name = "coal", count = 10 })
   state.rigs.cold = { ww = cs_ww, clutch = cs_clutch, comb = cs_comb, asm = cs_asm, ins = cs_ins }
 
-  -- 2C: Power Splitter Rig (protects blower on North branch vs 4 bus assemblers)
-  -- Waterwheel (-49.5, -18.5) -> South shaft (-49.5, -16.5) -> Power Splitter (-49.5, -15.5) facing EAST!
-  -- Wait: Splitter facing EAST has PROTECTED port = EAST (exits to tile -49, -16), bus ports N/S/W!
-  -- Let's make it super clean: Waterwheel (-49.5, -18.5) South port tile (-50, -18) exits S to (-50, -17).
-  -- Shaft (-49.5, -16.5) tile (-50, -17) N/S -> Shaft (-49.5, -15.5) tile (-50, -16) N/S -> Splitter (-49.5, -14.5) tile (-50, -15) facing WEST (protected = WEST!).
-  -- Protected West branch: Blower (2x2) at (-51.0, -14.0) facing NORTH -> covers x={-52,-51}, y={-15,-14}; East port at (-51,-15) connects to Splitter West port (-50,-15)!
-  -- Main bus East of Splitter: 4 assemblers at (-47.5, -14.5), (-44.5, -14.5), (-41.5, -14.5), (-38.5, -14.5) -> first asm West port is (-49, -15) connecting to Splitter East port (-50, -15)!
+  -- 2C: Industrial Gearbox Rig (replaces retired v0.1.0 er-power-splitter)
+  -- Waterwheel (-49.5, -18.5) [60 RPM, 60 N*m] -> South shafts -> Gearbox (-49.5, -14.5) facing NORTH (S=out? Wait: facing NORTH has N=in, S=out!)
+  -- Waterwheel South port (-50, -18) -> shaft (-49.5, -16.5) -> shaft (-49.5, -15.5) -> Gearbox (-49.5, -14.5, facing NORTH: N=in, S=out, speed_1_2 -> 120 RPM, 28.8 N*m!)
+  -- -> corner shaft (-49.5, -13.5) -> East Assembler (-47.5, -13.5) [15 N*m <= 28.8 N*m -> runs at 120 RPM = 2.0x!]
   local sp_ww = place(surface, { name = "er-waterwheel", position = { -49.5, -18.5 }, direction = defines.direction.north })
   place(surface, { name = "er-shaft", position = { -49.5, -16.5 }, direction = defines.direction.north })
   place(surface, { name = "er-shaft", position = { -49.5, -15.5 }, direction = defines.direction.north })
-  local sp_split = place(surface, { name = "er-power-splitter", position = { -49.5, -14.5 }, direction = defines.direction.west })
-  local sp_blower = place(surface, { name = "er-blower", position = { -51.0, -14.0 }, direction = defines.direction.north })
-  local sp_asms = {}
-  for i = 1, 4 do
-    local a = place(surface, { name = "er-mechanical-assembler", position = { -47.5 + (i - 1) * 3, -14.5 }, direction = defines.direction.north })
-    a.set_recipe("iron-gear-wheel")
-    a.insert({ name = "iron-plate", count = 500 })
-    sp_asms[i] = a
-  end
-  state.rigs.splitter = { ww = sp_ww, splitter = sp_split, blower = sp_blower, asms = sp_asms }
+  local sp_gb = place(surface, { name = "er-gearbox", position = { -49.5, -14.5 }, direction = defines.direction.north })
+  remote.call("engineering_revolution", "set_mechanical_control", sp_gb.unit_number, { gear_ratio_mode = "speed_1_2" })
+  place(surface, { name = "er-shaft", position = { -49.5, -13.5 }, direction = defines.direction.north })
+  local sp_asm = place(surface, { name = "er-mechanical-assembler", position = { -47.5, -13.5 }, direction = defines.direction.north })
+  sp_asm.set_recipe("iron-gear-wheel")
+  sp_asm.insert({ name = "iron-plate", count = 500 })
+  state.rigs.gearbox_p1 = { ww = sp_ww, gearbox = sp_gb, asm = sp_asm }
 
   -- --------------------------------------------------------------------------
   -- SUITE 3: PLAYTEST 2 — Finite Coal + 1 Waterwheel + Thermal/Airflow/Steam + Conservation
@@ -259,10 +254,12 @@ local function setup_all_rigs(surface)
   end
 
   -- Clean Rig B (all strictly on grass y >= -18!):
-  -- Waterwheel at (-14.5, -18.5) -> shafts South at (-14.5, -16.5) .. (-14.5, -11.5) -> Blower at (-14.0, -9.0) facing SOUTH (blows South onto Chamber at (-14.5, -5.5))!
-  for sy = -16, -11 do
+  -- Waterwheel at (-14.5, -18.5) -> shafts South + 1:2 Speed Gearbox (60->120 RPM) -> Blower at (-14.0, -10.0) facing SOUTH!
+  for sy = -16, -12 do
     place(surface, { name = "er-shaft", position = { -14.5, sy - 0.5 }, direction = defines.direction.north })
   end
+  local p2_gb = place(surface, { name = "er-gearbox", position = { -14.5, -11.5 }, direction = defines.direction.north })
+  remote.call("engineering_revolution", "set_mechanical_control", p2_gb.unit_number, { gear_ratio_mode = "speed_1_2" })
   -- Blower at (-14.0, -10.0)? Let's check: shaft at (-14.5, -11.5) is tile (-15, -12), South port exits to (-15, -11).
   -- Blower (2x2) at (-14.0, -10.0) covers x={-15,-14}, y={-11,-10}. Facing SOUTH: local South ports rotated 180° are NORTH ports at (-15,-11) & (-14,-11) facing NORTH!
   -- So Blower at (-14.0, -10.0) facing SOUTH connects NORTH to shaft (-15,-12) and blows SOUTH across y in [-9..-4], x in [-15,-14]!
@@ -279,17 +276,17 @@ local function setup_all_rigs(surface)
   -- Boiler East water port at (-10, -8) exits East to (-9, -8) -> infinity-pipe at (-8.5, -7.5)!
   p2_water_src = place(surface, { name = "infinity-pipe", position = { -8.5, -7.5 } })
   p2_water_src.set_infinity_pipe_filter({ name = "water", percentage = 1.0, temperature = 15, mode = "at-least" })
-  -- Steam Engine at (-10.5, -10.5) facing NORTH: covers x={-12,-11,-10} (1-tile gap from blower x={-15,-14} -> pure steam shaft!)
+  -- Steam Engine at (-10.5, -10.5) -> 3 Mechanical Assemblers -> Flywheel Clutch -> Flywheel along y = -10.5!
   local p2_steam = place(surface, { name = "er-steam-engine", position = { -10.5, -10.5 }, direction = defines.direction.north })
-  -- Flywheel + 3 Mechanical Assemblers East of Steam Engine along y = -10.5!
-  local p2_fly = place(surface, { name = "er-flywheel", position = { -7.5, -10.5 }, direction = defines.direction.north })
   local p2_asms = {}
   for i = 1, 3 do
-    local a = place(surface, { name = "er-mechanical-assembler", position = { -4.5 + (i - 1) * 3, -10.5 }, direction = defines.direction.north })
+    local a = place(surface, { name = "er-mechanical-assembler", position = { -7.5 + (i - 1) * 3, -10.5 }, direction = defines.direction.north })
     a.set_recipe("iron-gear-wheel")
     a.insert({ name = "iron-plate", count = 500 })
     p2_asms[i] = a
   end
+  local p2_fly_clutch = place(surface, { name = "er-clutch", position = { 0.5, -10.5 } })
+  local p2_fly = place(surface, { name = "er-flywheel", position = { 2.5, -10.5 }, direction = defines.direction.north })
   -- Central Smelter East of heat pipe hx=-8 (-8.5, -6.5 = tile -9, -7) -> at (-6.5, -6.5) West heat port (-8, -7) exits W to (-9, -7)!
   p2_smelter = place(surface, { name = "er-central-smelter", position = { -6.5, -6.5 } })
   p2_smelter.insert({ name = "iron-ore", count = 300 })
@@ -301,7 +298,7 @@ local function setup_all_rigs(surface)
 
   state.rigs.p2 = {
     ww = p2_ww, blower = p2_blower, chamber = p2_chamber, boiler = p2_boiler,
-    water_src = p2_water_src, steam = p2_steam, flywheel = p2_fly, asms = p2_asms,
+    water_src = p2_water_src, steam = p2_steam, flywheel = p2_fly, fly_clutch = p2_fly_clutch, asms = p2_asms,
     smelter = p2_smelter, recov = p2_recov, recov_fin = p2_recov_fin
   }
 
@@ -672,7 +669,7 @@ local function setup_stress_factory(surface, target_count)
     for r = 1, 8 do
       if total >= math.floor(target_count * 0.48) then break end
       place(surface, { name = "er-shaft", position = { wx, -16.5 + (r - 1) * 3 }, direction = defines.direction.north })
-      place(surface, { name = "er-shaft-junction", position = { wx, -15.5 + (r - 1) * 3 } })
+      place(surface, { name = "er-shaft", position = { wx, -15.5 + (r - 1) * 3 } })
       place(surface, { name = "er-shaft", position = { wx, -14.5 + (r - 1) * 3 }, direction = defines.direction.north })
       local a1 = place(surface, { name = "er-mechanical-assembler", position = { wx + 2.0, -15.5 + (r - 1) * 3 } })
       a1.set_recipe("iron-gear-wheel")
@@ -871,6 +868,7 @@ script.on_event(defines.events.on_tick, function(event)
     build_arena(surface, 7, -100, 146, -28, 76)
     audit.run(assert_true, tlog)
     setup_all_rigs(surface)
+    mech_v2_test.setup(surface, assert_true, assert_near)
     thermal_airflow_test.setup(surface, assert_true, tlog)
     armor.run(assert_true)
     return
@@ -883,24 +881,21 @@ script.on_event(defines.events.on_tick, function(event)
 
   -- Tick 120 (2s): Initial steady-state checks across Playtests 1, 3, Optics, EM, HE Linear & Uncooled Ring, Cryo Heat Pump Active, GUI Inspector
   if tick == 120 then
-    tlog("=== TICK 120: Playtest 1 (3-Row + Splitter), Playtest 3 (Idle Gen), Optics, EM, HE Linear ===")
+    tlog("=== TICK 120: Playtest 1 (Rigid 3-Row + Gearbox), Playtest 3 (Idle Gen), Optics, EM, HE Linear ===")
     local p1 = state.rigs.p1
-    assert_near(p1.a1.crafting_speed, 40 / 60, 0.02, "P1: 3-machine row asm1 = 40 RPM (0.667x)")
-    assert_near(p1.a2.crafting_speed, 40 / 60, 0.02, "P1: 3-machine row asm2 = 40 RPM (0.667x)")
-    assert_near(p1.a3.crafting_speed, 40 / 60, 0.02, "P1: 3-machine row asm3 = 40 RPM (0.667x)")
+    -- Waterwheel (60 RPM, 60 N*m) drives 3 assemblers (3 * 15 = 45 N*m <= 60 N*m) at rigid 60 RPM (1.0x)!
+    assert_near(p1.a1.crafting_speed, 1.0, 0.02, "P1 Rigid-Shaft: 3-machine row asm1 = 60 RPM (1.00x)")
+    assert_near(p1.a2.crafting_speed, 1.0, 0.02, "P1 Rigid-Shaft: 3-machine row asm2 = 60 RPM (1.00x)")
+    assert_near(p1.a3.crafting_speed, 1.0, 0.02, "P1 Rigid-Shaft: 3-machine row asm3 = 60 RPM (1.00x)")
 
     -- Now JAM middle assembler (fill output inventory with pipes!)
     local mid_out = p1.a2.get_inventory(defines.inventory.crafter_output)
     mid_out.insert({ name = "pipe", count = 1000 })
 
-    -- Power Splitter 50/50 check: blower gets 60 RPM (A = 1.00), 4 bus assemblers get 15 RPM (0.25x) each!
-    local sp = state.rigs.splitter
-    local sp_b_info = remote.call("engineering_revolution", "get_entity_info", sp.blower.unit_number)
-    assert_near(sp.asms[1].crafting_speed, 15 / 60, 0.02, "P1 Splitter 50/50: bus asm1 gets 15 RPM (0.25x)")
-    assert_near(sp.asms[4].crafting_speed, 15 / 60, 0.02, "P1 Splitter 50/50: bus asm4 gets 15 RPM (0.25x)")
-    local sp_b_str = tostring(sp_b_info and sp_b_info.status_text)
-    assert_true(sp_b_info ~= nil and sp_b_str:find("1.00", 1, true) ~= nil,
-      "P1 Splitter 50/50: protected blower branch receives 60 RPM / A=1.00 (status=" .. sp_b_str .. ")")
+    -- Gearbox 1:2 Speed check: Waterwheel 60 RPM -> 120 RPM (2.0x) on downstream assembler!
+    local gb_p1 = state.rigs.gearbox_p1
+    assert_near(gb_p1.asm.crafting_speed, 2.0, 0.03, "P1 Gearbox 1:2 Speed: steps 60 RPM waterwheel up to 120 RPM (2.0x)")
+    mech_v2_test.check_tick_120(assert_true, assert_near)
 
     -- Clutch circuit condition checked at tick 240 (verified disengaged -> cold-start -> engaged)
 
@@ -962,9 +957,8 @@ script.on_event(defines.events.on_tick, function(event)
         insp_bad[#insp_bad + 1] = name
       end
     end
-    assert_true(insp_ok == #audit.entities,
-      string.format("GUI Inspector get_inspector_data valid on ALL %d ER entities (%d/%d, bad=%s)",
-        #audit.entities, insp_ok, #audit.entities, table.concat(insp_bad, ",")))
+    assert_true(insp_ok == #audit.entities, string.format("GUI Inspector get_inspector_data valid on ALL %d active ER entities (%d/%d, bad=%s)",
+      #audit.entities, insp_ok, #audit.entities, table.concat(insp_bad, ",")))
     return
   end
 
@@ -991,9 +985,10 @@ script.on_event(defines.events.on_tick, function(event)
     local sec = comb_cb.sections[1]
     sec.set_slot(1, { value = { type = "virtual", name = "signal-A", quality = "normal" }, min = 1 })
 
-    -- Playtest 3A: Idle generator buffer settled -> draws 0 RPM -> sibling assembler gets full 120 RPM (2.0x)!
+    -- Playtest 3A: Idle generator buffer settled -> draws 0 torque -> sibling assembler keeps full 60 RPM (1.0x)!
     local p3 = state.rigs.p3
-    assert_near(p3.sibling_asm.crafting_speed, 2.0, 0.05, "P3 Idle Generator draws 0 RPM -> sibling assembler keeps full 120 RPM (2.0x)")
+    assert_near(p3.sibling_asm.crafting_speed, 1.0, 0.05, "P3 Idle Generator draws 0 torque -> sibling assembler keeps full 60 RPM (1.0x)")
+    mech_v2_test.check_tick_240(assert_true, assert_near)
     -- Now bridge electrical grid from generator to remote motor!
     place(game.surfaces[1], { name = "small-electric-pole", position = { 43.5, -11.5 } })
 
@@ -1050,8 +1045,9 @@ script.on_event(defines.events.on_tick, function(event)
     local p1 = state.rigs.p1
     assert_near(p1.a1.crafting_speed, 60 / 60, 0.02, "P1 Starved Middle: outer asm1 gets 60 RPM (1.0x)")
     assert_near(p1.a3.crafting_speed, 60 / 60, 0.02, "P1 Starved Middle: outer asm3 gets 60 RPM (1.0x)")
-    -- Refill middle assembler -> should auto re-enter at 40 RPM!
+    -- Refill middle assembler -> should auto re-enter at rigid 60 RPM (1.0x)!
     p1.a2.insert({ name = "iron-plate", count = 200 })
+    mech_v2_test.check_tick_360(assert_true)
 
     -- Cold-start resumed check
     local cold = state.rigs.cold
@@ -1099,8 +1095,9 @@ script.on_event(defines.events.on_tick, function(event)
     tlog("=== TICK 540: P1 Re-Entry, P2 Conservation & Stone Furnace, P3 Remote/Loop, Cryo Crossover & Stall ===")
     -- P1 Auto Re-Entry
     local p1 = state.rigs.p1
-    assert_near(p1.a1.crafting_speed, 40 / 60, 0.02, "P1 Refill Re-Entry: asm1 returns to 40 RPM (0.667x)")
-    assert_near(p1.a2.crafting_speed, 40 / 60, 0.02, "P1 Refill Re-Entry: asm2 returns to 40 RPM (0.667x)")
+    assert_near(p1.a1.crafting_speed, 1.0, 0.02, "P1 Refill Re-Entry: asm1 maintains rigid 60 RPM (1.0x)")
+    assert_near(p1.a2.crafting_speed, 1.0, 0.02, "P1 Refill Re-Entry: asm2 resumes rigid 60 RPM (1.0x)")
+    mech_v2_test.check_tick_540(assert_true)
 
     -- Thermal Conservation (Unblown vs Blown Combustion Chamber)
     local tc = state.rigs.thermal_cons
@@ -1159,6 +1156,12 @@ script.on_event(defines.events.on_tick, function(event)
     -- Remove ore from smelter so waste-heat recoverer stops receiving heat once in-flight plate completes!
     p2.smelter.get_inventory(defines.inventory.crafter_input).clear()
 
+    -- Clear output stacks & top up iron-plate inputs so assemblers never starve/stall during coast-down & recovery!
+    for i = 1, #p2.asms do
+      p2.asms[i].get_inventory(defines.inventory.crafter_output).clear()
+      p2.asms[i].insert({ name = "iron-plate", count = 100 })
+    end
+
     -- Coal/water cutoff on P2 to test smooth spin-down -> refill -> autonomous cold-start recovery!
     p2.chamber.get_inventory(defines.inventory.fuel).clear()
     if p2.chamber.burner then p2.chamber.burner.remaining_burning_fuel = 0 end
@@ -1169,9 +1172,14 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
-  -- Tick 1260 (21s): Smelter finished its last in-flight craft -> snapshot recoverer temp & verify passive decay!
+  -- Tick 1260 (21s): Smelter finished its last in-flight craft -> snapshot recoverer temp & verify flywheel coast-down!
   if tick == 1260 then
     local p2 = state.rigs.p2
+    assert_true((not p2.asms[1].disabled_by_script) and p2.asms[1].crafting_speed > 0.15 and p2.asms[1].crafting_speed < 1.95,
+      string.format("P2 Flywheel Inertia Coast-Down: flywheel keeps 3 assemblers running smoothly after steam cutoff (speed=%.3fx)",
+        p2.asms[1].crafting_speed))
+    -- Disengage flywheel clutch so steam shaft comes to a complete 0 RPM stop before cold-start refill test!
+    remote.call("engineering_revolution", "set_mechanical_control", p2.fly_clutch.unit_number, { manual_engaged = false })
     -- Set recoverer to 200C to also verify active passive decay via attached cooling fin (and zero free re-heat when smelter idle!)
     p2.recov_idle_temp = p2.recov.temperature
     p2.recov.temperature = 200.0
@@ -1190,7 +1198,11 @@ script.on_event(defines.events.on_tick, function(event)
       string.format("P2 Waste Heat Recoverer: decays passively with zero pinned heat when smelter idle (200.0C -> %.1fC)",
         p2.recov.temperature))
 
-    -- Refill coal & water for autonomous cold-start recovery!
+    -- Refill coal, water & iron-plate inputs for autonomous cold-start recovery!
+    for i = 1, #p2.asms do
+      p2.asms[i].get_inventory(defines.inventory.crafter_output).clear()
+      p2.asms[i].insert({ name = "iron-plate", count = 100 })
+    end
     p2.chamber.insert({ name = "coal", count = 40 })
     p2.water_src.set_infinity_pipe_filter({ name = "water", percentage = 1.0, temperature = 15, mode = "at-least" })
     p2.products_at_refill = p2.asms[1].products_finished

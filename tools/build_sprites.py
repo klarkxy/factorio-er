@@ -718,6 +718,11 @@ def build_all() -> dict[str, Any]:
             "height": 256,
         }
     manifest["misc"] = dict(STATIC_MISC_ASSETS)
+    if MANIFEST_PATH.is_file():
+        prev = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+        for section in ("icons", "technologies", "misc"):
+            for k, v in (prev.get(section) or {}).items():
+                manifest[section].setdefault(k, v)
 
     return manifest
 
@@ -762,7 +767,13 @@ def validate_edges(entity_id: str, direction: str = "") -> None:
             raise AssertionError(f"{path.name}: edge {edge} expected mask {mask}, got {observed}")
 
 
-def validate_full_bleed_png(path: Path, expected_w: int, expected_h: int, expected_mode: str) -> None:
+def validate_full_bleed_png(
+    path: Path,
+    expected_w: int,
+    expected_h: int,
+    expected_mode: str,
+    min_opaque: float = 0.50,
+) -> None:
     if not path.exists():
         raise AssertionError(f"Missing shipping PNG: {path}")
     with Image.open(path) as verify_im:
@@ -773,8 +784,8 @@ def validate_full_bleed_png(path: Path, expected_w: int, expected_h: int, expect
         if im.size != (expected_w, expected_h):
             raise AssertionError(f"{path.name}: expected size {(expected_w, expected_h)}, got {im.size}")
         arr = np.array(im.convert("RGBA"))
-    if float((arr[:, :, 3] > 16).mean()) < 0.50:
-        raise AssertionError(f"{path.name}: unexpected blank full-bleed asset")
+    if float((arr[:, :, 3] > 16).mean()) < min_opaque:
+        raise AssertionError(f"{path.name}: unexpected blank asset (opaque ratio below {min_opaque})")
 
 
 def validate_all(manifest: dict[str, Any]) -> int:
@@ -840,7 +851,13 @@ def validate_all(manifest: dict[str, Any]) -> int:
     mod_dir = (REPO_ROOT / "mod").resolve()
     for misc_id, rec in (manifest.get("misc") or {}).items():
         misc_path = (mod_dir / rec["rel_path"]).resolve()
-        validate_full_bleed_png(misc_path, rec["width"], rec["height"], rec.get("mode", "RGBA"))
+        validate_full_bleed_png(
+            misc_path,
+            rec["width"],
+            rec["height"],
+            rec.get("mode", "RGBA"),
+            min_opaque=float(rec.get("min_opaque_ratio", 0.50)),
+        )
         validated_paths.add(misc_path)
         checked += 1
 

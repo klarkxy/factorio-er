@@ -66,6 +66,39 @@ function M.run(check)
         "Malformed tag does not override existing controls")
   for _, ent in ipairs({src, dest, revived, clone}) do ent.destroy{raise_destroy=true} end
 
+  -- Also verify Industrial Gearbox (er-gearbox) ratio tag persistence across blueprint, ghost revival, clone & settings paste
+  local gb_src = create("er-gearbox", 2.5, 4.5)
+  local gb_dst = create("er-gearbox", 5.5, 4.5)
+  remote.call("engineering_revolution", "set_mechanical_control", gb_src.unit_number, { gear_ratio_mode = "speed_1_2" })
+  local gb_map = bp.create_blueprint{surface=s, force=p.force, area={{2,4},{3,5}}}
+  check(gb_map[1] == gb_src, "Blueprint source mapped to er-gearbox")
+  local prev_gb = storage.er
+  storage.er = {
+    mechanical = { nodes = { [gb_src.unit_number] = { name = "er-gearbox", gear_ratio_mode = "speed_1_2" } } },
+    chemistry = { stages = {} }, defense = { radars = {} }
+  }
+  controls.save{player_index=p.index, stack=bp, mapping={get=function() return gb_map end}}
+  storage.er = prev_gb
+  local gb_tag = bp.get_blueprint_entity_tag(1, "er-controls")
+  check(gb_tag and gb_tag.name == "er-gearbox" and gb_tag.ratio == "speed_1_2", "Gearbox speed_1_2 ratio saved in er-controls tag")
+
+  local gb_ghost = bp.build_blueprint{surface=s, force=p.force, position={-4.5, 4.5}, by_player=p}[1]
+  assert(gb_ghost and gb_ghost.valid)
+  local _, gb_revived = gb_ghost.revive{raise_revive=true}
+  local rev_snap = gb_revived and remote.call("engineering_revolution", "get_mechanical_debug", gb_revived.unit_number)
+  check(rev_snap and rev_snap.gear_ratio_mode == "speed_1_2",
+    "Revived gearbox ghost preserves speed_1_2 ratio")
+
+  local gb_clone = assert(gb_revived.clone{position={-8.5, 4.5}})
+  local clone_snap = remote.call("engineering_revolution", "get_mechanical_debug", gb_clone.unit_number)
+  check(clone_snap and clone_snap.gear_ratio_mode == "speed_1_2", "Cloned gearbox preserves speed_1_2 ratio")
+
+  gb_dst.copy_settings(gb_revived, p)
+  local dst_snap = remote.call("engineering_revolution", "get_mechanical_debug", gb_dst.unit_number)
+  check(dst_snap and dst_snap.gear_ratio_mode == "speed_1_2", "Settings paste copies gearbox ratio")
+
+  for _, ent in ipairs({gb_src, gb_dst, gb_revived, gb_clone}) do ent.destroy{raise_destroy=true} end
+
   -- Verify `er-controls` blueprint tag persistence on Generic Airport (`er-airport`)
   local ap_src = create("er-airport", 14, 14)
   local ap_dst = create("er-airport", 24, 14)
@@ -121,7 +154,6 @@ function M.run(check)
   check(cleared_cfg and cleared_cfg.aircraft_limit == nil,
     "Airport blueprint paste without aircraft_limit clears destination limit")
   for _, ent in ipairs({ap_src, ap_dst, ap_revived, ap_clone}) do ent.destroy{raise_destroy=true} end
-
   inv.destroy()
 end
 return M

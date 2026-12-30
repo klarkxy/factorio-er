@@ -42,7 +42,7 @@ end
 topic("mechanical", "er-waterwheel")
 topic("pneumatic", "er-blower")
 topic("research", "lab")
-topic("transmission", "er-power-splitter", "er-mechanical-transmission")
+topic("transmission", "er-gearbox", "er-mechanical-transmission")
 topic("ducts", "er-cooling-fin", "er-pneumatics")
 topic("thermal", "er-combustion-chamber", "er-thermal-engineering")
 topic("steam", "er-steam-engine", "er-steam-power")
