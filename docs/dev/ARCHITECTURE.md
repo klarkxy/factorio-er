@@ -13,12 +13,13 @@ Start with the ID in the [prototype index](PROTOTYPES.md). [data.lua](../../mod/
 | Add a persistent operator choice | Domain state, [control tags](../../mod/scripts/util/controls.lua), [event routing](../../mod/scripts/util/registry.lua) | Cover new builds, blueprint overlays, ghosts, clones and settings paste. |
 | Change a reading or action | Domain inspector, [translation helper](../../mod/scripts/util/inspector.lua), [panel](../../mod/scripts/ui/panel.lua) and [overlays](../../mod/scripts/ui/panel_overlays.lua) | Keep remote metric names stable. Check both [Chinese](../../mod/locale/zh-CN/) and [English](../../mod/locale/en/) including the domain-specific CFG files. |
 | Change a demonstration | [Menu registry](../../mod/prototypes/menu_simulations.lua), [menu scenes](../../mod/menu-simulations/), [sandbox](../../mod/scenarios/er-sandbox/control.lua) and [range](../../mod/scripts/defense_lab.lua) | Keep scenario-only supplies, targets and navigation in the scenario. |
+| Add or tune resources, worldgen or terrain tools | [Resource roster](../../mod/prototypes/resource_defs.lua), [resources](../../mod/prototypes/resources.lua), [worldgen](../../mod/prototypes/worldgen.lua), [terrain tools](../../mod/prototypes/terrain_tools.lua), [DLC guards](../../mod/data-updates.lua), [terrain runtime](../../mod/scripts/terrain.lua) | Check [worldgen locale](../../mod/locale/en/er-worldgen.cfg), [Chinese locale](../../mod/locale/zh-CN/er-worldgen.cfg), [audit lists](../../mod/scenarios/er-tests/audit.lua) and [multi-seed worldgen tests](../../mod/scenarios/er-tests/worldgen_test.lua). |
 
-The data stage requires every domain. It loads categories and graphics, then items, fluids and industrial prototypes, then recipes, technologies and vanilla overrides. [Defense](../../mod/prototypes/defense.lua) and [armor](../../mod/prototypes/armor.lua) add their own prototypes, recipes and research. [Cards](../../mod/prototypes/cards.lua) applies the shared science artwork to IDs already present. [Motion](../../mod/prototypes/motion.lua) and menu simulations load last. A missing required module stops loading.
+The data stage requires every domain. It loads categories and graphics, then items, fluids, [finite resources](../../mod/prototypes/resources.lua), [Nauvis worldgen](../../mod/prototypes/worldgen.lua) and industrial prototypes, then recipes, technologies, [reversible terrain tools](../../mod/prototypes/terrain_tools.lua) and vanilla overrides. [Defense](../../mod/prototypes/defense.lua) and [armor](../../mod/prototypes/armor.lua) add their own prototypes, recipes and research. [Cards](../../mod/prototypes/cards.lua) applies the shared science artwork to IDs already present. [Motion](../../mod/prototypes/motion.lua) and menu simulations load last, followed by [data-updates.lua](../../mod/data-updates.lua) to keep `cliff-explosives` locally craftable on Nauvis when Space Age is enabled. A missing required module stops loading.
 
 ## Runtime lifecycle
 
-The **17 modules** below follow `MODULE_NAMES` order. The dispatcher requires all of them before it calls `bind(bus)`. The bus contains `modules` by name, [`storage`](../../mod/scripts/util/storage.lua) and [`grid`](../../mod/scripts/util/grid.lua). Module references are rebuilt when the code loads. Persistent world state lives in `storage.er`.
+The **18 modules** below follow `MODULE_NAMES` order. The dispatcher requires all of them before it calls `bind(bus)`. The bus contains `modules` by name, [`storage`](../../mod/scripts/util/storage.lua) and [`grid`](../../mod/scripts/util/grid.lua). Module references are rebuilt when the code loads. Persistent world state lives in `storage.er`.
 
 | # | Module | Responsibility |
 | ---: | --- | --- |
@@ -34,11 +35,12 @@ The **17 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | 10 | [optics](../../mod/scripts/optics.lua) | Beam paths, focus, processing, heat and photovoltaic conversion |
 | 11 | [highenergy](../../mod/scripts/highenergy.lua) | Beamlines, ring detection, extraction and targets |
 | 12 | [endgame](../../mod/scripts/endgame.lua) | Trial timing, per-force victories and [supply accounting](../../mod/scripts/util/trial_supply.lua) |
-| 13 | [milestones](../../mod/scripts/milestones.lua) | Freeplay starter kit, first occurrences and handbook |
-| 14 | [commissions](../../mod/scripts/commissions.lua) | Optional force jobs, production checks, records and player gauges |
-| 15 | [research](../../mod/scripts/research.lua) | On-demand laboratory card statistics |
-| 16 | [motion](../../mod/scripts/motion.lua) | Working indicators driven by sampled machine state |
-| 17 | [gui](../../mod/scripts/gui.lua) | Inspector selection, pinning, action dispatch and overlays |
+| 13 | [terrain](../../mod/scripts/terrain.lua) | Engineered rock embankments, cliff-explosives blasting and canal excavation with safety refunds |
+| 14 | [milestones](../../mod/scripts/milestones.lua) | Freeplay starter kit, first occurrences and handbook |
+| 15 | [commissions](../../mod/scripts/commissions.lua) | Optional force jobs, production checks, records and player gauges |
+| 16 | [research](../../mod/scripts/research.lua) | On-demand laboratory card statistics |
+| 17 | [motion](../../mod/scripts/motion.lua) | Working indicators driven by sampled machine state |
+| 18 | [gui](../../mod/scripts/gui.lua) | Inspector selection, pinning, action dispatch and overlays |
 
 [Campaign setup](../../mod/scripts/campaign.lua), the registry, UI helpers and scenario scripts are outside this list. Field equipment uses Factorio's native equipment grid. There is no armor tick loop.
 
@@ -49,7 +51,7 @@ The **17 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 
 ## Entity lifecycle and blueprints
 
-[registry.lua](../../mod/scripts/util/registry.lua) indexes the graphics registry plus `er-steam-turret`, `stone-furnace`, `steel-furnace`, `radar`, `lab` and `biolab` when available. The rescan prunes invalid or untracked records, repairs missing destruction registrations and visits all surfaces. An existing unit record suppresses duplicate registration.
+[registry.lua](../../mod/scripts/util/registry.lua) indexes the graphics registry plus `er-steam-turret`, `er-rock-embankment`, `stone-furnace`, `steel-furnace`, `radar`, `lab` and `biolab` when available. The rescan prunes invalid or untracked records, repairs missing destruction registrations and visits all surfaces. An existing unit record suppresses duplicate registration.
 
 - Building, robot placement, scripted build or revival and cloning register the entity, bounds and destruction token by unit number. The registry dispatches `on_built(entity)` before restoring controls. Scenario equipment needs `raise_built = true` or an equivalent raised event.
 - Rotation, flipping and `script_raised_teleported` replace the old grid entry before dispatching `on_rotated`. Deleting a surface removes its grid.
@@ -161,17 +163,19 @@ The [hub](../../mod/prototypes/endgame.lua) is a 5×5 assembling machine. [Endga
 
 The GUI asks `get_inspector_data(unit, true)` for localized text, checking research and defense first. Remote inspection calls `get_inspector_data(unit)` in module order. Preserve the English labels and machine-readable values used by scenarios. A record includes `title`, `domain`, `status_level` (`ok`, `warn` or `error`), `status_text`, `metrics` with label/value pairs and optional `bottlenecks` and `actions`. A title may be a LocalisedString. A domain returns `nil` for unhandled units.
 
-[control.lua](../../mod/control.lua) registers seven methods on `engineering_revolution`.
+[control.lua](../../mod/control.lua) registers nine methods on `engineering_revolution`.
 
 | Method | Contract |
 | --- | --- |
 | `get_loaded_modules()` | Returns names in dispatch order. |
 | `get_entity_info(unit)` | Returns the first matching inspector record or `nil`. |
-| `get_storage_summary()` | Returns `version` (storage schema), `entity_count` (tracked units), `mech_networks` and `trials_completed` (all forces). |
+| `get_storage_summary()` | Returns `version` (storage schema), `entity_count` (tracked units), `mech_networks`, `trials_completed` (all forces), `migration_count` and `migration_history`. |
 | `focus_inspector(player_index, unit)` | Focuses a tracked unit for a connected player on the same force and surface, subject to inspector mode. Returns a boolean. Pass `nil` to clear the old target. |
 | `open_guide(player_index, page_id)` | Opens the handbook for a valid player. A missing or unknown page resolves to `home`. Returns a boolean. |
 | `force_sync()` | Runs the mechanical step at the configured interval, all eight processes once in table order regardless of offset, then `endgame.update` at the current tick. It can change state. It skips the separate defense pass, milestones, commissions and GUI refresh. Endgame aliases `update` to `on_tick` and rejects duplicate samples. |
 | `start_joint_trial(unit, tier_or_opts)` | Defaults to tier 1 and returns success plus a message. A table may specify `tier` and the test override `duration_override` or `phase_duration` in seconds per phase. Invalid tiers and a second start on a running hub are rejected. |
+| `excavate_canal(surface, position, opts)` | Excavates an unoccupied ground tile into `water-shallow` (inland millrace) or navigable `water` (adjacent to open water or on a second charge), enforcing occupied-tile and anti-self-trap flood-fill safety checks. |
+| `blast_terrain(surface, position, opts)` | Destroys `er-rock-embankment` (and natural `cliff` entities unless `also_cliffs == false`) within `opts.radius` of `position`, refreshing spatial solver grids. |
 
 For example, a scenario can pin a newly selected device and explicitly clear the previous panel if the device has no inspector.
 

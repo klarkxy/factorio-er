@@ -87,6 +87,7 @@ local startup_test = require("__engineering-revolution__/scenarios/er-tests/star
 local defense_test = require("__engineering-revolution__/scenarios/er-tests/defense")
 local armor = require("__engineering-revolution__/scenarios/er-tests/armor")
 local perf_suite = require("__engineering-revolution__/scenarios/er-tests/perf")
+local worldgen_test = require("__engineering-revolution__/scenarios/er-tests/worldgen_test")
 
 -- Arena Builder (flat grass + long shoreline water strip at y in [-25, -20])
 -- ============================================================================
@@ -784,9 +785,28 @@ end
 -- ============================================================================
 -- Tick-Driven Deterministic Verification Timeline
 -- ============================================================================
+script.on_event(defines.events.on_script_path_request_finished, function(event)
+  if (script.test_arg or "") == "worldgen" then
+    worldgen_test.on_path_finished(event, assert_true, tlog)
+  end
+end)
+
 script.on_event(defines.events.on_tick, function(event)
   local tick = event.tick
   local mode = script.test_arg or ""
+
+  if mode == "worldgen" then
+    if worldgen_test.tick(tick, assert_true, tlog) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      if state.failed then
+        for i, f in ipairs(state.failures) do
+          tlog(string.format("  FAILURE #%d: %s", i, f))
+        end
+      end
+      script.finish_test(not state.failed)
+    end
+    return
+  end
 
   if mode == "perf_baseline" then
     run_perf_baseline_smoke(tick)
@@ -896,7 +916,7 @@ script.on_event(defines.events.on_tick, function(event)
     local ok_fail_start = remote.call("engineering_revolution", "start_joint_trial", state.rigs.endgame.hub.unit_number, { tier = 1, duration_override = 6 })
     assert_true(ok_fail_start == true, "Endgame: started failure-diagnostic Joint Trial on empty Hub")
 
-    -- GUI Inspector smoke test across ALL 51 ER entities!
+    -- GUI Inspector smoke test across ALL placeable ER entities!
     local insp_ok = 0
     local insp_bad = {}
     for _, name in ipairs(audit.entities) do
@@ -908,8 +928,9 @@ script.on_event(defines.events.on_tick, function(event)
         insp_bad[#insp_bad + 1] = name
       end
     end
-    assert_true(insp_ok == #audit.entities, string.format("GUI Inspector get_inspector_data valid on ALL 51 ER entities (%d/51, bad=%s)",
-      insp_ok, table.concat(insp_bad, ",")))
+    assert_true(insp_ok == #audit.entities,
+      string.format("GUI Inspector get_inspector_data valid on ALL %d ER entities (%d/%d, bad=%s)",
+        #audit.entities, insp_ok, #audit.entities, table.concat(insp_bad, ",")))
     return
   end
 

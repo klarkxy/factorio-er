@@ -1,9 +1,10 @@
 -- Prototype audit and main-path checks.
 local blueprints = require("__engineering-revolution__/scenarios/er-tests/blueprints")
 local progression = require("__engineering-revolution__/scenarios/er-tests/progression")
-local ALL_ENTITIES, ALL_TECHS, ALL_ITEMS, ALL_5_FLUIDS
+local worldgen_test = require("__engineering-revolution__/scenarios/er-tests/worldgen_test")
+local ALL_ENTITIES, ALL_TECHS, ALL_ITEMS, ALL_7_FLUIDS
 -- ============================================================================
--- Canonical Prototype Lists (industrial buildings, defense, field equipment and science)
+-- Canonical Prototype Lists (industrial buildings, defense, terrain, resources, field equipment and science)
 -- ============================================================================
 ALL_ENTITIES = {
   -- Thermal (6)
@@ -31,8 +32,8 @@ ALL_ENTITIES = {
   -- High-Energy (5)
   "er-particle-injector", "er-accelerator-cavity", "er-bending-magnet",
   "er-beam-extractor", "er-particle-target",
-  -- Endgame and defense
-  "er-joint-trial-hub", "er-steam-turret"
+  -- Endgame, defense and terrain (3)
+  "er-joint-trial-hub", "er-steam-turret", "er-rock-embankment"
 }
 
 ALL_ITEMS = {
@@ -40,12 +41,23 @@ ALL_ITEMS = {
   "er-high-energy-matrix", "er-engineering-data",
   "er-induction-magazine", "er-pulse-rocket",
   "er-work-suit", "er-mobility-armor", "er-engineering-exosuit", "er-thermal-pack",
-  "er-servo-boots", "er-flywheel-cell", "er-field-roboport", "er-flux-shield", "er-solar-concentrator"
+  "er-servo-boots", "er-flywheel-cell", "er-field-roboport", "er-flux-shield", "er-solar-concentrator",
+  "er-canal-excavator-charge",
+  -- 16 Independent solid resource items
+  "er-tin-ore", "er-lead-ore", "er-zinc-ore", "er-bauxite-ore",
+  "er-nickel-ore", "er-titanium-ore", "er-tungsten-ore", "er-chromium-ore",
+  "er-gold-ore", "er-thorium-ore", "er-quartz-sand", "er-limestone",
+  "er-graphite-ore", "er-sulfur-deposit", "er-fluorite-ore", "er-peat-lignite",
+  -- 8 Composite solid resource items
+  "er-polymetal-sulfide", "er-ferro-manganese-nodule", "er-cupro-nickel-matte-ore",
+  "er-titanomagnetite-ore", "er-rare-earth-bastnasite", "er-pegmatite-lithium-crystal",
+  "er-phosphorite-evaporite", "er-oil-sand"
 }
 
-ALL_5_FLUIDS = {
+ALL_7_FLUIDS = {
   "er-molten-iron", "er-molten-copper", "er-molten-steel",
-  "er-thermal-coolant", "er-reflux-vapor"
+  "er-thermal-coolant", "er-reflux-vapor",
+  "er-natural-gas", "er-subterranean-brine"
 }
 
 ALL_TECHS = {
@@ -94,19 +106,19 @@ local function audit(assert_true, tlog)
   for _, name in ipairs(loaded) do modules[name] = true end
   for _, name in ipairs({
     "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy", "chemistry", "cryogenics",
-    "electromagnetism", "optics", "highenergy", "endgame", "milestones", "commissions", "motion", "research", "gui"
+    "electromagnetism", "optics", "highenergy", "endgame", "terrain", "milestones", "commissions", "motion", "research", "gui"
   }) do
     assert_true(modules[name], "Active module: " .. name)
   end
 
-  -- 51 Entities
+  -- 52 Placeable ER Entities
   local ent_missing = {}
   for _, name in ipairs(ALL_ENTITIES) do
     if not prototypes.entity[name] then ent_missing[#ent_missing + 1] = name end
   end
-  assert_true(#ent_missing == 0, string.format("All 51 ER entities exist (missing=%d)", #ent_missing))
+  assert_true(#ent_missing == 0, string.format("All 52 ER entities exist (missing=%d)", #ent_missing))
 
-  -- All placeable and field equipment items
+  -- All placeable, resource, terrain and field equipment items (92)
   local item_missing = {}
   for _, name in ipairs(ALL_ENTITIES) do
     if not prototypes.item[name] then item_missing[#item_missing + 1] = name end
@@ -114,17 +126,17 @@ local function audit(assert_true, tlog)
   for _, name in ipairs(ALL_ITEMS) do
     if not prototypes.item[name] then item_missing[#item_missing + 1] = name end
   end
-  assert_true(#item_missing == 0, string.format("All 66 ER items exist (missing=%d)", #item_missing))
+  assert_true(#item_missing == 0, string.format("All 92 ER items exist (missing=%d)", #item_missing))
 
   local data_item = prototypes.item["er-engineering-data"]
   assert_true(data_item ~= nil and data_item.type == "tool", "er-engineering-data registered as type='tool' for vanilla lab")
 
-  -- 5 Fluids
+  -- 7 Custom Fluids
   local fluid_missing = {}
-  for _, name in ipairs(ALL_5_FLUIDS) do
+  for _, name in ipairs(ALL_7_FLUIDS) do
     if not prototypes.fluid[name] then fluid_missing[#fluid_missing + 1] = name end
   end
-  assert_true(#fluid_missing == 0, string.format("All 5 custom fluids exist (missing=%d)", #fluid_missing))
+  assert_true(#fluid_missing == 0, string.format("All 7 custom fluids exist (missing=%d)", #fluid_missing))
 
   -- Only count authored recipes, not automatic recycling and barrel recipes.
   local er_recipe_count = 0
@@ -139,7 +151,7 @@ local function audit(assert_true, tlog)
     end
   end
   tlog("Auto-generated ER recycler/barrel recipes excluded: " .. tostring(#extra_recipes))
-  assert_true(er_recipe_count == 117, string.format("All 117 ER recipes exist (actual=%d)", er_recipe_count))
+  assert_true(er_recipe_count == 120, string.format("All 120 ER recipes exist (actual=%d)", er_recipe_count))
 
   -- 34 ER Technologies
   local tech_missing = {}
@@ -219,8 +231,9 @@ local function audit(assert_true, tlog)
       orphan_recipes[#orphan_recipes + 1] = rname
     end
   end
-  assert_true(#orphan_recipes == 0, string.format("All 117 ER recipes have a source technology or start enabled (orphans=%d)", #orphan_recipes))
+  assert_true(#orphan_recipes == 0, string.format("All 120 ER recipes have a source technology or start enabled (orphans=%d)", #orphan_recipes))
 
+  worldgen_test.audit_prototypes(assert_true, tlog)
   progression.run(assert_true)
   blueprints.run(assert_true)
 
