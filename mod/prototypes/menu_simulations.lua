@@ -20,7 +20,7 @@ local function make_pan_update(cx, cy, amp_x, amp_y, period_ticks)
       local t = (game.tick %% %d) / %d * 6.2831853
       game.simulation.camera_position = {
         %.3f + math.sin(t) * %.3f,
-        %.3f + math.cos(t * 0.5) * %.3f
+        %.3f + math.cos(t) * %.3f
       }
     end
   ]], period_ticks, period_ticks, cx, amp_x, cy, amp_y)
