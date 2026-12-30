@@ -1,12 +1,37 @@
--- Index only buildings used by an engineering system, including existing
--- furnaces and radars when the mod is first enabled in a populated factory.
+-- Index buildings used by engineering systems, including dynamically added er-*
+-- prototypes, legacy furnaces/radars/labs, and spatial obstacle notifications for open airflow.
 local gfx = require("prototypes.sounds_and_sprites")
 local controls = require("scripts.util.controls")
+local NON_TRACKED_TYPES = {
+  ["resource"] = true,
+  ["projectile"] = true,
+  ["sticker"] = true,
+  ["explosion"] = true,
+  ["corpse"] = true,
+  ["character-corpse"] = true,
+  ["smoke-with-trigger"] = true,
+  ["particle-source"] = true,
+  ["item-entity"] = true,
+  ["stream"] = true,
+  ["beam"] = true
+}
+
 local tracked = {
-  ["stone-furnace"] = true, ["steel-furnace"] = true, radar = true,
-  lab = true, biolab = true, ["er-steam-turret"] = true, ["er-rock-embankment"] = true
+  ["stone-furnace"] = true,
+  ["steel-furnace"] = true,
+  ["radar"] = true,
+  ["lab"] = true,
+  ["biolab"] = true,
+  ["er-steam-turret"] = true,
+  ["er-rock-embankment"] = true
 }
 for name in pairs(gfx.ENTITY_SPECS) do tracked[name] = true end
+for name, proto in pairs(prototypes.entity) do
+  if name:sub(1, 3) == "er-" and not NON_TRACKED_TYPES[proto.type] then
+    tracked[name] = true
+  end
+end
+
 local names = {}
 for name in pairs(tracked) do
   if prototypes.entity[name] then names[#names + 1] = name end
@@ -16,8 +41,19 @@ table.sort(names)
 return function(bus, dispatch)
   local grid = bus.grid
 
+  local function notify_spatial(entity)
+    local pneu = bus.modules and bus.modules.pneumatic
+    if pneu and pneu.on_spatial_entity_changed and entity and entity.valid then
+      pneu.on_spatial_entity_changed(entity)
+    end
+  end
+
   local function register(entity, event)
-    if not (entity and entity.valid and tracked[entity.name] and entity.unit_number) then return end
+    if not (entity and entity.valid) then return end
+    if not (tracked[entity.name] and entity.unit_number) then
+      notify_spatial(entity)
+      return
+    end
     local er, unit = bus.storage.get(), entity.unit_number
     if er.entities[unit] then return end
     er.entities[unit] = {
@@ -26,6 +62,7 @@ return function(bus, dispatch)
       registration = script.register_on_object_destroyed(entity)
     }
     dispatch("on_built", entity)
+    notify_spatial(entity)
     if event then
       controls.restore(er, entity, event)
       if entity.name == "er-clutch" then bus.modules.defense.on_controls_changed(entity) end
@@ -36,6 +73,10 @@ return function(bus, dispatch)
     local er = bus.storage.get()
     local rec = er.entities[unit]
     if not rec then return end
+    local pneu = bus.modules and bus.modules.pneumatic
+    if pneu and pneu.on_bounds_changed then
+      pneu.on_bounds_changed(rec.surface_index, rec.bounds)
+    end
     grid.unregister_entity(unit, rec.surface_index, rec.bounds)
     er.entities[unit] = nil
     dispatch("on_removed", rec.entity, unit)
@@ -43,14 +84,26 @@ return function(bus, dispatch)
 
   local function moved(event)
     local entity = event.entity
-    if not (entity and entity.valid and entity.unit_number) then return end
+    if not (entity and entity.valid) then return end
+    if not entity.unit_number then
+      notify_spatial(entity)
+      return
+    end
     local unit = entity.unit_number
     local rec = bus.storage.get().entities[unit]
-    if not rec then return end
+    if not rec then
+      notify_spatial(entity)
+      return
+    end
+    local pneu = bus.modules and bus.modules.pneumatic
+    if pneu and pneu.on_bounds_changed then
+      pneu.on_bounds_changed(rec.surface_index, rec.bounds)
+    end
     grid.unregister_entity(unit, rec.surface_index, rec.bounds)
     rec.direction, rec.surface_index, rec.position = entity.direction, entity.surface_index, entity.position
     rec.bounds = grid.register_entity(entity)
     dispatch("on_rotated", entity, event.previous_direction)
+    notify_spatial(entity)
   end
 
   local E = defines.events
@@ -61,11 +114,21 @@ return function(bus, dispatch)
   script.on_event({E.on_player_mined_entity, E.on_robot_mined_entity, E.on_entity_died,
                    E.script_raised_destroy}, function(event)
     local entity = event.entity
-    if entity and entity.valid and entity.unit_number then remove(entity.unit_number) end
+    if entity and entity.valid then
+      if entity.unit_number and bus.storage.get().entities[entity.unit_number] then
+        remove(entity.unit_number)
+      else
+        notify_spatial(entity)
+      end
+    end
   end)
   script.on_event(E.on_object_destroyed, function(event)
     local rec = bus.storage.get().entities[event.useful_id]
     if rec and rec.registration == event.registration_number then remove(event.useful_id) end
+    local pneu = bus.modules and bus.modules.pneumatic
+    if pneu and pneu.on_watched_object_destroyed then
+      pneu.on_watched_object_destroyed(event)
+    end
   end)
   script.on_event({E.on_player_rotated_entity, E.on_player_flipped_entity, E.script_raised_teleported}, moved)
   script.on_event(E.on_player_setup_blueprint, controls.save)
@@ -97,7 +160,11 @@ return function(bus, dispatch)
     end
   end)
   script.on_event(E.on_surface_deleted, function(event)
-    bus.storage.get().grid[event.surface_index] = nil
+    local er = bus.storage.get()
+    er.grid[event.surface_index] = nil
+    if er.pneumatic and er.pneumatic.watched_tiles then
+      er.pneumatic.watched_tiles[event.surface_index] = nil
+    end
   end)
 
   -- Repair legacy saves without changing in-progress machines or their controls.

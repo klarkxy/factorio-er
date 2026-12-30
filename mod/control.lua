@@ -147,6 +147,21 @@ remote.add_interface("engineering_revolution", {
     end
     return false
   end,
+  get_airflow_at = function(surface_index, tx, ty)
+    return modules.pneumatic.get_airflow_at(surface_index, tx, ty)
+  end,
+  get_airflow_at_entity = function(entity)
+    return modules.pneumatic.get_airflow_at_entity(entity)
+  end,
+  get_wind_coupling_boost = function(entity)
+    return modules.pneumatic.get_wind_coupling_boost(entity)
+  end,
+  simulate_wind_coupling = function(emitter, receivers)
+    return modules.pneumatic.simulate_wind_coupling(emitter, receivers)
+  end,
+  get_temp_tier = function(temp_c)
+    return modules.thermal.get_temp_tier(temp_c)
+  end,
   excavate_canal = function(surface, position, opts)
     return modules.terrain.excavate_tile(surface, position, opts)
   end,

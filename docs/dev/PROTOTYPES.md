@@ -6,10 +6,10 @@ The [prototype audit](../../mod/scenarios/er-tests/audit.lua) defines the invent
 
 | Class | Count | Scope |
 | --- | ---: | --- |
-| Placeable ER entities | 52 | 50 industrial buildings including the trial hub, plus the steam turret and engineered rock embankment |
-| ER inventory items | 92 | 52 placement items, 24 solid raw and composite resource items, 1 terrain excavation capsule, 3 intermediates, 1 research tool, 2 ammunition items, 3 suits and 6 equipment items |
+| Placeable ER entities | 55 | 53 active industrial buildings including the trial hub (retired `er-air-duct` hidden for migration safety), plus the steam turret and engineered rock embankment |
+| ER inventory items | 95 | 55 active placement items, 24 solid raw and composite resource items, 1 terrain excavation capsule, 3 intermediates, 1 research tool, 2 ammunition items, 3 suits and 6 equipment items |
 | Fluids | 7 | Three melts, coolant, reflux vapor, natural gas and mineral brine |
-| Authored recipes | 120 | ER IDs excluding generated `-recycling` and `-barrel` suffixes |
+| Authored recipes | 126 | Active ER IDs excluding hidden retired recipes and generated `-recycling` / `-barrel` suffixes |
 | ER technologies | 34 | 21 in [technologies.lua](../../mod/prototypes/technologies.lua), 5 in [defense.lua](../../mod/prototypes/defense.lua), 8 in [armor.lua](../../mod/prototypes/armor.lua) |
 
 ## Entities
@@ -22,12 +22,16 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 
 | ID | 中文 | Tiles | Type |
 | --- | --- | --- | --- |
-| `er-combustion-chamber` | 集中燃烧室 | 3×3 | `reactor` |
+| `er-firebox` | 基础燃烧室 | 2×2 | `reactor` |
+| `er-combustion-chamber` | 集中强制燃烧室 | 3×3 | `reactor` |
 | `er-heat-pipe` | 工业导热管 | 1×1 | `heat-pipe` |
-| `er-central-smelter` | 集中供热冶炼炉 | 3×3 | `furnace` |
+| `er-underground-heat-pipe` | 地下隔热导热管 | 1×1 | `assembling-machine` |
+| `er-basic-smelter` | 基础导热冶炼炉 | 2×2 | `furnace` |
+| `er-central-smelter` | 工业合金冶炼炉 | 3×3 | `furnace` |
 | `er-heat-boiler` | 热管蒸汽锅炉 | 3×2 | `boiler` |
-| `er-thermal-accumulator` | 蓄热体 | 3×3 | `heat-pipe` |
+| `er-thermal-accumulator` | 工业蓄热体 | 3×3 | `heat-pipe` |
 | `er-waste-heat-recoverer` | 余热回收器 | 2×2 | `heat-interface` |
+| `er-geothermal-well` | 地热取热井 | 3×3 | `mining-drill` |
 
 ### Mechanical
 
@@ -54,8 +58,8 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 | --- | --- | --- | --- |
 | `er-blower` | 机械鼓风机 | 2×2 | `simple-entity-with-owner` |
 | `er-electric-fan` | 电动鼓风机 | 2×2 | `electric-energy-interface` |
-| `er-air-duct` | 导风管 | 1×1 | `simple-entity-with-owner` |
 | `er-cooling-fin` | 散热鳍片 | 1×1 | `heat-pipe` |
+| `er-air-duct` *(retired / hidden)* | 旧版导风管（已退役隐藏） | 1×1 | `simple-entity-with-owner` |
 
 ### Metallurgy
 

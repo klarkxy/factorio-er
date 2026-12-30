@@ -24,8 +24,8 @@ The **18 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | # | Module | Responsibility |
 | ---: | --- | --- |
 | 1 | [defense](../../mod/scripts/defense.lua) | Pollution, wet scrubbing, radar, clutch interlocks, steam turret readings and pulse effects |
-| 2 | [pneumatic](../../mod/scripts/pneumatic.lua) | Blower and electric fan jets, ducts and tile airflow |
-| 3 | [thermal](../../mod/scripts/thermal.lua) | Fuels, furnace boost, heat storage, recovery and dissipation |
+| 2 | [pneumatic](../../mod/scripts/pneumatic.lua) | 4-way open blower and electric fan plumes, solid occlusion and conserved windwheel coupling |
+| 3 | [thermal](../../mod/scripts/thermal.lua) | 5-tier native `HeatBuffer` cores, underground heat spans, geothermal extraction, waste-heat recovery and dissipation |
 | 4 | [power](../../mod/scripts/power.lua) | Motor draw, generator demand and delivered power |
 | 5 | [mechanical](../../mod/scripts/mechanical.lua) | Shaft topology, readiness, splitters, flywheels and RPM allocation |
 | 6 | [metallurgy](../../mod/scripts/metallurgy.lua) | Blast furnace boost, melt handling and rolling |
@@ -119,8 +119,8 @@ Use `bus.modules` for calls within the mod. A module supplies a record only for 
 | Provider | Calls and units |
 | --- | --- |
 | Mechanical | `get_machine_rpm(unit)`, `get_network_info(unit)`, `set_external_rpm_source(unit, rpm)`, `set_generator_rpm_demand(unit, rpm)`, `get_generator_allocated_rpm(unit)` |
-| Pneumatic | `get_airflow_at(surface_index, tx, ty)` samples a tile. `get_entity_airflow(entity)` takes the strongest overlap. |
-| Thermal and defense | `thermal.add_heat_joules(entity, joules, max_temp_override)` returns accepted joules. `defense.on_extra_fuel(entity, joules)` meters extra combustion emissions. |
+| Pneumatic | `get_airflow_at(surface_index, tx, ty)` samples a tile. `get_entity_airflow(entity)` / `get_airflow_at_entity(entity)` returns `(strength, blocker)`. `get_wind_coupling_boost(windmill)` returns `(torque_nm, gain_w, air)` bounded by `<= 0.525 * P_in`. |
+| Thermal and defense | `thermal.add_heat_joules(entity, joules, max_temp_override)` returns accepted joules; `thermal.get_temp_tier(temp_c)` classifies `90/165/350/750/1100 °C`. `defense.on_extra_fuel(entity, joules)` meters extra combustion emissions. |
 | Cryogenics | `is_entity_cooled(entity)` returns a boolean and °C. Coils also check active cooling. |
 | Electromagnetism | `get_entity_field(entity)` and `get_entity_superconducting_field(entity)` return tesla. Bending uses the superconducting contribution. |
 | Optics and high energy | `optics.get_received_beam(unit)` returns watts and focus. `highenergy.get_target_beam(unit)` returns MeV, current and ring ID. |
@@ -129,9 +129,9 @@ Use `bus.modules` for calls within the mod. A module supplies a record only for 
 
 ### Energy checks
 
-[Conversion constants](../../mod/scripts/util/energy.lua) use 5 kW per RPM. Generating electricity and driving a motor each retain 85%, yielding 72.25% round trip. The laser and photovoltaic receiver retain 70% and 65%, yielding 45.5% before path losses. Check loops with a finite initial charge and external sources disconnected.
+[Conversion constants](../../mod/scripts/util/energy.lua) use 5 kW per RPM (`KAPPA = 100` W/(RPM·N·m)). Generating electricity and driving a motor each retain 85%, yielding 72.25% round trip; `er-electric-heater` converts electricity to heat at 92% (`3.68 MW / 4.00 MW`, `850 °C` max); `er-underground-heat-pipe` transfers across `<= 4` gap tiles at 92% (`8%` loss). The laser and photovoltaic receiver retain 70% and 65%, yielding 45.5% before path losses. Check loops with a finite initial charge and external sources disconnected.
 
-Combustion boost consumes fuel. Heat recovery is limited to 35% of consumption and 450 °C. The heat pump rejects extracted heat plus electrical work. Block its hot outlet when checking stalls. A recipe change can alter `entity.fluids_count`. Query it before `get_fluid(i)` or `remove_fluid(i, amount)`. For crafting inventories use `defines.inventory.crafter_input` and `crafter_output`.
+Combustion boost consumes fuel. Heat recovery is limited to 35% of consumption and 350 °C. Open airflow carries zero temperature, stops at opaque solid buildings, and couples to windwheels at `<= 52.5%` (`0.75 * 0.70 < 1.0`). The heat pump rejects extracted heat plus electrical work. Block its hot outlet when checking stalls. A recipe change can alter `entity.fluids_count`. Query it before `get_fluid(i)` or `remove_fluid(i, amount)`. For crafting inventories use `defines.inventory.crafter_input` and `crafter_output`.
 
 ## Defense and field equipment
 
@@ -163,7 +163,7 @@ The [hub](../../mod/prototypes/endgame.lua) is a 5×5 assembling machine. [Endga
 
 The GUI asks `get_inspector_data(unit, true)` for localized text, checking research and defense first. Remote inspection calls `get_inspector_data(unit)` in module order. Preserve the English labels and machine-readable values used by scenarios. A record includes `title`, `domain`, `status_level` (`ok`, `warn` or `error`), `status_text`, `metrics` with label/value pairs and optional `bottlenecks` and `actions`. A title may be a LocalisedString. A domain returns `nil` for unhandled units.
 
-[control.lua](../../mod/control.lua) registers nine methods on `engineering_revolution`.
+[control.lua](../../mod/control.lua) registers fourteen methods on `engineering_revolution`.
 
 | Method | Contract |
 | --- | --- |
@@ -174,6 +174,11 @@ The GUI asks `get_inspector_data(unit, true)` for localized text, checking resea
 | `open_guide(player_index, page_id)` | Opens the handbook for a valid player. A missing or unknown page resolves to `home`. Returns a boolean. |
 | `force_sync()` | Runs the mechanical step at the configured interval, all eight processes once in table order regardless of offset, then `endgame.update` at the current tick. It can change state. It skips the separate defense pass, milestones, commissions and GUI refresh. Endgame aliases `update` to `on_tick` and rejects duplicate samples. |
 | `start_joint_trial(unit, tier_or_opts)` | Defaults to tier 1 and returns success plus a message. A table may specify `tier` and the test override `duration_override` or `phase_duration` in seconds per phase. Invalid tiers and a second start on a running hub are rejected. |
+| `get_airflow_at(surface_index, tx, ty)` | Returns `(strength, direction)` of open-space airflow on tile `(tx, ty)`. |
+| `get_airflow_at_entity(entity)` | Returns `(strength, blocking_entity)` across `entity`'s tile bounds. |
+| `get_wind_coupling_boost(entity)` | Returns `(torque_boost_nm, gain_w, airflow)` for a windwheel in open airflow (`<= 0.525 * P_in`). |
+| `simulate_wind_coupling(emitter, receivers)` | Evaluates live plume wind-coupling watts and emitter input watts against candidate receiver entities. |
+| `get_temp_tier(temp_c)` | Returns `(tier_name, tier_index)` across the 5 canonical `90 / 165 / 350 / 750 / 1100 °C` tiers. |
 | `excavate_canal(surface, position, opts)` | Excavates an unoccupied ground tile into `water-shallow` (inland millrace) or navigable `water` (adjacent to open water or on a second charge), enforcing occupied-tile and anti-self-trap flood-fill safety checks. |
 | `blast_terrain(surface, position, opts)` | Destroys `er-rock-embankment` (and natural `cliff` entities unless `also_cliffs == false`) within `opts.radius` of `position`, refreshing spatial solver grids. |
 

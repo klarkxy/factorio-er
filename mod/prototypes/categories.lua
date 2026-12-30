@@ -43,5 +43,6 @@ data:extend({
   { type = "recipe-category", name = "er-magnetic-sorting" },
   { type = "recipe-category", name = "er-induction-smelting" },
   { type = "recipe-category", name = "er-particle-processing" },
-  { type = "recipe-category", name = "er-joint-trial" }
+  { type = "recipe-category", name = "er-joint-trial" },
+  { type = "recipe-category", name = "er-underground-heat-passive" }
 })
