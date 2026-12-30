@@ -6,11 +6,11 @@ The [prototype audit](../../mod/scenarios/er-tests/audit.lua) defines the invent
 
 | Class | Count | Scope |
 | --- | ---: | --- |
-| Placeable ER entities | 73 | 65 active industrial, shared-process, 8-way optics & research buildings including `er-crusher-screener`, `er-precision-lathe`, `er-research-center` and the trial hub (retired `er-air-duct`, `er-shaft-corner`, `er-shaft-junction`, `er-power-splitter` hidden for migration safety), 6 macro-transport stations and vehicles, plus the steam turret and engineered rock embankment |
-| ER inventory items | 139 | 73 active placement items, 8 flat discipline science cards (+1 hidden legacy `er-engineering-data`), 10 non-mineral universal intermediates, 24 solid raw and composite resource items (including `er-quartz-sand`), 1 terrain excavation capsule, 1 water-rail planner (`er-shipping-lane`), 1 aviation fuel, 2 ammunition items, 4 suits and 14 equipment items |
+| Placeable ER entities | 83 | 65 active industrial, shared-process, 8-way optics & research buildings including `er-crusher-screener`, `er-precision-lathe`, `er-research-center` and the trial hub (retired `er-air-duct`, `er-shaft-corner`, `er-shaft-junction`, `er-power-splitter` hidden for migration safety), 10 ONI-style zero-code control and instrumentation entities, 6 macro-transport stations and vehicles, plus the steam turret and engineered rock embankment |
+| ER inventory items | 149 | 83 active placement items, 8 flat discipline science cards (+1 hidden legacy `er-engineering-data`), 10 non-mineral universal intermediates, 24 solid raw and composite resource items (including `er-quartz-sand`), 1 terrain excavation capsule, 1 water-rail planner (`er-shipping-lane`), 1 aviation fuel, 2 ammunition items, 4 suits and 14 equipment items |
 | Fluids | 9 | Three melts, coolant, reflux vapor, coal gas (`er-coal-gas`), natural gas, mineral brine, plus hidden virtual `er-mech-drive` |
-| Authored recipes | 190+ | Active multi-route industrial, card, terrain, transport & equipment recipes (+ hidden deprecated migration stubs), excluding generated `-recycling` and `-barrel` suffixes |
-| Active ER technologies | 73 | 59 canonical cross-disciplinary DAG nodes in [tech_catalog.lua](../../mod/prototypes/tech_catalog.lua) & [technologies.lua](../../mod/prototypes/technologies.lua) (including `er-maritime-shipping` & `er-aviation-logistics`), 3 ordnance nodes in [defense.lua](../../mod/prototypes/defense.lua), 11 field & vehicle gear nodes in [armor.lua](../../mod/prototypes/armor.lua) (+16 hidden zero-edge v0.1.0 migration stubs) |
+| Authored recipes | 190+ | Active multi-route industrial, card, control, terrain, transport & equipment recipes (+ hidden deprecated migration stubs), excluding generated `-recycling` and `-barrel` suffixes |
+| Active ER technologies | 73 | 59 canonical cross-disciplinary DAG nodes in [tech_catalog.lua](../../mod/prototypes/tech_catalog.lua) & [technologies.lua](../../mod/prototypes/technologies.lua) (including `er-oni-automation`, `er-sequence-control`, `er-maritime-shipping` & `er-aviation-logistics`), 3 ordnance nodes in [defense.lua](../../mod/prototypes/defense.lua), 11 field & vehicle gear nodes in [armor.lua](../../mod/prototypes/armor.lua) (+16 hidden zero-edge v0.1.0 migration stubs) |
 
 ## Entities
 
@@ -153,6 +153,23 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 | `er-bending-magnet` | 束流偏转磁体 | 3×3 | `electric-energy-interface` |
 | `er-beam-extractor` | 束流提取器 | 3×3 | `simple-entity-with-owner` |
 | `er-particle-target` | 高能材料靶站 | 3×3 | `assembling-machine` |
+
+### Control and instrumentation
+
+[Prototypes](../../mod/prototypes/control.lua) · [Runtime](../../mod/scripts/control_elements.lua)
+
+| ID | 中文 | Tiles | Type |
+| --- | --- | --- | --- |
+| `er-sensor-bridge` | 工业传感器接口 | 1×1 | `constant-combinator` |
+| `er-analog-gauge` | 工业指针仪表盘（16 档指针） | 1×1 | `simple-entity-with-owner` |
+| `er-signal-filter` | 信号持续滤波器 | 1×1 | `decider-combinator` |
+| `er-signal-delay` | 信号延时保持器 | 1×1 | `decider-combinator` |
+| `er-signal-timer` | 周期定时器 | 1×1 | `constant-combinator` |
+| `er-pulse-counter` | 脉冲发生与计数器 | 1×1 | `arithmetic-combinator` |
+| `er-memory-latch` | 双稳态记忆锁存器 | 1×1 | `decider-combinator` |
+| `er-hysteresis-switch` | 迟滞阈值控制器 | 1×1 | `decider-combinator` |
+| `er-signal-selector` | 多路信号切换器 | 1×2 | `decider-combinator` |
+| `er-step-sequencer` | 步进时序控制器 | 2×2 | `constant-combinator` |
 
 ### Endgame
 

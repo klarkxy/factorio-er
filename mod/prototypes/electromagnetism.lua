@@ -15,7 +15,7 @@ local function standard_effect_receiver()
     uses_module_effects = true,
     uses_beacon_effects = false,
     uses_surface_effects = true,
-    speed_limits = { low = -0.9999, high = 1000 }
+    speed_limits = { low = -0.98, high = 100 }
   }
 end
 

@@ -15,12 +15,13 @@ Start with the ID in the [prototype index](PROTOTYPES.md). [data.lua](../../mod/
 | Change a demonstration | [Menu registry](../../mod/prototypes/menu_simulations.lua), [menu scenes](../../mod/menu-simulations/), [sandbox](../../mod/scenarios/er-sandbox/control.lua) and [range](../../mod/scripts/defense_lab.lua) | Keep scenario-only supplies, targets and navigation in the scenario. |
 | Add or tune resources, worldgen or terrain tools | [Resource roster](../../mod/prototypes/resource_defs.lua), [resources](../../mod/prototypes/resources.lua), [worldgen](../../mod/prototypes/worldgen.lua), [terrain tools](../../mod/prototypes/terrain_tools.lua), [DLC guards](../../mod/data-updates.lua), [terrain runtime](../../mod/scripts/terrain.lua) | Check [worldgen locale](../../mod/locale/en/er-worldgen.cfg), [Chinese locale](../../mod/locale/zh-CN/er-worldgen.cfg), [audit lists](../../mod/scenarios/er-tests/audit.lua) and [multi-seed worldgen tests](../../mod/scenarios/er-tests/worldgen_test.lua). |
 | Add or change shipping, ports, airports or flight schedules | [Transport prototypes](../../mod/prototypes/transport.lua), [transport runtime](../../mod/scripts/transport.lua), [schedule GUI](../../mod/scripts/ui/aircraft_schedule.lua), [control tags](../../mod/scripts/util/controls.lua) | Check [transport locale](../../mod/locale/en/er-transport.cfg), [Chinese locale](../../mod/locale/zh-CN/er-transport.cfg), [audit lists](../../mod/scenarios/er-tests/audit.lua) and [transport tests](../../mod/scenarios/er-tests/transport_test.lua). |
+| Add or change ONI-style control elements, gauges or diagnostic UI | [Control prototypes](../../mod/prototypes/control.lua), [control runtime](../../mod/scripts/control_elements.lua), [GUI manager](../../mod/scripts/gui.lua), [6-block panel](../../mod/scripts/ui/panel.lua), [overlays](../../mod/scripts/ui/panel_overlays.lua), [control tags](../../mod/scripts/util/controls.lua) | Check [panel locale](../../mod/locale/en/er-panel.cfg), [control locale](../../mod/locale/en/er-control.cfg), [Chinese locales](../../mod/locale/zh-CN/), [standalone GUI test](../../tools/tests/gui.lua) and [control/UI tests](../../mod/scenarios/er-tests/control_ui_test.lua). |
 
 The data stage requires every domain. It loads categories and graphics, then items, fluids, [finite resources](../../mod/prototypes/resources.lua), [Nauvis worldgen](../../mod/prototypes/worldgen.lua), [reversible terrain tools](../../mod/prototypes/terrain_tools.lua) and industrial prototypes, then recipes. [Defense](../../mod/prototypes/defense.lua), [armor](../../mod/prototypes/armor.lua) and [transport](../../mod/prototypes/transport.lua) add their own prototypes, recipes and equipment technologies, followed by [canonical cross-disciplinary technologies](../../mod/prototypes/tech_catalog.lua) ([technologies.lua](../../mod/prototypes/technologies.lua)) and [vanilla overrides](../../mod/prototypes/vanilla_overhaul.lua). [Cards](../../mod/prototypes/cards.lua) styles the 8 flat `er-card-*` discipline cards and shared-machine route badges. [Motion](../../mod/prototypes/motion.lua) and menu simulations load last, followed by [data-updates.lua](../../mod/data-updates.lua) to keep `cliff-explosives` locally craftable on Nauvis under Space Age and reconcile optional DLC (`? quality`, `? elevated-rails`, `? space-age`) tech/recipe overrides. A missing required module stops loading.
 
 ## Runtime lifecycle
 
-The **20 modules** below follow `MODULE_NAMES` order. The dispatcher requires all of them before it calls `bind(bus)`. The bus contains `modules` by name, `module_list`, [`storage`](../../mod/scripts/util/storage.lua) and [`grid`](../../mod/scripts/util/grid.lua). Module references are rebuilt when the code loads. Persistent world state lives in `storage.er`.
+The **21 modules** below follow `MODULE_NAMES` order. The dispatcher requires all of them before it calls `bind(bus)`. The bus contains `modules` by name, `module_list`, [`storage`](../../mod/scripts/util/storage.lua) and [`grid`](../../mod/scripts/util/grid.lua). Module references are rebuilt when the code loads. Persistent world state lives in `storage.er`.
 
 | # | Module | Responsibility |
 | ---: | --- | --- |
@@ -35,15 +36,16 @@ The **20 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | 9 | [electromagnetism](../../mod/scripts/electromagnetism.lua) | Magnetic fields and superconducting contributions |
 | 10 | [optics](../../mod/scripts/optics.lua) | Beam paths, focus, processing, heat and photovoltaic conversion |
 | 11 | [highenergy](../../mod/scripts/highenergy.lua) | Beamlines, ring detection, extraction and targets |
-| 12 | [endgame](../../mod/scripts/endgame.lua) | Trial timing, per-force victories and [supply accounting](../../mod/scripts/util/trial_supply.lua) |
-| 13 | [terrain](../../mod/scripts/terrain.lua) | Engineered rock embankments, cliff-explosives blasting and canal excavation with safety refunds |
-| 14 | [transport](../../mod/scripts/transport.lua) | Waterway shipping shoreline guards, generic ports and landing-pad airports, free-flight aircraft state machine and unified schedule/interrupt controller |
-| 15 | [milestones](../../mod/scripts/milestones.lua) | Freeplay starter kit, first occurrences and handbook |
-| 16 | [commissions](../../mod/scripts/commissions.lua) | Optional force jobs, production checks, records and player gauges |
-| 17 | [equipment](../../mod/scripts/equipment.lua) | Freeplay starter suit + personal bot loadout, 1 Hz portable radar survey and conserved field auto-repair/fault alerts across personal armors and mobile vehicles |
-| 18 | [research](../../mod/scripts/research.lua) | Unified `er-research-center` shaft-RPM inspector telemetry & on-demand 8-card laboratory flow statistics |
-| 19 | [motion](../../mod/scripts/motion.lua) | Working indicators driven by sampled machine state |
-| 20 | [gui](../../mod/scripts/gui.lua) | Inspector selection, pinning, action dispatch and overlays |
+| 12 | [control_elements](../../mod/scripts/control_elements.lua) | Physics sensor taps (`signal-R/T/C/A/W/S`), 16-angle analog dial gauges and 8 ONI-style zero-code signal relays/sequencers |
+| 13 | [endgame](../../mod/scripts/endgame.lua) | Trial timing, per-force victories and [supply accounting](../../mod/scripts/util/trial_supply.lua) |
+| 14 | [terrain](../../mod/scripts/terrain.lua) | Engineered rock embankments, cliff-explosives blasting and canal excavation with safety refunds |
+| 15 | [transport](../../mod/scripts/transport.lua) | Waterway shipping shoreline guards, generic ports and landing-pad airports, free-flight aircraft state machine and unified schedule/interrupt controller |
+| 16 | [milestones](../../mod/scripts/milestones.lua) | Freeplay starter kit, first occurrences and handbook |
+| 17 | [commissions](../../mod/scripts/commissions.lua) | Optional force jobs, production checks, records and player gauges |
+| 18 | [equipment](../../mod/scripts/equipment.lua) | Freeplay starter suit + personal bot loadout, 1 Hz portable radar survey and conserved field auto-repair/fault alerts across personal armors and mobile vehicles |
+| 19 | [research](../../mod/scripts/research.lua) | Unified `er-research-center` shaft-RPM inspector telemetry & on-demand 8-card laboratory flow statistics |
+| 20 | [motion](../../mod/scripts/motion.lua) | Working indicators driven by sampled machine state |
+| 21 | [gui](../../mod/scripts/gui.lua) | Consolidated 6-block left diagnostic panel, dynamic native right-tooltip suppression, pinning, action dispatch and selection/cursor overlays |
 
 [Campaign setup](../../mod/scripts/campaign.lua), the registry, UI helpers and scenario scripts are outside this list. Most field equipment runs directly inside Factorio's native C++ equipment grid (`er-engineering-grid` / `er-vehicle-grid`), while `equipment.lua` executes once per 60 ticks only over active carriers equipped with `er-portable-radar-scanner` or `er-auto-repair-monitor`.
 
@@ -72,6 +74,16 @@ The **20 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | `er-distillation-stage` | `bias` in `low`, `balanced`, `high` |
 | `radar` | Boolean `watch` for alerts |
 | `er-airport` | `station_name`, `enabled`, `circuit_enable`, `circuit_condition`, `aircraft_limit`, `use_circuit_limit`, `limit_signal`, `priority`, `output_signals` |
+| `er-sensor-bridge` | Boolean `enabled` |
+| `er-analog-gauge` | `channel` (`auto`/`rpm`/`torque`/`temp`/`airflow`/`beam`/`stress`/`wire`), `min_val`, `max_val`, `custom_scale`, `signal` |
+| `er-signal-filter` | `duration_ticks`, `watch_signal`, `threshold`, `output_signal`, `pass_through` |
+| `er-signal-delay` | `mode` (`buffer` or `delay`), `duration_ticks`, `watch_signal`, `threshold`, `output_signal` |
+| `er-signal-timer` | `on_ticks`, `off_ticks`, `output_signal`, `paused` |
+| `er-pulse-counter` | `mode` (`rising_pulse`/`falling_pulse`/`dual_pulse`/`counter`), `modulo_n`, `pulse_ticks`, `watch_signal`, `count_signal`, `output_signal` |
+| `er-memory-latch` | `mode` (`signal` or `wire_color`), `set_signal`, `reset_signal`, `output_signal` |
+| `er-hysteresis-switch` | `polarity` (`low_on` or `high_on`), `watch_signal`, `low`, `high`, `output_signal` |
+| `er-signal-selector` | `mode` (`control`/`ch_a`/`ch_b`/`priority_a`/`priority_b`), `control_signal` *(uses `1×2` `decider-combinator` so Red Channel A and Green Channel B stay isolated even on identical signal IDs)* |
+| `er-step-sequencer` | `stages` (`2..8`), `stage_ticks`, `require_handshake`, `handshake_signal`, `paused` |
 
 `on_player_setup_blueprint` maps entity indices to a writable blueprint record or stack. A new build or revived ghost restores tags after registration. A clone can read its source. **Overlaying an existing building** runs `on_blueprint_settings_pasted` without a build event. The registry checks the player's force when supplied, skips ghosts until revival, dispatches `on_flipped` when `event.mirrored` is set, refreshes position and ports on a direction change or mirror, and dispatches `on_controls_changed` whenever `entity` remains valid. Ordinary same-force settings paste uses `on_entity_settings_pasted`, then the domain paste and control-change hooks. The tag excludes inventories, fuel, flywheel energy, sensor readings, trial progress, pins and entity references.
 
@@ -92,6 +104,7 @@ The **20 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | 6 | `chemistry` | Reflux links and separation effects |
 | 9 | `cryogenics` | Counterflow and cooling coverage |
 | 12 | `electromagnetism` | Magnetic fields after cooling |
+| 15, 29 | `control_elements` | Physics sensor taps and 16-angle analog dial gauges (plus 5-tick gate & cam-sequencer evaluation when active gates exist) |
 | 18 | `optics` | Optical receivers and beam paths |
 | 21 | `highenergy` | Accelerator rings and targets |
 | 25 | `motion` | Machine indicators after the process samples |
@@ -167,13 +180,18 @@ The [hub](../../mod/prototypes/endgame.lua) is a 5×5 assembling machine. [Endga
 4. Recipe changes stage returned items by quality and preserve fluid amounts and temperature. Abort, failure and completion clear the recipe and restore the previous lock and script-disable flags. Surplus remains at the hub for another run. A same-force player can collect staged items while idle. Dismantling a valid hub releases staged items to the ground.
 5. A force's first tier 1 completion awards ground victory. Higher tiers and replays add wins. Force merges combine counts, preserve a prior victory and reassign running trials. An unexpected hub ownership change aborts the run.
 
-## Inspector and remote calls
+## Inspector, native tooltip boundary and remote calls
 
-[GUI selection](../../mod/scripts/gui.lua) uses a private player state and the [native panel](../../mod/scripts/ui/panel.lua). `er-inspector-mode` supports `hover`, `open` and `off`. In hover mode a device with actions pins on acquisition. Opening a device or explicitly picking a replacement can change focus. Closing suppresses immediate reopening. The inspector revalidates the current unit, owner and action before invoking `on_gui_action(unit, action_id, player, value)`. [Selection drawings](../../mod/scripts/ui/panel_overlays.lua) respect `er-show-selection-overlays` and `er-overlay-range`.
+[GUI selection](../../mod/scripts/gui.lua) uses a private player state and the [6-block consolidated left panel](../../mod/scripts/ui/panel.lua): (1) identity header with icon, name, discipline badge, `< 100%` health bar and labeled `[Pin]` / `[Switch]` / `[Configure]` / `[Close]` controls, (2) single unified non-duplicate status & root-cause badge, (3) live physics readings (`EffectReceiver.speed_limits.low = -0.98` eliminates `1e-04 (-99.99%)` across both Factoriopedia and runtime UI), (4) production, recipe, craft progress, fuel, fluid and inventory summary, (5) `er-controls` operator buttons, and (6) actionable next-step troubleshooting hints. `er-inspector-mode` supports `hover`, `open` and `off`. In hover mode a device with actions pins on acquisition. Opening a device or explicitly picking a replacement can change focus. Closing suppresses immediate reopening. The inspector revalidates the current unit, owner and action before invoking `on_gui_action(unit, action_id, player, value)`. [Selection and held-cursor drawings](../../mod/scripts/ui/panel_overlays.lua) respect `er-show-selection-overlays` and `er-overlay-range`, highlighting nearby shaft, heat, open-airflow or sensor targets only while inspecting or holding a matching item/ghost in cursor.
+
+**Engine boundary (`GameViewSettings.show_entity_tooltip`)**: Factorio `2.1.28` exposes `player.game_view_settings.show_entity_tooltip` as an **all-or-nothing per-player boolean** (individual lines of the native right-hand hover tooltip cannot be hidden selectively). To prevent split left/right clutter (`#004`) without losing vanilla hover information:
+1. In `on_selected_entity_changed`, when `er-inspector-mode ~= "off"` and `player.selected` is a tracked entity handled by the left panel, `gui.lua` saves the player's baseline `show_entity_tooltip` once in `storage.er.ui.players[index].saved_native_tooltip` and sets `player.game_view_settings.show_entity_tooltip = false`.
+2. Because suppression hides the entire native tooltip for that entity, Block 1 (`< 100%` health bar) and Block 4 (active recipe, effective speed, craft progress, `products_finished`, burner fuel, fluid levels and input/output buffers) surface all displaced vanilla fields inside the left panel.
+3. The instant `player.selected` becomes `nil` or moves onto an uninspected vanilla entity (ores, trees, enemies, belts, chests), or on `er-inspector-mode == "off"`, surface change, player leave/removal, entity destruction or `on_configuration_changed`, `gui.lua` immediately restores `saved_native_tooltip` (default `true`).
 
 The GUI asks `get_inspector_data(unit, true)` for localized text, checking research and defense first. Remote inspection calls `get_inspector_data(unit)` in module order. Preserve the English labels and machine-readable values used by scenarios. A record includes `title`, `domain`, `status_level` (`ok`, `warn` or `error`), `status_text`, `metrics` with label/value pairs and optional `bottlenecks` and `actions`. A title may be a LocalisedString. A domain returns `nil` for unhandled units.
 
-[control.lua](../../mod/control.lua) registers thirty methods on `engineering_revolution`.
+[control.lua](../../mod/control.lua) registers thirty-six methods on `engineering_revolution`.
 
 | Method | Contract |
 | --- | --- |
@@ -206,6 +224,12 @@ The GUI asks `get_inspector_data(unit, true)` for localized text, checking resea
 | `get_aircraft_state(unit)` | Returns current flight state (`PARKED`, `TAKING_OFF`, `CRUISING`, `LANDING`), altitude, parked/target station and record index. |
 | `get_airport_config(unit)` | Returns station name, manual/circuit enable state, aircraft limit, priority, reservation count and parked unit for `er-airport` `unit`. |
 | `set_airport_config(unit, cfg)` | Updates `er-airport` configuration fields and refreshes circuit telemetry signals. |
+| `sync_control_elements()` | Synchronously updates all tracked physics sensor bridges, 16-angle analog dial gauges, ONI logic gates and rotary cam sequencers at the current tick. |
+| `get_control_element_state(unit)` | Returns a plain snapshot of sensor readings, analog gauge variation (`1..16`), gate timing/latch/deadband state or cam sequencer stage (`1..8`). |
+| `set_control_element_config(unit, cfg)` | Applies `er-controls`-compatible configuration fields to a tracked control/instrumentation entity and refreshes its output immediately. |
+| `control_element_action(unit, action_id)` | Invokes a zero-code left-panel operator action on a tracked control/instrumentation entity. |
+| `get_player_ui_state(player_index)` | Returns inspector focus/pin state, `saved_native_tooltip`, `tooltip_suppressed`, live `show_entity_tooltip` and active selection/cursor overlay counts. |
+| `set_player_inspector_mode(player_index, mode)` | Updates `er-inspector-mode` (`hover`, `open` or `off`) for a valid player from inside the owning mod context. |
 | `rescan()` | Re-runs registry entity pruning and surface discovery across all active surfaces. |
 
 For example, a scenario can pin a newly selected device and explicitly clear the previous panel if the device has no inspector.

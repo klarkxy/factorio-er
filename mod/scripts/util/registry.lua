@@ -104,6 +104,9 @@ return function(bus, dispatch)
       if entity.name == "er-airport" and bus.modules.transport then
         bus.modules.transport.on_airport_updated(er.transport and er.transport.airports and er.transport.airports[unit])
       end
+      if bus.modules.control_elements and bus.modules.control_elements.CONTROL_ENTITIES[entity.name] then
+        bus.modules.control_elements.on_controls_changed(entity)
+      end
     end
   end
 

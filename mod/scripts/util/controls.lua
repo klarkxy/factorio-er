@@ -1,6 +1,7 @@
 -- Blueprints carry operator choices only. Never duplicate fuel, flywheel
 -- energy, trial progress, sensor readings, player pins or entity references.
 local util = require("util")
+local control_elements = require("__engineering-revolution__.scripts.control_elements")
 local M = {}
 local TAG = "er-controls"
 local RATIOS = { ["50/50"]=true, ["25/75"]=true, ["75/25"]=true, priority_north=true }
@@ -54,6 +55,9 @@ function M.read(er, entity)
       priority = ap.priority or 50,
       output_signals = ap.output_signals ~= false
     }
+  end
+  if control_elements.CONTROL_ENTITIES[entity.name] then
+    return control_elements.read_controls(er, entity)
   end
 end
 
@@ -123,6 +127,8 @@ function M.apply(er, entity, prefs)
       ap.priority = math.max(0, math.min(255, math.floor(prefs.priority)))
     end
     if type(prefs.output_signals) == "boolean" then ap.output_signals = prefs.output_signals end
+  elseif control_elements.CONTROL_ENTITIES[entity.name] then
+    control_elements.apply_controls(er, entity, prefs)
   end
 end
 

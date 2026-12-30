@@ -87,6 +87,7 @@ local optics_suite = require("__engineering-revolution__/scenarios/er-tests/opti
 local mech_v2_test = require("__engineering-revolution__/scenarios/er-tests/mechanical_v2")
 local transport_test = require("__engineering-revolution__/scenarios/er-tests/transport_test")
 local thermal_airflow_test = require("__engineering-revolution__/scenarios/er-tests/thermal_airflow")
+local control_ui_test = require("__engineering-revolution__/scenarios/er-tests/control_ui_test")
 local perf_suite = require("__engineering-revolution__/scenarios/er-tests/perf")
 local worldgen_test = require("__engineering-revolution__/scenarios/er-tests/worldgen_test")
 local tech_prod_test = require("__engineering-revolution__/scenarios/er-tests/tech_production_test")
@@ -614,20 +615,24 @@ local function setup_all_rigs(surface)
   -- 6F: Macro-Transport (#32) — Water-Rail Shipping, Intermodal Port<->Train & Free-Flight Aviation
   state.rigs.transport = transport_test.setup(surface, assert_true, tlog)
 
-  -- 6E: GUI Inspector Smoke Test — Spawn one of every remaining ER entity not already placed so we check ALL 70!
+  -- 6E: GUI Inspector Smoke Test — Spawn one of every remaining ER entity not already placed so we check ALL active entities!
   local placed_by_name = {}
-  for _, e in ipairs(surface.find_entities({ { -160, -150 }, { 365, 80 } })) do
+  for _, e in ipairs(surface.find_entities({ { -160, -150 }, { 365, 160 } })) do
     if e.valid and e.unit_number and e.name:sub(1, 3) == "er-" then
       placed_by_name[e.name] = e
     end
   end
-  local sx = -60.5
+  local sx, sy = -60.5, 64.5
   for _, name in ipairs(audit.entities) do
     if not placed_by_name[name] then
       if sx >= -15.0 and sx <= -5.5 then sx = -4.5 end
-      local ent = place(surface, { name = name, position = { sx, 64.5 } })
+      if sx >= 20.0 then
+        sx = -60.5
+        sy = sy + 8.0
+      end
+      local ent = place(surface, { name = name, position = { sx, sy } })
       placed_by_name[name] = ent
-      sx = sx + 5
+      sx = sx + 3.5
     end
   end
   state.rigs.inspectors = placed_by_name
@@ -884,6 +889,23 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
+  if mode == "control_ui" then
+    if tick == 1 then
+      local surface = game.surfaces[1]
+      unlock_all_er_techs()
+      control_ui_test.setup(surface, assert_true)
+    elseif control_ui_test.step(tick, assert_true, tlog) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      if state.failed then
+        for i, f in ipairs(state.failures) do
+          tlog(string.format("  FAILURE #%d: %s", i, f))
+        end
+      end
+      script.finish_test(not state.failed)
+    end
+    return
+  end
+
   if mode == "stress100" or mode == "stress1000" then
     if tick == 1 then
       local target = (mode == "stress1000") and 1000 or 100
@@ -911,6 +933,7 @@ script.on_event(defines.events.on_tick, function(event)
     setup_all_rigs(surface)
     mech_v2_test.setup(surface, assert_true, assert_near)
     thermal_airflow_test.setup(surface, assert_true, tlog)
+    control_ui_test.setup(surface, assert_true)
     optics_suite.setup_hazard_rig(surface)
     armor.run(assert_true)
     opening_deadlock_test.setup(assert_true, tlog)
@@ -920,6 +943,7 @@ script.on_event(defines.events.on_tick, function(event)
   armor.step(tick)
   opening_deadlock_test.step(tick, assert_true, tlog)
   thermal_airflow_test.step(tick, assert_true, assert_near, tlog)
+  control_ui_test.step(tick, assert_true, tlog)
   if tick > 1 then
     transport_test.observe_tick(tick, assert_true, tlog)
   end
