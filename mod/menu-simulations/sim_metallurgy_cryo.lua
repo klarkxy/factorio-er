@@ -60,7 +60,7 @@ end
 local bf1 = place({ name = "er-blast-furnace", position = { -15.0, 4.0 } })
 bf1.set_recipe("er-melt-iron-ore")
 bf1.insert({ name = "iron-ore", count = 200 })
-bf1.temperature = 720
+bf1.temperature = 770
 local eh1 = place({ name = "er-electric-heater", position = { -15.0, 7.0 } })
 eh1.temperature = 780
 place({ name = "er-electric-fan", position = { -19.0, 5.0 }, direction = defines.direction.east })
@@ -73,7 +73,7 @@ place({ name = "fast-inserter", position = { -17.5, 2.5 }, direction = defines.d
 local bf2 = place({ name = "er-blast-furnace", position = { -8.0, 4.0 } })
 bf2.set_recipe("er-melt-copper-ore")
 bf2.insert({ name = "copper-ore", count = 200 })
-bf2.temperature = 720
+bf2.temperature = 770
 local eh2 = place({ name = "er-electric-heater", position = { -8.0, 7.0 } })
 eh2.temperature = 780
 

@@ -1,5 +1,6 @@
 -- Issues #20 & #21 Comprehensive Mechanical & Transmission Verification Suite
--- Placed in dedicated northern test corridor y in [-68, -32] so zero coordinates overlap Suites 2..6.
+-- Placed in dedicated far-eastern corridor x in [160, 360], y in [-72, -29] (OX = 270) so zero coordinates
+-- overlap Suites 2..6 (x in [-100, 90]), PR-1b (x in [88, 146]), or PR-1g Transport (x in [-112, 112], y in [-148, -52]).
 -- Verifies:
 --   M1: 16-mask auto-connecting er-shaft (0..15) + same-tick break seam update
 --   M2: Rigid-shaft shared RPM, torque overload proportional slowdown & unload recovery, zero -99.99% UI leak
@@ -30,9 +31,14 @@ local function get_mech(ent)
   return remote.call("engineering_revolution", "get_mechanical_debug", ent.unit_number)
 end
 
+local OX = 270
+
 local function place(surface, spec)
   spec.force = spec.force or "player"
   spec.raise_built = true
+  if spec.position then
+    spec.position = { spec.position[1] + OX, spec.position[2] }
+  end
   return assert(surface.create_entity(spec), "Failed to place " .. tostring(spec.name))
 end
 
@@ -40,17 +46,17 @@ function M.setup(surface, assert_true, assert_near)
   local rigs = {}
   storage.er_mech_v2_rigs = rigs
 
-  -- Ensure northern corridor chunks & flat grass exist
-  surface.request_to_generate_chunks({ -20, -50 }, 5)
+  -- Ensure far-eastern corridor chunks & flat grass exist
+  surface.request_to_generate_chunks({ 260, -50 }, 5)
   surface.force_generate_chunk_requests()
   local tiles = {}
-  for x = -110, 90 do
+  for x = -110 + OX, 90 + OX do
     for y = -72, -29 do
       tiles[#tiles + 1] = { name = "grass-1", position = { x, y } }
     end
   end
   surface.set_tiles(tiles)
-  for _, e in ipairs(surface.find_entities({ { -110, -72 }, { 90, -29 } })) do
+  for _, e in ipairs(surface.find_entities({ { -110 + OX, -72 }, { 90 + OX, -29 } })) do
     if e.type ~= "character" then e.destroy() end
   end
 
@@ -305,7 +311,7 @@ function M.setup(surface, assert_true, assert_near)
   local inv = game.create_inventory(1)
   local bp = inv[1]
   bp.set_stack({ name = "blueprint", count = 1 })
-  local mapping = bp.create_blueprint({ surface = surface, force = "player", area = { { 59, -62 }, { 67, -58 } } })
+  local mapping = bp.create_blueprint({ surface = surface, force = "player", area = { { 59 + OX, -62 }, { 67 + OX, -58 } } })
   if p then
     local prev_er = storage.er
     storage.er = {
@@ -316,11 +322,11 @@ function M.setup(surface, assert_true, assert_near)
     storage.er = prev_er
   end
 
-  -- Stamp rotated 90 deg EAST & flipped horizontally at (74.5, -54.5), revive all ghosts!
+  -- Stamp rotated 90 deg EAST & flipped horizontally at (74.5 + OX, -54.5), revive all ghosts!
   local ghosts = bp.build_blueprint({
     surface = surface,
     force = "player",
-    position = { 74.5, -54.5 },
+    position = { 74.5 + OX, -54.5 },
     direction = E,
     mirror = true,
     by_player = p,

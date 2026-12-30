@@ -1438,10 +1438,15 @@ function M.update(tick, dt_ticks)
             local wake_mult = n.in_wake and 0.50 or 1.0
             local base_tau = sp.tau * wake_mult
             local air_tau = 0
-            if pneumatic and pneumatic.get_entity_airflow then
+            if pneumatic and pneumatic.get_wind_coupling_boost then
+              local _, gain_w = pneumatic.get_wind_coupling_boost(ent)
+              if (gain_w or 0) > 0.1 then
+                -- Strictly bounded by sum_w P_wind_gain <= 0.525 * P_blower_in (< 1.0, zero perpetual motion!)
+                air_tau = gain_w / (KAPPA * src_rpm0)
+              end
+            elseif pneumatic and pneumatic.get_entity_airflow then
               local air = pneumatic.get_entity_airflow(ent) or 0
               if air > 0.01 then
-                -- Strictly bounded <= 60 kW mechanical gain (< 52.5% of a 120 kW blower: zero perpetual motion!)
                 local max_gain_w = 60000.0 * math.min(1.0, air)
                 air_tau = max_gain_w / (KAPPA * src_rpm0)
               end

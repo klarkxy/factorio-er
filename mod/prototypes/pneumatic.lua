@@ -1,5 +1,10 @@
--- Engineering Revolution: Pneumatic Domain Prototypes (4 Entities)
--- Entities: er-blower, er-electric-fan, er-air-duct, er-cooling-fin
+-- Engineering Revolution / Factorio: Megastructures — Open Airflow & Cooling Fin Prototypes
+-- Active Entities:
+--   1. er-blower (2x2 mechanical centrifugal blower -> open 4-way 2x6 plume)
+--   2. er-electric-fan (2x2 250 kW electric axial fan -> open 4-way 2x8 plume)
+--   3. er-cooling-fin (1x1 porous heat-pipe radiator, 50 kJ/°C, max_temp = 1200 °C)
+-- Retired Prototype (kept hidden in data.raw for save-copy migration safety only):
+--   - er-air-duct (piped airflow retired; never craftable and never channels airflow at runtime)
 
 local gfx = require("prototypes.sounds_and_sprites")
 
@@ -34,7 +39,7 @@ local HEAT_PIPE_SPRITE_KEYS = {
   "cross"
 }
 
--- 4. ER Cooling Fin (1x1 heat-pipe with 50kJ specific_heat, passive + airflow-boosted heat rejection)
+-- 3. ER Cooling Fin (1x1 porous heat-pipe with 50kJ specific_heat, passive + open-airflow heat rejection)
 local er_cooling_fin = table.deepcopy(data.raw["heat-pipe"]["heat-pipe"])
 er_cooling_fin.name = "er-cooling-fin"
 er_cooling_fin.icons = gfx.icons("er-cooling-fin", "pneumatic")
@@ -44,9 +49,9 @@ er_cooling_fin.minable = { mining_time = 0.1, result = "er-cooling-fin" }
 er_cooling_fin.fast_replaceable_group = "heat-pipe"
 er_cooling_fin.next_upgrade = nil
 er_cooling_fin.heat_buffer = {
-  max_temperature = 1000,
+  max_temperature = 1200,
   specific_heat = "50kJ",
-  max_transfer = "100MW",
+  max_transfer = "24MW",
   default_temperature = 15,
   minimum_glow_temperature = 350,
   connections = {
@@ -75,7 +80,7 @@ else
 end
 
 data:extend({
-  -- 1. ER Blower (2x2 RPM-driven directional airflow cone 2x6)
+  -- 1. ER Blower (2x2 RPM-driven open 4-way airflow plume 2x6)
   {
     type = "simple-entity-with-owner",
     name = "er-blower",
@@ -89,7 +94,7 @@ data:extend({
     working_sound = gfx.working_sound("pneumatic")
   },
 
-  -- 2. ER Electric Fan (2x2 electric 250kW directional airflow cone 2x8, strength 1.5)
+  -- 2. ER Electric Fan (2x2 electric 250kW open 4-way airflow plume 2x8, base strength 1.4)
   {
     type = "electric-energy-interface",
     name = "er-electric-fan",
@@ -112,13 +117,15 @@ data:extend({
     working_sound = gfx.working_sound("pneumatic")
   },
 
-  -- 3. ER Air Duct (1x1 directional airflow conduit, up to 16 tiles, 4% decay/tile)
+  -- Retired Legacy Prototype: er-air-duct (hidden & inert; airflow is strictly 4-way open-space propagation)
   {
     type = "simple-entity-with-owner",
     name = "er-air-duct",
+    hidden = true,
+    hidden_in_factoriopedia = true,
     icons = gfx.icons("er-air-duct", "pneumatic"),
     flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { mining_time = 0.1, result = "er-air-duct" },
+    minable = { mining_time = 0.1, result = "iron-plate", count = 1 },
     max_health = 100,
     collision_box = { { -0.4, -0.4 }, { 0.4, 0.4 } },
     selection_box = { { -0.5, -0.5 }, { 0.5, 0.5 } },
@@ -132,7 +139,6 @@ data:extend({
 for i, id in ipairs({
   "er-blower",
   "er-electric-fan",
-  "er-air-duct",
   "er-cooling-fin"
 }) do
   if not data.raw.item[id] then

@@ -75,7 +75,6 @@ data:extend({
     icons = gfx.tech_icons("er-tech-pneumatic", "pneumatic"),
     prerequisites = { "er-mechanical-transmission" },
     effects = unlock_recipes({
-      "er-air-duct",
       "er-cooling-fin"
     }),
     unit = {
@@ -93,7 +92,6 @@ data:extend({
     essential = true,
     effects = unlock_recipes({
       "er-combustion-chamber",
-      "er-heat-pipe",
       "er-central-smelter"
     }),
     unit = {
@@ -219,6 +217,8 @@ data:extend({
     effects = unlock_recipes({
       "er-thermal-accumulator",
       "er-waste-heat-recoverer",
+      "er-underground-heat-pipe",
+      "er-geothermal-well",
       "er-roll-precision-frame"
     }),
     unit = {

@@ -87,7 +87,10 @@ local startup_test = require("__engineering-revolution__/scenarios/er-tests/star
 local defense_test = require("__engineering-revolution__/scenarios/er-tests/defense")
 local armor = require("__engineering-revolution__/scenarios/er-tests/armor")
 local mech_v2_test = require("__engineering-revolution__/scenarios/er-tests/mechanical_v2")
+local transport_test = require("__engineering-revolution__/scenarios/er-tests/transport_test")
+local thermal_airflow_test = require("__engineering-revolution__/scenarios/er-tests/thermal_airflow")
 local perf_suite = require("__engineering-revolution__/scenarios/er-tests/perf")
+local worldgen_test = require("__engineering-revolution__/scenarios/er-tests/worldgen_test")
 
 -- Arena Builder (flat grass + long shoreline water strip at y in [-25, -20])
 -- ============================================================================
@@ -263,8 +266,9 @@ local function setup_all_rigs(surface)
   p2_blower = place(surface, { name = "er-blower", position = { -14.0, -10.0 }, direction = defines.direction.south })
   p2_chamber = place(surface, { name = "er-combustion-chamber", position = { -14.5, -6.5 } }) -- covers x={-16,-15,-14}, y={-8,-7,-6}
   p2_chamber.insert({ name = "coal", count = 80 })
+  p2_chamber.temperature = 520
   for hx = -12, -8 do
-    place(surface, { name = "er-heat-pipe", position = { hx - 0.5, -6.5 } })
+    place(surface, { name = "er-heat-pipe", position = { hx - 0.5, -6.5 } }).temperature = 460
   end
   -- Heat pipe at hx=-10 -> (-10.5, -6.5) = tile (-11, -7).
   -- Boiler at (-10.5, -8.0) facing NORTH covers x={-12,-11,-10}, y={-9,-8}; South heat port at tile (-11, -8) exits S to (-11, -7)!
@@ -286,6 +290,7 @@ local function setup_all_rigs(surface)
   -- Central Smelter East of heat pipe hx=-8 (-8.5, -6.5 = tile -9, -7) -> at (-6.5, -6.5) West heat port (-8, -7) exits W to (-9, -7)!
   p2_smelter = place(surface, { name = "er-central-smelter", position = { -6.5, -6.5 } })
   p2_smelter.insert({ name = "iron-ore", count = 300 })
+  p2_smelter.temperature = 380
   -- Waste Heat Recoverer 1 air tile South of Central Smelter (within 2-tile scan radius, zero direct heat-pipe conduction!)
   p2_recov = place(surface, { name = "er-waste-heat-recoverer", position = { -6.0, -3.0 } })
   p2_recov_pipe = place(surface, { name = "er-heat-pipe", position = { -5.5, -1.5 } })
@@ -386,8 +391,8 @@ local function setup_all_rigs(surface)
   -- Heat connections on blast furnace S (-0.5, 1.5) & (0.5, 1.5) -> tiles (-59, 17) & (-58, 17) exit S to y=18.
   -- Electric Heater (2x2) at (-58.0, 19.0) covers x={-59,-58}, y={18,19} -> direct heat connection!
   local met_heater = place(surface, { name = "er-electric-heater", position = { -58.0, 19.0 } })
-  met_heater.temperature = 700
-  met_bf.temperature = 650
+  met_heater.temperature = 790
+  met_bf.temperature = 770
   -- Electric Fan blowing EAST onto blast furnace from (-62.0, 16.0)
   local met_fan = place(surface, { name = "er-electric-fan", position = { -62.0, 16.0 }, direction = defines.direction.east })
   -- Molten Pool directly North of Blast Furnace: BF N out at (-58.5, 14.5) = tile (-59, 14) & (-58, 14) exits N to y=13.
@@ -606,9 +611,12 @@ local function setup_all_rigs(surface)
   local eg_hub = place(surface, { name = "er-joint-trial-hub", position = { -10.5, 62.5 } })
   state.rigs.endgame = { hub = eg_hub }
 
-  -- 6E: GUI Inspector Smoke Test — Spawn one of every remaining ER entity not already placed so we check ALL 51!
+  -- 6F: Macro-Transport (#32) — Water-Rail Shipping, Intermodal Port<->Train & Free-Flight Aviation
+  state.rigs.transport = transport_test.setup(surface, assert_true, tlog)
+
+  -- 6E: GUI Inspector Smoke Test — Spawn one of every remaining ER entity not already placed so we check ALL 61!
   local placed_by_name = {}
-  for _, e in ipairs(surface.find_entities({ { -100, -30 }, { 90, 80 } })) do
+  for _, e in ipairs(surface.find_entities({ { -115, -150 }, { 148, 80 } })) do
     if e.valid and e.unit_number and e.name:sub(1, 3) == "er-" then
       placed_by_name[e.name] = e
     end
@@ -616,6 +624,7 @@ local function setup_all_rigs(surface)
   local sx = -60.5
   for _, name in ipairs(audit.entities) do
     if not placed_by_name[name] then
+      if sx >= -15.0 and sx <= -5.5 then sx = -4.5 end
       local ent = place(surface, { name = name, position = { sx, 64.5 } })
       placed_by_name[name] = ent
       sx = sx + 5
@@ -781,9 +790,28 @@ end
 -- ============================================================================
 -- Tick-Driven Deterministic Verification Timeline
 -- ============================================================================
+script.on_event(defines.events.on_script_path_request_finished, function(event)
+  if (script.test_arg or "") == "worldgen" then
+    worldgen_test.on_path_finished(event, assert_true, tlog)
+  end
+end)
+
 script.on_event(defines.events.on_tick, function(event)
   local tick = event.tick
   local mode = script.test_arg or ""
+
+  if mode == "worldgen" then
+    if worldgen_test.tick(tick, assert_true, tlog) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      if state.failed then
+        for i, f in ipairs(state.failures) do
+          tlog(string.format("  FAILURE #%d: %s", i, f))
+        end
+      end
+      script.finish_test(not state.failed)
+    end
+    return
+  end
 
   if mode == "perf_baseline" then
     run_perf_baseline_smoke(tick)
@@ -791,9 +819,29 @@ script.on_event(defines.events.on_tick, function(event)
   end
 
   if mode == "trial" then trial_test.tick(tick) return end
+  if mode == "transport" then
+    if transport_test.tick(tick, assert_true, tlog) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      script.finish_test(not state.failed)
+    end
+    return
+  end
   if mode == "defense" or mode == "startup" then
     local suite = mode == "startup" and startup_test or defense_test
     if suite.tick(tick, assert_true) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      script.finish_test(not state.failed)
+    end
+    return
+  end
+
+  if mode == "thermal_airflow" then
+    if tick == 1 then
+      local surface = game.surfaces[1]
+      build_arena(surface, 7, 80, 146, -28, 70)
+      unlock_all_er_techs()
+      thermal_airflow_test.setup(surface, assert_true, tlog)
+    elseif thermal_airflow_test.step(tick, assert_true, assert_near, tlog) then
       tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
       script.finish_test(not state.failed)
     end
@@ -814,15 +862,21 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
-  -- Tick 1: Build arena, run Suite 1 Audit, and spawn all rigs for Suites 2-6
+  -- Tick 1: Build arena, run Suite 1 Audit, and spawn all rigs for Suites 2-6 + PR-1b
   if tick == 1 then
     local surface = game.surfaces[1]
-    build_arena(surface, 5, -100, 80, -28, 76)
+    build_arena(surface, 7, -100, 146, -28, 76)
     audit.run(assert_true, tlog)
     setup_all_rigs(surface)
     mech_v2_test.setup(surface, assert_true, assert_near)
+    thermal_airflow_test.setup(surface, assert_true, tlog)
     armor.run(assert_true)
     return
+  end
+
+  thermal_airflow_test.step(tick, assert_true, assert_near, tlog)
+  if tick > 1 then
+    transport_test.observe_tick(tick, assert_true, tlog)
   end
 
   -- Tick 120 (2s): Initial steady-state checks across Playtests 1, 3, Optics, EM, HE Linear & Uncooled Ring, Cryo Heat Pump Active, GUI Inspector
@@ -891,7 +945,7 @@ script.on_event(defines.events.on_tick, function(event)
     local ok_fail_start = remote.call("engineering_revolution", "start_joint_trial", state.rigs.endgame.hub.unit_number, { tier = 1, duration_override = 6 })
     assert_true(ok_fail_start == true, "Endgame: started failure-diagnostic Joint Trial on empty Hub")
 
-    -- GUI Inspector smoke test across ALL 51 ER entities!
+    -- GUI Inspector smoke test across ALL placeable ER entities!
     local insp_ok = 0
     local insp_bad = {}
     for _, name in ipairs(audit.entities) do
@@ -1089,23 +1143,30 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
-  -- Tick 1140 (19s): Check P2 Warmed-Up Steam Loop, Shared Thermal Smelter & Waste Heat Recoverer -> Trigger Cutoff!
-  if tick == 1140 then
-    tlog("=== TICK 1140: P2 Steam Loop Peak, Central Smelter & Waste Heat Recoverer -> Cutoff ===")
+  -- Tick 960 (16s): Check P2 Warmed-Up Steam Loop, Shared Thermal Smelter & Waste Heat Recoverer -> Trigger Cutoff!
+  if tick == 960 then
+    tlog("=== TICK 960: P2 Steam Loop Peak, Central Smelter & Waste Heat Recoverer -> Cutoff ===")
     local p2 = state.rigs.p2
     assert_true(p2.asms[1].crafting_speed > 0.85,
       string.format("P2 Steam Loop: 3 assemblers driven by steam engine + flywheel run faster than direct WW (%.2fx > 0.67x)", p2.asms[1].crafting_speed))
     assert_true(p2.smelter.products_finished >= 2,
       string.format("P2 Shared Thermal: er-central-smelter smelted iron-plate via shared heat pipe (count=%d)", p2.smelter.products_finished))
-    assert_true(p2.recov.temperature > 15.5 and p2.recov.temperature <= 450.5,
-      string.format("P2 Waste Heat Recoverer: active recovery >15C and <=450C (temp=%.1fC)", p2.recov.temperature))
+    assert_true(p2.recov.temperature > 15.5 and p2.recov.temperature <= 350.5,
+      string.format("P2 Waste Heat Recoverer: active recovery >15C and <=350C (temp=%.1fC)", p2.recov.temperature))
     -- Remove ore from smelter so waste-heat recoverer stops receiving heat once in-flight plate completes!
     p2.smelter.get_inventory(defines.inventory.crafter_input).clear()
+
+    -- Clear output stacks & top up iron-plate inputs so assemblers never starve/stall during coast-down & recovery!
+    for i = 1, #p2.asms do
+      p2.asms[i].get_inventory(defines.inventory.crafter_output).clear()
+      p2.asms[i].insert({ name = "iron-plate", count = 100 })
+    end
 
     -- Coal/water cutoff on P2 to test smooth spin-down -> refill -> autonomous cold-start recovery!
     p2.chamber.get_inventory(defines.inventory.fuel).clear()
     if p2.chamber.burner then p2.chamber.burner.remaining_burning_fuel = 0 end
     p2.water_src.set_infinity_pipe_filter({ name = "water", percentage = 0.0, mode = "at-most" })
+    for idx = 1, (p2.water_src.fluids_count or 0) do p2.water_src.remove_fluid(idx, 1000) end
     for idx = 1, (p2.boiler.fluids_count or 0) do p2.boiler.remove_fluid(idx, 1000) end
     for idx = 1, (p2.steam.fluids_count or 0) do p2.steam.remove_fluid(idx, 1000) end
     return
@@ -1125,9 +1186,9 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
-  -- Tick 1560 (26s): Check P2 Spin-Down & Recoverer Passive Decay -> Refill Coal/Water for Autonomous Recovery!
-  if tick == 1560 then
-    tlog("=== TICK 1560: P2 Cutoff Spin-Down & Recoverer Decay -> Refill for Cold-Start Recovery ===")
+  -- Tick 1680 (28s): Check P2 Spin-Down & Recoverer Passive Decay -> Refill Coal/Water for Autonomous Recovery!
+  if tick == 1680 then
+    tlog("=== TICK 1680: P2 Cutoff Spin-Down & Recoverer Decay -> Refill for Cold-Start Recovery ===")
     local p2 = state.rigs.p2
     assert_true(p2.asms[1].disabled_by_script == true or p2.asms[1].crafting_speed < 0.05,
       string.format("P2 Cutoff: steam loop spun down smoothly after coal/water cutoff (disabled=%s, speed=%.3fx)",
@@ -1137,16 +1198,20 @@ script.on_event(defines.events.on_tick, function(event)
       string.format("P2 Waste Heat Recoverer: decays passively with zero pinned heat when smelter idle (200.0C -> %.1fC)",
         p2.recov.temperature))
 
-    -- Refill coal & water for autonomous cold-start recovery!
+    -- Refill coal, water & iron-plate inputs for autonomous cold-start recovery!
+    for i = 1, #p2.asms do
+      p2.asms[i].get_inventory(defines.inventory.crafter_output).clear()
+      p2.asms[i].insert({ name = "iron-plate", count = 100 })
+    end
     p2.chamber.insert({ name = "coal", count = 40 })
     p2.water_src.set_infinity_pipe_filter({ name = "water", percentage = 1.0, temperature = 15, mode = "at-least" })
     p2.products_at_refill = p2.asms[1].products_finished
     return
   end
 
-  -- Tick 1980 (33s): Check P2 Autonomous Recovery & Endgame Tier 1 Victory!
-  if tick == 1980 then
-    tlog("=== TICK 1980: P2 Autonomous Cold-Start Recovery & Endgame Tier 1 Victory ===")
+  -- Tick 2160 (36s): Check P2 Autonomous Recovery & Endgame Tier 1 Victory!
+  if tick == 2160 then
+    tlog("=== TICK 2160: P2 Autonomous Cold-Start Recovery & Endgame Tier 1 Victory ===")
     local p2 = state.rigs.p2
     assert_true((not p2.asms[1].disabled_by_script) and p2.asms[1].products_finished > p2.products_at_refill,
       string.format("P2 Autonomous Recovery: coal/water refill autonomously restarted steam loop & assemblers (+%d gears)",

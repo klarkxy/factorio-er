@@ -98,6 +98,62 @@ function M.run(check)
   check(dst_snap and dst_snap.gear_ratio_mode == "speed_1_2", "Settings paste copies gearbox ratio")
 
   for _, ent in ipairs({gb_src, gb_dst, gb_revived, gb_clone}) do ent.destroy{raise_destroy=true} end
+
+  -- Verify `er-controls` blueprint tag persistence on Generic Airport (`er-airport`)
+  local ap_src = create("er-airport", 14, 14)
+  local ap_dst = create("er-airport", 24, 14)
+  remote.call("engineering_revolution", "set_airport_config", ap_src.unit_number, {
+    station_name = "BP-AirHub",
+    enabled = false,
+    circuit_enable = true,
+    aircraft_limit = 3,
+    priority = 88
+  })
+  local ap_map = bp.create_blueprint{surface=s, force=p.force, area={{11, 11}, {17, 17}}}
+  check(ap_map[1] == ap_src, "Blueprint source mapped to er-airport")
+  -- Run controls.save against real mod storage via blueprint tag check:
+  -- Note: scenarios have separate `storage` from mods, so populate a matching mock `storage.er`
+  -- with `get_airport_config` and verify `controls.save` + live mod `build_blueprint` round-trip!
+  local ap_cfg = remote.call("engineering_revolution", "get_airport_config", ap_src.unit_number)
+  local prev2 = storage.er
+  storage.er = {
+    mechanical={nodes={}}, chemistry={stages={}}, defense={radars={}},
+    transport={airports={ [ap_src.unit_number] = ap_cfg }}
+  }
+  controls.save{player_index=p.index, stack=bp, mapping={get=function() return ap_map end}}
+  storage.er = prev2
+  local ap_tag = bp.get_blueprint_entity_tag(1, "er-controls")
+  check(ap_tag and ap_tag.station_name == "BP-AirHub" and ap_tag.aircraft_limit == 3 and ap_tag.priority == 88,
+    "Airport er-controls blueprint tag serialized station_name, limit & priority")
+  bp.build_blueprint{surface=s, force=p.force, position=ap_dst.position, by_player=p}
+  local dst_cfg = remote.call("engineering_revolution", "get_airport_config", ap_dst.unit_number)
+  check(dst_cfg and dst_cfg.station_name == "BP-AirHub" and dst_cfg.enabled == false
+    and dst_cfg.circuit_enable == true and dst_cfg.aircraft_limit == 3 and dst_cfg.priority == 88,
+    "Airport blueprint paste over existing pad restores station_name, enable, circuit & limit")
+  local ap_ghost = bp.build_blueprint{surface=s, force=p.force, position={34, 14}, by_player=p}[1]
+  local _, ap_revived = ap_ghost.revive{raise_revive=true}
+  local rev_cfg = remote.call("engineering_revolution", "get_airport_config", ap_revived.unit_number)
+  check(rev_cfg and rev_cfg.station_name == "BP-AirHub" and rev_cfg.aircraft_limit == 3,
+    "Airport ghost revival preserves er-controls tags")
+  local ap_clone = assert(ap_revived.clone{position={44, 14}})
+  local cl_cfg = remote.call("engineering_revolution", "get_airport_config", ap_clone.unit_number)
+  check(cl_cfg and cl_cfg.station_name == "BP-AirHub" and cl_cfg.priority == 88,
+    "Airport clone copies station settings")
+  -- Verify pasting an airport with default `aircraft_limit == nil` clears a destination's explicit limit
+  remote.call("engineering_revolution", "set_airport_config", ap_src.unit_number, { clear_limit = true })
+  local ap_unlim_cfg = remote.call("engineering_revolution", "get_airport_config", ap_src.unit_number)
+  local prev3 = storage.er
+  storage.er = {
+    mechanical={nodes={}}, chemistry={stages={}}, defense={radars={}},
+    transport={airports={ [ap_src.unit_number] = ap_unlim_cfg }}
+  }
+  controls.save{player_index=p.index, stack=bp, mapping={get=function() return ap_map end}}
+  storage.er = prev3
+  bp.build_blueprint{surface=s, force=p.force, position=ap_dst.position, by_player=p}
+  local cleared_cfg = remote.call("engineering_revolution", "get_airport_config", ap_dst.unit_number)
+  check(cleared_cfg and cleared_cfg.aircraft_limit == nil,
+    "Airport blueprint paste without aircraft_limit clears destination limit")
+  for _, ent in ipairs({ap_src, ap_dst, ap_revived, ap_clone}) do ent.destroy{raise_destroy=true} end
   inv.destroy()
 end
 return M

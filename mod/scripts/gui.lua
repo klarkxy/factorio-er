@@ -8,7 +8,7 @@ local bus
 local INSPECTOR_MODULE_ORDER = {
   "research", "defense", -- active scrubbing and other shared prototypes take precedence
   "thermal", "pneumatic", "power", "mechanical", "metallurgy", "chemistry",
-  "cryogenics", "optics", "electromagnetism", "highenergy", "endgame"
+  "cryogenics", "optics", "electromagnetism", "highenergy", "endgame", "terrain", "transport"
 }
 
 local HOVER_DELAY = 12
