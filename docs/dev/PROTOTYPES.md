@@ -168,7 +168,7 @@ The turret fires `er-steam-jet` using the `er-steam` ammo category. Its 4–19 t
 | `er-cargo-barge` | 重载货运驳船 | 2×6 | `cargo-wagon` |
 | `er-tanker-barge` | 重载液货驳船 | 2×6 | `fluid-wagon` |
 | `er-airport` | 货运机场停机坪 | 6×6 | `constant-combinator` |
-| `er-cargo-aircraft` | 重型货运飞机 | 5×5 | `car` |
+| `er-cargo-aircraft` | 重型货运飞机 | 5×5 (`5.2×5.2` hull) | `car` |
 
 `er-shipping-lane` (`rail-planner`) places four buoy-marked water-rail prototypes (`er-water-straight-rail`, `er-water-half-diagonal-rail`, `er-water-curved-rail-a`, `er-water-curved-rail-b`) isolated from land rails by `er-waterway-layer` and `er-land-rail-layer`. Those four rail segments are outside the building placement count.
 
@@ -333,8 +333,8 @@ The [base recipe and research snapshot](../../tools/balance/baseline.json) gives
 | `er-superconductivity` | 450 × 30 s · RGB | `er-cryogenics`, `er-electromagnetism` |
 | `er-cryo-reflux` | 100 × 20 s · RGB | `er-cryogenics`, `er-reflux-chemistry` |
 | `er-beam-isotopes` | 600 × 30 s · RGBE | `er-particle-acceleration`, `uranium-processing`, `electric-mining-drill` |
-| `er-maritime-shipping` | 120 × 30 s · RG | `automated-rail-transportation`, `fluid-handling` |
-| `er-aviation-logistics` | 300 × 30 s · RGB | `er-precision-engineering`, `automated-rail-transportation` |
+| `er-maritime-shipping` | 90 × 20 s · RG | `railway`, `fluid-handling` |
+| `er-aviation-logistics` | 180 × 25 s · RGB | `er-maritime-shipping`, `er-precision-engineering`, `electric-engine`, `concrete` |
 
 `er-industrial-ventilation` unlocks the tower and wet scrubbing. Cryogenics adds heat rejection and condensation. Electromagnetism already unlocks wire production. The coil and its cooling recipe need superconductivity. A straight beamline can supply the trial without a ring.
 

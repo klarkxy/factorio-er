@@ -329,7 +329,7 @@ function M.show_aircraft_gui(player, entity, api)
       type = "button",
       caption = is_cur and "▶" or "▷",
       tooltip = { "er-transport-ui.fly-to-station" },
-      tags = { er_transport_action = "fly_to_record", unit = unit, rec_idx = r_idx }
+      tags = { er_transport_action = "fly_to_record", unit = unit, rec_idx = r_idx, sched_rev = sched.tick_of_last_schedule_change or 0 }
     }
     go_btn.style.width = 28
     go_btn.style.height = 26
@@ -337,7 +337,7 @@ function M.show_aircraft_gui(player, entity, api)
     local st_tf = hdr.add{
       type = "textfield",
       text = rec.station or "",
-      tags = { er_transport_action = "rename_record_station", unit = unit, rec_idx = r_idx }
+      tags = { er_transport_action = "rename_record_station", unit = unit, rec_idx = r_idx, sched_rev = sched.tick_of_last_schedule_change or 0 }
     }
     st_tf.style.minimal_width = 135
     st_tf.style.horizontally_stretchable = true
@@ -351,7 +351,7 @@ function M.show_aircraft_gui(player, entity, api)
         type = "drop-down",
         items = pick_items,
         selected_index = 1,
-        tags = { er_transport_action = "pick_record_station", unit = unit, rec_idx = r_idx }
+        tags = { er_transport_action = "pick_record_station", unit = unit, rec_idx = r_idx, sched_rev = sched.tick_of_last_schedule_change or 0 }
       }
       pick_dd.style.width = 92
     end
@@ -365,7 +365,7 @@ function M.show_aircraft_gui(player, entity, api)
       type = "button",
       caption = "×",
       tooltip = { "er-transport-ui.remove-station" },
-      tags = { er_transport_action = "delete_record", unit = unit, rec_idx = r_idx }
+      tags = { er_transport_action = "delete_record", unit = unit, rec_idx = r_idx, sched_rev = sched.tick_of_last_schedule_change or 0 }
     }
     del_rec.style.width = 26
     del_rec.style.height = 26
@@ -375,7 +375,8 @@ function M.show_aircraft_gui(player, entity, api)
       add_condition_row(card, cond, c_idx, {
         unit = unit,
         scope = "record",
-        rec_idx = r_idx
+        rec_idx = r_idx,
+        sched_rev = sched.tick_of_last_schedule_change or 0
       }, met)
     end
 
@@ -392,7 +393,8 @@ function M.show_aircraft_gui(player, entity, api)
         er_transport_action = "add_condition",
         unit = unit,
         scope = "record",
-        rec_idx = r_idx
+        rec_idx = r_idx,
+        sched_rev = sched.tick_of_last_schedule_change or 0
       }
     }
     add_c_dd.style.horizontally_stretchable = true
@@ -482,14 +484,9 @@ function M.show_aircraft_gui(player, entity, api)
     }
     add_ic_dd.style.horizontally_stretchable = true
 
-    -- Target station(s) for this interrupt
+    -- Target station(s) for this interrupt (read-only render: never mutate `intr.targets` on open!)
     icard.add{ type = "label", caption = { "er-transport-ui.interrupt-target" } }.style.font = "default-semibold"
-    local targets = intr.targets or {}
-    if #targets == 0 then
-      targets[1] = { station = station_names[1] or "Depot", wait_conditions = { { type = "fuel_full", compare_type = "and" } } }
-      intr.targets = targets
-    end
-    local tgt = targets[1]
+    local tgt = (intr.targets and intr.targets[1]) or { station = "", wait_conditions = {} }
     local th = icard.add{ type = "flow", direction = "horizontal" }
     th.style.vertical_align = "center"
     th.style.horizontal_spacing = 4
@@ -607,7 +604,7 @@ function M.show_airport_gui(player, entity, api)
   local open_ok, reason = api.is_airport_open(ap)
   local res_count = api.get_airport_reservation_count(ap)
   local eff_limit = api.get_airport_effective_limit(ap)
-  local lim_str = eff_limit and tostring(eff_limit) or "∞"
+  local lim_str = tostring(eff_limit ~= nil and eff_limit or 1)
   local st_lbl = inner.add{
     type = "label",
     caption = {
@@ -733,8 +730,11 @@ local function resolve_cond_list(ac, tags)
     return intr.conditions
   elseif tags.scope == "interrupt_target" then
     local intr = sched.interrupts and sched.interrupts[tags.int_idx]
-    local tgt = intr and intr.targets and intr.targets[tags.tgt_idx or 1]
-    if not tgt then return nil end
+    if not intr then return nil end
+    intr.targets = intr.targets or {}
+    local tidx = tags.tgt_idx or 1
+    intr.targets[tidx] = intr.targets[tidx] or { station = "", wait_conditions = {} }
+    local tgt = intr.targets[tidx]
     tgt.wait_conditions = tgt.wait_conditions or {}
     return tgt.wait_conditions
   end
@@ -841,6 +841,10 @@ function M.handle_event(kind, event, api)
   local ac = api.get_aircraft_record(unit)
   if not (ac and ac.entity and ac.entity.valid and ac.entity.force == player.force) then return true end
   local sched = ac.schedule
+  if el.tags.sched_rev ~= nil and el.tags.sched_rev ~= (sched.tick_of_last_schedule_change or 0) then
+    M.show_aircraft_gui(player, ac.entity, api)
+    return true
+  end
   local rebuild = false
 
   if kind == "switch" and act == "toggle_auto_mode" then
@@ -856,8 +860,7 @@ function M.handle_event(kind, event, api)
         station = names[1] or "Airport 1",
         wait_conditions = { { type = "inactivity", compare_type = "and", ticks = 120 } },
         temporary = false,
-        created_by_interrupt = false,
-        allows_unloading = true
+        created_by_interrupt = false
       }
       sched.tick_of_last_schedule_change = game.tick
       rebuild = true
@@ -949,9 +952,11 @@ function M.handle_event(kind, event, api)
       local names = api.get_station_names(ac.entity.surface_index, ac.entity.force.name)
       local picked = names[el.selected_index - 1]
       local intr = sched.interrupts and sched.interrupts[el.tags.int_idx]
-      local tgt = intr and intr.targets and intr.targets[el.tags.tgt_idx or 1]
-      if tgt and picked then
-        tgt.station = picked
+      if intr and picked then
+        intr.targets = intr.targets or {}
+        local tidx = el.tags.tgt_idx or 1
+        intr.targets[tidx] = intr.targets[tidx] or { station = "", wait_conditions = { { type = "fuel_full", compare_type = "and" } } }
+        intr.targets[tidx].station = picked
         sched.tick_of_last_schedule_change = game.tick
         rebuild = true
       end
@@ -998,9 +1003,11 @@ function M.handle_event(kind, event, api)
       end
     elseif act == "rename_interrupt_target" then
       local intr = sched.interrupts and sched.interrupts[el.tags.int_idx]
-      local tgt = intr and intr.targets and intr.targets[el.tags.tgt_idx or 1]
-      if tgt then
-        tgt.station = el.text
+      if intr then
+        intr.targets = intr.targets or {}
+        local tidx = el.tags.tgt_idx or 1
+        intr.targets[tidx] = intr.targets[tidx] or { station = "", wait_conditions = { { type = "fuel_full", compare_type = "and" } } }
+        intr.targets[tidx].station = el.text
         sched.tick_of_last_schedule_change = game.tick
       end
     elseif act == "change_cond_seconds" then
@@ -1044,6 +1051,17 @@ function M.handle_event(kind, event, api)
     M.show_aircraft_gui(player, ac.entity, api)
   end
   return true
+end
+
+function M.refresh_for_unit(unit, api)
+  if not (game and game.connected_players) then return end
+  local ac = api.get_aircraft_record(unit)
+  if not (ac and ac.entity and ac.entity.valid) then return end
+  for _, player in pairs(game.connected_players) do
+    if player.valid and player.opened == ac.entity and player.gui.relative[AIRCRAFT_FRAME] then
+      M.show_aircraft_gui(player, ac.entity, api)
+    end
+  end
 end
 
 return M

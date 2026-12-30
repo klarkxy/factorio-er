@@ -30,6 +30,7 @@ function M.read(er, entity)
       circuit_enable = ap.circuit_enable == true,
       circuit_condition = ap.circuit_condition and table.deepcopy(ap.circuit_condition) or nil,
       aircraft_limit = ap.aircraft_limit,
+      clear_limit = (ap.aircraft_limit == nil),
       use_circuit_limit = ap.use_circuit_limit == true,
       limit_signal = ap.limit_signal and table.deepcopy(ap.limit_signal) or nil,
       priority = ap.priority or 50,

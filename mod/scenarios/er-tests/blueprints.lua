@@ -106,6 +106,20 @@ function M.run(check)
   local cl_cfg = remote.call("engineering_revolution", "get_airport_config", ap_clone.unit_number)
   check(cl_cfg and cl_cfg.station_name == "BP-AirHub" and cl_cfg.priority == 88,
     "Airport clone copies station settings")
+  -- Verify pasting an airport with default `aircraft_limit == nil` clears a destination's explicit limit
+  remote.call("engineering_revolution", "set_airport_config", ap_src.unit_number, { clear_limit = true })
+  local ap_unlim_cfg = remote.call("engineering_revolution", "get_airport_config", ap_src.unit_number)
+  local prev3 = storage.er
+  storage.er = {
+    mechanical={nodes={}}, chemistry={stages={}}, defense={radars={}},
+    transport={airports={ [ap_src.unit_number] = ap_unlim_cfg }}
+  }
+  controls.save{player_index=p.index, stack=bp, mapping={get=function() return ap_map end}}
+  storage.er = prev3
+  bp.build_blueprint{surface=s, force=p.force, position=ap_dst.position, by_player=p}
+  local cleared_cfg = remote.call("engineering_revolution", "get_airport_config", ap_dst.unit_number)
+  check(cleared_cfg and cleared_cfg.aircraft_limit == nil,
+    "Airport blueprint paste without aircraft_limit clears destination limit")
   for _, ent in ipairs({ap_src, ap_dst, ap_revived, ap_clone}) do ent.destroy{raise_destroy=true} end
 
   inv.destroy()

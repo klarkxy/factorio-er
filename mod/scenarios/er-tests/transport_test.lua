@@ -125,8 +125,14 @@ function M.setup(surface, assert_true, tlog)
   local merged_wr = surface.create_entity{
     name = "er-water-straight-rail", position = { -105, -101 }, direction = defines.direction.north, force = "player", raise_built = true
   }
+  local spilled_items = surface.find_entities_filtered{
+    area = { { -110, -106 }, { -100, -96 } },
+    type = "item-entity"
+  }
   assert_true(test_lr ~= nil and test_lr.valid and (merged_wr == nil or not merged_wr.valid),
     "Transport: perpendicular shoreline water-rail <-> land-rail merge is strictly blocked")
+  assert_true(#spilled_items == 0,
+    "Transport: rejected script_raised_built shoreline rail spawns zero free items on ground")
   if test_lr and test_lr.valid then test_lr.destroy() end
 
   -- --------------------------------------------------------------------------
@@ -524,6 +530,53 @@ function M.setup(surface, assert_true, tlog)
     interrupts = {}
   })
 
+  -- Regression checks for P2/P3 edge cases:
+  -- (a) Zero-fuel interrupt rollback (must not insert orphan temp records) & read-only empty-target GUI render
+  -- (b) Parked pad-contact release when manually driven/moved outside PAD_SNAP_RADIUS
+  local edge_pad = place(surface, { name = "er-airport", position = { -90, -58 } }, assert_true)
+  remote.call("engineering_revolution", "set_airport_config", edge_pad.unit_number, {
+    station_name = "EdgePad",
+    circuit_enable = true,
+    circuit_condition = {
+      first_signal = { type = "virtual", name = "signal-A" },
+      second_signal = { type = "virtual", name = "signal-C" },
+      comparator = ">="
+    }
+  })
+  local dry_plane = place(surface, { name = "er-cargo-aircraft", position = { -90, -58 } }, assert_true)
+  remote.call("engineering_revolution", "set_aircraft_schedule", dry_plane.unit_number, {
+    current = 1,
+    paused = false,
+    records = { { station = "AirSupply", wait_conditions = { { type = "empty" } } } },
+    interrupts = {
+      { name = "EmptyTargetIntr", conditions = { { type = "empty" } }, targets = {} },
+      { name = "DryRefuel", conditions = { { type = "empty" } }, targets = { { station = "AirFuelDepot", wait_conditions = { { type = "fuel_full" } } } } }
+    }
+  })
+  if player and player.valid then
+    local sp = player.position
+    player.teleport({ -87, -58 })
+    player.opened = dry_plane
+    player.opened = nil
+    player.teleport(sp)
+  end
+  local dry_sched = remote.call("engineering_revolution", "get_aircraft_schedule", dry_plane.unit_number)
+  local dry_state = remote.call("engineering_revolution", "get_aircraft_state", dry_plane.unit_number)
+  assert_true(dry_sched ~= nil and #dry_sched.records == 1 and #(dry_sched.interrupts[1].targets or {}) == 0
+    and dry_state ~= nil and dry_state.status_reason == "no_fuel",
+    "Transport Edge: zero-fuel interrupt rolls back temp stops and opening GUI keeps empty interrupt targets read-only")
+
+  local edge_cb = edge_pad.get_or_create_control_behavior()
+  local edge_sec = edge_cb and edge_cb.sections[1]
+  local slot1 = edge_sec and edge_sec.get_slot(1)
+  assert_true(not (slot1 and slot1.value),
+    "Transport Edge: airport suppresses signal-C telemetry when circuit_condition.second_signal reads signal-C")
+
+  dry_plane.teleport({ -78, -58 })
+  remote.call("engineering_revolution", "set_aircraft_schedule", dry_plane.unit_number, {
+    current = 1, paused = true, records = {}, interrupts = {}
+  })
+
   local rigs = get_rigs()
   rigs.ship = ship_e
   rigs.cbarge = cbarge
@@ -544,6 +597,9 @@ function M.setup(surface, assert_true, tlog)
   rigs.aux_pad_a = aux_pad_a
   rigs.aux_pad_b = aux_pad_b
   rigs.aux_comb = aux_comb
+  rigs.dry_plane = dry_plane
+  rigs.edge_pad = edge_pad
+  rigs.checked_edge_pad = false
   rigs.saw_ship_bunker_refuel = false
   rigs.saw_air_in_flight = false
   rigs.saw_air_fuel_refuel = false
@@ -558,6 +614,13 @@ end
 function M.observe_tick(tick, assert_true, tlog)
   local rigs = get_rigs()
   if not (rigs.ship and rigs.ship.valid and rigs.aircraft and rigs.aircraft.valid) then return end
+
+  if tick >= 30 and not rigs.checked_edge_pad and rigs.edge_pad and rigs.edge_pad.valid then
+    rigs.checked_edge_pad = true
+    local edge_after = remote.call("engineering_revolution", "get_airport_config", rigs.edge_pad.unit_number)
+    assert_true(edge_after ~= nil and edge_after.reservations_count == 0 and edge_after.parked_unit == nil,
+      "Transport Edge: moving parked aircraft off pad releases airport reservation & parked_unit cleanly")
+  end
 
   -- Track maritime refueling interrupt completion (`coal` rose from 2 -> >= 6 at PortBunker!)
   local ship_fuel = rigs.ship.get_inventory(defines.inventory.fuel)

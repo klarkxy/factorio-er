@@ -77,6 +77,8 @@ local function refund_rejected_build(entity, event, msg_key)
   local proto = entity.prototype
   local items = proto.items_to_place_this
   local item_spec = items and items[1]
+  local ev_name = event and event.name
+  local should_refund = (ev_name == defines.events.on_built_entity or ev_name == defines.events.on_robot_built_entity)
 
   if event and event.player_index then
     local player = game.get_player(event.player_index)
@@ -86,7 +88,7 @@ local function refund_rejected_build(entity, event, msg_key)
         position = pos,
         color = { r = 1.0, g = 0.45, b = 0.30 }
       }
-      if item_spec then
+      if should_refund and item_spec then
         local inserted = player.insert({ name = item_spec.name, count = item_spec.count or 1 })
         local rem = (item_spec.count or 1) - inserted
         if rem > 0 then
@@ -98,7 +100,7 @@ local function refund_rejected_build(entity, event, msg_key)
     end
   end
 
-  if item_spec and not (event and event.name == defines.events.script_raised_built) then
+  if should_refund and item_spec then
     surface.spill_item_stack{
       position = pos,
       stack = { name = item_spec.name, count = item_spec.count or 1 },
@@ -109,6 +111,29 @@ local function refund_rejected_build(entity, event, msg_key)
   entity.destroy()
 end
 
+local function handle_shoreline_violation(entity, event, msg_key, check_still_invalid)
+  local ev_name = event and event.name
+  if (ev_name == defines.events.on_player_rotated_entity or ev_name == defines.events.on_player_flipped_entity)
+    and event.previous_direction ~= nil then
+    entity.direction = event.previous_direction
+    if not check_still_invalid() then
+      if event.player_index then
+        local player = game.get_player(event.player_index)
+        if player and player.valid then
+          player.create_local_flying_text{
+            text = { msg_key },
+            position = entity.position,
+            color = { r = 1.0, g = 0.45, b = 0.30 }
+          }
+        end
+      end
+      return true
+    end
+  end
+  refund_rejected_build(entity, event, msg_key)
+  return true
+end
+
 function M.guard_rail_build(entity, event)
   if not (entity and entity.valid) then return true end
   local name = entity.name
@@ -116,34 +141,43 @@ function M.guard_rail_build(entity, event)
   local is_land_rail  = LAND_RAILS[name] == true
 
   if is_water_rail or is_land_rail then
-    for i = 1, #RAIL_DIRECTIONS do
-      local rd = RAIL_DIRECTIONS[i]
-      for j = 1, #RAIL_CONN_DIRS do
-        local cd = RAIL_CONN_DIRS[j]
-        local neighbor = entity.get_connected_rail{ rail_direction = rd, rail_connection_direction = cd }
-        if neighbor and neighbor.valid then
-          if (is_water_rail and LAND_RAILS[neighbor.name]) or (is_land_rail and WATER_RAILS[neighbor.name]) then
-            refund_rejected_build(entity, event, "er-transport-ui.err-rail-shoreline-merge")
-            return true
+    local function has_cross_rail()
+      for i = 1, #RAIL_DIRECTIONS do
+        local rd = RAIL_DIRECTIONS[i]
+        for j = 1, #RAIL_CONN_DIRS do
+          local cd = RAIL_CONN_DIRS[j]
+          local neighbor = entity.get_connected_rail{ rail_direction = rd, rail_connection_direction = cd }
+          if neighbor and neighbor.valid then
+            if (is_water_rail and LAND_RAILS[neighbor.name]) or (is_land_rail and WATER_RAILS[neighbor.name]) then
+              return true
+            end
           end
         end
       end
+      return false
+    end
+    if has_cross_rail() then
+      return handle_shoreline_violation(entity, event, "er-transport-ui.err-rail-shoreline-merge", has_cross_rail)
     end
     return true -- Handled: rail segments are never stored in `er.entities`
   end
 
   -- Prevent land `train-stop` from snapping onto a water shipping lane, and `er-port` from snapping onto a land rail
   if name == "train-stop" then
-    local cr = entity.connected_rail
-    if cr and cr.valid and WATER_RAILS[cr.name] then
-      refund_rejected_build(entity, event, "er-transport-ui.err-train-stop-on-waterway")
-      return true
+    local function stop_on_water()
+      local cr = entity.connected_rail
+      return cr ~= nil and cr.valid and WATER_RAILS[cr.name] == true
+    end
+    if stop_on_water() then
+      return handle_shoreline_violation(entity, event, "er-transport-ui.err-train-stop-on-waterway", stop_on_water)
     end
   elseif name == "er-port" then
-    local cr = entity.connected_rail
-    if cr and cr.valid and LAND_RAILS[cr.name] then
-      refund_rejected_build(entity, event, "er-transport-ui.err-port-on-land-rail")
-      return true
+    local function port_on_land()
+      local cr = entity.connected_rail
+      return cr ~= nil and cr.valid and LAND_RAILS[cr.name] == true
+    end
+    if port_on_land() then
+      return handle_shoreline_violation(entity, event, "er-transport-ui.err-port-on-land-rail", port_on_land)
     end
   end
 
@@ -203,6 +237,25 @@ end
 -- ============================================================================
 -- 3. Generic Airport (`er-airport`) Management
 -- ============================================================================
+local function sync_parked_units(ap)
+  local tr = tr_store()
+  ap.parked_units = ap.parked_units or {}
+  if ap.parked_unit and not ap.parked_units[ap.parked_unit] then
+    ap.parked_units[ap.parked_unit] = true
+  end
+  local first_id = nil
+  for uid in pairs(ap.parked_units) do
+    local ac = tr.aircraft[uid]
+    if ac and ac.entity and ac.entity.valid and ac.parked_airport == ap.unit_number then
+      if not first_id or uid < first_id then first_id = uid end
+    else
+      ap.parked_units[uid] = nil
+    end
+  end
+  ap.parked_unit = first_id
+  return first_id
+end
+
 local function sync_airport_combinator_outputs(ap)
   local ent = ap.entity
   if not (ent and ent.valid) then return end
@@ -219,20 +272,21 @@ local function sync_airport_combinator_outputs(ap)
   if not sec then return end
 
   local res_count = M.get_airport_reservation_count(ap)
-  local parked_id = (ap.parked_unit and tr_store().aircraft[ap.parked_unit]) and ap.parked_unit or 0
+  local parked_id = sync_parked_units(ap) or 0
 
   -- Mirror vanilla train-stop signals: signal-C = aircraft count, signal-T = parked aircraft ID
-  -- Note: avoid clobbering if the airport reads signal-C or signal-T for its own enable condition
-  local cc_sig = ap.circuit_enable and ap.circuit_condition and ap.circuit_condition.first_signal and ap.circuit_condition.first_signal.name
+  -- Suppress self-emitted signal if the airport reads it on first_signal, second_signal, or limit_signal
+  local cc_sig1 = ap.circuit_enable and ap.circuit_condition and ap.circuit_condition.first_signal and ap.circuit_condition.first_signal.name
+  local cc_sig2 = ap.circuit_enable and ap.circuit_condition and ap.circuit_condition.second_signal and ap.circuit_condition.second_signal.name
   local lim_sig = ap.use_circuit_limit and ap.limit_signal and ap.limit_signal.name
 
-  if res_count > 0 and cc_sig ~= "signal-C" and lim_sig ~= "signal-C" then
+  if res_count > 0 and cc_sig1 ~= "signal-C" and cc_sig2 ~= "signal-C" and lim_sig ~= "signal-C" then
     sec.set_slot(1, { value = { type = "virtual", name = "signal-C", quality = "normal" }, min = res_count })
   else
     sec.clear_slot(1)
   end
 
-  if parked_id > 0 and cc_sig ~= "signal-T" and lim_sig ~= "signal-T" then
+  if parked_id > 0 and cc_sig1 ~= "signal-T" and cc_sig2 ~= "signal-T" and lim_sig ~= "signal-T" then
     sec.set_slot(2, { value = { type = "virtual", name = "signal-T", quality = "normal" }, min = parked_id })
   else
     sec.clear_slot(2)
@@ -627,7 +681,6 @@ local function normalize_record(rec)
     wait_conditions = wcs,
     temporary = rec.temporary == true,
     created_by_interrupt = rec.created_by_interrupt == true,
-    allows_unloading = (rec.allows_unloading ~= false),
     interrupt_name = rec.interrupt_name
   }
 end
@@ -796,11 +849,14 @@ local function release_airport_reservations(ac)
   if ac.parked_airport then
     local pap = tr.airports[ac.parked_airport]
     if pap then
+      if pap.parked_units then pap.parked_units[ac.unit_number] = nil end
       if pap.parked_unit == ac.unit_number then pap.parked_unit = nil end
       if pap.reservations then pap.reservations[ac.unit_number] = nil end
+      ac.parked_airport = nil
       sync_airport_combinator_outputs(pap)
+    else
+      ac.parked_airport = nil
     end
-    ac.parked_airport = nil
   end
   if ac.target_airport then
     local tap = tr.airports[ac.target_airport]
@@ -826,6 +882,8 @@ local function park_aircraft_at_airport(ac, ap, tick)
     ac.entity.teleport(ap.entity.position)
     ac.entity.speed = 0
     ac.parked_airport = ap.unit_number
+    ap.parked_units = ap.parked_units or {}
+    ap.parked_units[ac.unit_number] = true
     ap.parked_unit = ac.unit_number
     ap.reservations = ap.reservations or {}
     ap.reservations[ac.unit_number] = true
@@ -850,13 +908,14 @@ local function begin_flight_to_airport(ac, target_ap, tick)
   -- Release current parked pad and reserve destination pad
   if ac.parked_airport then
     local pap = tr.airports[ac.parked_airport]
+    ac.origin_airport = ac.parked_airport
+    ac.parked_airport = nil
     if pap then
+      if pap.parked_units then pap.parked_units[ac.unit_number] = nil end
       if pap.parked_unit == ac.unit_number then pap.parked_unit = nil end
       if pap.reservations then pap.reservations[ac.unit_number] = nil end
       sync_airport_combinator_outputs(pap)
     end
-    ac.origin_airport = ac.parked_airport
-    ac.parked_airport = nil
   end
 
   ac.target_airport = target_ap.unit_number
@@ -873,6 +932,16 @@ local function begin_flight_to_airport(ac, target_ap, tick)
   return true
 end
 
+local function airport_has_other_parked_aircraft(ap, exclude_unit)
+  sync_parked_units(ap)
+  for uid in pairs(ap.parked_units) do
+    if uid ~= exclude_unit then
+      return true
+    end
+  end
+  return false
+end
+
 local function try_snap_to_nearby_airport(ac, tick)
   if ac.parked_airport or ac.state ~= "PARKED" then return end
   local ent = ac.entity
@@ -884,7 +953,7 @@ local function try_snap_to_nearby_airport(ac, tick)
       local dx = ap.entity.position.x - pos.x
       local dy = ap.entity.position.y - pos.y
       if (dx * dx + dy * dy) <= (PAD_SNAP_RADIUS * PAD_SNAP_RADIUS) then
-        if not ap.parked_unit or ap.parked_unit == ac.unit_number then
+        if not airport_has_other_parked_aircraft(ap, ac.unit_number) then
           park_aircraft_at_airport(ac, ap, tick)
           return
         end
@@ -904,12 +973,18 @@ local function try_trigger_interrupt(ac, tick, inside_existing_interrupt)
     if (not inside_existing_interrupt) or (intr.inside_interrupt == true) then
       if type(intr.targets) == "table" and #intr.targets > 0 then
         if evaluate_conditions_dnf(ac, intr.conditions, tick, false) then
+          if not aircraft_has_any_fuel(ac.entity) then
+            ac.status_reason = "no_fuel"
+            return false
+          end
           -- Verify first target station has an open airport before committing interrupt
           local first_station = intr.targets[1].station
           local target_ap, fail_reason = find_best_airport(ac, first_station)
           if target_ap then
+            local prev_current = sched.current
             local insert_at = math.min(#sched.records + 1, sched.current + 1)
-            for t_idx = 1, #intr.targets do
+            local inserted = #intr.targets
+            for t_idx = 1, inserted do
               local temp_rec = normalize_record(intr.targets[t_idx])
               temp_rec.temporary = true
               temp_rec.created_by_interrupt = true
@@ -917,8 +992,16 @@ local function try_trigger_interrupt(ac, tick, inside_existing_interrupt)
               table.insert(sched.records, insert_at + (t_idx - 1), temp_rec)
             end
             sched.current = insert_at
+            if not begin_flight_to_airport(ac, target_ap, tick) then
+              for _ = 1, inserted do
+                table.remove(sched.records, insert_at)
+              end
+              sched.current = prev_current
+              return false
+            end
             sched.tick_of_last_schedule_change = tick
-            return begin_flight_to_airport(ac, target_ap, tick)
+            schedule_ui.refresh_for_unit(ac.unit_number, M)
+            return true
           else
             ac.status_reason = fail_reason
           end
@@ -929,10 +1012,37 @@ local function try_trigger_interrupt(ac, tick, inside_existing_interrupt)
   return false
 end
 
+local function reconcile_parked_pad_contact(ac, tick)
+  local ent = ac.entity
+  if not (ent and ent.valid) then return nil end
+  local tr = tr_store()
+  if ac.parked_airport then
+    local pap = tr.airports[ac.parked_airport]
+    local still_on_pad = false
+    if pap and pap.entity and pap.entity.valid and pap.surface_index == ent.surface_index then
+      local dx = pap.entity.position.x - ent.position.x
+      local dy = pap.entity.position.y - ent.position.y
+      still_on_pad = (dx * dx + dy * dy) <= (PAD_SNAP_RADIUS * PAD_SNAP_RADIUS)
+    end
+    if not still_on_pad then
+      release_airport_reservations(ac)
+      ac.waiting_departure = false
+      try_snap_to_nearby_airport(ac, tick)
+    end
+  end
+  return ac.parked_airport and tr.airports[ac.parked_airport] or nil
+end
+
 local function evaluate_parked_aircraft(ac, tick)
   local ent = ac.entity
   if not (ent and ent.valid) then return end
   update_aircraft_activity(ac, tick)
+
+  local parked_ap = reconcile_parked_pad_contact(ac, tick)
+  if ent.get_driver() ~= nil and math.abs(ent.speed or 0) > 0.005 then
+    ac.status_reason = "manual"
+    return
+  end
 
   local sched = ac.schedule
   if sched.paused then
@@ -948,14 +1058,16 @@ local function evaluate_parked_aircraft(ac, tick)
     sched.current = 1
   end
 
-  local tr = tr_store()
   local cur_rec = sched.records[sched.current]
-  local parked_ap = ac.parked_airport and tr.airports[ac.parked_airport] or nil
 
   -- Case 1: Not currently parked at the scheduled station (e.g. freshly placed or redirected)
   if not parked_ap or parked_ap.station_name ~= cur_rec.station then
     -- Check interrupts first (e.g. low fuel before initial departure)
     if try_trigger_interrupt(ac, tick, cur_rec.created_by_interrupt == true) then
+      return
+    end
+    if not aircraft_has_any_fuel(ent) then
+      ac.status_reason = "no_fuel"
       return
     end
     local target_ap, fail_reason = find_best_airport(ac, cur_rec.station)
@@ -977,14 +1089,17 @@ local function evaluate_parked_aircraft(ac, tick)
   local was_inside_interrupt = (cur_rec.created_by_interrupt == true)
   if cur_rec.temporary then
     table.remove(sched.records, sched.current)
+    sched.tick_of_last_schedule_change = tick
     if #sched.records == 0 then
       sched.current = 1
       ac.status_reason = "no_schedule"
+      schedule_ui.refresh_for_unit(ac.unit_number, M)
       return
     end
     if sched.current > #sched.records then
       sched.current = 1
     end
+    schedule_ui.refresh_for_unit(ac.unit_number, M)
     -- Note: `sched.current` now already points to the next record!
     if try_trigger_interrupt(ac, tick, was_inside_interrupt) then
       return
@@ -1002,6 +1117,8 @@ local function evaluate_parked_aircraft(ac, tick)
       return
     end
     sched.current = (sched.current % #sched.records) + 1
+    sched.tick_of_last_schedule_change = tick
+    schedule_ui.refresh_for_unit(ac.unit_number, M)
   end
 
   local next_rec = sched.records[sched.current]
@@ -1012,6 +1129,11 @@ local function evaluate_parked_aircraft(ac, tick)
     return
   end
 
+  if not aircraft_has_any_fuel(ent) then
+    ac.waiting_departure = true
+    ac.status_reason = "no_fuel"
+    return
+  end
   local target_ap, fail_reason = find_best_airport(ac, next_rec.station)
   if target_ap then
     begin_flight_to_airport(ac, target_ap, tick)
@@ -1041,7 +1163,7 @@ local function step_single_active_flight(ac, tick)
     end
     ac.target_airport = nil
 
-    local alt_ap = find_best_airport(ac, ac.target_station_name)
+    local alt_ap, fail_reason = find_best_airport(ac, ac.target_station_name)
     if not alt_ap and ac.origin_airport then
       local orig = tr.airports[ac.origin_airport]
       if orig and M.is_airport_open(orig, ac.unit_number) then
@@ -1056,10 +1178,11 @@ local function step_single_active_flight(ac, tick)
       sync_airport_combinator_outputs(alt_ap)
       target_ap = alt_ap
     else
-      -- Hold stationary circle/hover safely above current position until an airport re-opens
-      ac.status_reason = "holding_pattern"
-      ent.speed = 0
-      sync_flight_shadow(ac, ent.position, ac.altitude or 1.0)
+      -- Both target and origin airports unavailable: land safely in place to `PARKED`
+      -- so `active_flights` clears (0 per-tick cost) and 30-tick schedule evaluation resumes!
+      park_aircraft_at_airport(ac, nil, tick)
+      ac.waiting_departure = false
+      ac.status_reason = fail_reason or "no_station"
       return
     end
   end
@@ -1126,8 +1249,17 @@ local function step_single_active_flight(ac, tick)
     ac.altitude = frac
     local step_v = math.max(0.18, max_v * (0.20 + 0.80 * frac))
     if dist <= step_v + 0.05 then
+      if airport_has_other_parked_aircraft(target_ap, ac.unit_number) then
+        -- Hold on short final above occupied pad (e.g. aircraft_limit > 1 inbound queue) until pad clears
+        ac.altitude = 0.20
+        ent.speed = 0
+        ac.status_reason = "destination_full"
+        sync_flight_shadow(ac, pos, ac.altitude)
+        return
+      end
       park_aircraft_at_airport(ac, target_ap, tick)
       ac.waiting_departure = false
+      schedule_ui.refresh_for_unit(ac.unit_number, M)
       return
     end
     local nx = pos.x + (dx / dist) * step_v
@@ -1515,7 +1647,10 @@ function M.update(tick)
       tr.aircraft[uid] = nil
       tr.active_flights[uid] = nil
     elseif ac.state == "PARKED" then
-      if ac.waiting_departure and not ac.schedule.paused then
+      reconcile_parked_pad_contact(ac, tick)
+      if ac.entity.get_driver() ~= nil and math.abs(ac.entity.speed or 0) > 0.005 then
+        ac.status_reason = "manual"
+      elseif ac.waiting_departure and not ac.schedule.paused then
         local rec = ac.schedule.records[ac.schedule.current]
         if rec then
           local target_ap, fail_reason = find_best_airport(ac, rec.station)

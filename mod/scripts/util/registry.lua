@@ -114,6 +114,12 @@ return function(bus, dispatch)
   local function moved(event)
     local entity = event.entity
     if not (entity and entity.valid) then return end
+    if bus.modules.transport and bus.modules.transport.guard_rail_build(entity, event) then
+      if not entity.valid and entity.unit_number and bus.storage.get().entities[entity.unit_number] then
+        remove(entity.unit_number)
+      end
+      return
+    end
     if not entity.unit_number then
       notify_spatial(entity)
       return

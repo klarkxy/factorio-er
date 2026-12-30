@@ -382,10 +382,11 @@ data:extend({
 
 -- ============================================================================
 -- 5. Generic Airport Pad (`er-airport` — 6x6 Landing Pad + Red/Green Circuit)
---    - Implemented on ConstantCombinatorPrototype so it has native red/green
---      wire connectors (both reading circuit enable/limit/schedule conditions
---      and emitting parked/inbound telemetry) while holding ZERO item storage
---      so perimeter inserters exclusively load/unload/refuel landed aircraft!
+--    - Implemented on ConstantCombinatorPrototype: unlike `container` or
+--      `assembling-machine`, a constant combinator has NO physical item
+--      `LuaInventory` (only virtual circuit signal sections used to emit
+--      `signal-C`/`signal-T` telemetry), so perimeter inserters never drop
+--      items into the pad itself and interact exclusively with landed aircraft!
 -- ============================================================================
 local airport = table.deepcopy(data.raw["constant-combinator"]["constant-combinator"])
 airport.name = "er-airport"
@@ -497,6 +498,8 @@ aircraft.track_particle_triggers = nil
 -- 4x4 selection box at higher priority so clicking a landed aircraft selects the aircraft first.
 aircraft.collision_box = { { -2.6, -2.6 }, { 2.6, 2.6 } }
 aircraft.selection_box = { { -2.0, -2.0 }, { 2.0, 2.0 } }
+aircraft.tile_width = 5
+aircraft.tile_height = 5
 aircraft.selection_priority = 65
 
 aircraft.max_health = 1200
