@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="526" viewBox="0 0 720 526" role="img" aria-labelledby="title">
+  <title id="title">Clockwise loop with four bends, one inline injector, two RF cavities and a northbound extraction branch.</title>
+  <defs>
+    <pattern id="grid" width="24" height="24" x="12" y="0" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" stroke="#d4bb95" fill="none"/>
+    </pattern>
+    <path id="arrow" d="M-10-9L10 0-10 9Z" fill="#ac3b12"/>
+    <g id="bend">
+      <rect width="64" height="64" x="-32" y="-32" rx="8" stroke="#193846" stroke-width="4" fill="#fff2d7"/>
+      <path d="M0 32V13Q0 0 13 0H32" stroke="#ac3b12" stroke-width="7" fill="none"/>
+      <use href="#arrow" x="22"/>
+    </g>
+    <g id="cavity">
+      <rect x="-32" y="-24" width="64" height="48" rx="6" fill="#193846"/>
+      <text y="8">RF</text>
+    </g>
+  </defs>
+  <rect width="720" height="526" fill="#f9e6c6"/>
+  <rect width="720" height="526" fill="url(#grid)"/>
+  <path d="M168 192H552V480H168ZM456 192V48" fill="none" stroke="#ac3b12" stroke-width="7"/>
+  <use href="#bend" x="168" y="192"/><use href="#bend" transform="translate(552 192) rotate(90)"/>
+  <use href="#bend" transform="translate(552 480) rotate(180)"/><use href="#bend" transform="translate(168 480) rotate(270)"/>
+  <use href="#arrow" x="216" y="192"/><use href="#arrow" x="312" y="192"/><use href="#arrow" x="408" y="192"/>
+  <use href="#arrow" transform="translate(456 120) rotate(-90)"/>
+  <use href="#arrow" transform="translate(552 336) rotate(90)"/><use href="#arrow" transform="translate(168 336) rotate(-90)"/>
+  <use href="#arrow" transform="translate(264 480) rotate(180)"/><use href="#arrow" transform="translate(456 480) rotate(180)"/>
+  <g fill="#fff2d7" font-size="22" font-family="sans-serif" font-weight="bold" text-anchor="middle">
+    <path d="M232 168H276L300 192 276 216H232Z" fill="#146178"/><text x="260" y="200">IN</text>
+    <use href="#cavity" x="360" y="192"/><use href="#cavity" x="360" y="480"/>
+    <path d="M424 216V180L456 156 488 180V216Z" fill="#146178"/><text x="456" y="200">EXT</text>
+    <circle cx="456" cy="48" r="30" fill="#193846"/>
+    <circle cx="456" cy="48" r="20" stroke="#fff2d7" stroke-width="5" fill="none"/>
+    <circle cx="456" cy="48" r="8" fill="#ed812e"/>
+    <text x="360" y="320" fill="#193846" font-size="31">+50 MeV</text>
+    <path d="M325 370a43 43 0 0 1 70 0l-1-14 1 14-14-2" stroke="#ac3b12" stroke-width="5" fill="none"/>
+  </g>
+</svg>

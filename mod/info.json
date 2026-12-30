@@ -9,5 +9,5 @@
     "? quality",
     "? space-age"
   ],
-  "description": "A ground-industrial overhaul for Factorio 2.1 where engineering design drives productivity. Grow from shoreline waterwheels, shared drive shafts, and forced-draft furnaces into centralized heat networks, molten casting lines, reflux distillation, counter-flow cryogenics, factory-spanning laser optics, superconducting accelerator rings, and the full-factory Ground Joint-Run Trial."
+  "description": "A ground-based industrial overhaul. Start with a waterwheel and a row of assemblers. How you connect the machines determines how they share power."
 }
