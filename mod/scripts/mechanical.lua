@@ -1100,7 +1100,7 @@ local function rebuild_networks(tick)
             q[#q + 1] = e.to
           else
             local existing_rho = subshafts[e.to].rho
-            if math.abs(existing_rho - expected_rho) > 1e-5 * math.max(1.0, existing_rho) then
+            if math.abs(existing_rho - expected_rho) > 1e-5 * math.max(math.abs(existing_rho), math.abs(expected_rho)) then
               net.gear_conflict = true
               net.conflict_gearboxes[gbu] = true
             elseif next_hops < subshafts[e.to].gear_hops then
@@ -1239,17 +1239,38 @@ function M.update(tick, dt_ticks)
       end
       for i = 1, #net.nodes do
         local n = nodes[net.nodes[i]]
-        if n and n.rotor_render and n.rotor_render.valid then
-          sync_node_rotor(n, n.anim_name, 0, nil, tick)
+        if n then
+          n.sub_rpm = 0
+          n.last_rpm_out = 0
+          n.last_tau_out = 0
+          n.last_delta_rpm = 0
+          n.last_delta_w = 0
+          if n.name == "er-combustion-engine" and n.entity and n.entity.valid then
+            n.entity.disabled_by_script = true
+            show_stall(n.entity, nil, true)
+          end
+          if n.rotor_render and n.rotor_render.valid then
+            sync_node_rotor(n, n.anim_name, 0, nil, tick)
+          end
         end
       end
     else
       -- ----------------------------------------------------------------------
       -- Normal Component Solve:
       -- Step A: Survey active loads (Consumers, Inserter Segments, Turrets, Generators)
+      -- Track ideal lossless referred load per sub-shaft so drive & load on the SAME
+      -- rigid sub-shaft couple at 100% without paying phantom cross-gearbox losses!
       -- ----------------------------------------------------------------------
+      local sub_work_ideal = {}
+      local sub_drive_ideal = {}
+      for i = 1, #net.subshafts do
+        local sid = net.subshafts[i]
+        sub_work_ideal[sid] = 0
+        sub_drive_ideal[sid] = 0
+      end
+
       local ready_consumers = {}
-      local tau_consumers_ref = 0
+      local has_any_consumer_work = false
 
       for i = 1, #net.consumers do
         local u = net.consumers[i]
@@ -1267,9 +1288,9 @@ function M.update(tick, dt_ticks)
           ms.reason = reason
           if ready then
             ready_consumers[#ready_consumers + 1] = u
+            has_any_consumer_work = true
             local sub = subshafts[n.sub_id]
-            local eff_pow = GEAR_EFF ^ (sub.gear_hops or 0)
-            tau_consumers_ref = tau_consumers_ref + ((sp.tau or 15.0) * sub.rho) / eff_pow
+            sub_work_ideal[n.sub_id] = (sub_work_ideal[n.sub_id] or 0) + (sp.tau or 15.0) * sub.rho
           end
         end
       end
@@ -1336,6 +1357,7 @@ function M.update(tick, dt_ticks)
         end
 
         srec.tau_local = seg_tau
+        sub_work_ideal[srec.sub_id] = (sub_work_ideal[srec.sub_id] or 0) + (seg_tau * sub.rho)
         tau_inserters_ref = tau_inserters_ref + (seg_tau * sub.rho) / eff_pow
       end
 
@@ -1356,6 +1378,7 @@ function M.update(tick, dt_ticks)
             local max_tau = sp.tau or 8.0
             local req_tau = math.min(max_tau, (deficit_j / eval_dt_sec) / (KAPPA * BASE_RPM))
             active_turrets[#active_turrets + 1] = { node = n, tau = req_tau, deficit_j = deficit_j, cap = cap }
+            sub_work_ideal[n.sub_id] = (sub_work_ideal[n.sub_id] or 0) + (req_tau * sub.rho)
             tau_turrets_ref = tau_turrets_ref + (req_tau * sub.rho) / eff_pow
           end
         end
@@ -1486,7 +1509,8 @@ function M.update(tick, dt_ticks)
                 src_tau = pot_tau
                 metered_fuel_sources[#metered_fuel_sources + 1] = {
                   node = n, kind = sp.kind, delta_t = delta_t, eff = sp.eff,
-                  tau_local = src_tau, tau_ref = src_tau * sub.rho * eff_pow
+                  tau_local = src_tau, tau_ref = src_tau * sub.rho * eff_pow,
+                  max_mech_j = max_units * delta_t * STEAM_SPECIFIC_HEAT * sp.eff
                 }
               else
                 n.last_rpm_out = 0
@@ -1504,29 +1528,42 @@ function M.update(tick, dt_ticks)
           elseif sp.kind == "combustion" then
             local avail_fuel_j = peek_combustion_joules(ent)
             if avail_fuel_j > 100.0 then
-              local max_mech_w = (avail_fuel_j / eval_dt_sec) * energy.COMBUSTION_ENGINE_EFFICIENCY
+              local max_mech_j = avail_fuel_j * energy.COMBUSTION_ENGINE_EFFICIENCY
+              local max_mech_w = max_mech_j / eval_dt_sec
               local pot_tau = math.min(sp.tau, max_mech_w / (KAPPA * src_rpm0))
               n.potential_tau = pot_tau
               if has_active_work and pot_tau > 0 then
                 src_tau = pot_tau
                 metered_fuel_sources[#metered_fuel_sources + 1] = {
                   node = n, kind = "combustion", eff = energy.COMBUSTION_ENGINE_EFFICIENCY,
-                  tau_local = src_tau, tau_ref = src_tau * sub.rho * eff_pow
+                  tau_local = src_tau, tau_ref = src_tau * sub.rho * eff_pow,
+                  max_mech_j = max_mech_j
                 }
               else
                 n.last_rpm_out = 0
                 n.last_tau_out = 0
+                ent.disabled_by_script = true
+                ent.custom_status = {
+                  diode = defines.entity_status_diode.yellow,
+                  label = { "er-drive.idle" }
+                }
               end
             else
               n.potential_tau = 0
               n.last_rpm_out = 0
               n.last_tau_out = 0
+              ent.disabled_by_script = true
+              ent.custom_status = {
+                diode = defines.entity_status_diode.red,
+                label = { "entity-status.no-fuel" }
+              }
             end
-            ent.disabled_by_script = true
           end
 
           if src_tau > 0 then
-            local t_ref = src_tau * sub.rho * eff_pow
+            local t_ideal = src_tau * sub.rho
+            sub_drive_ideal[n.sub_id] = (sub_drive_ideal[n.sub_id] or 0) + t_ideal
+            local t_ref = t_ideal * eff_pow
             local w_ref = src_rpm0 / sub.rho
             tau_raw_ref = tau_raw_ref + t_ref
             weighted_rpm_num = weighted_rpm_num + t_ref * w_ref
@@ -1534,13 +1571,13 @@ function M.update(tick, dt_ticks)
         end
       end
 
-      -- Compute component distance friction loss in root reference frame
-      local tau_loss_ref = 0
+      -- Pre-estimate baseline available drive torque for generator governor before net-flow accounting
+      local prelim_drag_ref = 0
       for i = 1, #net.subshafts do
         local sub = subshafts[net.subshafts[i]]
         if sub.drag_nm > 0 then
           local eff_pow = GEAR_EFF ^ (sub.gear_hops or 0)
-          tau_loss_ref = tau_loss_ref + (sub.drag_nm * sub.rho) / eff_pow
+          prelim_drag_ref = prelim_drag_ref + (sub.drag_nm * sub.rho) / eff_pow
         end
       end
 
@@ -1557,10 +1594,9 @@ function M.update(tick, dt_ticks)
         end
       end
 
-      local tau_avail_ref = math.max(0, tau_raw_ref - tau_loss_ref)
+      local prelim_avail_ref = math.max(0, tau_raw_ref - prelim_drag_ref)
 
       -- Convert generator electric demand into referred torque at current nominal sub-shaft speed
-      local tau_generators_ref = 0
       local gen_entries = {}
       for i = 1, #net.generators do
         local u = net.generators[i]
@@ -1574,13 +1610,14 @@ function M.update(tick, dt_ticks)
           elseif (gn.gen_demand_rpm or 0) > 0 and nom_root_rpm > 0.5 then
             local req_mech_w = gn.gen_demand_rpm * energy.WATTS_PER_RPM
             local est_local_rpm = math.max(15.0, nom_root_rpm * sub.rho)
-            local max_drive_ref = tau_avail_ref + ((fw_total_j > 100.0) and (FLYWHEEL_MAX_DIS_NM * sub.rho) or 0)
+            local max_drive_ref = prelim_avail_ref + ((fw_total_j > 100.0) and (FLYWHEEL_MAX_DIS_NM * sub.rho) or 0)
             local gov_cap_local = (max_drive_ref > 0) and (0.85 * max_drive_ref * eff_pow / sub.rho) or 0
             g_tau = math.min(150.0, gov_cap_local, req_mech_w / (KAPPA * est_local_rpm))
           end
           if g_tau > 0 then
-            local g_ref = (g_tau * sub.rho) / eff_pow
-            tau_generators_ref = tau_generators_ref + g_ref
+            local g_ideal = g_tau * sub.rho
+            sub_work_ideal[gn.sub_id] = (sub_work_ideal[gn.sub_id] or 0) + g_ideal
+            local g_ref = g_ideal / eff_pow
             gen_entries[#gen_entries + 1] = { node = gn, sub = sub, tau_local = g_tau, tau_ref = g_ref }
           else
             gn.gen_allocated_rpm = 0
@@ -1589,7 +1626,33 @@ function M.update(tick, dt_ticks)
         end
       end
 
-      local tau_demand_ref = tau_consumers_ref + tau_inserters_ref + tau_turrets_ref + tau_generators_ref
+      -- Net-flow sub-shaft gearbox loss accounting:
+      -- Drive torque consumed on the SAME rigid sub-shaft pays 0 gearbox mesh loss;
+      -- only net cross-subshaft exported/imported torque pays GEAR_EFF ^ gear_hops!
+      tau_raw_ref = 0
+      local tau_loss_ref = 0
+      local tau_demand_ref = 0
+      for i = 1, #net.subshafts do
+        local sid = net.subshafts[i]
+        local sub = subshafts[sid]
+        local eff_pow = GEAR_EFF ^ (sub.gear_hops or 0)
+        local d_s = sub_drive_ideal[sid] or 0
+        local drag_s = (sub.drag_nm or 0) * sub.rho
+        local work_s = sub_work_ideal[sid] or 0
+
+        local local_drag = math.min(d_s, drag_s)
+        local rem_d = d_s - local_drag
+        local rem_drag = drag_s - local_drag
+
+        local local_work = math.min(rem_d, work_s)
+        local exp_d = rem_d - local_work
+        local imp_work = work_s - local_work
+
+        tau_raw_ref = tau_raw_ref + local_drag + local_work + (exp_d * eff_pow)
+        tau_loss_ref = tau_loss_ref + local_drag + (rem_drag / eff_pow)
+        tau_demand_ref = tau_demand_ref + local_work + (imp_work / eff_pow)
+      end
+      local tau_avail_ref = math.max(0, tau_raw_ref - tau_loss_ref)
 
       -- ----------------------------------------------------------------------
       -- Step C: Flywheel Rotational Inertia Charge / Discharge (95% eff each way)
@@ -1642,11 +1705,11 @@ function M.update(tick, dt_ticks)
                   local eff_pow = GEAR_EFF ^ (sub.gear_hops or 0)
                   local cur_j = fn.stored_joules
                   local max_out_w = (cur_j * FW_EFF) / sim_dt_sec
-                  local max_tau_ref_energy = max_out_w / (KAPPA * nom_root_rpm * eff_pow)
+                  local max_tau_ref_energy = (max_out_w * eff_pow) / (KAPPA * nom_root_rpm)
                   local max_tau_ref_cap = FLYWHEEL_MAX_DIS_NM * sub.rho * eff_pow
                   local give_ref = math.min(deficit_ref, max_tau_ref_energy, max_tau_ref_cap)
                   if give_ref > 1e-4 then
-                    local delivered_w = KAPPA * nom_root_rpm * give_ref * eff_pow
+                    local delivered_w = (KAPPA * nom_root_rpm * give_ref) / eff_pow
                     local drained_j = (delivered_w / FW_EFF) * sim_dt_sec
                     fn.stored_joules = math.max(0, cur_j - drained_j)
                     fn.last_delta_w = delivered_w
@@ -1708,7 +1771,8 @@ function M.update(tick, dt_ticks)
           local sub = subshafts[sn.sub_id]
           local local_rpm = root_rpm * sub.rho
           local used_tau = ms.tau_local * util_frac
-          local mech_work_j = KAPPA * local_rpm * used_tau * sim_dt_sec
+          local mech_work_j = math.min(ms.max_mech_j or math.huge, KAPPA * local_rpm * used_tau * sim_dt_sec)
+          used_tau = (sim_dt_sec > 0 and local_rpm > 0) and (mech_work_j / (KAPPA * local_rpm * sim_dt_sec)) or 0
           if ms.kind == "steam" or ms.kind == "hp_turbine" then
             local req_steam = (mech_work_j / ms.eff) / (ms.delta_t * STEAM_SPECIFIC_HEAT)
             if req_steam > 1e-5 then
@@ -1725,6 +1789,25 @@ function M.update(tick, dt_ticks)
             consume_combustion_joules(sent, req_fuel_j)
             sn.last_rpm_out = local_rpm
             sn.last_tau_out = used_tau
+            local burner = sent.burner
+            local fuel_inv = (burner and burner.inventory) or sent.get_inventory(defines.inventory.fuel)
+            local has_solid = (burner and (burner.remaining_burning_fuel or 0) > 0) or (fuel_inv and not fuel_inv.is_empty())
+            if used_tau > 0.01 and has_solid then
+              sent.disabled_by_script = false
+              sent.custom_status = nil
+            elseif used_tau > 0.01 then
+              sent.disabled_by_script = true
+              sent.custom_status = {
+                diode = defines.entity_status_diode.green,
+                label = { "entity-status.working" }
+              }
+            else
+              sent.disabled_by_script = true
+              sent.custom_status = {
+                diode = defines.entity_status_diode.yellow,
+                label = { "er-drive.idle" }
+              }
+            end
           end
         end
       elseif sim_dt_sec > 0 and #metered_fuel_sources > 0 then
@@ -1733,6 +1816,13 @@ function M.update(tick, dt_ticks)
           sn.last_rpm_out = 0
           sn.last_tau_out = 0
           sn.last_steam_rate = 0
+          if metered_fuel_sources[i].kind == "combustion" and sn.entity and sn.entity.valid then
+            sn.entity.disabled_by_script = true
+            sn.entity.custom_status = {
+              diode = defines.entity_status_diode.yellow,
+              label = { "er-drive.idle" }
+            }
+          end
         end
       end
 
@@ -1849,7 +1939,7 @@ function M.update(tick, dt_ticks)
             active_machines = active_machines + 1
             sum_active_rpm = sum_active_rpm + local_rpm
             if has_speed_fx then
-              local bonus = (local_rpm / BASE_RPM) - 1.0
+              local bonus = math.min(energy.MAX_SPEED_BONUS, math.max(energy.MIN_SPEED_BONUS, (local_rpm / BASE_RPM) - 1.0))
               ent.disabled_by_script = false
               ent.custom_status = nil
               ent.local_effect = (math.abs(bonus) > 1e-4) and { speed = bonus } or nil
@@ -1869,7 +1959,7 @@ function M.update(tick, dt_ticks)
             ms.rpm = 0
             ms.active = false
             if has_speed_fx then
-              local bonus = (local_rpm / BASE_RPM) - 1.0
+              local bonus = math.min(energy.MAX_SPEED_BONUS, math.max(energy.MIN_SPEED_BONUS, (local_rpm / BASE_RPM) - 1.0))
               ent.disabled_by_script = false
               ent.custom_status = nil
               ent.local_effect = (math.abs(bonus) > 1e-4) and { speed = bonus } or nil
@@ -2005,6 +2095,10 @@ function M.on_built(entity)
     show_stall(entity, reason, false)
   elseif spec.kind == "combustion" then
     entity.disabled_by_script = true
+    entity.custom_status = {
+      diode = defines.entity_status_diode.red,
+      label = { "entity-status.no-fuel" }
+    }
   end
 
   -- Immediate same-tick O(1) visual mask refresh for placed entity & adjacent er-shafts!

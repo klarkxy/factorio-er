@@ -125,7 +125,7 @@ Use `bus.modules` for calls within the mod. A module supplies a record only for 
 
 | Provider | Calls and units |
 | --- | --- |
-| Mechanical | `get_machine_rpm(unit)`, `get_network_info(unit)`, `set_external_rpm_source(unit, rpm)`, `set_generator_rpm_demand(unit, rpm)`, `get_generator_allocated_rpm(unit)` |
+| Mechanical | `get_machine_rpm(unit)`, `get_shaft_state(unit)`, `get_network_info(unit)`, `set_external_source(unit, rpm0, tau)`, `set_external_rpm_source(unit, rpm)`, `set_generator_rpm_demand(unit, rpm)`, `set_dynamic_load(unit, tau)`, `get_generator_allocated_rpm(unit)` |
 | Pneumatic | `get_airflow_at(surface_index, tx, ty)` samples a tile. `get_entity_airflow(entity)` / `get_airflow_at_entity(entity)` returns `(strength, blocker)`. `get_wind_coupling_boost(windmill)` returns `(torque_nm, gain_w, air)` bounded by `<= 0.525 * P_in`. |
 | Thermal and defense | `thermal.add_heat_joules(entity, joules, max_temp_override)` returns accepted joules; `thermal.get_temp_tier(temp_c)` classifies `90/165/350/750/1100 °C`. `defense.on_extra_fuel(entity, joules)` meters extra combustion emissions. |
 | Cryogenics | `is_entity_cooled(entity)` returns a boolean and °C. Coils also check active cooling. |
@@ -170,7 +170,7 @@ The [hub](../../mod/prototypes/endgame.lua) is a 5×5 assembling machine. [Endga
 
 The GUI asks `get_inspector_data(unit, true)` for localized text, checking research and defense first. Remote inspection calls `get_inspector_data(unit)` in module order. Preserve the English labels and machine-readable values used by scenarios. A record includes `title`, `domain`, `status_level` (`ok`, `warn` or `error`), `status_text`, `metrics` with label/value pairs and optional `bottlenecks` and `actions`. A title may be a LocalisedString. A domain returns `nil` for unhandled units.
 
-[control.lua](../../mod/control.lua) registers twenty methods on `engineering_revolution`.
+[control.lua](../../mod/control.lua) registers twenty-two methods on `engineering_revolution`.
 
 | Method | Contract |
 | --- | --- |
@@ -181,6 +181,8 @@ The GUI asks `get_inspector_data(unit, true)` for localized text, checking resea
 | `open_guide(player_index, page_id)` | Opens the handbook for a valid player. A missing or unknown page resolves to `home`. Returns a boolean. |
 | `force_sync()` | Runs the mechanical step at the configured interval, all eight processes once in table order regardless of offset, then `endgame.update` at the current tick. It can change state. It skips the separate defense pass, milestones, commissions and GUI refresh. Endgame aliases `update` to `on_tick` and rejects duplicate samples. |
 | `start_joint_trial(unit, tier_or_opts)` | Defaults to tier 1 and returns success plus a message. A table may specify `tier` and the test override `duration_override` or `phase_duration` in seconds per phase. Invalid tiers and a second start on a running hub are rejected. |
+| `set_mechanical_control(unit, opts)` | Updates `manual_engaged`, `gear_ratio_mode` (`torque_2_1` / `speed_1_2`) or `crank_until_tick` on tracked mechanical node `unit` and marks topology dirty. |
+| `get_mechanical_debug(unit)` | Returns a plain snapshot table of node, sub-shaft, network and pass-through inserter-segment telemetry for tracked mechanical node `unit`. |
 | `get_airflow_at(surface_index, tx, ty)` | Returns `(strength, direction)` of open-space airflow on tile `(tx, ty)`. |
 | `get_airflow_at_entity(entity)` | Returns `(strength, blocking_entity)` across `entity`'s tile bounds. |
 | `get_wind_coupling_boost(entity)` | Returns `(torque_boost_nm, gain_w, airflow)` for a windwheel in open airflow (`<= 0.525 * P_in`). |

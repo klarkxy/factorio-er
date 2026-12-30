@@ -5,7 +5,7 @@ Generates:
   - 16-mask auto-connecting er-shaft static housings + shadows + 16-frame keyway/bevel rotor strips
   - er-underground-shaft, er-gearbox (+ 16f meshing 2:1 spur-gear rotor), er-hand-crank (+ 16f crank),
     er-windmill (+ 16f multi-blade rotor), er-large-windmill (+ 16f heavy 3-blade rotor),
-    er-combustion-engine (+ 16f crank/flywheel), er-high-pressure-turbine (+ 16f turbine rotor),
+    er-combustion-engine (+ 16f crank/flywheel), er-high-pressure-turbine (4-dir 3x5 casings + shadows),
     er-mechanical-inserter, er-long-mechanical-inserter, er-mech-drive icons & sprites.
 Does NOT touch mod/graphics/manifest.json or any existing v0.1.0 validated PNGs.
 """
@@ -453,7 +453,7 @@ def build_new_mechanical_entities() -> None:
     ce_icon.alpha_composite(ce_strip.crop((0, 0, 192, 192)))
     save_icon_from_entity(ce_icon, "er-combustion-engine")
 
-    # 7. er-high-pressure-turbine (3x5 = 192x320 N/S & 320x192 E/W + 16f bladed rotor)
+    # 7. er-high-pressure-turbine (3x5 = 192x320 N/S & 320x192 E/W 4-directional casings + shadows)
     hpt_ns = Image.new("RGBA", (192, 320), (0, 0, 0, 0))
     d = ImageDraw.Draw(hpt_ns)
     d.rounded_rectangle([22, 20, 170, 300], radius=16, fill=IRON_DARK, outline=IRON_EDGE)
