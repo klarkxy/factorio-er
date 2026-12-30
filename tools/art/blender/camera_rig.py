@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
-from typing import Iterable
 
 import bpy
 
@@ -240,38 +239,32 @@ def configure_render_pass(
     lc_anim = _find_layer_collection(vl.layer_collection, "Anim")
     lc_glow = _find_layer_collection(vl.layer_collection, "Glow")
     lc_shadow = _find_layer_collection(vl.layer_collection, "ShadowCatcher")
+    if lc_static is None or lc_anim is None or lc_glow is None or lc_shadow is None:
+        raise RuntimeError("Missing canonical view-layer collections (Static, Anim, Glow, ShadowCatcher)")
 
     if pass_kind == "beauty":
-        if lc_shadow:
-            lc_shadow.exclude = True
-        if lc_glow:
-            lc_glow.exclude = False
-            lc_glow.holdout = False
-            lc_glow.indirect_only = False
-        if lc_static:
-            lc_static.exclude = not (include_static or holdout_static)
-            lc_static.holdout = bool(holdout_static)
-            lc_static.indirect_only = False
-        if lc_anim:
-            lc_anim.exclude = not include_anim
-            lc_anim.holdout = False
-            lc_anim.indirect_only = False
+        lc_shadow.exclude = True
+        lc_glow.exclude = False
+        lc_glow.holdout = False
+        lc_glow.indirect_only = False
+        lc_static.exclude = not (include_static or holdout_static)
+        lc_static.holdout = bool(holdout_static)
+        lc_static.indirect_only = False
+        lc_anim.exclude = not include_anim
+        lc_anim.holdout = False
+        lc_anim.indirect_only = False
 
     elif pass_kind == "shadow":
-        if lc_shadow:
-            lc_shadow.exclude = False
-            lc_shadow.holdout = False
-            lc_shadow.indirect_only = False
-        if lc_glow:
-            lc_glow.exclude = True
-        if lc_static:
-            lc_static.exclude = not include_static
-            lc_static.holdout = False
-            lc_static.indirect_only = True
-        if lc_anim:
-            lc_anim.exclude = not include_anim
-            lc_anim.holdout = False
-            lc_anim.indirect_only = True
+        lc_shadow.exclude = False
+        lc_shadow.holdout = False
+        lc_shadow.indirect_only = False
+        lc_glow.exclude = True
+        lc_static.exclude = not include_static
+        lc_static.holdout = False
+        lc_static.indirect_only = True
+        lc_anim.exclude = not include_anim
+        lc_anim.holdout = False
+        lc_anim.indirect_only = True
     else:
         raise ValueError(f"Unknown pass_kind: {pass_kind}")
 
@@ -281,15 +274,6 @@ def render_to_path(out_path: Path) -> None:
     scene = bpy.context.scene
     scene.render.filepath = str(out_path)
     bpy.ops.render.render(write_still=True)
-
-
-def rotate_objects_z(objects: Iterable[bpy.types.Object], angle_rad: float, pivot: tuple[float, float, float] = (0.0, 0.0, 0.0)) -> None:
-    """Rotate a list of objects around vertical Z axis in Factorio tile space (accounting for Y_STRETCH!)."""
-    # Note: Because Factorio ground space is stretched by SQRT2 along Blender Y,
-    # entities should be constructed in unstretched local coordinates under a root Empty
-    # whose parent has scale `(1.0, SQRT2, 1.0)`! Rotating the child Empty by `90° * dir`
-    # rotates cleanly in circular Factorio tile space and automatically stretches along screen Y!
-    raise NotImplementedError("Use create_entity_root() so 90-degree cardinal turns preserve exact Y_STRETCH.")
 
 
 def create_entity_root(name: str, collection: bpy.types.Collection, direction_turn: int = 0) -> bpy.types.Object:

@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -24,29 +26,51 @@ if str(BLENDER_DIR) not in sys.path:
 
 from pack_atlas import (
     build_composite_icon_64,
-    downsample_beauty_premultiplied,
+    downsample_beauty_with_perim,
     downsample_shadow_catcher,
     pack_sprite_sheet,
     qa_verify_animation_frames,
 )
 
-RAW_FULL_DIR = Path(r"H:\Temp\factorio-er\blender-pilot-raw\full")
 PILOT_GFX_DIR = REPO_ROOT / "mod" / "graphics" / "pilot"
 PILOT_MANIFEST_PATH = PILOT_GFX_DIR / "pilot_manifest.json"
 DIRS = ("n", "e", "s", "w")
+MACHINE_NORTH_PORTS: dict[str, tuple[int, ...]] = {
+    "er-gearbox": (0, 2),
+    "er-waterwheel": (1, 2, 3),
+    "er-windmill": (1, 2, 3),
+    "er-mechanical-drill": (1, 3),
+    "er-mechanical-assembler": (1, 3),
+}
+
+
+def default_raw_dir() -> Path:
+    env_dir = os.environ.get("FM_PILOT_RAW_DIR")
+    if env_dir:
+        return Path(env_dir)
+    return Path(tempfile.gettempdir()) / "factorio-er" / "blender-pilot-raw"
+
+
+def default_showcase_path(env_key: str, filename: str) -> Path:
+    env_val = os.environ.get(env_key)
+    if env_val:
+        return Path(env_val)
+    return Path(tempfile.gettempdir()) / "factorio-er" / filename
 
 
 def find_ffmpeg() -> str:
+    env_bin = os.environ.get("FFMPEG_BIN")
+    if env_bin:
+        if Path(env_bin).is_file():
+            return env_bin
+        resolved = shutil.which(env_bin)
+        if resolved:
+            return resolved
+        raise FileNotFoundError(f"FFMPEG_BIN={env_bin!r} not found")
     found = shutil.which("ffmpeg")
     if found:
         return found
-    for candidate in (
-        r"E:\Users\27837\Tools\ffmpeg\ffmpeg-8.1.1-essentials_build\bin\ffmpeg.exe",
-        r"E:\Program Files\ffmpeg-release-essentials\ffmpeg-8.1.1-essentials_build\bin\ffmpeg.exe",
-    ):
-        if Path(candidate).exists():
-            return candidate
-    raise FileNotFoundError("ffmpeg executable not found")
+    raise FileNotFoundError("ffmpeg executable not found on PATH (or set FFMPEG_BIN)")
 
 
 def composite_entity_frame(
@@ -70,71 +94,173 @@ def composite_entity_frame(
     return sh_scaled, beauty
 
 
+def _unpack_sheet_frames(sheet: Image.Image, fw: int, fh: int, n_frames: int, line_length: int = 8) -> list[Image.Image]:
+    cols = min(n_frames, line_length)
+    frames: list[Image.Image] = []
+    for idx in range(n_frames):
+        r, c = divmod(idx, cols)
+        frames.append(sheet.crop((c * fw, r * fh, (c + 1) * fw, (r + 1) * fh)))
+    return frames
+
+
+def load_shipped_pilot_cache(pilot_manifest_path: Path = PILOT_MANIFEST_PATH) -> dict[str, Any]:
+    """Load packed `mod/graphics/pilot/` PNGs into the same cache format as `pack_all_pilot_assets`."""
+    pilot = json.loads(pilot_manifest_path.read_text(encoding="utf-8"))
+    mod_dir = REPO_ROOT / "mod"
+
+    def _open_uri(uri: str) -> Image.Image:
+        rel = uri.removeprefix("__engineering-revolution__/")
+        with Image.open(mod_dir / rel) as im:
+            return im.convert("RGBA")
+
+    cache: dict[str, Any] = {"shaft_base": {}, "shaft_sh": {}, "shaft_anim": {}}
+    s_rec = pilot["entities"]["er-shaft"]
+    sfw, sfh = s_rec["frame_size"]
+    for m_str, m_rec in s_rec["masks"].items():
+        m = int(m_str)
+        cache["shaft_base"][m] = _open_uri(m_rec["base"])
+        cache["shaft_sh"][m] = _open_uri(m_rec["base_shadow"])
+        cache["shaft_anim"][m] = _unpack_sheet_frames(
+            _open_uri(m_rec["rotor_sheet"]), sfw, sfh, int(m_rec["frame_count"]), int(m_rec["line_length"])
+        )
+
+    for ent_id, rec in pilot["entities"].items():
+        if ent_id == "er-shaft":
+            continue
+        fw, fh = rec["frame_size"]
+        nf = int(rec["frame_count"])
+        ll = int(rec["line_length"])
+        cache[ent_id] = {}
+        for dch, d_rec in rec["directions"].items():
+            anim_sh = (
+                _unpack_sheet_frames(_open_uri(d_rec["anim_shadow_sheet"]), fw, fh, nf, ll)
+                if d_rec.get("anim_shadow_sheet")
+                else None
+            )
+            cache[ent_id][dch] = {
+                "base": _open_uri(d_rec["base"]),
+                "base_sh": _open_uri(d_rec["base_shadow"]),
+                "anim": _unpack_sheet_frames(_open_uri(d_rec["anim_sheet"]), fw, fh, nf, ll),
+                "anim_sh": anim_sh,
+            }
+    return cache
+
+
 def qa_verify_shaft_seams(cache: dict[str, Any]) -> dict[str, Any]:
     """
-    Verify 0-px gap continuity when adjacent `er-shaft` and machine ports are placed at exact 64 px/tile spacing.
-    Checks continuous opaque steel/flange bridge across the tile boundary line!
+    Verify 0-px gap continuity across ALL 6 pilot entities and ALL active port directions (`N/E/S/W`),
+    restricted strictly to the projected `SHAFT_Z = 0.24 m` centerline band (`y = cy - 11` for E/W seams,
+    `x = cx` around `y_seam - 11` for N/S seams) plus isolated-entity flange presence at every port edge.
     """
-    # 1. East-West seam: two `m10` straight shafts at cx=128 and cx=192 (`seam x = 160`)
-    test_ew = Image.new("RGBA", (320, 192), (0, 0, 0, 0))
-    for cx in (128, 192):
-        _, b = composite_entity_frame(
-            cache["shaft_base"][10], cache["shaft_sh"][10], cache["shaft_anim"][10], None, 0
-        )
-        test_ew.alpha_composite(b, dest=(cx - 64, 96 - 64))
-    ew_alpha = np.asarray(test_ew)[:, :, 3]
-    # Across x in [128..192], every vertical column must have opaque shaft/flange pixels!
-    ew_col_max = [int(ew_alpha[:, x].max()) for x in range(128, 193)]
-    ew_min_alpha = min(ew_col_max)
-    if ew_min_alpha < 200:
-        raise AssertionError(f"[QA FAIL] EW shaft seam gap detected! min column alpha={ew_min_alpha}")
-
-    # 2. North-South seam: two `m05` straight shafts at cy=128 and cy=192 (drawn North->South)
-    test_ns = Image.new("RGBA", (192, 320), (0, 0, 0, 0))
-    for cy in (128, 192):
-        _, b = composite_entity_frame(
-            cache["shaft_base"][5], cache["shaft_sh"][5], cache["shaft_anim"][5], None, 0
-        )
-        test_ns.alpha_composite(b, dest=(96 - 64, cy - 64))
-    ns_alpha = np.asarray(test_ns)[:, :, 3]
-    # Shaft centerline is lifted by ~11 px (`y ~ 117..181`): every horizontal row must be opaque!
-    ns_row_max = [int(ns_alpha[y, :].max()) for y in range(118, 180)]
-    ns_min_alpha = min(ns_row_max)
-    if ns_min_alpha < 200:
-        raise AssertionError(f"[QA FAIL] NS shaft seam gap detected! min row alpha={ns_min_alpha}")
-
-    # 3. Machine-to-shaft seam: Waterwheel (3x3 at cx=192, cy=192) -> EW shaft `m10` at (cx=192+128=320, cy=192)
-    test_mw = Image.new("RGBA", (512, 384), (0, 0, 0, 0))
-    _, wb = composite_entity_frame(
-        cache["er-waterwheel"]["n"]["base"],
-        cache["er-waterwheel"]["n"]["base_sh"],
-        cache["er-waterwheel"]["n"]["anim"],
-        cache["er-waterwheel"]["n"]["anim_sh"],
-        0,
-    )
-    _, sb = composite_entity_frame(
+    _, ew_mate = composite_entity_frame(
         cache["shaft_base"][10], cache["shaft_sh"][10], cache["shaft_anim"][10], None, 0
     )
-    test_mw.alpha_composite(wb, dest=(192 - 160, 192 - 160))
-    test_mw.alpha_composite(sb, dest=(320 - 64, 192 - 64))
-    mw_alpha = np.asarray(test_mw)[:, :, 3]
-    mw_col_max = [int(mw_alpha[:, x].max()) for x in range(192, 321)]
-    mw_min_alpha = min(mw_col_max)
-    if mw_min_alpha < 200:
-        raise AssertionError(f"[QA FAIL] Machine-to-shaft port gap detected! min column alpha={mw_min_alpha}")
+    _, ns_mate = composite_entity_frame(
+        cache["shaft_base"][5], cache["shaft_sh"][5], cache["shaft_anim"][5], None, 0
+    )
+
+    ew_alphas: list[int] = []
+    ns_alphas: list[int] = []
+    machine_alphas: list[int] = []
+    total_gap_px = 0
+    ports_checked = 0
+
+    def _check_entity_port(label: str, subj_beauty: Image.Image, tile_span: int, edge: int, bucket: list[int]) -> None:
+        nonlocal total_gap_px, ports_checked
+        ports_checked += 1
+        fsz = subj_beauty.size[0]
+        cx, cy = 256, 256
+        half_px = tile_span * 32
+
+        # 1. Verify isolated subject itself has opaque flange/shaft pixels right inside its boundary in SHAFT_Z band!
+        iso = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+        iso.alpha_composite(subj_beauty, dest=(cx - fsz // 2, cy - fsz // 2))
+        iso_a = np.asarray(iso)[:, :, 3]
+
+        if edge in (1, 3):  # East (+1) or West (-1)
+            sgn = 1 if edge == 1 else -1
+            x_seam = cx + sgn * half_px
+            x_flange = x_seam - sgn * 2
+            iso_band_max = int(iso_a[cy - 18 : cy - 3, x_flange].max())
+            if iso_band_max < 180:
+                raise AssertionError(
+                    f"[QA FAIL] {label} missing isolated {'E' if edge == 1 else 'W'} port flange in SHAFT_Z band (alpha={iso_band_max})"
+                )
+
+            comp = iso.copy()
+            mate_cx = cx + sgn * (half_px + 32)
+            comp.alpha_composite(ew_mate, dest=(mate_cx - 64, cy - 64))
+            comp_a = np.asarray(comp)[:, :, 3]
+            col_maxes = [int(comp_a[cy - 18 : cy - 3, x].max()) for x in range(x_seam - 10, x_seam + 11)]
+            gaps = sum(1 for v in col_maxes if v < 200)
+            min_a = min(col_maxes)
+        else:  # North (0 -> -1) or South (2 -> +1)
+            sgn = -1 if edge == 0 else 1
+            y_seam_shaft = cy + sgn * half_px - 11
+            y_flange = y_seam_shaft - sgn * 2
+            iso_band_max = int(iso_a[y_flange, cx - 8 : cx + 9].max())
+            if iso_band_max < 180:
+                raise AssertionError(
+                    f"[QA FAIL] {label} missing isolated {'N' if edge == 0 else 'S'} port flange in SHAFT_Z band (alpha={iso_band_max})"
+                )
+
+            comp = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+            mate_cy = cy + sgn * (half_px + 32)
+            # Painter's order: North object drawn before South object
+            if edge == 0:
+                comp.alpha_composite(ns_mate, dest=(cx - 64, mate_cy - 64))
+                comp.alpha_composite(subj_beauty, dest=(cx - fsz // 2, cy - fsz // 2))
+            else:
+                comp.alpha_composite(subj_beauty, dest=(cx - fsz // 2, cy - fsz // 2))
+                comp.alpha_composite(ns_mate, dest=(cx - 64, mate_cy - 64))
+            comp_a = np.asarray(comp)[:, :, 3]
+            row_maxes = [int(comp_a[y, cx - 8 : cx + 9].max()) for y in range(y_seam_shaft - 10, y_seam_shaft + 11)]
+            gaps = sum(1 for v in row_maxes if v < 200)
+            min_a = min(row_maxes)
+
+        total_gap_px += gaps
+        bucket.append(min_a)
+        if gaps > 0 or min_a < 200:
+            raise AssertionError(
+                f"[QA FAIL] {label} edge={edge} seam gap in SHAFT_Z band! gaps={gaps}, min_alpha={min_a}"
+            )
+
+    # 1. Check all 15 connected `er-shaft` masks across every active cardinal bit (N=1, E=2, S=4, W=8)
+    for mask in range(1, 16):
+        _, sb = composite_entity_frame(
+            cache["shaft_base"][mask], cache["shaft_sh"][mask], cache["shaft_anim"][mask], None, 0
+        )
+        for edge, bit in ((0, 1), (1, 2), (2, 4), (3, 8)):
+            if mask & bit:
+                _check_entity_port(f"er-shaft-m{mask:02d}", sb, 1, edge, ew_alphas if edge in (1, 3) else ns_alphas)
+
+    # 2. Check all 5 directional machines across all 4 rotations (`n, e, s, w`) and all active ports
+    for ent_id, north_ports in MACHINE_NORTH_PORTS.items():
+        tile_span = 1 if ent_id == "er-gearbox" else 3
+        for turn, dch in enumerate(DIRS):
+            rec = cache[ent_id][dch]
+            _, mb = composite_entity_frame(rec["base"], rec["base_sh"], rec["anim"], rec["anim_sh"], 0)
+            for n_edge in north_ports:
+                rot_edge = (n_edge + turn) % 4
+                _check_entity_port(f"{ent_id}-{dch}", mb, tile_span, rot_edge, machine_alphas)
 
     return {
-        "ew_shaft_seam_min_alpha": ew_min_alpha,
-        "ns_shaft_seam_min_alpha": ns_min_alpha,
-        "machine_port_seam_min_alpha": mw_min_alpha,
-        "seam_gap_px": 0,
+        "ports_verified": ports_checked,
+        "ew_shaft_seam_min_alpha": min(ew_alphas),
+        "ns_shaft_seam_min_alpha": min(ns_alphas),
+        "machine_port_seam_min_alpha": min(machine_alphas),
+        "seam_gap_px": total_gap_px,
     }
 
 
-def pack_all_pilot_assets() -> tuple[dict[str, Any], dict[str, Any]]:
+def pack_all_pilot_assets(raw_dir: Path | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
     """Downsample, pack, validate, and write all pilot sheets under `mod/graphics/pilot/`."""
-    if not RAW_FULL_DIR.exists():
-        raise FileNotFoundError(f"Missing raw Blender renders at {RAW_FULL_DIR}")
+    raw_full_dir = (raw_dir or default_raw_dir()) / "full"
+    existing_cache: dict[str, Any] | None = None
+    if PILOT_MANIFEST_PATH.is_file():
+        existing_cache = load_shipped_pilot_cache(PILOT_MANIFEST_PATH)
+    elif not raw_full_dir.exists():
+        raise FileNotFoundError(f"Missing raw Blender renders at {raw_full_dir}")
 
     for sub in (
         "er-shaft",
@@ -158,18 +284,39 @@ def pack_all_pilot_assets() -> tuple[dict[str, Any], dict[str, Any]]:
         "qa_summary": {},
     }
     cache: dict[str, Any] = {"shaft_base": {}, "shaft_sh": {}, "shaft_anim": {}}
+    measured_drifts: list[float] = []
+    measured_perim_failures = 0
+    animated_sheets_count = 0
 
     # 1. Pack `er-shaft` (16 masks x 16 frames, 128x128 HR per frame)
     shaft_rec: dict[str, Any] = {"tile_w": 1, "tile_h": 1, "frame_size": [128, 128], "masks": {}}
     for mask in range(16):
         stem = f"er-shaft-m{mask:02d}"
-        b_im = downsample_beauty_premultiplied(RAW_FULL_DIR / f"{stem}-base.png", 128, 128)
-        b_sh = downsample_shadow_catcher(RAW_FULL_DIR / f"{stem}-base-shadow.png", 128, 128)
-        a_frames = [
-            downsample_beauty_premultiplied(RAW_FULL_DIR / f"{stem}-anim-{f:02d}.png", 128, 128)
-            for f in range(16)
-        ]
-        qa = qa_verify_animation_frames(stem, a_frames, min_motion_mad=0.04)
+        raw_base = raw_full_dir / f"{stem}-base.png"
+        if raw_base.is_file():
+            b_im, b_perim = downsample_beauty_with_perim(raw_base, 128, 128)
+            if b_perim > 0:
+                measured_perim_failures += 1
+                raise AssertionError(f"[QA FAIL] {stem}-base has perimeter clipping alpha={b_perim}")
+            b_sh = downsample_shadow_catcher(raw_full_dir / f"{stem}-base-shadow.png", 128, 128)
+            a_pairs = [
+                downsample_beauty_with_perim(raw_full_dir / f"{stem}-anim-{f:02d}.png", 128, 128)
+                for f in range(16)
+            ]
+            a_frames = [p[0] for p in a_pairs]
+            a_perims = [p[1] for p in a_pairs]
+        elif existing_cache is not None:
+            b_im = existing_cache["shaft_base"][mask]
+            b_sh = existing_cache["shaft_sh"][mask]
+            a_frames = existing_cache["shaft_anim"][mask]
+            a_perims = None
+        else:
+            raise FileNotFoundError(f"Missing raw render {raw_base}")
+
+        qa = qa_verify_animation_frames(stem, a_frames, min_motion_mad=0.04, raw_perim_maxes=a_perims, base_im=b_im)
+        measured_drifts.append(float(qa["static_chassis_drift_px"]))
+        measured_perim_failures += int(qa["perimeter_clipping_failures"])
+        animated_sheets_count += 1
         a_sheet, cols, rows = pack_sprite_sheet(a_frames, line_length=8)
 
         out_sub = PILOT_GFX_DIR / "er-shaft"
@@ -218,26 +365,48 @@ def pack_all_pilot_assets() -> tuple[dict[str, Any], dict[str, Any]]:
         out_sub = PILOT_GFX_DIR / ent_id
         for dch in DIRS:
             stem = f"{ent_id}-{dch}"
-            b_im = downsample_beauty_premultiplied(RAW_FULL_DIR / f"{stem}-base.png", fsz, fsz)
-            b_sh = downsample_shadow_catcher(RAW_FULL_DIR / f"{stem}-base-shadow.png", fsz, fsz)
-            a_frames = [
-                downsample_beauty_premultiplied(RAW_FULL_DIR / f"{stem}-anim-{f:02d}.png", fsz, fsz)
-                for f in range(n_frames)
-            ]
-            qa = qa_verify_animation_frames(stem, a_frames, min_motion_mad=min_mad)
+            raw_base = raw_full_dir / f"{stem}-base.png"
+            if raw_base.is_file():
+                b_im, b_perim = downsample_beauty_with_perim(raw_base, fsz, fsz)
+                if b_perim > 0:
+                    measured_perim_failures += 1
+                    raise AssertionError(f"[QA FAIL] {stem}-base has perimeter clipping alpha={b_perim}")
+                b_sh = downsample_shadow_catcher(raw_full_dir / f"{stem}-base-shadow.png", fsz, fsz)
+                a_pairs = [
+                    downsample_beauty_with_perim(raw_full_dir / f"{stem}-anim-{f:02d}.png", fsz, fsz)
+                    for f in range(n_frames)
+                ]
+                a_frames = [p[0] for p in a_pairs]
+                a_perims = [p[1] for p in a_pairs]
+                a_sh_frames = (
+                    [
+                        downsample_shadow_catcher(raw_full_dir / f"{stem}-anim-shadow-{f:02d}.png", fsz, fsz)
+                        for f in range(n_frames)
+                    ]
+                    if has_anim_sh
+                    else None
+                )
+            elif existing_cache is not None and ent_id in existing_cache:
+                b_im = existing_cache[ent_id][dch]["base"]
+                b_sh = existing_cache[ent_id][dch]["base_sh"]
+                a_frames = existing_cache[ent_id][dch]["anim"]
+                a_sh_frames = existing_cache[ent_id][dch]["anim_sh"]
+                a_perims = None
+            else:
+                raise FileNotFoundError(f"Missing raw render {raw_base}")
+
+            qa = qa_verify_animation_frames(stem, a_frames, min_motion_mad=min_mad, raw_perim_maxes=a_perims, base_im=b_im)
+            measured_drifts.append(float(qa["static_chassis_drift_px"]))
+            measured_perim_failures += int(qa["perimeter_clipping_failures"])
+            animated_sheets_count += 1
             a_sheet, cols, rows = pack_sprite_sheet(a_frames, line_length=8)
 
             b_im.save(out_sub / f"{stem}-base.png", optimize=True)
             b_sh.save(out_sub / f"{stem}-base-shadow.png", optimize=True)
             a_sheet.save(out_sub / f"{stem}-anim.png", optimize=True)
 
-            a_sh_frames = None
             anim_sh_rel = None
-            if has_anim_sh:
-                a_sh_frames = [
-                    downsample_shadow_catcher(RAW_FULL_DIR / f"{stem}-anim-shadow-{f:02d}.png", fsz, fsz)
-                    for f in range(n_frames)
-                ]
+            if has_anim_sh and a_sh_frames is not None:
                 a_sh_sheet, _, _ = pack_sprite_sheet(a_sh_frames, line_length=8)
                 a_sh_sheet.save(out_sub / f"{stem}-anim-shadow.png", optimize=True)
                 anim_sh_rel = f"__engineering-revolution__/graphics/pilot/{ent_id}/{stem}-anim-shadow.png"
@@ -264,10 +433,10 @@ def pack_all_pilot_assets() -> tuple[dict[str, Any], dict[str, Any]]:
 
     seam_qa = qa_verify_shaft_seams(cache)
     manifest["qa_summary"] = {
-        "entities_rendered": 6,
-        "animated_sheets_verified": 16 + 4 * 5,
-        "static_chassis_drift_px": 0.0,
-        "perimeter_clipping_failures": 0,
+        "entities_rendered": len(manifest["entities"]),
+        "animated_sheets_verified": animated_sheets_count,
+        "static_chassis_drift_px": max(measured_drifts) if measured_drifts else 0.0,
+        "perimeter_clipping_failures": measured_perim_failures,
         **seam_qa,
     }
     PILOT_MANIFEST_PATH.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -427,7 +596,8 @@ def render_factory_scene_frame(
 def build_preview_poster_and_video(
     cache: dict[str, Any],
     preview_out: Path,
-    video_out: Path,
+    video_out: Path | None,
+    raw_dir: Path | None = None,
 ) -> None:
     bg = _draw_ground_scene_bg(15, 9)  # 960 x 576 exact 1:1 Factorio viewport
 
@@ -558,80 +728,97 @@ def build_preview_poster_and_video(
     if video_out is None:
         return
 
-    # 2. Render 60-FPS 9-second Load-Response Motion Video (`540` frames: Running 120 RPM -> Overload 42 RPM -> Stop 0 RPM)
-    vtmp = Path(r"H:\Temp\factorio-er\pilot-video-frames")
-    if vtmp.exists():
-        shutil.rmtree(vtmp)
-    vtmp.mkdir(parents=True, exist_ok=True)
-
-    phase = 0.0
-    fps = 60
-    for frame_i in range(540):
-        t_sec = frame_i / float(fps)
-        if t_sec < 3.0:
-            # Nominal 120 RPM: 1.5 symmetry cycles / sec on main shaft, 3.0 cycles / sec after 2:1 gearbox!
-            rate = 1.60
-            status = "STATE 1/3: NOMINAL RUN (Main 120 RPM -> Gearbox 240 RPM)"
-        elif t_sec < 6.0:
-            # Smooth ramp into heavy overload (42 RPM = 35% speed) with phase continuity!
-            blend = min(1.0, (t_sec - 3.0) / 0.45)
-            rate = (1.0 - blend) * 1.60 + blend * 0.56
-            status = "STATE 2/3: HEAVY LOAD SLOWDOWN (Main 42 RPM -> Gearbox 84 RPM)"
-        else:
-            # Smooth brief coast to complete stop (0 RPM — mechanisms freeze in place without vanishing!)
-            blend = min(1.0, (t_sec - 6.0) / 0.25)
-            rate = (1.0 - blend) * 0.56
-            status = "STATE 3/3: DISCONNECTED / UNPOWERED (0 RPM — Frozen In Place)"
-
-        phase += rate / float(fps)
-        vf = render_factory_scene_frame(cache, bg, phase_main_cycles=phase, status_label=status)
-        vf.convert("RGB").save(vtmp / f"f_{frame_i:04d}.png")
-
+    # 2. Render 60-FPS 9-second Load-Response Motion Video (`540` frames):
+    # Each 16f shaft cycle rotates 90 deg (0.25 rev), so `rate` cycles/sec = `rate * 15.0` real shaft RPM!
+    tmp_parent = (raw_dir or default_raw_dir()).parent
+    tmp_parent.mkdir(parents=True, exist_ok=True)
     ffmpeg_bin = find_ffmpeg()
     video_out.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
-        [
-            ffmpeg_bin,
-            "-y",
-            "-framerate",
-            "60",
-            "-i",
-            str(vtmp / "f_%04d.png"),
-            "-c:v",
-            "libx264",
-            "-pix_fmt",
-            "yuv420p",
-            "-crf",
-            "17",
-            str(video_out),
-        ],
-        check=True,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-    )
-    shutil.rmtree(vtmp, ignore_errors=True)
+
+    with tempfile.TemporaryDirectory(prefix="pilot-video-frames-", dir=str(tmp_parent)) as vtmp_str:
+        vtmp = Path(vtmp_str)
+        phase = 0.0
+        fps = 60
+        nominal_rate = 3.00   # 3.00 * 15 = 45 RPM main shaft -> 90 RPM after 2:1 gearbox
+        overload_rate = 1.00  # 1.00 * 15 = 15 RPM main shaft -> 30 RPM after 2:1 gearbox
+        for frame_i in range(540):
+            t_sec = frame_i / float(fps)
+            if t_sec < 3.0:
+                rate = nominal_rate
+                main_rpm = int(round(rate * 15.0))
+                status = f"STATE 1/3: NOMINAL RUN (Main {main_rpm} RPM -> Gearbox {main_rpm * 2} RPM)"
+            elif t_sec < 6.0:
+                blend = min(1.0, (t_sec - 3.0) / 0.45)
+                rate = (1.0 - blend) * nominal_rate + blend * overload_rate
+                main_rpm = int(round(rate * 15.0))
+                status = f"STATE 2/3: HEAVY LOAD SLOWDOWN (Main {main_rpm} RPM -> Gearbox {main_rpm * 2} RPM)"
+            else:
+                blend = min(1.0, (t_sec - 6.0) / 0.25)
+                rate = (1.0 - blend) * overload_rate
+                main_rpm = int(round(rate * 15.0))
+                status = (
+                    f"STATE 3/3: DISCONNECTED / UNPOWERED ({main_rpm} RPM — Frozen In Place)"
+                    if main_rpm == 0
+                    else f"STATE 3/3: COASTING DOWN (Main {main_rpm} RPM -> Gearbox {main_rpm * 2} RPM)"
+                )
+
+            phase += rate / float(fps)
+            vf = render_factory_scene_frame(cache, bg, phase_main_cycles=phase, status_label=status)
+            vf.convert("RGB").save(vtmp / f"f_{frame_i:04d}.png")
+
+        subprocess.run(
+            [
+                ffmpeg_bin,
+                "-y",
+                "-framerate",
+                "60",
+                "-i",
+                str(vtmp / "f_%04d.png"),
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                "-crf",
+                "17",
+                str(video_out),
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
     print(f"[PILOT VIDEO] Saved 60 FPS motion loop -> {video_out}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
+        "--raw-dir",
+        type=Path,
+        default=default_raw_dir(),
+        help="Directory containing Blender raw renders (`full/` subfolder; or set FM_PILOT_RAW_DIR).",
+    )
+    parser.add_argument(
         "--preview-out",
         type=Path,
-        default=Path(r"C:\Users\27837\.gemini\antigravity\brain\1582ac71-dcc8-4402-9cc6-e107993172df\scratch\art_pilot_preview.png"),
+        default=default_showcase_path("FM_PILOT_PREVIEW_OUT", "art_pilot_preview.png"),
     )
     parser.add_argument(
         "--video-out",
         type=Path,
-        default=Path(r"C:\Users\27837\.gemini\antigravity\brain\1582ac71-dcc8-4402-9cc6-e107993172df\scratch\art_pilot_motion.mp4"),
+        default=default_showcase_path("FM_PILOT_VIDEO_OUT", "art_pilot_motion.mp4"),
     )
     parser.add_argument("--skip-showcase", action="store_true")
     parser.add_argument("--skip-video", action="store_true")
     args = parser.parse_args()
 
-    _, cache = pack_all_pilot_assets()
+    _, cache = pack_all_pilot_assets(raw_dir=args.raw_dir)
     if not args.skip_showcase:
-        build_preview_poster_and_video(cache, args.preview_out, None if args.skip_video else args.video_out)
+        build_preview_poster_and_video(
+            cache,
+            args.preview_out,
+            None if args.skip_video else args.video_out,
+            raw_dir=args.raw_dir,
+        )
     return 0
 
 

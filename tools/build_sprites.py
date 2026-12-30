@@ -863,7 +863,21 @@ def validate_all(manifest: dict[str, Any]) -> int:
 
 PILOT_DIR = GRAPHICS_DIR / "pilot"
 PILOT_MANIFEST_PATH = PILOT_DIR / "pilot_manifest.json"
-DEFAULT_BLENDER_BIN = Path(r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe")
+
+
+def _find_blender_executable() -> str:
+    env_bin = os.environ.get("BLENDER_BIN")
+    if env_bin:
+        return env_bin
+    which_bin = shutil.which("blender")
+    if which_bin:
+        return which_bin
+    prog_files = os.environ.get("ProgramFiles")
+    if prog_files:
+        candidate = Path(prog_files) / "Blender Foundation" / "Blender 5.2" / "blender.exe"
+        if candidate.is_file():
+            return str(candidate)
+    raise FileNotFoundError("Blender 5.2+ not found on PATH (set BLENDER_BIN)")
 
 
 def resolve_mod_path(mod_uri: str) -> Path:
@@ -874,27 +888,35 @@ def resolve_mod_path(mod_uri: str) -> Path:
 
 
 def validate_pilot_manifest() -> tuple[int, set[Path]]:
-    """Validate all Blender 5.2 real-motion pilot sheets, shadows, icons, and QA invariants."""
+    """
+    Re-verify all shipped Blender 5.2 real-motion pilot sheets, shadows, icons, and QA invariants
+    directly from disk PNGs (sheet layout math, per-frame active loop closure, stationary chassis drift,
+    and 80-port `SHAFT_Z`-band seam continuity across all 6 entities and rotations).
+    """
     if not PILOT_MANIFEST_PATH.exists():
         return 0, set()
+
+    blender_tools_dir = REPO_ROOT / "tools" / "art" / "blender"
+    if str(blender_tools_dir) not in sys.path:
+        sys.path.insert(0, str(blender_tools_dir))
+    from build_pilot_assets import load_shipped_pilot_cache, qa_verify_shaft_seams
+    from pack_atlas import qa_verify_animation_frames
+
     pilot = json.loads(PILOT_MANIFEST_PATH.read_text(encoding="utf-8"))
-    qa_sum = pilot.get("qa_summary") or {}
-    if qa_sum.get("seam_gap_px") != 0:
-        raise AssertionError(f"Pilot seam QA failed: {qa_sum}")
-    if qa_sum.get("static_chassis_drift_px") != 0.0:
-        raise AssertionError(f"Pilot chassis drift QA failed: {qa_sum}")
-    if qa_sum.get("perimeter_clipping_failures") != 0:
-        raise AssertionError(f"Pilot perimeter clipping QA failed: {qa_sum}")
+    top_line_len = int(pilot.get("line_length", 8))
 
     checked = 0
     pilot_paths: set[Path] = set()
 
-    def _check_pilot_png(uri: str, w: int, h: int, min_op: float, max_off: float = 0.25) -> None:
+    def _check_pilot_png(uri: str, w: int, h: int, min_op: float, max_off: float = 0.25) -> Path:
         nonlocal checked
         p = resolve_mod_path(uri).resolve()
         validate_png(p, w, h, min_opaque_ratio=min_op, max_center_offset_ratio=max_off)
         pilot_paths.add(p)
         checked += 1
+        return p
+
+    cache = load_shipped_pilot_cache(PILOT_MANIFEST_PATH)
 
     for ent_id, rec in pilot["entities"].items():
         fw, fh = rec["frame_size"]
@@ -903,33 +925,69 @@ def validate_pilot_manifest() -> tuple[int, set[Path]]:
             if len(masks) != 16:
                 raise AssertionError(f"er-shaft expected 16 masks, got {len(masks)}")
             for m_key, m_rec in masks.items():
+                fc = int(m_rec["frame_count"])
+                ll = int(m_rec["line_length"])
+                cols = min(fc, top_line_len)
+                rows = (fc + cols - 1) // cols
+                if ll != cols or fc != cols * rows or m_rec["sheet_size"] != [cols * fw, rows * fh]:
+                    raise AssertionError(f"er-shaft mask {m_key}: inconsistent sheet layout {m_rec}")
+                rec_op = float((m_rec.get("qa") or {}).get("opaque_ratio_avg", 0.015))
                 _check_pilot_png(m_rec["base"], fw, fh, 0.015, 0.36)
                 _check_pilot_png(m_rec["base_shadow"], fw, fh, 0.008, 0.44)
-                sw, sh = m_rec["sheet_size"]
-                _check_pilot_png(m_rec["rotor_sheet"], sw, sh, 0.004, 0.45)
+                _check_pilot_png(m_rec["rotor_sheet"], cols * fw, rows * fh, max(0.01, rec_op * 0.78), 0.45)
+                m_idx = int(m_key)
+                qa_verify_animation_frames(
+                    f"er-shaft-m{m_idx:02d}",
+                    cache["shaft_anim"][m_idx],
+                    min_motion_mad=0.04,
+                    base_im=cache["shaft_base"][m_idx],
+                )
         else:
+            fc = int(rec["frame_count"])
+            ll = int(rec["line_length"])
+            cols = min(fc, top_line_len)
+            rows = (fc + cols - 1) // cols
+            if ll != cols or fc != cols * rows:
+                raise AssertionError(f"{ent_id}: inconsistent frame_count={fc} / line_length={ll}")
             dirs = rec.get("directions") or {}
             if set(dirs.keys()) != set("nesw"):
                 raise AssertionError(f"{ent_id}: expected nesw directions, got {list(dirs.keys())}")
+            min_mad = 0.06 if ent_id == "er-gearbox" else 0.08
             for d_key, d_rec in dirs.items():
+                if d_rec["sheet_size"] != [cols * fw, rows * fh]:
+                    raise AssertionError(f"{ent_id}-{d_key}: expected sheet_size {[cols * fw, rows * fh]}, got {d_rec['sheet_size']}")
+                rec_op = float((d_rec.get("qa") or {}).get("opaque_ratio_avg", 0.025))
                 _check_pilot_png(d_rec["base"], fw, fh, 0.06, 0.35)
                 _check_pilot_png(d_rec["base_shadow"], fw, fh, 0.04, 0.44)
-                sw, sh = d_rec["sheet_size"]
-                _check_pilot_png(d_rec["anim_sheet"], sw, sh, 0.01, 0.45)
+                _check_pilot_png(d_rec["anim_sheet"], cols * fw, rows * fh, max(0.015, rec_op * 0.78), 0.45)
                 if d_rec.get("anim_shadow_sheet"):
-                    _check_pilot_png(d_rec["anim_shadow_sheet"], sw, sh, 0.004, 0.48)
+                    _check_pilot_png(d_rec["anim_shadow_sheet"], cols * fw, rows * fh, 0.008, 0.48)
+                qa_verify_animation_frames(
+                    f"{ent_id}-{d_key}",
+                    cache[ent_id][d_key]["anim"],
+                    min_motion_mad=min_mad,
+                    base_im=cache[ent_id][d_key]["base"],
+                )
 
     for icon_id, icon_uri in (pilot.get("icons") or {}).items():
         _check_pilot_png(icon_uri, 64, 64, 0.08)
 
-    print(f"[PASS] Validated {checked} Blender 5.2 real-motion pilot PNGs via pilot_manifest.json")
+    live_seams = qa_verify_shaft_seams(cache)
+    qa_sum = pilot.get("qa_summary") or {}
+    if live_seams["seam_gap_px"] != 0 or qa_sum.get("seam_gap_px") != 0:
+        raise AssertionError(f"Pilot seam QA failed: live={live_seams}, manifest={qa_sum}")
+    if qa_sum.get("static_chassis_drift_px") != 0.0 or qa_sum.get("perimeter_clipping_failures") != 0:
+        raise AssertionError(f"Pilot drift/clipping QA failed: {qa_sum}")
+
+    print(
+        f"[PASS] Validated {checked} Blender 5.2 real-motion pilot PNGs & "
+        f"{live_seams['ports_verified']} SHAFT_Z port seams via live disk re-verification"
+    )
     return checked, pilot_paths
 
 
 def build_blender_pilot() -> None:
-    blender_bin = os.environ.get("BLENDER_BIN") or shutil.which("blender") or str(DEFAULT_BLENDER_BIN)
-    if not Path(blender_bin).exists() and shutil.which(blender_bin) is None:
-        raise FileNotFoundError(f"Blender 5.2+ not found at {blender_bin} (set BLENDER_BIN)")
+    blender_bin = _find_blender_executable()
     subprocess.run(
         [
             blender_bin,

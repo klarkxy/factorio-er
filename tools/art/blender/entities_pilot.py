@@ -815,10 +815,10 @@ def build_mechanical_drill(
 
     make_obj("DrillDerrickStatic", bm, mats, parent=s_root, collection=col_static)
 
-    # Animated 2-start Helical Steel Auger Bit (`z = 0.02 .. 1.50`) — NO shaft piercing through it!
+    # Animated 2-start Helical Steel Auger Bit (`z = 0.02 .. 1.58`) — top journal stays embedded inside static top bearing (`1.52..1.66`)!
     abm = bmesh.new()
     amats = [mat_turned_steel(), mat_keyway_dark(), mat_aged_brass()]
-    add_cylinder(abm, (0, 0, 0.02), (0, 0, 1.52), 0.115, segments=18, mat_idx=1)
+    add_cylinder(abm, (0, 0, 0.02), (0, 0, 1.58), 0.115, segments=18, mat_idx=1)
     helix_steps = 44
     z_lo, z_hi = 0.05, 1.06
     turns = 2.5
@@ -919,13 +919,13 @@ def build_mechanical_drill(
         feed_z = 0.18 * math.sin(2.0 * math.pi * u)
 
         auger_obj.rotation_euler = (0.0, 0.0, auger_ang)
-        auger_obj.location = (0.0, 0.0, feed_z * 0.45)
+        auger_obj.location = (0.0, 0.0, feed_z * 0.25)
         carriage_obj.location = (0.0, 0.0, 1.16 + feed_z)
         crown_gear.location = (0.0, 0.0, 0.98 + feed_z)
         crown_gear.rotation_euler = (0.0, 0.0, auger_ang)
 
-        # W shaft (+X local Z -> +shaft_ang) meshes kelly ring (-shaft_ang -> +Z_world);
-        # E shaft & E pinion (-X local Z -> +shaft_ang = -shaft_ang around +X_world) spin rigidly together!
+        # W pinion (+X local Z -> +shaft_ang -> top moves -Y) & E pinion (-X local Z -> +shaft_ang -> top moves +Y)
+        # mesh co-directionally with kelly_ring (`(pi, 0, +shaft_ang)` -> world +Z `+shaft_ang` -> West -Y, East +Y)!
         dz_pos = Matrix.Rotation(shaft_ang, 4, "Z").to_quaternion()
         dz_neg = Matrix.Rotation(-shaft_ang, 4, "Z").to_quaternion()
         dz_pe = Matrix.Rotation(shaft_ang + math.pi / 12.0, 4, "Z").to_quaternion()
@@ -933,7 +933,7 @@ def build_mechanical_drill(
         w_bevel.rotation_euler = (q_we_p @ dz_pos).to_euler()
         e_shaft.rotation_euler = (q_we_p @ dz_neg).to_euler()
         e_bevel.rotation_euler = (q_we_n @ dz_pe).to_euler()
-        kelly_ring.rotation_euler = (math.pi, 0.0, -shaft_ang)
+        kelly_ring.rotation_euler = (math.pi, 0.0, shaft_ang)
 
         for kobj, idx in chips:
             ang = 2.0 * math.pi * (idx / 6.0) + 0.35 * math.sin(2.0 * math.pi * u + idx)
@@ -1084,17 +1084,18 @@ def build_mechanical_assembler(
         location=(0.0, -0.10, 1.24),
     )
 
-    # Heavy vertical forging ram + die head
+    # Heavy vertical forging ram + die head centered at wrist pin (`local z = 0`, top `+0.06` -> TDC `0.98 < 1.00` CrankDisc bottom!)
     rbm = bmesh.new()
-    add_box(rbm, (0.0, 0.0, 0.22), (0.20, 0.20, 0.48), mat_idx=0)
-    add_box(rbm, (0.0, 0.0, -0.02), (0.42, 0.34, 0.14), mat_idx=1)  # Forging die head
+    add_box(rbm, (0.0, 0.0, -0.01), (0.20, 0.20, 0.14), mat_idx=0)
+    add_cylinder(rbm, (0.0, -0.15, 0.0), (0.0, 0.08, 0.0), 0.055, segments=12, mat_idx=1)  # Wrist pin journal
+    add_box(rbm, (0.0, 0.0, -0.10), (0.42, 0.34, 0.12), mat_idx=1)  # Forging die head (BDC bottom = `0.64 - 0.16 = 0.48` on billet!)
     ram_obj = make_obj(
         "AssemblerPressRam",
         rbm,
         [mat_turned_steel(), mat_aged_brass()],
         parent=a_root,
         collection=col_anim,
-        location=(0.0, -0.10, 0.64),
+        location=(0.0, -0.10, 0.78),
     )
 
     # Connecting rod linking crankpin `(r_crank*cos, -0.22, 1.24 + r_crank*sin)` to ram wrist pin
@@ -1130,8 +1131,7 @@ def build_mechanical_assembler(
     def set_phase(u: float) -> None:
         # Exact crank-slider kinematics over 1 full crank revolution (2*pi) per 24 frames!
         theta = 2.0 * math.pi * u
-        bull_ang = u * (math.pi * 0.5)       # 16T 4-spoke bull: 90 deg
-        pin_ang = -2.0 * bull_ang + (math.pi / 8.0)  # 8T 2-spoke pinion: -180 deg
+        bull_ang = u * (math.pi * 0.5)       # 16T 4-spoke bull & center gears: 90 deg; 8T 2-spoke pinion: 180 deg
         shaft_ang = u * (math.pi * 0.5)
 
         thru_we.rotation_euler = (q_we @ Matrix.Rotation(shaft_ang, 4, "Z").to_quaternion()).to_euler()
@@ -1146,7 +1146,7 @@ def build_mechanical_assembler(
         dz = math.sqrt(max(0.05, l_rod * l_rod - px * px))
         wrist_z = pz - dz
 
-        ram_obj.location = (0.0, -0.10, wrist_z - 0.14)
+        ram_obj.location = (0.0, -0.10, wrist_z)
         mid_x = 0.5 * px
         mid_z = 0.5 * (pz + wrist_z)
         rod_tilt = math.atan2(px, pz - wrist_z)

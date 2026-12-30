@@ -31,9 +31,9 @@ the engine and cannot check in-game rendering or prototype loading.
 
 ## Blender 5.2 3D CAD & Real-Motion Pipeline (`#29` Pilot)
 
-Multi-frame 45° orthographic mechanical animations, moving ground shadows, and
-auto-connecting 16-mask `er-shaft` sheets are built deterministically with
-Blender 5.2+ Cycles and Python (`Pillow` + `NumPy`) — no ImageMagick required:
+Multi-frame 45° orthographic mechanical animations, moving ground shadows for `3×3`
+machines, and auto-connecting 16-mask `er-shaft` sheets are built deterministically
+with Blender 5.2+ Cycles and Python (`Pillow` + `NumPy`) — no ImageMagick required:
 
 ```sh
 python tools/build_sprites.py --pilot

@@ -2,14 +2,16 @@
 Blender 5.2 Headless Batch Renderer for PR-1f Mechanical Motion-Chain Pilot.
 
 Usage:
-  "C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe" --background --factory-startup --python tools/art/blender/render_pilot.py -- --calibrate
-  "C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe" --background --factory-startup --python tools/art/blender/render_pilot.py -- --all
+  blender --background --factory-startup --python tools/art/blender/render_pilot.py -- --calibrate
+  blender --background --factory-startup --python tools/art/blender/render_pilot.py -- --all
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -27,8 +29,22 @@ from entities_pilot import (
     build_windmill,
 )
 
-RAW_OUT = Path(r"H:\Temp\factorio-er\blender-pilot-raw")
 DIRS = ("n", "e", "s", "w")
+KNOWN_ENTITIES = (
+    "er-shaft",
+    "er-gearbox",
+    "er-waterwheel",
+    "er-windmill",
+    "er-mechanical-drill",
+    "er-mechanical-assembler",
+)
+
+
+def default_raw_out_dir() -> Path:
+    env_dir = os.environ.get("FM_PILOT_RAW_DIR")
+    if env_dir:
+        return Path(env_dir)
+    return Path(tempfile.gettempdir()) / "factorio-er" / "blender-pilot-raw"
 
 
 def render_entity_variant(
@@ -60,10 +76,10 @@ def render_entity_variant(
             render_to_path(out_dir / f"{stem}-anim-shadow-{f:02d}.png")
 
 
-def run_calibrate() -> None:
+def run_calibrate(raw_out: Path) -> None:
     """Fast ~6-second calibration render of frame 0 & mid-frame for all 6 pilot entities."""
     t0 = time.time()
-    cdir = RAW_OUT / "calibrate"
+    cdir = raw_out / "calibrate"
     cdir.mkdir(parents=True, exist_ok=True)
 
     for mask in (5, 10, 3, 7):
@@ -107,10 +123,17 @@ def render_all_shafts(adir: Path) -> None:
         )
 
 
-def run_all(shafts_only: bool = False, targets: set[str] | None = None) -> None:
+def run_all(raw_out: Path, shafts_only: bool = False, targets: set[str] | None = None) -> None:
     """Full deterministic render of all 16 `er-shaft` masks + 5 multi-directional pilot machines."""
+    if targets is not None:
+        if not targets:
+            raise ValueError("--targets must name at least one pilot entity ID")
+        unknown = sorted(targets - set(KNOWN_ENTITIES))
+        if unknown:
+            raise ValueError(f"Unknown --targets entity IDs: {unknown}; valid IDs: {list(KNOWN_ENTITIES)}")
+
     t0 = time.time()
-    adir = RAW_OUT / "full"
+    adir = raw_out / "full"
     adir.mkdir(parents=True, exist_ok=True)
 
     if shafts_only or targets is None or "er-shaft" in targets:
@@ -159,6 +182,12 @@ def run_all(shafts_only: bool = False, targets: set[str] | None = None) -> None:
 def main() -> None:
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--raw-dir",
+        type=Path,
+        default=default_raw_out_dir(),
+        help="Output directory for raw Blender renders (or set FM_PILOT_RAW_DIR).",
+    )
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--calibrate", action="store_true")
     mode.add_argument("--shafts-only", action="store_true")
@@ -167,13 +196,13 @@ def main() -> None:
     args = parser.parse_args(argv)
 
     if args.calibrate:
-        run_calibrate()
+        run_calibrate(args.raw_dir)
     elif args.shafts_only:
-        run_all(shafts_only=True)
-    elif args.targets:
-        run_all(targets={x.strip() for x in args.targets.split(",") if x.strip()})
+        run_all(args.raw_dir, shafts_only=True)
+    elif args.targets is not None:
+        run_all(args.raw_dir, targets={x.strip() for x in args.targets.split(",") if x.strip()})
     else:
-        run_all()
+        run_all(args.raw_dir)
 
 
 if __name__ == "__main__":
