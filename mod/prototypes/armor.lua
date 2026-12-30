@@ -343,6 +343,8 @@ pdt.attack_parameters.range = 18
 pdt.attack_parameters.damage_modifier = 0.6
 pdt.attack_parameters.ammo_type.energy_consumption = "35kJ"
 
+local catalog = require("prototypes.tech_catalog")
+
 -- 6. Sensing, Resource Survey & Field Auto-Repair / Engineering Monitor
 local scanner = device("active-defense-equipment", "discharge-defense-equipment", "er-portable-radar-scanner",
   "c5", "er-optical-mirror", "optics", SHARED_CATS, 10, {
@@ -371,16 +373,9 @@ monitor.energy_source = {
 -- ============================================================================
 -- Civilian Ground Equipment Technologies
 -- ============================================================================
-local function science(count, seconds, ...)
-  local ingredients = { { "automation-science-pack", 1 }, { "logistic-science-pack", 1 } }
-  for _, pack_name in ipairs({ ... }) do
-    ingredients[#ingredients + 1] = { pack_name, 1 }
-  end
-  return { count = count, time = seconds, ingredients = ingredients }
+local function science(count, seconds, card_codes)
+  return { count = count, time = seconds, ingredients = catalog.expand_cards(card_codes) }
 end
-
-local blue, purple, yellow, field = "chemical-science-pack", "production-science-pack",
-  "utility-science-pack", "er-engineering-data"
 
 local function research(name, icons, prerequisites, unit, recipes)
   local effects = {}
@@ -395,42 +390,43 @@ local function research(name, icons, prerequisites, unit, recipes)
 end
 
 research("er-work-suit", gfx.tech_icons("er-work-suit", "mechanical"),
-  { "er-electrification" }, science(60, 15),
+  { "er-electrification", "er-practice-material", "er-flywheel-storage" }, science(60, 15, "MT"),
   { "er-work-suit", "er-thermal-pack", "er-flywheel-cell", "er-servo-boots" })
 research("er-mobility-armor", gfx.tech_icons("er-mobility-armor", "power"),
-  { "er-work-suit", "er-precision-engineering", "battery" }, science(180, 30, blue))
+  { "er-work-suit", "er-field-robotics-grid", "er-industrial-electronics" }, science(160, 25, "MAE"))
 research("er-field-roboport",
   marked_icon(data.raw.technology["personal-roboport-equipment"], "er-precision-frame", "pneumatic", true),
-  { "er-mobility-armor", "construction-robotics" }, science(150, 20, blue),
+  { "er-mobility-armor" }, science(150, 20, "MAE"),
   { "er-field-roboport", "er-robo-fast-charger", "er-auto-repair-monitor" })
 research("er-vehicle-engineering",
   marked_icon(data.raw.technology["automobilism"], "er-electric-motor", "power", true),
-  { "er-mobility-armor", "automobilism", "radar" }, science(160, 25, blue),
+  { "er-mobility-armor", "er-railway-transport" }, science(160, 25, "MAE"),
   { "er-vehicle-overdrive", "er-portable-radar-scanner" })
 research("er-flux-shield",
   marked_icon(data.raw.technology["energy-shield-equipment"], "er-superconducting-coil", "electromagnetism", true),
-  { "er-mobility-armor", "er-superconductivity" }, science(300, 30, blue, field),
+  { "er-mobility-armor", "er-superconductivity" }, science(240, 30, "MAFE"),
   { "er-flux-shield", "er-supercapacitor-bank" })
 research("er-solar-concentrator",
   marked_icon(data.raw.technology["solar-panel-equipment"], "er-focusing-lens", "optics", true),
-  { "er-mobility-armor", "er-industrial-optics" }, science(250, 30, blue, field))
+  { "er-mobility-armor", "er-industrial-optics" }, science(200, 25, "MEO"))
 research("er-point-defense-turret",
   marked_icon(data.raw.technology["personal-laser-defense-equipment"] or data.raw.technology["er-industrial-optics"], "er-laser-emitter", "optics", true),
-  { "er-solar-concentrator" }, science(220, 30, blue, field))
+  { "er-solar-concentrator" }, science(220, 30, "MEO"))
 research("er-engineering-exosuit", gfx.tech_icons("er-engineering-exosuit", "highenergy"),
-  { "er-mobility-armor", "er-particle-acceleration", yellow }, science(900, 45, blue, yellow, field))
+  { "er-mobility-armor", "er-exosuit-engineering", "er-particle-acceleration", "er-aerospace-structures" },
+  science(450, 40, "MAHE"))
 research("er-portable-fusion-core",
   marked_icon(data.raw.technology["fission-reactor-equipment"] or data.raw.technology["er-particle-acceleration"], "er-particle-injector", "highenergy", true),
-  { "er-engineering-exosuit" }, science(600, 45, blue, yellow, field))
+  { "er-engineering-exosuit" }, science(400, 40, "MAHE"))
 
 -- A native craft trigger rewards building the suit. These are force bonuses,
 -- independent of the currently equipped armor. Cap reach and crafting at three upgrades.
-local calibration = science(nil, 45, blue, purple, yellow, field)
-calibration.count_formula = "1000*3^(L-1)"
+local calibration = science(nil, 45, "MAFEO")
+calibration.count_formula = "500*2^(L-1)"
 data:extend({
   {
     type = "technology", name = "er-field-commissioning", order = "z-er-gear[commissioning]",
-    icons = marked_icon(data.raw.technology["power-armor-mk2"], "er-engineering-data", "intermediates", true),
+    icons = marked_icon(data.raw.technology["power-armor-mk2"], "er-card-mechanical", "intermediates", true),
     prerequisites = { "er-engineering-exosuit" },
     research_trigger = { type = "craft-item", item = "er-engineering-exosuit", count = 1 },
     effects = {
@@ -442,8 +438,9 @@ data:extend({
     type = "technology", name = "er-field-engineering-1", order = "z-er-gear[field-engineering]",
     icons = marked_icon(data.raw.technology["construction-robotics"], "er-high-energy-matrix", "highenergy", true),
     prerequisites = {
-      "er-field-commissioning", "er-field-roboport", "er-flux-shield",
-      "er-solar-concentrator", "er-ground-joint-trial", purple
+      "er-field-commissioning", "er-field-roboport", "er-vehicle-engineering",
+      "er-flux-shield", "er-point-defense-turret", "er-portable-fusion-core",
+      "er-launch-complex"
     },
     max_level = 3, upgrade = true, unit = calibration,
     effects = {

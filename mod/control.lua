@@ -141,6 +141,10 @@ remote.add_interface("engineering_revolution", {
     return names
   end,
   get_entity_info = function(unit_number)
+    if modules.research and modules.research.get_inspector_data then
+      local rinfo = modules.research.get_inspector_data(unit_number)
+      if rinfo then return rinfo end
+    end
     for _, entry in ipairs(module_list) do
       if entry.mod.get_inspector_data then
         local info = entry.mod.get_inspector_data(unit_number)

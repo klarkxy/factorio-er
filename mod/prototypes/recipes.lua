@@ -142,17 +142,17 @@ add_building_recipe("er-heat-boiler", false, 2.5, {
 }, 1, "thermal", 4)
 
 add_building_recipe("er-thermal-accumulator", false, 5.0, {
-  item_ing("steel-plate", 20),
+  item_ing("iron-plate", 20),
   item_ing("stone-brick", 30),
   item_ing("er-heat-pipe", 10),
   item_ing("copper-plate", 20)
 }, 1, "thermal", 5)
 
 add_building_recipe("er-waste-heat-recoverer", false, 4.0, {
-  item_ing("steel-plate", 10),
-  item_ing("er-heat-pipe", 4),
-  item_ing("copper-plate", 12),
-  item_ing("advanced-circuit", 4)
+  item_ing("iron-plate", 10),
+  item_ing("er-heat-pipe", 6),
+  item_ing("copper-plate", 16),
+  item_ing("pipe", 4)
 }, 1, "thermal", 6)
 
 add_building_recipe("er-geothermal-well", false, 6.0, {
@@ -162,7 +162,7 @@ add_building_recipe("er-geothermal-well", false, 6.0, {
   item_ing("iron-gear-wheel", 12)
 }, 1, "thermal", 7)
 
--- Domain 2: Mechanical (16 active entities; er-shaft-corner/junction/splitter retired!)
+-- Domain 2: Mechanical, Shared Process & Research (19 active entities; er-shaft-corner/junction/splitter retired!)
 add_building_recipe("er-hand-crank", true, 1.5, {
   item_ing("iron-plate", 3),
   item_ing("iron-gear-wheel", 2)
@@ -180,7 +180,6 @@ add_building_recipe("er-large-windmill", false, 8.0, {
   item_ing("iron-gear-wheel", 16),
   item_ing("er-shaft", 6)
 }, 1, "mechanical", 3)
-
 add_building_recipe("er-waterwheel", true, 2.0, {
   item_ing("iron-plate", 12),
   item_ing("iron-gear-wheel", 6),
@@ -209,8 +208,8 @@ add_building_recipe("er-high-pressure-turbine", false, 6.0, {
 }, 1, "mechanical", 7)
 
 add_building_recipe("er-shaft", true, 0.5, {
-  item_ing("iron-plate", 2),
-  item_ing("iron-gear-wheel", 1)
+  item_ing("iron-plate", 1),
+  item_ing("er-iron-rod", 1)
 }, 2, "mechanical", 8)
 
 add_building_recipe("er-underground-shaft", false, 1.0, {
@@ -249,7 +248,7 @@ add_building_recipe("er-long-mechanical-inserter", false, 0.5, {
   item_ing("er-shaft", 1)
 }, 1, "mechanical", 14)
 
-add_building_recipe("er-mechanical-drill", false, 2.0, {
+add_building_recipe("er-mechanical-drill", true, 2.0, {
   item_ing("iron-plate", 10),
   item_ing("iron-gear-wheel", 6),
   item_ing("er-shaft", 1)
@@ -261,8 +260,30 @@ add_building_recipe("er-mechanical-assembler", true, 2.0, {
   item_ing("copper-plate", 4)
 }, 1, "mechanical", 16)
 
--- Domain 3: Pneumatic (4) — er-blower enabled = true at game start!
-add_building_recipe("er-blower", true, 1.5, {
+add_building_recipe("er-crusher-screener", false, 3.0, {
+  item_ing("iron-plate", 12),
+  item_ing("iron-gear-wheel", 6),
+  item_ing("er-iron-rod", 4),
+  item_ing("er-shaft", 2)
+}, 1, "mechanical", 11)
+
+add_building_recipe("er-precision-lathe", false, 3.5, {
+  item_ing("iron-plate", 12),
+  item_ing("iron-gear-wheel", 8),
+  item_ing("er-iron-rod", 4),
+  item_ing("er-shaft", 2)
+}, 1, "mechanical", 12)
+
+add_building_recipe("er-research-center", true, 4.0, {
+  item_ing("wood", 10),
+  item_ing("stone", 10),
+  item_ing("iron-plate", 8),
+  item_ing("copper-plate", 4),
+  item_ing("iron-gear-wheel", 4)
+}, 1, "mechanical", 13)
+
+-- Domain 3: Pneumatic (4)
+add_building_recipe("er-blower", false, 1.5, {
   item_ing("iron-plate", 6),
   item_ing("iron-gear-wheel", 4),
   item_ing("pipe", 2)
@@ -270,9 +291,8 @@ add_building_recipe("er-blower", true, 1.5, {
 
 add_building_recipe("er-electric-fan", false, 2.0, {
   item_ing("iron-plate", 8),
-  item_ing("iron-gear-wheel", 4),
-  item_ing("electronic-circuit", 4),
-  item_ing("copper-cable", 6)
+  item_ing("er-small-motor", 1),
+  item_ing("electronic-circuit", 2)
 }, 1, "pneumatic", 2)
 
 -- Retired piped air duct recipe (hidden & disabled; airflow is strictly 4-way open-space propagation)
@@ -282,6 +302,7 @@ recipes[#recipes + 1] = {
   enabled = false,
   hidden = true,
   hidden_in_factoriopedia = true,
+  auto_recycle = false,
   energy_required = 0.5,
   ingredients = {
     item_ing("iron-plate", 2),
@@ -299,25 +320,25 @@ add_building_recipe("er-cooling-fin", false, 1.0, {
   item_ing("iron-plate", 2)
 }, 1, "pneumatic", 4)
 
--- Domain 4: Power (3)
+-- Domain 4: Power (3) — uses universal coils, small motors & bearings!
 add_building_recipe("er-generator", false, 4.0, {
-  item_ing("steel-plate", 8),
-  item_ing("copper-cable", 20),
-  item_ing("iron-gear-wheel", 10),
+  item_ing("iron-plate", 12),
+  item_ing("er-electromagnetic-coil", 6),
+  item_ing("er-bearing", 2),
   item_ing("er-shaft", 2)
 }, 1, "power", 1)
 
 add_building_recipe("er-electric-motor", false, 4.0, {
-  item_ing("steel-plate", 8),
-  item_ing("copper-cable", 20),
-  item_ing("electronic-circuit", 5),
+  item_ing("iron-plate", 10),
+  item_ing("er-small-motor", 2),
+  item_ing("electronic-circuit", 4),
   item_ing("er-shaft", 2)
 }, 1, "power", 2)
 
 add_building_recipe("er-electric-heater", false, 3.0, {
-  item_ing("steel-plate", 6),
+  item_ing("iron-plate", 8),
   item_ing("er-heat-pipe", 2),
-  item_ing("electronic-circuit", 5),
+  item_ing("electronic-circuit", 4),
   item_ing("copper-plate", 10)
 }, 1, "power", 3)
 
@@ -338,7 +359,7 @@ add_building_recipe("er-molten-pool", false, 4.0, {
 add_building_recipe("er-casting-machine", false, 4.0, {
   item_ing("steel-plate", 12),
   item_ing("iron-gear-wheel", 10),
-  item_ing("electronic-circuit", 6),
+  item_ing("er-iron-rod", 6),
   item_ing("pipe", 6)
 }, 1, "metallurgy", 3)
 
@@ -354,27 +375,27 @@ add_building_recipe("er-distillation-stage", false, 5.0, {
   item_ing("steel-plate", 15),
   item_ing("er-heat-pipe", 4),
   item_ing("pipe", 12),
-  item_ing("electronic-circuit", 8)
+  item_ing("er-glass-sheet", 6)
 }, 1, "chemistry", 1)
 
 add_building_recipe("er-reflux-condenser", false, 4.0, {
   item_ing("steel-plate", 12),
   item_ing("copper-plate", 15),
   item_ing("pipe", 10),
-  item_ing("electronic-circuit", 6)
+  item_ing("er-glass-sheet", 4)
 }, 1, "chemistry", 2)
 
--- Domain 7: Cryogenics (3) — Stage 4 introduces er-precision-frame
+-- Domain 7: Cryogenics (3)
 add_building_recipe("er-heat-exchanger", false, 4.0, {
-  item_ing("er-precision-frame", 2),
   item_ing("copper-plate", 20),
+  item_ing("iron-plate", 12),
   item_ing("pipe", 10),
-  item_ing("steel-plate", 8)
+  item_ing("er-heat-pipe", 4)
 }, 1, "cryogenics", 1)
 
 add_building_recipe("er-heat-pump", false, 6.0, {
   item_ing("er-precision-frame", 4),
-  item_ing("advanced-circuit", 6),
+  item_ing("electronic-circuit", 8),
   item_ing("pipe", 10),
   item_ing("er-electric-motor", 1)
 }, 1, "cryogenics", 2)
@@ -389,54 +410,58 @@ add_building_recipe("er-cooling-tower", false, 5.0, {
 -- Domain 8: Optics (8)
 add_building_recipe("er-laser-emitter", false, 8.0, {
   item_ing("er-precision-frame", 6),
-  item_ing("advanced-circuit", 12),
-  item_ing("battery", 8),
-  item_ing("er-cooling-fin", 4)
+  item_ing("er-optical-glass", 4),
+  item_ing("electronic-circuit", 12),
+  item_ing("er-electromagnetic-coil", 8)
 }, 1, "optics", 1)
 
 add_building_recipe("er-optical-mirror", false, 2.0, {
-  item_ing("er-precision-frame", 1),
+  item_ing("er-optical-glass", 1),
   item_ing("steel-plate", 2),
   item_ing("copper-plate", 4)
 }, 1, "optics", 2)
 
 add_building_recipe("er-beam-splitter", false, 2.5, {
+  item_ing("er-optical-glass", 2),
   item_ing("er-precision-frame", 1),
-  item_ing("advanced-circuit", 2),
   item_ing("copper-plate", 4)
 }, 1, "optics", 3)
 
 add_building_recipe("er-beam-combiner", false, 3.0, {
+  item_ing("er-optical-glass", 3),
   item_ing("er-precision-frame", 2),
-  item_ing("advanced-circuit", 4),
   item_ing("copper-plate", 6)
 }, 1, "optics", 4)
 
 add_building_recipe("er-focusing-lens", false, 3.0, {
+  item_ing("er-optical-glass", 2),
   item_ing("er-precision-frame", 2),
-  item_ing("advanced-circuit", 3),
-  item_ing("plastic-bar", 4)
+  item_ing("copper-plate", 4)
 }, 1, "optics", 5)
 
 add_building_recipe("er-optical-absorber", false, 4.0, {
-  item_ing("er-precision-frame", 3),
+  item_ing("er-optical-glass", 2),
   item_ing("er-heat-pipe", 6),
-  item_ing("copper-plate", 12)
+  item_ing("copper-plate", 12),
+  item_ing("steel-plate", 4)
 }, 1, "optics", 6)
 
 add_building_recipe("er-optical-pv", false, 4.0, {
-  item_ing("er-precision-frame", 3),
-  item_ing("advanced-circuit", 8),
-  item_ing("solar-panel", 2)
+  item_ing("er-optical-glass", 2),
+  item_ing("er-precision-frame", 2),
+  item_ing("electronic-circuit", 8),
+  item_ing("copper-plate", 8)
 }, 1, "optics", 7)
 
 add_building_recipe("er-optical-processor", false, 8.0, {
-  item_ing("er-precision-frame", 8),
-  item_ing("advanced-circuit", 15),
-  item_ing("steel-plate", 15)
+  item_ing("er-optical-glass", 4),
+  item_ing("er-precision-frame", 4),
+  item_ing("steel-plate", 12),
+  item_ing("copper-plate", 12)
 }, 1, "optics", 8)
 
 add_building_recipe("er-solar-heliostat", false, 3.0, {
+  item_ing("er-optical-glass", 2),
   item_ing("steel-plate", 6),
   item_ing("copper-plate", 6),
   item_ing("iron-gear-wheel", 4)
@@ -449,6 +474,7 @@ add_building_recipe("er-optical-shutter", false, 2.0, {
 }, 1, "optics", 10)
 
 add_building_recipe("er-underground-optics", false, 3.0, {
+  item_ing("er-optical-glass", 2),
   item_ing("er-precision-frame", 2),
   item_ing("steel-plate", 4),
   item_ing("pipe", 2)
@@ -458,28 +484,28 @@ add_building_recipe("er-underground-optics", false, 3.0, {
 add_building_recipe("er-magnet-pole", false, 4.0, {
   item_ing("er-precision-frame", 2),
   item_ing("steel-plate", 10),
-  item_ing("copper-cable", 30),
-  item_ing("advanced-circuit", 4)
+  item_ing("er-electromagnetic-coil", 8),
+  item_ing("electronic-circuit", 4)
 }, 1, "electromagnetism", 1)
 
 add_building_recipe("er-superconducting-coil", false, 8.0, {
   item_ing("er-precision-frame", 4),
   item_ing("er-superconducting-wire", 12),
   item_ing("pipe", 6),
-  item_ing("advanced-circuit", 6)
+  item_ing("electronic-circuit", 6)
 }, 1, "electromagnetism", 2)
 
 add_building_recipe("er-magnetic-sorter", false, 6.0, {
   item_ing("er-precision-frame", 4),
   item_ing("steel-plate", 12),
-  item_ing("advanced-circuit", 8),
-  item_ing("transport-belt", 8)
+  item_ing("er-electromagnetic-coil", 6),
+  item_ing("er-small-motor", 2)
 }, 1, "electromagnetism", 3)
 
 add_building_recipe("er-induction-heater", false, 6.0, {
   item_ing("er-precision-frame", 4),
-  item_ing("copper-cable", 40),
-  item_ing("advanced-circuit", 8),
+  item_ing("er-electromagnetic-coil", 10),
+  item_ing("electronic-circuit", 8),
   item_ing("stone-brick", 15)
 }, 1, "electromagnetism", 4)
 
@@ -518,15 +544,6 @@ add_building_recipe("er-particle-target", false, 10.0, {
   item_ing("er-superconducting-wire", 10),
   item_ing("steel-plate", 20)
 }, 1, "highenergy", 5)
-
--- Domain 11: Endgame (1)
-add_building_recipe("er-joint-trial-hub", false, 30.0, {
-  item_ing("er-precision-frame", 40),
-  item_ing("er-high-energy-matrix", 20),
-  item_ing("er-superconducting-wire", 40),
-  item_ing("processing-unit", 40),
-  item_ing("concrete", 100)
-}, 1, "endgame", 1)
 
 -- Domain 12: Control & Instrumentation (10 — Issue #30 ONI-style zero-code automation & gauges)
 add_building_recipe("er-sensor-bridge", false, 1.5, {
@@ -594,36 +611,829 @@ add_building_recipe("er-step-sequencer", false, 3.0, {
   item_ing("copper-plate", 4)
 }, 1, "control", 10)
 
--- ============================================================================
--- 2. Baseline Intermediate Assembly Recipe (Stage 4)
---    (Alternative high-yield routes exist in Rolling Mill & Optical Processor!)
--- ============================================================================
+-- Domain 11: Endgame legacy trial hub (kept hidden from main victory path until #38)
 recipes[#recipes + 1] = {
-  type = "recipe",
-  name = "er-precision-frame",
-  categories = { "crafting", "advanced-crafting", "er-mechanical-crafting" },
-  enabled = false,
-  energy_required = 6.0,
-  allow_productivity = true,
+  type = "recipe", name = "er-joint-trial-hub", enabled = false, hidden = true,
+  hidden_in_factoriopedia = true, auto_recycle = false, energy_required = 30.0,
   ingredients = {
-    item_ing("steel-plate", 4),
-    item_ing("copper-plate", 4),
-    item_ing("advanced-circuit", 2)
+    item_ing("er-precision-frame", 40),
+    item_ing("er-high-energy-matrix", 20),
+    item_ing("er-superconducting-wire", 40),
+    item_ing("processing-unit", 40),
+    item_ing("concrete", 100)
   },
-  results = {
-    { type = "item", name = "er-precision-frame", amount = 1 }
-  },
-  subgroup = "er-intermediates",
-  order = "01[er-precision-frame]-a[standard]"
+  results = { { type = "item", name = "er-joint-trial-hub", amount = 1 } },
+  subgroup = "er-endgame", order = "z-legacy[er-joint-trial-hub]"
 }
 
 -- ============================================================================
--- A slow, non-handcraftable route. Early shafts can carry research all the
--- way to commissioning, while an optical line or beamline uses fewer inputs.
+-- 2. Universal Reusable Intermediates & Multi-Route Alternatives (#24, #26)
+--    Identical output items across distinct machines/materials; downstream never rebuilds!
+-- ============================================================================
+local universal_intermediate_recipes = {
+  -- `iron-gear-wheel`: Route B (Precision Lathe gear hobbing; Route A is vanilla hand/assembler; Route C is er-cast-iron-gear)
+  {
+    type = "recipe",
+    name = "er-lathe-iron-gear",
+    categories = { "er-precision-machining" },
+    enabled = false,
+    energy_required = 0.8,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = {
+      { icon = "__base__/graphics/icons/iron-gear-wheel.png", icon_size = 64 },
+      { icon = "__engineering-revolution__/graphics/icons/er-mechanical-assembler.png", icon_size = 64, scale = 0.23, shift = { 8, 8 }, tint = { r = 0.76, g = 0.86, b = 0.96, a = 1.0 } }
+    },
+    subgroup = "er-intermediates",
+    order = "00[iron-gear-wheel]-b[lathe]",
+    ingredients = { item_ing("iron-plate", 3) },
+    results = { { type = "item", name = "iron-gear-wheel", amount = 2 } }
+  },
+
+  -- `er-iron-rod`: Route A (Tick-0 hand + workshop), Route B (Precision Lathe), Route C (Rolling Mill)
+  {
+    type = "recipe",
+    name = "er-iron-rod",
+    categories = { "crafting", "er-mechanical-crafting" },
+    enabled = true,
+    energy_required = 0.5,
+    allow_productivity = true,
+    ingredients = { item_ing("iron-plate", 1) },
+    results = { { type = "item", name = "er-iron-rod", amount = 2 } },
+    subgroup = "er-intermediates",
+    order = "01[er-iron-rod]-a[standard]"
+  },
+  {
+    type = "recipe",
+    name = "er-lathe-iron-rod",
+    categories = { "er-precision-machining" },
+    enabled = false,
+    energy_required = 1.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-iron-rod", "intermediates"),
+    subgroup = "er-intermediates",
+    order = "01[er-iron-rod]-b[lathe]",
+    ingredients = { item_ing("steel-plate", 1) },
+    results = { { type = "item", name = "er-iron-rod", amount = 6 } }
+  },
+  {
+    type = "recipe",
+    name = "er-roll-iron-rod",
+    categories = { "er-rolling" },
+    enabled = false,
+    energy_required = 0.8,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-iron-rod", "intermediates"),
+    subgroup = "er-intermediates",
+    order = "01[er-iron-rod]-c[roll]",
+    ingredients = { { type = "fluid", name = "er-molten-iron", amount = 10 } },
+    results = { { type = "item", name = "er-iron-rod", amount = 3 } }
+  },
+
+  -- `er-steel-ball`: Route A (Rank-2 Precision Lathe from iron rods), Route B (Alloy Steel Lathe), Route C (Hot Rolling)
+  {
+    type = "recipe",
+    name = "er-steel-ball",
+    categories = { "er-precision-machining", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 1.5,
+    allow_productivity = true,
+    ingredients = { item_ing("er-iron-rod", 4) },
+    results = { { type = "item", name = "er-steel-ball", amount = 2 } },
+    subgroup = "er-intermediates",
+    order = "02[er-steel-ball]-a[standard]"
+  },
+  {
+    type = "recipe",
+    name = "er-lathe-steel-ball-high",
+    categories = { "er-precision-machining" },
+    enabled = false,
+    energy_required = 1.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-steel-ball", "intermediates"),
+    subgroup = "er-intermediates",
+    order = "02[er-steel-ball]-b[alloy]",
+    ingredients = { item_ing("steel-plate", 1) },
+    results = { { type = "item", name = "er-steel-ball", amount = 4 } }
+  },
+  {
+    type = "recipe",
+    name = "er-roll-steel-ball",
+    categories = { "er-rolling" },
+    enabled = false,
+    energy_required = 1.2,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-steel-ball", "intermediates"),
+    subgroup = "er-intermediates",
+    order = "02[er-steel-ball]-c[roll]",
+    ingredients = { { type = "fluid", name = "er-molten-steel", amount = 10 } },
+    results = { { type = "item", name = "er-steel-ball", amount = 5 } }
+  },
+
+  -- `er-bearing`: Route A (Dry machined bearing), Route B (Lubricant-cooled high-yield lathe bearing)
+  {
+    type = "recipe",
+    name = "er-bearing",
+    categories = { "er-precision-machining", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 1.5,
+    allow_productivity = true,
+    ingredients = {
+      item_ing("er-steel-ball", 2),
+      item_ing("iron-plate", 1)
+    },
+    results = { { type = "item", name = "er-bearing", amount = 1 } },
+    subgroup = "er-intermediates",
+    order = "03[er-bearing]-a[standard]"
+  },
+  {
+    type = "recipe",
+    name = "er-lathe-lubricated-bearing",
+    categories = { "er-precision-machining" },
+    enabled = false,
+    energy_required = 2.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-bearing", "intermediates"),
+    subgroup = "er-intermediates",
+    order = "03[er-bearing]-b[lubricated]",
+    ingredients = {
+      item_ing("er-steel-ball", 3),
+      item_ing("steel-plate", 1),
+      { type = "fluid", name = "lubricant", amount = 10 }
+    },
+    results = { { type = "item", name = "er-bearing", amount = 3 } }
+  },
+
+  -- `er-electromagnetic-coil`: Route A (Workshop winding), Route B (Precision Lathe high-density winding)
+  {
+    type = "recipe",
+    name = "er-electromagnetic-coil",
+    categories = { "crafting", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 1.5,
+    allow_productivity = true,
+    ingredients = {
+      item_ing("er-iron-rod", 1),
+      item_ing("copper-cable", 4)
+    },
+    results = { { type = "item", name = "er-electromagnetic-coil", amount = 1 } },
+    subgroup = "er-intermediates",
+    order = "04[er-electromagnetic-coil]-a[standard]"
+  },
+  {
+    type = "recipe",
+    name = "er-lathe-electromagnetic-coil",
+    categories = { "er-precision-machining" },
+    enabled = false,
+    energy_required = 2.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-electromagnetic-coil", "intermediates"),
+    subgroup = "er-intermediates",
+    order = "04[er-electromagnetic-coil]-b[lathe]",
+    ingredients = {
+      item_ing("steel-plate", 1),
+      item_ing("copper-cable", 6)
+    },
+    results = { { type = "item", name = "er-electromagnetic-coil", amount = 2 } }
+  },
+
+  -- `er-small-motor`: Route A (Standard coil+bearing motor), Route B (Superconducting high-yield motor)
+  {
+    type = "recipe",
+    name = "er-small-motor",
+    categories = { "crafting", "er-mechanical-crafting", "er-precision-machining" },
+    enabled = false,
+    energy_required = 3.0,
+    allow_productivity = true,
+    ingredients = {
+      item_ing("er-electromagnetic-coil", 2),
+      item_ing("er-bearing", 1),
+      item_ing("er-iron-rod", 1)
+    },
+    results = { { type = "item", name = "er-small-motor", amount = 1 } },
+    subgroup = "er-intermediates",
+    order = "05[er-small-motor]-a[standard]"
+  },
+  {
+    type = "recipe",
+    name = "er-lathe-superconducting-motor",
+    categories = { "er-precision-machining" },
+    enabled = false,
+    energy_required = 3.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-small-motor", "intermediates"),
+    subgroup = "er-intermediates",
+    order = "05[er-small-motor]-b[superconducting]",
+    ingredients = {
+      item_ing("er-superconducting-wire", 1),
+      item_ing("er-bearing", 1),
+      item_ing("steel-plate", 1)
+    },
+    results = { { type = "item", name = "er-small-motor", amount = 3 } }
+  },
+
+  -- `er-precision-frame`: Route A (Standard structural), Route B (Precision Lathe; + Route C Rolling Mill & Route D Optical)
+  {
+    type = "recipe",
+    name = "er-precision-frame",
+    categories = { "crafting", "advanced-crafting", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 6.0,
+    allow_productivity = true,
+    ingredients = {
+      item_ing("steel-plate", 4),
+      item_ing("copper-plate", 2),
+      item_ing("er-iron-rod", 4)
+    },
+    results = { { type = "item", name = "er-precision-frame", amount = 1 } },
+    subgroup = "er-intermediates",
+    order = "06[er-precision-frame]-a[standard]"
+  },
+  {
+    type = "recipe",
+    name = "er-lathe-precision-frame",
+    categories = { "er-precision-machining" },
+    enabled = false,
+    energy_required = 5.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-precision-frame", "intermediates"),
+    subgroup = "er-intermediates",
+    order = "06[er-precision-frame]-b[lathe]",
+    ingredients = {
+      item_ing("steel-plate", 5),
+      item_ing("er-bearing", 2),
+      item_ing("copper-plate", 2)
+    },
+    results = { { type = "item", name = "er-precision-frame", amount = 2 } }
+  },
+
+  -- `er-crusher-screener` Mineral Beneficiation Routes (Stone -> Quartz Sand; Ore crushing enrichment)
+  {
+    type = "recipe",
+    name = "er-crush-stone-quartz",
+    categories = { "er-crushing-screening" },
+    enabled = false,
+    energy_required = 2.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-quartz-sand", "intermediates"),
+    subgroup = "er-intermediates",
+    order = "06b[er-quartz-sand]-a[crush]",
+    ingredients = { item_ing("stone", 3) },
+    results = { { type = "item", name = "er-quartz-sand", amount = 2 } }
+  },
+  {
+    type = "recipe",
+    name = "er-crush-iron-ore",
+    categories = { "er-crushing-screening" },
+    enabled = false,
+    energy_required = 2.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = {
+      { icon = "__base__/graphics/icons/iron-ore.png", icon_size = 64 },
+      { icon = "__engineering-revolution__/graphics/icons/er-rolling-mill.png", icon_size = 64, scale = 0.23, shift = { 8, 8 } }
+    },
+    subgroup = "er-intermediates",
+    order = "06c[beneficiation]-a[iron]",
+    ingredients = { item_ing("iron-ore", 4) },
+    results = {
+      { type = "item", name = "iron-ore", amount = 5, ignored_by_productivity = 4 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-crush-copper-ore",
+    categories = { "er-crushing-screening" },
+    enabled = false,
+    energy_required = 2.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = {
+      { icon = "__base__/graphics/icons/copper-ore.png", icon_size = 64 },
+      { icon = "__engineering-revolution__/graphics/icons/er-rolling-mill.png", icon_size = 64, scale = 0.23, shift = { 8, 8 } }
+    },
+    subgroup = "er-intermediates",
+    order = "06c[beneficiation]-b[copper]",
+    ingredients = { item_ing("copper-ore", 4) },
+    results = {
+      { type = "item", name = "copper-ore", amount = 5, ignored_by_productivity = 4 }
+    }
+  },
+
+  -- `er-glass-sheet`: Route A (Smelter firing from quartz sand), Route B (Blast furnace continuous glass)
+  {
+    type = "recipe",
+    name = "er-glass-sheet",
+    categories = { "smelting", "er-central-smelting" },
+    enabled = false,
+    energy_required = 3.0,
+    allow_productivity = true,
+    ingredients = { item_ing("er-quartz-sand", 2) },
+    results = { { type = "item", name = "er-glass-sheet", amount = 1 } },
+    subgroup = "er-intermediates",
+    order = "07[er-glass-sheet]-a[smelt]"
+  },
+  {
+    type = "recipe",
+    name = "er-blast-glass-sheet",
+    categories = { "er-blast-smelting" },
+    enabled = false,
+    energy_required = 4.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-glass-sheet", "intermediates"),
+    subgroup = "er-intermediates",
+    order = "07[er-glass-sheet]-b[blast]",
+    ingredients = {
+      item_ing("er-quartz-sand", 3),
+      item_ing("stone", 1)
+    },
+    results = { { type = "item", name = "er-glass-sheet", amount = 3 } }
+  },
+
+  -- `er-optical-glass`: Route A (Thermal annealing in central smelter), Route B (Precision Lathe grinding)
+  {
+    type = "recipe",
+    name = "er-optical-glass",
+    categories = { "er-central-smelting" },
+    enabled = false,
+    energy_required = 6.0,
+    allow_productivity = true,
+    ingredients = { item_ing("er-glass-sheet", 3) },
+    results = { { type = "item", name = "er-optical-glass", amount = 1 } },
+    subgroup = "er-intermediates",
+    order = "08[er-optical-glass]-a[anneal]"
+  },
+  {
+    type = "recipe",
+    name = "er-lathe-optical-glass",
+    categories = { "er-precision-machining" },
+    enabled = false,
+    energy_required = 4.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-optical-glass", "intermediates"),
+    subgroup = "er-intermediates",
+    order = "08[er-optical-glass]-b[lathe]",
+    ingredients = {
+      item_ing("er-glass-sheet", 2),
+      item_ing("er-quartz-sand", 1)
+    },
+    results = { { type = "item", name = "er-optical-glass", amount = 1 } }
+  },
+
+  -- Coal-Tar / Coal-Gasification Multi-Route Chemistry (oil-free identical sulfur & plastic-bar!)
+  {
+    type = "recipe",
+    name = "er-distill-coal-tar",
+    categories = { "er-distillation" },
+    enabled = false,
+    energy_required = 5.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-coal-gas", "fluids"),
+    subgroup = "er-chemistry",
+    order = "b-distill-06[coal-tar]",
+    ingredients = {
+      item_ing("coal", 8),
+      { type = "fluid", name = "steam", amount = 50 }
+    },
+    results = {
+      { type = "fluid", name = "er-coal-gas", amount = 60 },
+      { type = "fluid", name = "heavy-oil", amount = 20 },
+      { type = "fluid", name = "light-oil", amount = 15 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-coal-gas-sulfur",
+    categories = { "chemistry", "crafting-with-fluid", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 2.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = {
+      { icon = "__base__/graphics/icons/sulfur.png", icon_size = 64 },
+      { icon = "__base__/graphics/icons/coal.png", icon_size = 64, scale = 0.24, shift = { 8, 8 } }
+    },
+    subgroup = "er-chemistry",
+    order = "d-chem-01[coal-gas-sulfur]",
+    ingredients = {
+      { type = "fluid", name = "er-coal-gas", amount = 30 },
+      { type = "fluid", name = "water", amount = 30 }
+    },
+    results = { { type = "item", name = "sulfur", amount = 2 } }
+  },
+  {
+    type = "recipe",
+    name = "er-oil-gas-sulfur",
+    categories = { "chemistry", "crafting-with-fluid", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 2.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = {
+      { icon = "__base__/graphics/icons/sulfur.png", icon_size = 64 },
+      { icon = "__base__/graphics/icons/fluid/petroleum-gas.png", icon_size = 64, scale = 0.24, shift = { 8, 8 } }
+    },
+    subgroup = "er-chemistry",
+    order = "d-chem-02[oil-gas-sulfur]",
+    ingredients = {
+      { type = "fluid", name = "petroleum-gas", amount = 30 },
+      { type = "fluid", name = "water", amount = 30 }
+    },
+    results = { { type = "item", name = "sulfur", amount = 2 } }
+  },
+  {
+    type = "recipe",
+    name = "er-coal-gas-plastic",
+    categories = { "chemistry", "crafting-with-fluid" },
+    enabled = false,
+    energy_required = 1.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = {
+      { icon = "__base__/graphics/icons/plastic-bar.png", icon_size = 64 },
+      { icon = "__base__/graphics/icons/coal.png", icon_size = 64, scale = 0.24, shift = { 8, 8 } }
+    },
+    subgroup = "er-chemistry",
+    order = "d-chem-03[coal-gas-plastic]",
+    ingredients = {
+      { type = "fluid", name = "er-coal-gas", amount = 25 },
+      item_ing("coal", 1)
+    },
+    results = { { type = "item", name = "plastic-bar", amount = 2 } }
+  }
+}
+
+-- ============================================================================
+-- 2B. 8 Flat, Tierless Discipline Science Cards — Multi-Route Shared Machines (#24)
+--     Zero dedicated card-only factories; `er-card-mechanical` is hand-craftable at tick 0!
+-- ============================================================================
+local science_card_recipes = {
+  -- 1. Mechanical Card (`M`): unlocked at Tick 0 (hand + workshop) + Precision Lathe high-yield route
+  {
+    type = "recipe",
+    name = "er-card-mechanical",
+    categories = { "crafting", "er-mechanical-crafting" },
+    enabled = true,
+    energy_required = 8.0,
+    allow_productivity = true,
+    subgroup = "er-science-cards",
+    order = "01[mechanical]-a[common]",
+    ingredients = {
+      item_ing("iron-gear-wheel", 2),
+      item_ing("er-iron-rod", 1)
+    },
+    results = { { type = "item", name = "er-card-mechanical", amount = 1 } }
+  },
+  {
+    type = "recipe",
+    name = "er-card-mechanical-precision",
+    categories = { "er-precision-machining" },
+    enabled = false,
+    energy_required = 8.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    subgroup = "er-science-cards",
+    order = "01[mechanical]-b[precision]",
+    ingredients = {
+      item_ing("er-bearing", 2),
+      item_ing("er-shaft", 1)
+    },
+    results = { { type = "item", name = "er-card-mechanical", amount = 3 } }
+  },
+
+  -- 2. Thermal Card (`T`): Heat-pipe assay + Central Smelter sintering + High-temp Blast Furnace route
+  {
+    type = "recipe",
+    name = "er-card-thermal",
+    categories = { "er-mechanical-crafting", "er-cryo-exchange" },
+    enabled = false,
+    energy_required = 10.0,
+    allow_productivity = true,
+    subgroup = "er-science-cards",
+    order = "02[thermal]-a[common]",
+    ingredients = {
+      item_ing("copper-plate", 2),
+      item_ing("er-heat-pipe", 1),
+      item_ing("coal", 1)
+    },
+    results = { { type = "item", name = "er-card-thermal", amount = 2 } }
+  },
+  {
+    type = "recipe",
+    name = "er-card-thermal-sinter",
+    categories = { "er-central-smelting" },
+    enabled = false,
+    energy_required = 10.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    subgroup = "er-science-cards",
+    order = "02[thermal]-b[smelter]",
+    ingredients = { item_ing("er-heat-pipe", 2) },
+    results = { { type = "item", name = "er-card-thermal", amount = 2 } }
+  },
+  {
+    type = "recipe",
+    name = "er-card-thermal-high",
+    categories = { "er-blast-smelting" },
+    enabled = false,
+    energy_required = 10.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    subgroup = "er-science-cards",
+    order = "02[thermal]-c[high]",
+    ingredients = {
+      item_ing("steel-plate", 1),
+      item_ing("er-heat-pipe", 1)
+    },
+    results = { { type = "item", name = "er-card-thermal", amount = 4 } }
+  },
+
+  -- 3. Material Card (`A`): Crusher/Workshop metallurgical coupons + Hot Rolling route + Induction Vacuum route
+  {
+    type = "recipe",
+    name = "er-card-material",
+    categories = { "er-crushing-screening", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 12.0,
+    allow_productivity = true,
+    subgroup = "er-science-cards",
+    order = "03[material]-a[common]",
+    ingredients = {
+      item_ing("steel-plate", 1),
+      item_ing("copper-plate", 1),
+      item_ing("stone-brick", 1)
+    },
+    results = { { type = "item", name = "er-card-material", amount = 2 } }
+  },
+  {
+    type = "recipe",
+    name = "er-card-material-rolling",
+    categories = { "er-rolling" },
+    enabled = false,
+    energy_required = 12.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    subgroup = "er-science-cards",
+    order = "03[material]-b[rolling]",
+    ingredients = {
+      { type = "fluid", name = "er-molten-steel", amount = 20 },
+      item_ing("copper-plate", 1)
+    },
+    results = { { type = "item", name = "er-card-material", amount = 4 } }
+  },
+  {
+    type = "recipe",
+    name = "er-card-material-induction",
+    categories = { "er-induction-smelting" },
+    enabled = false,
+    energy_required = 12.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    subgroup = "er-science-cards",
+    order = "03[material]-c[induction]",
+    ingredients = { item_ing("er-precision-frame", 1) },
+    results = { { type = "item", name = "er-card-material", amount = 6 } }
+  },
+
+  -- 4. Fluid Card (`F`): Steam flowmetering route + Counterflow Heat-Exchanger coolant route
+  {
+    type = "recipe",
+    name = "er-card-fluid",
+    categories = { "crafting-with-fluid", "er-mechanical-crafting", "er-cryo-exchange" },
+    enabled = false,
+    energy_required = 10.0,
+    allow_productivity = true,
+    subgroup = "er-science-cards",
+    order = "04[fluid]-a[common]",
+    ingredients = {
+      item_ing("pipe", 2),
+      item_ing("iron-gear-wheel", 1),
+      { type = "fluid", name = "steam", amount = 50 }
+    },
+    results = { { type = "item", name = "er-card-fluid", amount = 2 } }
+  },
+  {
+    type = "recipe",
+    name = "er-card-fluid-coolant",
+    categories = { "er-cryo-exchange" },
+    enabled = false,
+    energy_required = 10.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    subgroup = "er-science-cards",
+    order = "04[fluid]-b[coolant]",
+    ingredients = {
+      item_ing("steel-plate", 1),
+      item_ing("pipe", 1),
+      { type = "fluid", name = "er-thermal-coolant", amount = 25 }
+    },
+    results = { { type = "item", name = "er-card-fluid", amount = 4 } }
+  },
+
+  -- 5. Chemical Card (`H`): Petroleum-gas route + Coal-gas oil-free route + Polymer/Acid high-yield route
+  {
+    type = "recipe",
+    name = "er-card-chemical",
+    categories = { "chemistry", "crafting-with-fluid", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 12.0,
+    allow_productivity = true,
+    subgroup = "er-science-cards",
+    order = "05[chemical]-a[petroleum]",
+    ingredients = {
+      item_ing("sulfur", 2),
+      item_ing("er-glass-sheet", 2),
+      { type = "fluid", name = "petroleum-gas", amount = 40 }
+    },
+    results = { { type = "item", name = "er-card-chemical", amount = 2 } }
+  },
+  {
+    type = "recipe",
+    name = "er-card-chemical-coal-gas",
+    categories = { "chemistry", "crafting-with-fluid", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 12.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    subgroup = "er-science-cards",
+    order = "05[chemical]-b[coal-gas]",
+    ingredients = {
+      item_ing("sulfur", 2),
+      item_ing("er-glass-sheet", 2),
+      { type = "fluid", name = "er-coal-gas", amount = 40 }
+    },
+    results = { { type = "item", name = "er-card-chemical", amount = 2 } }
+  },
+  {
+    type = "recipe",
+    name = "er-card-chemical-catalytic",
+    categories = { "chemistry", "crafting-with-fluid" },
+    enabled = false,
+    energy_required = 12.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    subgroup = "er-science-cards",
+    order = "05[chemical]-c[catalytic]",
+    ingredients = {
+      item_ing("plastic-bar", 1),
+      item_ing("er-glass-sheet", 1),
+      { type = "fluid", name = "sulfuric-acid", amount = 20 }
+    },
+    results = { { type = "item", name = "er-card-chemical", amount = 5 } }
+  },
+
+  -- 6. Electrical Card (`E`): Coil/circuit bench route + Superconducting high-yield route
+  {
+    type = "recipe",
+    name = "er-card-electrical",
+    categories = { "er-mechanical-crafting", "er-precision-machining" },
+    enabled = false,
+    energy_required = 12.0,
+    allow_productivity = true,
+    subgroup = "er-science-cards",
+    order = "06[electrical]-a[common]",
+    ingredients = {
+      item_ing("electronic-circuit", 2),
+      item_ing("er-electromagnetic-coil", 2),
+      item_ing("copper-plate", 1)
+    },
+    results = { { type = "item", name = "er-card-electrical", amount = 2 } }
+  },
+  {
+    type = "recipe",
+    name = "er-card-electrical-supercond",
+    categories = { "er-magnetic-sorting", "er-precision-machining" },
+    enabled = false,
+    energy_required = 12.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    subgroup = "er-science-cards",
+    order = "06[electrical]-b[supercond]",
+    ingredients = {
+      item_ing("er-superconducting-wire", 1),
+      item_ing("advanced-circuit", 1)
+    },
+    results = { { type = "item", name = "er-card-electrical", amount = 5 } }
+  },
+
+  -- 7. Optical Card (`O`): Optical Processor standard route + Focused lithography high-yield route
+  {
+    type = "recipe",
+    name = "er-card-optical",
+    categories = { "er-optical-processing" },
+    enabled = false,
+    energy_required = 12.0,
+    allow_productivity = true,
+    subgroup = "er-science-cards",
+    order = "07[optical]-a[common]",
+    ingredients = {
+      item_ing("er-optical-glass", 2),
+      item_ing("steel-plate", 1),
+      item_ing("copper-plate", 2)
+    },
+    results = { { type = "item", name = "er-card-optical", amount = 2 } }
+  },
+  {
+    type = "recipe",
+    name = "er-card-optical-focused",
+    categories = { "er-optical-processing" },
+    enabled = false,
+    energy_required = 12.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    subgroup = "er-science-cards",
+    order = "07[optical]-b[focused]",
+    ingredients = {
+      item_ing("er-optical-glass", 1),
+      item_ing("advanced-circuit", 1),
+      item_ing("processing-unit", 1)
+    },
+    results = { { type = "item", name = "er-card-optical", amount = 6 } }
+  },
+
+  -- 8. Control Card (`C`): Precision instrument route + Integrated processor high-yield route
+  {
+    type = "recipe",
+    name = "er-card-control",
+    categories = { "er-precision-machining", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 10.0,
+    allow_productivity = true,
+    subgroup = "er-science-cards",
+    order = "08[control]-a[common]",
+    ingredients = {
+      item_ing("electronic-circuit", 2),
+      item_ing("er-bearing", 1),
+      item_ing("copper-cable", 2)
+    },
+    results = { { type = "item", name = "er-card-control", amount = 2 } }
+  },
+  {
+    type = "recipe",
+    name = "er-card-control-integrated",
+    categories = { "er-optical-processing", "er-precision-machining" },
+    enabled = false,
+    energy_required = 10.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    subgroup = "er-science-cards",
+    order = "08[control]-b[integrated]",
+    ingredients = {
+      item_ing("processing-unit", 1),
+      item_ing("er-optical-glass", 1),
+      item_ing("er-bearing", 1)
+    },
+    results = { { type = "item", name = "er-card-control", amount = 5 } }
+  }
+}
+
+-- Legacy v0.1.0 `er-engineering-data` recipe kept hidden (never `= nil`!)
 recipes[#recipes + 1] = {
   type = "recipe", name = "er-shaft-endurance-test",
-  categories = { "er-mechanical-crafting" }, enabled = false,
-  subgroup = "er-intermediates", order = "02[shaft-test]",
+  categories = { "er-mechanical-crafting" }, enabled = false, hidden = true,
+  hidden_in_factoriopedia = true, auto_recycle = false,
+  subgroup = "er-intermediates", order = "z-legacy[shaft-test]",
   icons = gfx.icons("er-engineering-data", "intermediates"),
   energy_required = 18, allow_productivity = true, allow_decomposition = false,
   ingredients = {
@@ -854,16 +1664,18 @@ local metallurgy_recipes = {
     enabled = false,
     energy_required = 4.0,
     allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
     icons = gfx.icons("er-precision-frame", "intermediates"),
     subgroup = "er-metallurgy",
     order = "d-roll-03[precision-frame]",
     ingredients = {
       { type = "fluid", name = "er-molten-steel", amount = 20 },
       item_ing("copper-plate", 2),
-      item_ing("advanced-circuit", 1)
+      item_ing("er-iron-rod", 2)
     },
     results = {
-      { type = "item", name = "er-precision-frame", amount = 1 }
+      { type = "item", name = "er-precision-frame", amount = 2 }
     }
   }
 }
@@ -1038,7 +1850,7 @@ local cryo_recipes = {
     ingredients = {
       { type = "fluid", name = "water", amount = 100 },
       item_ing("iron-plate", 1),
-      item_ing("plastic-bar", 1)
+      item_ing("copper-plate", 1)
     },
     results = {
       { type = "fluid", name = "er-thermal-coolant", amount = 100, temperature = 15 }
@@ -1176,16 +1988,18 @@ local optics_recipes = {
     enabled = false,
     energy_required = 4.0,
     allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
     icons = gfx.icons("er-precision-frame", "intermediates"),
     subgroup = "er-optics",
     order = "b-opt-01[precision-frame]",
     ingredients = {
       item_ing("steel-plate", 4),
-      item_ing("copper-plate", 4),
+      item_ing("copper-plate", 2),
       item_ing("advanced-circuit", 2)
     },
     results = {
-      { type = "item", name = "er-precision-frame", amount = 2 }
+      { type = "item", name = "er-precision-frame", amount = 3 }
     }
   },
   {
@@ -1195,6 +2009,8 @@ local optics_recipes = {
     enabled = false,
     energy_required = 4.0,
     allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
     icons = gfx.icons("er-optical-processor", "optics"),
     subgroup = "er-optics",
     order = "b-opt-02[advanced-circuit]",
@@ -1204,7 +2020,7 @@ local optics_recipes = {
       item_ing("copper-cable", 4)
     },
     results = {
-      { type = "item", name = "advanced-circuit", amount = 2 }
+      { type = "item", name = "advanced-circuit", amount = 3 }
     }
   },
   {
@@ -1214,16 +2030,18 @@ local optics_recipes = {
     enabled = false,
     energy_required = 6.0,
     allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
     icons = gfx.icons("er-optical-processor", "optics"),
     subgroup = "er-optics",
     order = "b-opt-03[processing-unit]",
     ingredients = {
       item_ing("electronic-circuit", 12),
       item_ing("advanced-circuit", 2),
-      item_ing("battery", 1)
+      item_ing("er-optical-glass", 1)
     },
     results = {
-      { type = "item", name = "processing-unit", amount = 2 }
+      { type = "item", name = "processing-unit", amount = 3 }
     }
   },
   {
@@ -1231,11 +2049,14 @@ local optics_recipes = {
     name = "er-optical-engineering-data",
     categories = { "er-optical-processing" },
     enabled = false,
+    hidden = true,
+    hidden_in_factoriopedia = true,
+    auto_recycle = false,
     energy_required = 10.0,
     allow_productivity = true,
     icons = gfx.icons("er-engineering-data", "intermediates"),
     subgroup = "er-optics",
-    order = "b-opt-04[engineering-data]",
+    order = "z-legacy[optical-engineering-data]",
     ingredients = {
       item_ing("er-precision-frame", 1),
       item_ing("advanced-circuit", 3),
@@ -1258,6 +2079,7 @@ local em_recipes = {
     enabled = false,
     energy_required = 3.0,
     allow_productivity = true,
+    auto_recycle = false,
     icons = gfx.icons("er-magnetic-sorter", "electromagnetism"),
     subgroup = "er-electromagnetism",
     order = "b-mag-01[iron]",
@@ -1275,6 +2097,7 @@ local em_recipes = {
     enabled = false,
     energy_required = 3.0,
     allow_productivity = true,
+    auto_recycle = false,
     icons = gfx.icons("er-magnetic-sorter", "electromagnetism"),
     subgroup = "er-electromagnetism",
     order = "b-mag-02[copper]",
@@ -1297,7 +2120,7 @@ local em_recipes = {
     order = "b-mag-03[superconducting-wire]",
     ingredients = {
       item_ing("copper-cable", 6),
-      item_ing("plastic-bar", 1),
+      item_ing("er-electromagnetic-coil", 2),
       item_ing("steel-plate", 1)
     },
     results = {
@@ -1311,6 +2134,7 @@ local em_recipes = {
     enabled = false,
     energy_required = 8.0,
     allow_productivity = true,
+    auto_recycle = false,
     icons = gfx.icons("er-induction-heater", "electromagnetism"),
     subgroup = "er-electromagnetism",
     order = "b-mag-04[induct-steel]",
@@ -1326,7 +2150,7 @@ local em_recipes = {
 -- ============================================================================
 -- 8. High-Energy Particle Beam Recipes (er-particle-target, 0 fluidboxes)
 --    Low-energy (>= 30 MeV, works on 1-cavity linear line): enrich steel & uranium
---    High-energy (>= 150 MeV, multi-cavity / ring): high-energy matrix & engineering data
+--    High-energy (>= 150 MeV, multi-cavity / ring): high-energy matrix
 -- ============================================================================
 local highenergy_recipes = {
   {
@@ -1336,6 +2160,7 @@ local highenergy_recipes = {
     enabled = false,
     energy_required = 4.0,
     allow_productivity = true,
+    auto_recycle = false,
     icons = gfx.icons("er-particle-target", "highenergy"),
     subgroup = "er-highenergy",
     order = "b-beam-01[enrich-steel]",
@@ -1355,6 +2180,7 @@ local highenergy_recipes = {
     energy_required = 10.0,
     allow_productivity = true,
     allow_decomposition = false,
+    auto_recycle = false,
     icons = gfx.icons("er-particle-target", "highenergy"),
     subgroup = "er-highenergy",
     order = "b-beam-02[enrich-uranium]",
@@ -1390,11 +2216,14 @@ local highenergy_recipes = {
     name = "er-beam-engineering-data",
     categories = { "er-particle-processing" },
     enabled = false,
+    hidden = true,
+    hidden_in_factoriopedia = true,
+    auto_recycle = false,
     energy_required = 8.0,
     allow_productivity = true,
     icons = gfx.icons("er-engineering-data", "intermediates"),
     subgroup = "er-highenergy",
-    order = "b-beam-04[engineering-data]",
+    order = "z-legacy[beam-engineering-data]",
     ingredients = {
       item_ing("er-high-energy-matrix", 1),
       item_ing("processing-unit", 1),
@@ -1407,15 +2236,11 @@ local highenergy_recipes = {
 }
 
 -- ============================================================================
--- 9. Ground Joint-Run Endgame Trial Recipes (er-joint-trial-hub: 2 fluid in, 0 fluid out)
---    Exact per-phase 5-second consumption recipes (`er-joint-trial-t<1..3>-p<1..3>`)
---    matching `endgame.lua` PHASES[1..3] 1:1, plus combined staging recipes (`tier-1..3`).
---    `results = {}` prevents output-slot clogging and guarantees zero free science synthesis.
+-- 9. Legacy Ground Joint-Run Trial Recipes (kept hidden & non-blocking until #38)
 -- ============================================================================
 local function make_joint_trial_phase_recipe(tier, phase, scale)
   local ings
   if phase == 1 then
-    -- Phase 1: Bulk Surge (no fluids, no precision/high-energy items)
     ings = {
       item_ing("iron-plate", 20 * scale),
       item_ing("copper-plate", 20 * scale),
@@ -1423,7 +2248,6 @@ local function make_joint_trial_phase_recipe(tier, phase, scale)
       item_ing("iron-gear-wheel", 10 * scale)
     }
   elseif phase == 2 then
-    -- Phase 2: Precision & Thermal Load Switch
     ings = {
       item_ing("er-precision-frame", 5 * scale),
       item_ing("processing-unit", 5 * scale),
@@ -1431,7 +2255,6 @@ local function make_joint_trial_phase_recipe(tier, phase, scale)
       { type = "fluid", name = "er-thermal-coolant", amount = 100 * scale }
     }
   else
-    -- Phase 3: Full Combined Peak (matches endgame.lua PHASES[3] 1:1)
     ings = {
       item_ing("iron-plate", 10 * scale),
       item_ing("copper-plate", 10 * scale),
@@ -1449,14 +2272,17 @@ local function make_joint_trial_phase_recipe(tier, phase, scale)
     type = "recipe",
     name = string.format("er-joint-trial-t%d-p%d", tier, phase),
     categories = { "er-joint-trial" },
-    enabled = false,
+    enabled = true,
+    hidden = true,
+    hidden_in_factoriopedia = true,
+    auto_recycle = false,
     energy_required = 5.0,
     allow_productivity = false,
     allow_decomposition = false,
     hide_from_player_crafting = true,
     icons = gfx.icons("er-joint-trial-hub", "endgame"),
     subgroup = "er-endgame",
-    order = string.format("b-trial-t%d-p%d", tier, phase),
+    order = string.format("z-trial-t%d-p%d", tier, phase),
     ingredients = ings,
     results = {}
   }
@@ -1467,14 +2293,17 @@ local function make_joint_trial_recipe(tier, scale)
     type = "recipe",
     name = "er-joint-trial-tier-" .. tostring(tier),
     categories = { "er-joint-trial" },
-    enabled = false,
+    enabled = true,
+    hidden = true,
+    hidden_in_factoriopedia = true,
+    auto_recycle = false,
     energy_required = 5.0,
     allow_productivity = false,
     allow_decomposition = false,
     hide_from_player_crafting = true,
     icons = gfx.icons("er-joint-trial-hub", "endgame"),
     subgroup = "er-endgame",
-    order = string.format("c-trial-combined-%02d[tier-%d]", tier, tier),
+    order = string.format("z-trial-combined-%02d[tier-%d]", tier, tier),
     ingredients = {
       item_ing("iron-plate", 20 * scale),
       item_ing("copper-plate", 20 * scale),
@@ -1502,6 +2331,8 @@ endgame_recipes[#endgame_recipes + 1] = make_joint_trial_recipe(2, 2)
 endgame_recipes[#endgame_recipes + 1] = make_joint_trial_recipe(3, 4)
 
 for _, list in ipairs({
+  universal_intermediate_recipes,
+  science_card_recipes,
   metallurgy_recipes,
   chemistry_recipes,
   cryo_recipes,

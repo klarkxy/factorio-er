@@ -52,7 +52,7 @@ local function audit(check)
       gname .. " exposes 8x6 shared engineering + vehicle grid for ships & aircraft")
   end
 
-  local main = prerequisites(prototypes.technology["er-ground-joint-trial"])
+  local main = prerequisites(prototypes.technology["er-launch-complex"])
   for name, recipes in pairs(unlocks) do
     local tech = prototypes.technology[name]
     check(tech and not main[name], name .. " is outside the ground trial path")

@@ -724,50 +724,8 @@ data:extend({
     results = {
       { type = "item", name = "er-aviation-fuel", amount = 1 }
     }
-  },
-
-  -- Optional Technologies
-  {
-    type = "technology",
-    name = "er-maritime-shipping",
-    icons = transport_icons("__base__/graphics/technology/railway.png", { r = 0.35, g = 0.84, b = 0.98, a = 1.0 }, "er-waterwheel", true),
-    prerequisites = { "railway", "fluid-handling" },
-    effects = {
-      { type = "unlock-recipe", recipe = "er-shipping-lane" },
-      { type = "unlock-recipe", recipe = "er-port" },
-      { type = "unlock-recipe", recipe = "er-cargo-ship" },
-      { type = "unlock-recipe", recipe = "er-cargo-barge" },
-      { type = "unlock-recipe", recipe = "er-tanker-barge" }
-    },
-    unit = {
-      count = 90,
-      time = 20,
-      ingredients = {
-        { "automation-science-pack", 1 },
-        { "logistic-science-pack", 1 }
-      }
-    },
-    order = "c-er-transport-a[maritime-shipping]"
-  },
-  {
-    type = "technology",
-    name = "er-aviation-logistics",
-    icons = transport_icons("__base__/graphics/technology/automobilism.png", { r = 0.96, g = 0.82, b = 0.40, a = 1.0 }, "er-electric-fan", true),
-    prerequisites = { "er-maritime-shipping", "er-precision-engineering", "electric-engine", "concrete" },
-    effects = {
-      { type = "unlock-recipe", recipe = "er-airport" },
-      { type = "unlock-recipe", recipe = "er-cargo-aircraft" },
-      { type = "unlock-recipe", recipe = "er-aviation-fuel" }
-    },
-    unit = {
-      count = 180,
-      time = 25,
-      ingredients = {
-        { "automation-science-pack", 1 },
-        { "logistic-science-pack", 1 },
-        { "chemical-science-pack", 1 }
-      }
-    },
-    order = "c-er-transport-b[aviation-logistics]"
   }
 })
+
+-- Note: `er-maritime-shipping` and `er-aviation-logistics` technologies are authored centrally
+-- in `prototypes/tech_catalog.lua` & `prototypes/technologies.lua` (using 8-card discipline sets).

@@ -276,7 +276,7 @@ local function boundaries(p)
   click(p, "steady")
   local function relay_batch()
     stats.on_flow("er-precision-frame", t.job.need_a)
-    stats.on_flow("er-engineering-data", t.job.need_b)
+    stats.on_flow("er-card-electrical", t.job.need_b)
     poll(p)
   end
   relay_batch()

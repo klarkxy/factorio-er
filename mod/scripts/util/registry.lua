@@ -45,13 +45,13 @@ local tracked = {
   ["er-tanker-barge"] = true
 }
 for name in pairs(gfx.ENTITY_SPECS) do tracked[name] = true end
+for name in pairs(gfx.TECH_PROD_SPECS or {}) do tracked[name] = true end
 for name in pairs(gfx.MECH_V2_SPECS or {}) do tracked[name] = true end
 for name, proto in pairs(prototypes.entity) do
   if name:sub(1, 3) == "er-" and not NON_TRACKED_TYPES[proto.type] then
     tracked[name] = true
   end
 end
-
 local names = {}
 for name in pairs(tracked) do
   if prototypes.entity[name] then names[#names + 1] = name end

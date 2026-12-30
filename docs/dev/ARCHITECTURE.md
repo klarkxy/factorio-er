@@ -17,7 +17,7 @@ Start with the ID in the [prototype index](PROTOTYPES.md). [data.lua](../../mod/
 | Add or change shipping, ports, airports or flight schedules | [Transport prototypes](../../mod/prototypes/transport.lua), [transport runtime](../../mod/scripts/transport.lua), [schedule GUI](../../mod/scripts/ui/aircraft_schedule.lua), [control tags](../../mod/scripts/util/controls.lua) | Check [transport locale](../../mod/locale/en/er-transport.cfg), [Chinese locale](../../mod/locale/zh-CN/er-transport.cfg), [audit lists](../../mod/scenarios/er-tests/audit.lua) and [transport tests](../../mod/scenarios/er-tests/transport_test.lua). |
 | Add or change ONI-style control elements, gauges or diagnostic UI | [Control prototypes](../../mod/prototypes/control.lua), [control runtime](../../mod/scripts/control_elements.lua), [GUI manager](../../mod/scripts/gui.lua), [6-block panel](../../mod/scripts/ui/panel.lua), [overlays](../../mod/scripts/ui/panel_overlays.lua), [control tags](../../mod/scripts/util/controls.lua) | Check [panel locale](../../mod/locale/en/er-panel.cfg), [control locale](../../mod/locale/en/er-control.cfg), [Chinese locales](../../mod/locale/zh-CN/), [standalone GUI test](../../tools/tests/gui.lua) and [control/UI tests](../../mod/scenarios/er-tests/control_ui_test.lua). |
 
-The data stage requires every domain. It loads categories and graphics, then items, fluids, [finite resources](../../mod/prototypes/resources.lua), [Nauvis worldgen](../../mod/prototypes/worldgen.lua) and industrial prototypes, then recipes, technologies, [reversible terrain tools](../../mod/prototypes/terrain_tools.lua) and vanilla overrides. [Defense](../../mod/prototypes/defense.lua) and [armor](../../mod/prototypes/armor.lua) add their own prototypes, recipes and research. [Cards](../../mod/prototypes/cards.lua) applies the shared science artwork to IDs already present. [Motion](../../mod/prototypes/motion.lua) and menu simulations load last, followed by [data-updates.lua](../../mod/data-updates.lua) to keep `cliff-explosives` locally craftable on Nauvis when Space Age is enabled. A missing required module stops loading.
+The data stage requires every domain. It loads categories and graphics, then items, fluids, [finite resources](../../mod/prototypes/resources.lua), [Nauvis worldgen](../../mod/prototypes/worldgen.lua), [reversible terrain tools](../../mod/prototypes/terrain_tools.lua) and industrial prototypes, then recipes. [Defense](../../mod/prototypes/defense.lua), [armor](../../mod/prototypes/armor.lua) and [transport](../../mod/prototypes/transport.lua) add their own prototypes, recipes and equipment technologies, followed by [canonical cross-disciplinary technologies](../../mod/prototypes/tech_catalog.lua) ([technologies.lua](../../mod/prototypes/technologies.lua)) and [vanilla overrides](../../mod/prototypes/vanilla_overhaul.lua). [Cards](../../mod/prototypes/cards.lua) styles the 8 flat `er-card-*` discipline cards and shared-machine route badges. [Motion](../../mod/prototypes/motion.lua) and menu simulations load last, followed by [data-updates.lua](../../mod/data-updates.lua) to keep `cliff-explosives` locally craftable on Nauvis under Space Age and reconcile optional DLC (`? quality`, `? elevated-rails`, `? space-age`) tech/recipe overrides. A missing required module stops loading.
 
 ## Runtime lifecycle
 
@@ -43,7 +43,7 @@ The **21 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | 16 | [milestones](../../mod/scripts/milestones.lua) | Freeplay starter kit, first occurrences and handbook |
 | 17 | [commissions](../../mod/scripts/commissions.lua) | Optional force jobs, production checks, records and player gauges |
 | 18 | [equipment](../../mod/scripts/equipment.lua) | Freeplay starter suit + personal bot loadout, 1 Hz portable radar survey and conserved field auto-repair/fault alerts across personal armors and mobile vehicles |
-| 19 | [research](../../mod/scripts/research.lua) | On-demand laboratory card statistics |
+| 19 | [research](../../mod/scripts/research.lua) | Unified `er-research-center` shaft-RPM inspector telemetry & on-demand 8-card laboratory flow statistics |
 | 20 | [motion](../../mod/scripts/motion.lua) | Working indicators driven by sampled machine state |
 | 21 | [gui](../../mod/scripts/gui.lua) | Consolidated 6-block left diagnostic panel, dynamic native right-tooltip suppression, pinning, action dispatch and selection/cursor overlays |
 
@@ -122,7 +122,7 @@ For example, at default settings tick 60 runs the per-tick hooks, defense, the m
 | --- | --- |
 | Waterwheel, windmill, large windmill | West, east and south midpoints. Waterwheel needs north water overhang; windmills apply wake spacing and conserved blower wind coupling. |
 | Hand crank | West and east edges across both 2×2 rows |
-| Assembler, drill, combustion engine, steam engine, high-pressure turbine, motor, generator, flywheel, rolling mill | West and east midpoints at offsets (−1, 0) and (1, 0) |
+| Assembler, drill, combustion engine, steam engine, high-pressure turbine, motor, generator, flywheel, rolling mill, crusher-screener, precision lathe, unified research center | West and east midpoints at offsets (−1, 0) and (1, 0) |
 | Auto-connecting `er-shaft` and `er-clutch` | All four sides. `er-shaft` auto-selects its 16-mask housing & phase-locked rotor; an open clutch exposes no ports. |
 | `er-underground-shaft` | Surface port on north side; underground span pairs up to 6 tiles southward with facing exit. |
 | `er-gearbox` | Input on north side, stepped output (`torque_2_1` or `speed_1_2`, 96% efficiency) on south side. |
@@ -191,7 +191,7 @@ The [hub](../../mod/prototypes/endgame.lua) is a 5×5 assembling machine. [Endga
 
 The GUI asks `get_inspector_data(unit, true)` for localized text, checking research and defense first. Remote inspection calls `get_inspector_data(unit)` in module order. Preserve the English labels and machine-readable values used by scenarios. A record includes `title`, `domain`, `status_level` (`ok`, `warn` or `error`), `status_text`, `metrics` with label/value pairs and optional `bottlenecks` and `actions`. A title may be a LocalisedString. A domain returns `nil` for unhandled units.
 
-[control.lua](../../mod/control.lua) registers thirty-five methods on `engineering_revolution`.
+[control.lua](../../mod/control.lua) registers thirty-six methods on `engineering_revolution`.
 
 | Method | Contract |
 | --- | --- |
@@ -229,6 +229,7 @@ The GUI asks `get_inspector_data(unit, true)` for localized text, checking resea
 | `set_control_element_config(unit, cfg)` | Applies `er-controls`-compatible configuration fields to a tracked control/instrumentation entity and refreshes its output immediately. |
 | `control_element_action(unit, action_id)` | Invokes a zero-code left-panel operator action on a tracked control/instrumentation entity. |
 | `get_player_ui_state(player_index)` | Returns inspector focus/pin state, `saved_native_tooltip`, `tooltip_suppressed`, live `show_entity_tooltip` and active selection/cursor overlay counts. |
+| `set_player_inspector_mode(player_index, mode)` | Updates `er-inspector-mode` (`hover`, `open` or `off`) for a valid player from inside the owning mod context. |
 | `rescan()` | Re-runs registry entity pruning and surface discovery across all active surfaces. |
 
 For example, a scenario can pin a newly selected device and explicitly clear the previous panel if the device has no inspector.

@@ -24,8 +24,12 @@ end
 
 local function prepare(s)
   local force = game.forces.player
-  force.technologies["er-industrial-ventilation"].researched = true
-  force.technologies["er-cryogenics"].researched = true
+  if force.technologies["er-cryogenic-engineering"] then
+    force.technologies["er-cryogenic-engineering"].researched = true
+  end
+  if force.technologies["er-thermal-fluid-defense"] then
+    force.technologies["er-thermal-fluid-defense"].researched = true
+  end
   local tiles = {}
   s.request_to_generate_chunks({0,0},4)
   s.force_generate_chunk_requests()

@@ -1,9 +1,10 @@
--- Factorio: Megastructures — Post-DLC Compatibility Guards (Issue #25 & Issue #40)
--- Ensures `cliff-explosives` remains locally craftable and researchable on Nauvis
--- even when optional `? space-age` is loaded (which otherwise moves cliff-explosives
--- behind Vulcanus `calcite` and `metallurgic-science-pack` in base-data-updates.lua).
+-- Factorio: Megastructures — Post-DLC (`? quality`, `? elevated-rails`, `? space-age`) Tech & Recipe Reconciliation
+-- Runs after optional DLC `data-updates.lua` scripts (`space-age/base-data-updates.lua`, `quality`, `recycler`)
+-- so any vanilla prerequisites, science-pack ingredients, or `cliff-explosives` gates overwritten by DLCs
+-- are cleanly reconciled back into the 100% cycle-free 8-card cross-disciplinary DAG (#24, #25, #40).
 
 if mods["space-age"] then
+  -- Keep `cliff-explosives` locally craftable on Nauvis under `er-catalytic-chemistry` (#25, #40)
   local ce_capsule = data.raw.capsule and data.raw.capsule["cliff-explosives"]
   if ce_capsule then
     ce_capsule.default_import_location = "nauvis"
@@ -21,22 +22,9 @@ if mods["space-age"] then
 
   local ce_tech = data.raw.technology and data.raw.technology["cliff-explosives"]
   if ce_tech then
-    local prereqs = {}
-    for _, p in ipairs({ "explosives", "concrete" }) do
-      if data.raw.technology[p] then
-        prereqs[#prereqs + 1] = p
-      end
-    end
-    ce_tech.prerequisites = prereqs
     ce_tech.research_trigger = nil
-    ce_tech.unit = {
-      count = 200,
-      time = 30,
-      ingredients = {
-        { "automation-science-pack", 1 },
-        { "logistic-science-pack", 1 },
-        { "chemical-science-pack", 1 }
-      }
-    }
   end
 end
+
+local overhaul = require("prototypes.vanilla_overhaul")
+overhaul.apply()

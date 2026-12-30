@@ -1,8 +1,10 @@
--- Follow only the prerequisites of the ground trial. Unlike a topological
--- sort this must produce the packs, build a compatible machine and pay every
--- ingredient, including fluids used only after the recipe switch.
+-- Follow only the prerequisites of the [CORE] ground rocket victory (`er-launch-complex`).
+-- Unlike a topological sort, this must produce every required discipline card, build a
+-- compatible machine, satisfy every native research_trigger, and pay every ingredient —
+-- verified BOTH with crude oil AND on an oil-free coal-gasification seed!
+
 local M = {}
-local target = "er-ground-joint-trial"
+local target = "er-launch-complex"
 
 local function ancestors(name, seen)
   if seen[name] then return end
@@ -26,38 +28,44 @@ local function has_category(recipe, recipes)
   return false
 end
 
+local function proto_name(v)
+  return type(v) == "string" and v or (v and v.name)
+end
+
 local function triggered(t, stock)
   if not t then return true end
-  if t.type == "craft-item" then return stock[t.item.name] end
-  if t.type == "build-entity" then return stock[t.entity.name] end
+  if t.type == "craft-item" then return stock[proto_name(t.item)] end
+  if t.type == "craft-fluid" then return stock[proto_name(t.fluid)] end
+  if t.type == "build-entity" then return stock[proto_name(t.entity)] end
   if t.type == "mine-entity" then
-    for _, name in pairs(t.entities) do if stock[name] then return true end end
+    for _, ent in pairs(t.entities or {}) do
+      if stock[proto_name(ent)] then return true end
+    end
   end
   return false
 end
 
-function M.run(check)
+local function simulate_core(check, allow_crude_oil, label)
   local main, done, enabled, made, categories = {}, {}, {}, {}, {}
   ancestors(target, main)
-  check(table_size(main) == 22, "The stock ground route has 22 technologies including triggers")
-  for _, id in ipairs({
-    "military", "production-science-pack", "utility-science-pack", "rocket-silo",
-    "er-cryogenics", "er-industrial-optics", "er-continuous-metallurgy",
-    "er-reflux-chemistry", "er-industrial-ventilation", "er-work-suit",
-    "er-oni-automation", "er-sequence-control"
-  }) do check(not main[id], id .. " is an optional branch") end
+
   local stock = {
     character = true, wood = true, coal = true, stone = true,
     ["iron-ore"] = true, ["copper-ore"] = true
   }
   for name, recipe in pairs(prototypes.recipe) do
-    if recipe.enabled and not name:match("%-recycling$") then enabled[name] = true end
+    if recipe.enabled and not recipe.hidden and not name:match("%-recycling$") then
+      enabled[name] = true
+    end
   end
-  for _ = 1, 80 do
+
+  for _ = 1, 100 do
     local moved = false
     if stock["offshore-pump"] then stock.water = true end
-    if stock["er-heat-boiler"] and stock.water and stock["er-combustion-chamber"] then stock.steam = true end
-    if stock.pumpjack and stock["er-generator"] then stock["crude-oil"] = true end
+    local has_heat_source = stock["er-firebox"] or stock["er-combustion-chamber"]
+    if stock["er-heat-boiler"] and stock.water and has_heat_source then stock.steam = true end
+    if allow_crude_oil and stock.pumpjack and stock["er-generator"] then stock["crude-oil"] = true end
+
     for item in pairs(stock) do
       local entity = prototypes.entity[item]
       if entity and entity.crafting_categories then
@@ -66,14 +74,14 @@ function M.run(check)
     end
     for name in pairs(enabled) do
       local r = prototypes.recipe[name]
-      if not made[name] and available(r.ingredients, stock) and has_category(r, categories) then
+      if r and not r.hidden and not made[name] and available(r.ingredients, stock) and has_category(r, categories) then
         made[name], moved = true, true
         for _, product in pairs(r.products) do stock[product.name] = true end
       end
     end
     for name, tech in pairs(main) do
       if not done[name] and available(tech.prerequisites, done)
-        and (tech.research_trigger or stock.lab)
+        and (tech.research_trigger or stock["er-research-center"])
         and available(tech.research_unit_ingredients, stock)
         and triggered(tech.research_trigger, stock) then
         done[name], moved = true, true
@@ -84,16 +92,41 @@ function M.run(check)
     end
     if not moved then break end
   end
+
   local missing = {}
-  for name in pairs(main) do if not done[name] then missing[#missing+1] = name end end
-  check(#missing == 0, "Stock route is self-sufficient. Unreachable: " .. table.concat(missing, ", "))
-  for _, name in ipairs({"er-engineering-data", "er-high-energy-matrix", "er-thermal-coolant",
-                        "er-joint-trial-hub", "steam", "processing-unit"}) do
-    check(stock[name], "Required deliverable available without side research: " .. name)
+  for name in pairs(main) do if not done[name] then missing[#missing + 1] = name end end
+  check(#missing == 0, label .. " [CORE] route is 100% self-sufficient. Unreachable: " .. table.concat(missing, ", "))
+
+  for _, name in ipairs({
+    "er-research-center", "er-card-mechanical", "er-card-thermal", "er-card-material",
+    "er-card-fluid", "er-card-chemical", "er-card-electrical",
+    "steam", "low-density-structure", "rocket-fuel", "processing-unit", "rocket-silo", "rocket-part"
+  }) do
+    check(stock[name], label .. " required rocket-victory deliverable available without side research: " .. name)
   end
-  for phase = 1, 3 do
-    check(made["er-joint-trial-t1-p" .. phase], "Trial phase " .. phase .. " has every item, fluid and compatible machine")
+  check(not stock["er-card-optical"] and not stock["er-card-control"],
+    label .. " [CORE] victory never crafts er-card-optical or er-card-control")
+end
+
+function M.run(check)
+  local main = {}
+  ancestors(target, main)
+  check(table_size(main) == 22, "The [CORE] rocket-victory route has exact 22 technologies including triggers")
+  for _, id in ipairs({
+    "er-practice-control", "er-oni-automation", "er-sequence-control",
+    "er-optical-glassmaking", "er-practice-optical", "er-industrial-optics",
+    "er-continuous-metallurgy", "er-cryogenic-engineering", "er-superconductivity",
+    "er-vacuum-metallurgy", "er-semiconductor-lithography", "er-fine-polymer-chemistry",
+    "er-industrial-biotech", "er-particle-acceleration", "er-nuclear-fusion",
+    "er-work-suit"
+  }) do
+    check(not main[id], id .. " is strictly an optional parallel branch outside [CORE]")
   end
+  simulate_core(check, true, "Standard")
+end
+
+function M.run_oil_free(check)
+  simulate_core(check, false, "Oil-Free Coal-Gasification")
 end
 
 return M
