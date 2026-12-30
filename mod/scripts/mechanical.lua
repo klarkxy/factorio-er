@@ -149,6 +149,21 @@ local function is_clutch_engaged(entity, node)
   return true
 end
 
+-- Render only on state changes. Entity targets follow movement and disappear on mining.
+local function show_clutch_state(node, engaged)
+  local marker = node.indicator
+  if marker and marker.valid then
+    if node.last_engaged == engaged then return end
+    marker.destroy()
+  end
+  node.indicator = rendering.draw_circle{
+    surface = node.entity.surface,
+    target = { entity = node.entity, offset = { 0, 0.21 } },
+    color = engaged and { r = 0.2, g = 1, b = 0.45 } or { r = 1, g = 0.23, b = 0.10 },
+    filled = engaged, radius = 0.115, width = 2, draw_on_ground = false
+  }
+end
+
 local function get_world_ports(entity, spec, node)
   local grid = bus.grid
   if spec.role == "clutch" and not is_clutch_engaged(entity, node) then
@@ -628,6 +643,7 @@ function M.update(tick, dt_ticks)
       local ent = node.entity
       if ent and ent.valid then
         local engaged = is_clutch_engaged(ent, node)
+        show_clutch_state(node, engaged)
         if engaged ~= node.last_engaged then
           node.last_engaged = engaged
           mech.dirty = true
@@ -1194,6 +1210,8 @@ end
 function M.on_removed(entity, unit_number)
   local mech = get_mech()
   if mech.nodes[unit_number] then
+    local marker = mech.nodes[unit_number].indicator
+    if marker and marker.valid then marker.destroy() end
     mech.nodes[unit_number] = nil
     mech.machine_state[unit_number] = nil
     mech.node_to_net[unit_number] = nil

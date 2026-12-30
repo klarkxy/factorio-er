@@ -22,7 +22,7 @@ M.DOMAIN_COLORS = {
   fluids           = { r = 0.90, g = 0.60, b = 0.30, a = 1.0 }
 }
 
--- Canonical Entity Footprint & Sprite Registry (45 entities)
+-- Canonical Entity Footprint & Sprite Registry (50 entities)
 M.ENTITY_SPECS = {
   -- Thermal (6)
   ["er-combustion-chamber"]   = { w = 3, h = 3, domain = "thermal",          directional = false },
@@ -34,15 +34,15 @@ M.ENTITY_SPECS = {
 
   -- Mechanical (10)
   ["er-waterwheel"]           = { w = 3, h = 3, domain = "mechanical",       directional = true  },
-  ["er-mechanical-assembler"] = { w = 3, h = 3, domain = "mechanical",       directional = false },
-  ["er-mechanical-drill"]     = { w = 3, h = 3, domain = "mechanical",       directional = false },
-  ["er-steam-engine"]         = { w = 3, h = 3, domain = "mechanical",       directional = false },
+  ["er-mechanical-assembler"] = { w = 3, h = 3, domain = "mechanical",       directional = true  },
+  ["er-mechanical-drill"]     = { w = 3, h = 3, domain = "mechanical",       directional = true  },
+  ["er-steam-engine"]         = { w = 3, h = 3, domain = "mechanical",       directional = true  },
   ["er-shaft"]                = { w = 1, h = 1, domain = "mechanical",       directional = true  },
   ["er-shaft-corner"]         = { w = 1, h = 1, domain = "mechanical",       directional = true  },
   ["er-shaft-junction"]       = { w = 1, h = 1, domain = "mechanical",       directional = false },
-  ["er-clutch"]               = { w = 1, h = 1, domain = "mechanical",       directional = true  },
+  ["er-clutch"]               = { w = 1, h = 1, domain = "mechanical",       directional = false },
   ["er-power-splitter"]       = { w = 1, h = 1, domain = "mechanical",       directional = true  },
-  ["er-flywheel"]             = { w = 3, h = 3, domain = "mechanical",       directional = false },
+  ["er-flywheel"]             = { w = 3, h = 3, domain = "mechanical",       directional = true  },
 
   -- Pneumatic (4)
   ["er-blower"]               = { w = 2, h = 2, domain = "pneumatic",        directional = true  },
@@ -54,11 +54,11 @@ M.ENTITY_SPECS = {
   ["er-blast-furnace"]        = { w = 4, h = 4, domain = "metallurgy",       directional = false },
   ["er-molten-pool"]          = { w = 3, h = 3, domain = "metallurgy",       directional = false },
   ["er-casting-machine"]      = { w = 3, h = 3, domain = "metallurgy",       directional = false },
-  ["er-rolling-mill"]         = { w = 3, h = 3, domain = "metallurgy",       directional = false },
+  ["er-rolling-mill"]         = { w = 3, h = 3, domain = "metallurgy",       directional = true  },
 
   -- Power (3)
-  ["er-generator"]            = { w = 3, h = 3, domain = "power",            directional = false },
-  ["er-electric-motor"]       = { w = 3, h = 3, domain = "power",            directional = false },
+  ["er-generator"]            = { w = 3, h = 3, domain = "power",            directional = true  },
+  ["er-electric-motor"]       = { w = 3, h = 3, domain = "power",            directional = true  },
   ["er-electric-heater"]      = { w = 2, h = 2, domain = "power",            directional = false },
 
   -- Chemistry (2)
@@ -66,16 +66,16 @@ M.ENTITY_SPECS = {
   ["er-reflux-condenser"]     = { w = 3, h = 3, domain = "chemistry",        directional = false },
 
   -- Cryogenics (3)
-  ["er-heat-exchanger"]       = { w = 3, h = 3, domain = "cryogenics",       directional = false },
+  ["er-heat-exchanger"]       = { w = 3, h = 3, domain = "cryogenics",       directional = true  },
   ["er-heat-pump"]            = { w = 3, h = 3, domain = "cryogenics",       directional = false },
   ["er-cooling-tower"]        = { w = 3, h = 3, domain = "cryogenics",       directional = false },
 
   -- Optics (8)
   ["er-laser-emitter"]        = { w = 3, h = 3, domain = "optics",           directional = true  },
   ["er-optical-mirror"]       = { w = 1, h = 1, domain = "optics",           directional = true  },
-  ["er-beam-splitter"]        = { w = 1, h = 1, domain = "optics",           directional = true  },
+  ["er-beam-splitter"]        = { w = 1, h = 1, domain = "optics",           directional = false },
   ["er-beam-combiner"]        = { w = 1, h = 1, domain = "optics",           directional = true  },
-  ["er-focusing-lens"]        = { w = 1, h = 1, domain = "optics",           directional = true  },
+  ["er-focusing-lens"]        = { w = 1, h = 1, domain = "optics",           directional = false },
   ["er-optical-absorber"]     = { w = 2, h = 2, domain = "optics",           directional = false },
   ["er-optical-pv"]           = { w = 2, h = 2, domain = "optics",           directional = false },
   ["er-optical-processor"]    = { w = 3, h = 3, domain = "optics",           directional = false },
@@ -88,7 +88,7 @@ M.ENTITY_SPECS = {
 
   -- High-Energy (5)
   ["er-particle-injector"]    = { w = 3, h = 3, domain = "highenergy",       directional = true  },
-  ["er-accelerator-cavity"]   = { w = 3, h = 3, domain = "highenergy",       directional = true  },
+  ["er-accelerator-cavity"]   = { w = 3, h = 3, domain = "highenergy",       directional = false },
   ["er-bending-magnet"]       = { w = 3, h = 3, domain = "highenergy",       directional = true  },
   ["er-beam-extractor"]       = { w = 3, h = 3, domain = "highenergy",       directional = true  },
   ["er-particle-target"]      = { w = 3, h = 3, domain = "highenergy",       directional = false },
@@ -191,6 +191,7 @@ local function make_custom_sprite(id, suffix, w, h, opts)
     priority = "high",
     width = px_w,
     height = px_h,
+    tint = opts and opts.tint,
     scale = 0.5,
     shift = (opts and opts.shift) or { 0, 0 }
   }

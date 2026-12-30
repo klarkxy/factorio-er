@@ -5,9 +5,9 @@ Engineering Revolution (Factorio 2.1.28) — Deterministic Art & Sprite Build Pi
 Reads high-resolution transparent Magpie raw sheets from H:\\Temp\\factorio-er\\art-raw\\,
 slices quadrants along dynamic zero-alpha gutters, removes stray disconnected specks,
 normalizes/downsamples in premultiplied-alpha space with Lanczos + crisp Factorio unsharp mask,
-generates oblique top-left-sunlight Factorio ground drop-shadows (<id>-shadow.png),
+generates Factorio ground drop-shadows (<id>-shadow.png),
 generates 4-way directional variants (<id>-n/-e/-s/-w.png + shadows),
-builds all 59 64x64 icons, 11 256x256 technology icons, and 4 LuaRendering effect sprites,
+builds all 59 64x64 icons, 11 256x256 technology icons, and the port overlays,
 writes mod/graphics/manifest.json, and runs strict automated RGBA validation on every asset.
 """
 
@@ -15,15 +15,15 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
-import os
+import re
+import subprocess
 import sys
 from collections import deque
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageFilter
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = Path(r"H:\Temp\factorio-er\art-raw")
@@ -31,14 +31,13 @@ GRAPHICS_DIR = REPO_ROOT / "mod" / "graphics"
 ENTITY_DIR = GRAPHICS_DIR / "entity"
 ICONS_DIR = GRAPHICS_DIR / "icons"
 TECH_DIR = GRAPHICS_DIR / "technology"
-EFFECTS_DIR = GRAPHICS_DIR / "effects"
 MANIFEST_PATH = GRAPHICS_DIR / "manifest.json"
 
 PX_PER_TILE = 64
 HR_SCALE = 0.5
 
 # ---------------------------------------------------------------------------
-# Canonical Frozen Asset Registry (50 Entities, 4 Items, 5 Fluids, 11 Techs, 4 Effects)
+# Canonical Frozen Asset Registry (50 Entities, 4 Items, 5 Fluids, 11 Techs)
 # ---------------------------------------------------------------------------
 
 # (entity_id, domain, tile_w, tile_h, source_file, quadrant_or_full, fill_ratio)
@@ -105,36 +104,6 @@ ENTITIES: list[tuple[str, str, int, int, str, str, float]] = [
     # Endgame (1)
     ("er-joint-trial-hub", "endgame", 5, 5, "hero_joint_trial_hub.png", "FULL", 0.94),
 ]
-
-# Optional pre-rotation on raw subject so default/North orientation matches ARCHITECTURE.md port directions
-RAW_PRE_ROTATE_CCW_DEG: dict[str, int] = {
-    "er-particle-injector": 90,  # Raw nozzle points East -> rotate 90 CCW so North sprite emits North
-    "er-focusing-lens": 90,      # Raw lens faces E-W -> rotate 90 CCW so North/South sprite passes N-S beam
-}
-
-# Required directional 4-way variants (+ bonus rotatable machines)
-DIRECTIONAL_ENTITIES: dict[str, str] = {
-    # Required 11 directional parts
-    "er-shaft": "axial_ns",
-    "er-shaft-corner": "corner_4way",
-    "er-air-duct": "axial_ns",
-    "er-blower": "rotate_4way",
-    "er-electric-fan": "rotate_4way",
-    "er-optical-mirror": "mirror_4way",
-    "er-beam-splitter": "rotate_4way",
-    "er-beam-combiner": "rotate_4way",
-    "er-focusing-lens": "axial_ns",
-    "er-bending-magnet": "rotate_4way",
-    "er-waterwheel": "axial_ew",
-    # Bonus rotatable entities for Wave 2 flexibility
-    "er-clutch": "axial_ns",
-    "er-power-splitter": "rotate_4way",
-    "er-heat-boiler": "boiler_rect",
-    "er-laser-emitter": "rotate_4way",
-    "er-accelerator-cavity": "axial_ns",
-    "er-particle-injector": "rotate_4way",
-    "er-beam-extractor": "rotate_4way",
-}
 
 ITEMS_AND_FLUIDS: list[tuple[str, str, str, str]] = [
     # Items (4)
@@ -503,145 +472,36 @@ def build_factorio_shadow(entity_img: Image.Image) -> Image.Image:
     return Image.fromarray(rgba, mode="RGBA")
 
 
-def build_directional_variants(
-    raw_subject: Image.Image,
-    base_entity_img: Image.Image,
-    tile_w: int,
-    tile_h: int,
-    fill_ratio: float,
-    mode: str,
-) -> dict[str, Image.Image]:
-    """
-    Produce N, E, S, W sprite variants at exact expected Factorio orientation dimensions.
-    - axial_ns: base is N/S; rotated 90 CW is E/W
-    - axial_ew: base is N/S (horizontal axle); rotated 90 CW is E/W (vertical axle)
-    - corner_4way: N (N+E), E (E+S), S (S+W), W (W+N via horizontal mirror keeping 3D oblique upright!)
-    - mirror_4way / rotate_4way: N=0, E=90 CW, S=180, W=270 CW
-    - boiler_rect: N/S are (tile_w*64 x tile_h*64 = 192x128); E/W are (tile_h*64 x tile_w*64 = 128x192)
-    """
-    w = tile_w * PX_PER_TILE
-    h = tile_h * PX_PER_TILE
-
-    if mode == "axial_ns":
-        img_n = base_entity_img
-        img_s = compose_on_canvas(raw_subject.transpose(Image.Transpose.FLIP_TOP_BOTTOM), w, h, fill_ratio)
-        rot_90 = raw_subject.transpose(Image.Transpose.ROTATE_270)
-        img_e = compose_on_canvas(rot_90, w, h, fill_ratio)
-        img_w = compose_on_canvas(rot_90.transpose(Image.Transpose.FLIP_LEFT_RIGHT), w, h, fill_ratio)
-        return {"n": img_n, "e": img_e, "s": img_s, "w": img_w}
-
-    if mode == "axial_ew":
-        img_n = base_entity_img
-        img_s = compose_on_canvas(raw_subject.transpose(Image.Transpose.FLIP_LEFT_RIGHT), w, h, fill_ratio)
-        rot_90 = raw_subject.transpose(Image.Transpose.ROTATE_270)
-        img_e = compose_on_canvas(rot_90, w, h, fill_ratio)
-        img_w = compose_on_canvas(rot_90.transpose(Image.Transpose.FLIP_TOP_BOTTOM), w, h, fill_ratio)
-        return {"n": img_n, "e": img_e, "s": img_s, "w": img_w}
-
-    if mode == "corner_4way":
-        img_n = base_entity_img  # N + E
-        img_w = compose_on_canvas(raw_subject.transpose(Image.Transpose.FLIP_LEFT_RIGHT), w, h, fill_ratio)  # W + N
-        img_e = compose_on_canvas(raw_subject.transpose(Image.Transpose.ROTATE_270), w, h, fill_ratio)  # E + S
-        img_s = compose_on_canvas(raw_subject.transpose(Image.Transpose.ROTATE_180), w, h, fill_ratio)  # S + W
-        return {"n": img_n, "e": img_e, "s": img_s, "w": img_w}
-
-    if mode == "boiler_rect":
-        img_n = base_entity_img  # 192x128
-        img_s = compose_on_canvas(raw_subject.transpose(Image.Transpose.FLIP_LEFT_RIGHT), w, h, fill_ratio)  # 192x128
-        rot_cw = raw_subject.transpose(Image.Transpose.ROTATE_270)
-        img_e = compose_on_canvas(rot_cw, h, w, fill_ratio)  # 128x192
-        rot_ccw = raw_subject.transpose(Image.Transpose.ROTATE_90)
-        img_w = compose_on_canvas(rot_ccw, h, w, fill_ratio)  # 128x192
-        return {"n": img_n, "e": img_e, "s": img_s, "w": img_w}
-
-    # Default rotate_4way / mirror_4way (0, 90 CW, 180, 270 CW)
-    img_n = base_entity_img
-    img_e = compose_on_canvas(raw_subject.transpose(Image.Transpose.ROTATE_270), w, h, fill_ratio)
-    img_s = compose_on_canvas(raw_subject.transpose(Image.Transpose.ROTATE_180), w, h, fill_ratio)
-    img_w = compose_on_canvas(raw_subject.transpose(Image.Transpose.ROTATE_90), w, h, fill_ratio)
-    return {"n": img_n, "e": img_e, "s": img_s, "w": img_w}
+def directional_ids() -> set[str]:
+    # Match the same registry that selects Sprite4Way during Factorio's data stage.
+    lua = (REPO_ROOT / "mod/prototypes/sounds_and_sprites.lua").read_text(encoding="utf-8")
+    ids = set(re.findall(r'\["(er-[\w-]+)"\]\s*=\s*\{[^}]*directional\s*=\s*true', lua))
+    if not ids or not ids <= {row[0] for row in ENTITIES}:
+        raise ValueError("Check M.ENTITY_SPECS directional flags")
+    return ids
 
 
-# ---------------------------------------------------------------------------
-# Crisp LuaRendering Visual Effects Builders (mod/graphics/effects/*.png)
-# ---------------------------------------------------------------------------
-
-
-def build_effects() -> dict[str, dict[str, Any]]:
-    """
-    Build all 4 LuaRendering visual feedback overlays in mod/graphics/effects/:
-    - er-beam-glow.png (128x64): Coherent laser beam segment (tintable emerald-cyan-white core + soft bloom, alpha==0 corners)
-    - er-airflow-chevron.png (64x64): Pneumatic directional wind-stream chevron (sliced from Magpie VFX + crisp symmetry polish)
-    - er-particle-pulse.png (64x64): High-energy relativistic particle packet (sliced from Magpie VFX + smooth zero-edge falloff)
-    - er-em-field-grid.png (128x128): Electromagnetic field area overlay (Magpie EM grid + crisp holographic boundary)
-    """
-    EFFECTS_DIR.mkdir(parents=True, exist_ok=True)
-    meta: dict[str, dict[str, Any]] = {}
-
-    # 1. er-beam-glow.png (128 x 64)
-    bw, bh = 128, 64
-    yy, xx = np.mgrid[0:bh, 0:bw].astype(np.float32)
-    dy = np.abs(yy - (bh - 1) * 0.5)
-    # Taper very slightly at top/bottom edges so top/bottom borders & 4 corners are strictly alpha == 0
-    core = np.exp(-(dy**2) / (2.0 * 2.1**2))
-    inner = np.exp(-(dy**2) / (2.0 * 6.5**2))
-    outer = np.exp(-(dy**2) / (2.0 * 13.0**2))
-    shimmer = 0.94 + 0.06 * np.cos(2.0 * math.pi * xx / 32.0)
-
-    r = np.clip((core * 245 + inner * 60) * shimmer, 0, 255)
-    g = np.clip((core * 255 + inner * 225 + outer * 90) * shimmer, 0, 255)
-    b = np.clip((core * 255 + inner * 240 + outer * 140) * shimmer, 0, 255)
-    a = np.clip((core * 250 + inner * 140 + outer * 55) * shimmer, 0, 255)
-    # Force top 3 rows and bottom 3 rows to smoothly hit 0 so corners are 100% transparent
-    edge_fade_y = np.clip((bh * 0.5 - 2.0 - dy) / 6.0, 0.0, 1.0)
-    a = (a * edge_fade_y).astype(np.uint8)
-    a[a < 8] = 0
-    beam_arr = np.dstack([r.astype(np.uint8), g.astype(np.uint8), b.astype(np.uint8), a])
-    beam_arr[a == 0] = 0
-    beam_path = EFFECTS_DIR / "er-beam-glow.png"
-    Image.fromarray(beam_arr, mode="RGBA").save(beam_path, optimize=True)
-    meta["er-beam-glow"] = {"filename": "__engineering-revolution__/graphics/effects/er-beam-glow.png", "width": bw, "height": bh}
-
-    # 2. er-particle-pulse.png (64 x 64) — hybrid Magpie VFX + smooth radial vignette
-    vfx_pulse_raw = extract_subject_rgba("sheet_if3_fluid_vfx.png", "TR")
-    pulse_img = compose_on_canvas(vfx_pulse_raw, 64, 64, fill_ratio=0.88, sharpen_amount=0.25)
-    p_arr = np.array(pulse_img, dtype=np.float32)
-    py, px = np.mgrid[0:64, 0:64].astype(np.float32)
-    pr = np.hypot(px - 31.5, py - 31.5)
-    vignette = np.clip((30.5 - pr) / 5.5, 0.0, 1.0)
-    p_arr[:, :, 3] *= vignette
-    p_u8 = np.clip(p_arr, 0, 255).astype(np.uint8)
-    p_u8[p_u8[:, :, 3] < 8] = 0
-    pulse_path = EFFECTS_DIR / "er-particle-pulse.png"
-    Image.fromarray(p_u8, mode="RGBA").save(pulse_path, optimize=True)
-    meta["er-particle-pulse"] = {"filename": "__engineering-revolution__/graphics/effects/er-particle-pulse.png", "width": 64, "height": 64}
-
-    # 3. er-airflow-chevron.png (64 x 64) — sliced from Magpie sheet_if3_fluid_vfx BL
-    vfx_chev_raw = extract_subject_rgba("sheet_if3_fluid_vfx.png", "BL")
-    chev_img = compose_on_canvas(vfx_chev_raw, 64, 64, fill_ratio=0.88, sharpen_amount=0.3)
-    chev_path = EFFECTS_DIR / "er-airflow-chevron.png"
-    chev_img.save(chev_path, optimize=True)
-    meta["er-airflow-chevron"] = {"filename": "__engineering-revolution__/graphics/effects/er-airflow-chevron.png", "width": 64, "height": 64}
-
-    # 4. er-em-field-grid.png (128 x 128) — sliced from Magpie sheet_if3_fluid_vfx BR
-    vfx_grid_raw = extract_subject_rgba("sheet_if3_fluid_vfx.png", "BR")
-    grid_img = compose_on_canvas(vfx_grid_raw, 128, 128, fill_ratio=0.92, sharpen_amount=0.25)
-    g_arr = np.array(grid_img, dtype=np.float32)
-    # Keep field overlay semi-translucent (max alpha ~190) so entities beneath remain clearly visible
-    g_arr[:, :, 3] = np.clip(g_arr[:, :, 3] * 0.78, 0, 200)
-    g_u8 = g_arr.astype(np.uint8)
-    g_u8[g_u8[:, :, 3] < 8] = 0
-    g_u8[0, 0] = g_u8[0, 127] = g_u8[127, 0] = g_u8[127, 127] = 0
-    grid_path = EFFECTS_DIR / "er-em-field-grid.png"
-    Image.fromarray(g_u8, mode="RGBA").save(grid_path, optimize=True)
-    meta["er-em-field-grid"] = {"filename": "__engineering-revolution__/graphics/effects/er-em-field-grid.png", "width": 128, "height": 128}
-
-    return meta
-
-
-# ---------------------------------------------------------------------------
-# Main Build & Strict Automated Validator
-# ---------------------------------------------------------------------------
+def compose_ports(manifest: dict[str, Any]) -> None:
+    directional = directional_ids()
+    for name, rec in manifest["entities"].items():
+        rec["directions"] = None
+        if name not in directional:
+            continue
+        rec["directions"] = {}
+        for direction in "nesw":
+            w, h = rec["width"], rec["height"]
+            if direction in "ew":
+                w, h = h, w
+            stem = f"__engineering-revolution__/graphics/entity/{name}-{direction}"
+            rec["directions"][direction] = {
+                "filename": stem + ".png", "shadow_filename": stem + "-shadow.png",
+                "width": w, "height": h, "scale": HR_SCALE, "shift": [0.0, 0.0],
+            }
+    subprocess.run(["node", "tools/compose_ports.mjs"], cwd=REPO_ROOT,
+                   input=json.dumps(manifest["entities"]), text=True, check=True)
+    manifest.pop("effects", None)
+    validate_all(manifest)
+    MANIFEST_PATH.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def validate_png(
@@ -700,7 +560,7 @@ def validate_png(
 
 
 def build_all() -> dict[str, Any]:
-    for d in (ENTITY_DIR, ICONS_DIR, TECH_DIR, EFFECTS_DIR):
+    for d in (ENTITY_DIR, ICONS_DIR, TECH_DIR):
         d.mkdir(parents=True, exist_ok=True)
 
     manifest: dict[str, Any] = {
@@ -712,21 +572,12 @@ def build_all() -> dict[str, Any]:
         "entities": {},
         "icons": {},
         "technologies": {},
-        "effects": {},
     }
 
     # 1. Build all 50 Entities + Shadows + Directional Variants + 50 Entity Icons
     print(f"Building {len(ENTITIES)} canonical entities, shadows, directional variants, and entity icons...")
     for entity_id, domain, tile_w, tile_h, src_file, region, fill_ratio in ENTITIES:
         raw_subj = extract_subject_rgba(src_file, region)
-        if entity_id in RAW_PRE_ROTATE_CCW_DEG:
-            deg = RAW_PRE_ROTATE_CCW_DEG[entity_id]
-            if deg == 90:
-                raw_subj = raw_subj.transpose(Image.Transpose.ROTATE_90)
-            elif deg == 180:
-                raw_subj = raw_subj.transpose(Image.Transpose.ROTATE_180)
-            elif deg == 270:
-                raw_subj = raw_subj.transpose(Image.Transpose.ROTATE_270)
         eff_fill = min(fill_ratio, 0.90) if min(tile_w, tile_h) >= 2 else fill_ratio
         out_w = tile_w * PX_PER_TILE
         out_h = tile_h * PX_PER_TILE
@@ -745,26 +596,6 @@ def build_all() -> dict[str, Any]:
         )
         icon_path = ICONS_DIR / f"{entity_id}.png"
         icon_img.save(icon_path, optimize=True)
-
-        dir_records: dict[str, Any] = {}
-        if entity_id in DIRECTIONAL_ENTITIES:
-            mode = DIRECTIONAL_ENTITIES[entity_id]
-            variants = build_directional_variants(raw_subj, entity_img, tile_w, tile_h, eff_fill, mode)
-            for d_key, d_img in variants.items():
-                d_path = ENTITY_DIR / f"{entity_id}-{d_key}.png"
-                d_img.save(d_path, optimize=True)
-                d_sh_img = build_factorio_shadow(d_img)
-                d_sh_path = ENTITY_DIR / f"{entity_id}-{d_key}-shadow.png"
-                d_sh_img.save(d_sh_path, optimize=True)
-                dw, dh = d_img.size
-                dir_records[d_key] = {
-                    "filename": f"__engineering-revolution__/graphics/entity/{entity_id}-{d_key}.png",
-                    "shadow_filename": f"__engineering-revolution__/graphics/entity/{entity_id}-{d_key}-shadow.png",
-                    "width": dw,
-                    "height": dh,
-                    "scale": HR_SCALE,
-                    "shift": [0.0, 0.0],
-                }
 
         manifest["entities"][entity_id] = {
             "domain": domain,
@@ -785,7 +616,7 @@ def build_all() -> dict[str, Any]:
             },
             "icon": f"__engineering-revolution__/graphics/icons/{entity_id}.png",
             "icon_size": 64,
-            "directions": dir_records if dir_records else None,
+            "directions": None,
         }
         manifest["icons"][entity_id] = {
             "kind": "entity",
@@ -798,12 +629,14 @@ def build_all() -> dict[str, Any]:
     # 2. Build Custom Item (4) & Fluid (5) 64x64 Icons
     print(f"Building {len(ITEMS_AND_FLUIDS)} custom item & fluid 64x64 icons...")
     for icon_id, kind, src_file, region in ITEMS_AND_FLUIDS:
-        raw_subj = extract_subject_rgba(src_file, region)
-        icon_img = compose_on_canvas(
-            raw_subj, 64, 64, fill_ratio=0.90, sharpen_amount=0.40, add_icon_drop_shadow=True
-        )
         icon_path = ICONS_DIR / f"{icon_id}.png"
-        icon_img.save(icon_path, optimize=True)
+        # These hand-authored icons supersede the original fluid sheet.
+        if icon_id not in {"er-molten-iron", "er-molten-copper", "er-molten-steel"}:
+            raw_subj = extract_subject_rgba(src_file, region)
+            icon_img = compose_on_canvas(
+                raw_subj, 64, 64, fill_ratio=0.90, sharpen_amount=0.40, add_icon_drop_shadow=True
+            )
+            icon_img.save(icon_path, optimize=True)
         manifest["icons"][icon_id] = {
             "kind": kind,
             "filename": f"__engineering-revolution__/graphics/icons/{icon_id}.png",
@@ -828,19 +661,52 @@ def build_all() -> dict[str, Any]:
             "height": 256,
         }
 
-    # 4. Build 4 LuaRendering Effects
-    print("Building 4 LuaRendering effects sprites...")
-    manifest["effects"] = build_effects()
-
-    # Write manifest.json
-    with open(MANIFEST_PATH, "w", encoding="utf-8") as f:
-        json.dump(manifest, f, indent=2, ensure_ascii=False)
-
     return manifest
+
+
+# Edge tiles containing a visible connector or heading mark. Each tuple starts
+# at the north side and walks clockwise around a north-facing machine.
+EDGE_TILES = {
+    "shaft-corner": (1, 1, 0, 0),
+    "power-splitter": (1, 1, 1, 1),
+    "clutch": (1, 1, 1, 1),
+    "beam-combiner": (1, 1, 1, 1),
+    "beam-splitter": (1, 1, 1, 1),
+    "blower": (3, 3, 3, 3),
+    "electric-fan": (3, 0, 0, 0),
+    "air-duct": (1, 0, 0, 0),
+    "rolling-mill": (2, 2, 0, 2),
+    "heat-boiler": (2, 2, 2, 1),
+    "heat-exchanger": (0, 5, 0, 5),
+    "particle-injector": (2, 0, 0, 0),
+    "laser-emitter": (2, 0, 0, 0),
+    **dict.fromkeys(("mechanical-assembler", "mechanical-drill", "generator",
+                     "electric-motor", "flywheel"), (0, 2, 0, 2)),
+    **dict.fromkeys(("waterwheel", "steam-engine", "bending-magnet",
+                     "beam-extractor"), (2, 2, 2, 2)),
+}
+
+
+def validate_edges(entity_id: str, direction: str = "") -> None:
+    expected = EDGE_TILES.get(entity_id.removeprefix("er-"))
+    if not expected:
+        return
+    path = ENTITY_DIR / (entity_id + (f"-{direction}" if direction else "") + ".png")
+    with Image.open(path) as im:
+        alpha = np.asarray(im)[:, :, 3]
+    # Read each edge in clockwise order. Bit 0 represents the first tile.
+    turn = "nesw".index(direction) if direction else 0
+    for edge, mask in enumerate(expected):
+        strip = np.rot90(alpha, (edge + turn) % 4)[:6]
+        tiles = np.split(strip, strip.shape[1] // PX_PER_TILE, axis=1)
+        observed = sum(1 << i for i, tile in enumerate(tiles) if (tile > 80).sum() >= 4)
+        if observed != mask:
+            raise AssertionError(f"{path.name}: edge {edge} expected mask {mask}, got {observed}")
 
 
 def validate_all(manifest: dict[str, Any]) -> int:
     checked = 0
+    directional = directional_ids()
 
     for entity_id, rec in manifest["entities"].items():
         w, h = rec["width"], rec["height"]
@@ -858,8 +724,14 @@ def validate_all(manifest: dict[str, Any]) -> int:
         )
         checked += 1
 
-        if rec.get("directions"):
+        expected = set("nesw") if entity_id in directional else set()
+        if set(rec.get("directions") or {}) != expected:
+            raise AssertionError(f"{entity_id}: directional sprites disagree with Lua registry")
+        if not expected:
+            validate_edges(entity_id)
+        else:
             for d_key, d_rec in rec["directions"].items():
+                validate_edges(entity_id, d_key)
                 dw, dh = d_rec["width"], d_rec["height"]
                 validate_png(ENTITY_DIR / f"{entity_id}-{d_key}.png", dw, dh, min_opaque_ratio=min_op)
                 validate_png(
@@ -879,34 +751,26 @@ def validate_all(manifest: dict[str, Any]) -> int:
         validate_png(TECH_DIR / f"{tech_id}.png", 256, 256, min_opaque_ratio=0.15)
         checked += 1
 
-    for eff_id, rec in manifest["effects"].items():
-        validate_png(
-            EFFECTS_DIR / f"{eff_id}.png",
-            rec["width"],
-            rec["height"],
-            min_opaque_ratio=0.04,
-            min_transparent_ratio=0.04,
-            max_center_offset_ratio=0.28,
-        )
-        checked += 1
-
-    print(f"[PASS] Validated {checked} PNG files across entity/, icons/, technology/, and effects/ with zero errors!")
+    print(f"[PASS] Validated {checked} PNG files across entity/, icons/ and technology/")
     return checked
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build and validate all Engineering Revolution sprites.")
-    parser.add_argument("--validate-only", action="store_true", help="Only validate existing generated PNGs.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--ports-only", action="store_true", help="Rebuild from tracked sprites and tools/art/bodies (Node 18+, ImageMagick 7).")
+    mode.add_argument("--validate-only", action="store_true", help="Only validate existing generated PNGs.")
     args = parser.parse_args()
 
-    if args.validate_only:
+    if args.validate_only or args.ports_only:
         with open(MANIFEST_PATH, "r", encoding="utf-8") as f:
             manifest = json.load(f)
-        validate_all(manifest)
-        return 0
-
-    manifest = build_all()
-    validate_all(manifest)
+        if args.validate_only:
+            validate_all(manifest)
+            return 0
+    else:
+        manifest = build_all()
+    compose_ports(manifest)
     return 0
 
 

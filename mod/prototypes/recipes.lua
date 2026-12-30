@@ -15,6 +15,17 @@ end
 
 local recipes = {}
 
+local function casting_icons(product)
+  local item = data.raw.item[product]
+  local layers = item.icons and table.deepcopy(item.icons)
+    or { { icon = item.icon, icon_size = item.icon_size or 64 } }
+  local badge = gfx.icons("er-casting-machine", "metallurgy")[1]
+  badge.scale = 0.23
+  badge.shift = { 8, 8 }
+  layers[#layers + 1] = badge
+  return layers
+end
+
 local function add_building_recipe(name, enabled, energy_required, ingredients, result_count, domain, order_idx)
   recipes[#recipes + 1] = {
     type = "recipe",
@@ -460,7 +471,7 @@ local metallurgy_recipes = {
     enabled = false,
     energy_required = 1.6,
     allow_productivity = true,
-    icons = gfx.icons("er-casting-machine", "metallurgy"),
+    icons = casting_icons("iron-plate"),
     subgroup = "er-metallurgy",
     order = "c-cast-01[iron-plate]",
     ingredients = {
@@ -477,7 +488,7 @@ local metallurgy_recipes = {
     enabled = false,
     energy_required = 1.0,
     allow_productivity = true,
-    icons = gfx.icons("er-casting-machine", "metallurgy"),
+    icons = casting_icons("iron-gear-wheel"),
     subgroup = "er-metallurgy",
     order = "c-cast-02[iron-gear]",
     ingredients = {
@@ -494,7 +505,7 @@ local metallurgy_recipes = {
     enabled = false,
     energy_required = 0.8,
     allow_productivity = true,
-    icons = gfx.icons("er-casting-machine", "metallurgy"),
+    icons = casting_icons("pipe"),
     subgroup = "er-metallurgy",
     order = "c-cast-03[pipe]",
     ingredients = {
@@ -511,7 +522,7 @@ local metallurgy_recipes = {
     enabled = false,
     energy_required = 0.8,
     allow_productivity = true,
-    icons = gfx.icons("er-casting-machine", "metallurgy"),
+    icons = casting_icons("iron-stick"),
     subgroup = "er-metallurgy",
     order = "c-cast-04[iron-stick]",
     ingredients = {
@@ -528,7 +539,7 @@ local metallurgy_recipes = {
     enabled = false,
     energy_required = 1.6,
     allow_productivity = true,
-    icons = gfx.icons("er-casting-machine", "metallurgy"),
+    icons = casting_icons("copper-plate"),
     subgroup = "er-metallurgy",
     order = "c-cast-05[copper-plate]",
     ingredients = {
@@ -545,7 +556,7 @@ local metallurgy_recipes = {
     enabled = false,
     energy_required = 0.8,
     allow_productivity = true,
-    icons = gfx.icons("er-casting-machine", "metallurgy"),
+    icons = casting_icons("copper-cable"),
     subgroup = "er-metallurgy",
     order = "c-cast-06[copper-cable]",
     ingredients = {
@@ -562,7 +573,7 @@ local metallurgy_recipes = {
     enabled = false,
     energy_required = 2.0,
     allow_productivity = true,
-    icons = gfx.icons("er-casting-machine", "metallurgy"),
+    icons = casting_icons("steel-plate"),
     subgroup = "er-metallurgy",
     order = "c-cast-07[steel-plate]",
     ingredients = {
