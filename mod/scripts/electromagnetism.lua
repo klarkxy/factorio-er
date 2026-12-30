@@ -4,6 +4,7 @@
 -- Magnetic Sorters and Induction Heaters + High-Energy Bending Magnets.
 
 local energy = require("scripts.util.energy")
+local inspect = require("scripts.util.inspector")
 
 local M = {}
 local bus = nil
@@ -190,7 +191,7 @@ local function update_machines(em)
         ent.local_effect = nil
         ent.custom_status = {
           diode = defines.entity_status_diode.red,
-          label = string.format("Need >= 2.0 T EM field (%.1f T)", field)
+          label = { "er-advanced.em-required", string.format("%.1f", field), string.format("%.1f", MIN_WORK_TESLA) }
         }
         rec.speed_mult = 0
         rec.prod_bonus = 0
@@ -262,7 +263,7 @@ function M.on_built(entity)
     entity.disabled_by_script = true
     entity.custom_status = {
       diode = defines.entity_status_diode.red,
-      label = "Need >= 2.0 T EM field (0.0 T)"
+      label = { "er-advanced.em-required", "0.0", string.format("%.1f", MIN_WORK_TESLA) }
     }
   end
 end
@@ -370,34 +371,40 @@ function M.get_entity_superconducting_field(entity)
   return best
 end
 
-function M.get_inspector_data(unit_number)
+function M.get_inspector_data(unit_number, localised)
+  local T = inspect.translator(localised, "er-advanced")
   local em = get_em()
+  local S = defines.entity_status
 
   local pole = em.poles[unit_number]
   if pole and pole.entity and pole.entity.valid then
     local active = (pole.active_tesla or 0) > 0
+    local span = tostring(pole.radius * 2 + 1)
     local bottlenecks = {}
-    if not active then
-      if pole.name == "er-magnet-pole" then
-        bottlenecks[#bottlenecks + 1] = "Connect to electric grid (500 kW)"
-      elseif pole.reason == "no_power" then
-        bottlenecks[#bottlenecks + 1] = "Connect to electric grid (100 kW)"
-      else
-        bottlenecks[#bottlenecks + 1] = "Requires chilled Thermal Coolant (< 0°C) or active Heat Pump cooling"
-      end
+    local status_text
+    if active then
+      status_text = T("em-live", "Projecting %s T (%sx%s zone)", string.format("%.1f", pole.active_tesla), span, span)
+    elseif pole.name == "er-magnet-pole" or pole.reason == "no_power" or pole.entity.status == S.no_power then
+      status_text = T("em-off", "Unpowered (0.0 T)")
+      bottlenecks[1] = pole.name == "er-magnet-pole"
+        and T("em-power-pole", "Connect to electric grid (500 kW)")
+        or T("em-power-coil", "Connect to electric grid (100 kW)")
+    elseif pole.entity.status == S.full_output then
+      status_text = T("em-return", "Coolant output blocked (0.0 T)")
+      bottlenecks[1] = T("em-return-hint", "Drain the 15°C coolant or run a heat pump nearby.")
+    else
+      status_text = T("em-warm", "Quenched / Uncooled (0.0 T)")
+      bottlenecks[1] = T("em-cool", "Requires chilled Thermal Coolant (< 0°C) or active Heat Pump cooling")
     end
-    local span = pole.radius * 2 + 1
     return {
       title = { "entity-name." .. pole.name },
       domain = "electromagnetism",
-      status_text = active
-        and string.format("Projecting %.1f T (%dx%d zone)", pole.active_tesla, span, span)
-        or (pole.name == "er-superconducting-coil" and "Quenched / Uncooled (0.0 T)" or "Unpowered (0.0 T)"),
+      status_text = status_text,
       status_level = active and "ok" or "error",
       metrics = {
-        { label = "Field Output", value = string.format("%.1f / %.1f T", pole.active_tesla or 0, pole.max_tesla) },
-        { label = "Coverage Zone", value = string.format("%dx%d tiles (R=%d)", span, span, pole.radius) },
-        { label = "Local Total Field", value = string.format("%.1f T (cap 20.0 T)", M.get_entity_field(pole.entity)) }
+        { label = T("em-field", "Field Output"), value = string.format("%.1f / %.1f T", pole.active_tesla or 0, pole.max_tesla) },
+        { label = T("em-zone", "Coverage Zone"), value = T("em-span", "%sx%s tiles (R=%s)", span, span, tostring(pole.radius)) },
+        { label = T("em-total", "Local Total Field"), value = T("em-cap", "%s T (cap 20.0 T)", string.format("%.1f", M.get_entity_field(pole.entity))) }
       },
       bottlenecks = bottlenecks
     }
@@ -406,27 +413,51 @@ function M.get_inspector_data(unit_number)
   local mach = em.machines[unit_number]
   if mach and mach.entity and mach.entity.valid then
     local field = mach.field_tesla or 0
-    local active = field >= MIN_WORK_TESLA
+    local tesla = string.format("%.1f", field)
+    local minimum = string.format("%.1f", MIN_WORK_TESLA)
+    local speed = string.format("%.2fx", mach.speed_mult or 0)
+    local prod = string.format("+%.0f%%", (mach.prod_bonus or 0) * 100)
+    local status = mach.entity.status
+    local status_text, level = T("paused", "Paused"), "warn"
     local bottlenecks = {}
-    if not active then
-      bottlenecks[#bottlenecks + 1] = "Place an active Magnet Pole (3 T) or Superconducting Coil (10 T) nearby"
-    elseif mach.name == "er-magnetic-sorter" and field < SUPER_PROD_TESLA then
-      bottlenecks[#bottlenecks + 1] = "Tip: Reach >= 8.0 T (Superconducting Coil) for +30% productivity"
+    if field < MIN_WORK_TESLA then
+      status_text, level = T("em-required", "Low EM Field (%s / %s T)", tesla, minimum), "error"
+      bottlenecks[1] = T("em-add", "Place an active Magnet Pole (3 T) or Superconducting Coil (10 T) nearby")
+    elseif status == S.full_output then
+      status_text = T("output-full", "Output full")
+      bottlenecks[1] = T("unload-output", "Remove products from the output.")
+    elseif status == S.no_power or status == S.low_power then
+      status_text = status == S.no_power and T("no-power", "No Power") or T("low-power", "Low Power")
+      level = "error"
+    elseif status == S.no_recipe then
+      status_text = T("select-recipe", "Select recipe")
+    elseif status == S.no_ingredients or status == S.item_ingredient_shortage then
+      status_text = T("item-shortage", "Missing ingredients")
+    elseif status == S.recipe_not_researched then
+      status_text = T("recipe-locked", "Recipe not researched")
+    elseif status == S.disabled_by_control_behavior then
+      status_text = T("circuit-off", "Disabled by circuit")
+    elseif status == S.working then
+      level = "ok"
+      status_text = (mach.prod_bonus or 0) > 0
+        and T("em-boosted", "Active @ %s T (%s, %s prod)", tesla, speed, prod)
+        or T("em-working", "Active @ %s T (%s)", tesla, speed)
+      if mach.name == "er-magnetic-sorter" and field < SUPER_PROD_TESLA then
+        bottlenecks[1] = T("em-bonus", "Tip: Reach >= 8.0 T (Superconducting Coil) for +30% productivity")
+      end
     end
     local metrics = {
-      { label = "Local Magnetic Field", value = string.format("%.1f T (min %.1f T)", field, MIN_WORK_TESLA) },
-      { label = "Speed Multiplier", value = string.format("%.2fx", mach.speed_mult or 0) }
+      { label = T("em-local", "Local Magnetic Field"), value = T("em-threshold", "%s T (min %s T)", tesla, minimum) },
+      { label = T("multiplier", "Speed Multiplier"), value = speed }
     }
     if mach.name == "er-magnetic-sorter" then
-      metrics[#metrics + 1] = { label = "High-Field Productivity", value = string.format("+%.0f%%", (mach.prod_bonus or 0) * 100) }
+      metrics[#metrics + 1] = { label = T("em-productivity", "High-Field Productivity"), value = prod }
     end
     return {
       title = { "entity-name." .. mach.name },
       domain = "electromagnetism",
-      status_text = active
-        and string.format("Active @ %.1f T (%.2fx%s)", field, mach.speed_mult or 1, (mach.prod_bonus or 0) > 0 and ", +30% prod" or "")
-        or string.format("Low EM Field (%.1f / 2.0 T)", field),
-      status_level = active and "ok" or "error",
+      status_text = status_text,
+      status_level = level,
       metrics = metrics,
       bottlenecks = bottlenecks
     }

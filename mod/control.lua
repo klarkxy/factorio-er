@@ -168,42 +168,21 @@ script.on_event(defines.events.on_entity_settings_pasted, function(event)
   end
 end)
 
--- UI & Player Selection Events
-script.on_event(defines.events.on_selected_entity_changed, function(event)
-  if modules.gui and modules.gui.on_selected_entity_changed then
-    modules.gui.on_selected_entity_changed(event)
+local function dispatch(method, ...)
+  for _, entry in ipairs(module_list) do
+    local fn = entry.mod[method]
+    if fn then fn(...) end
   end
-end)
+end
 
-script.on_event(defines.events.on_gui_opened, function(event)
-  if modules.gui and modules.gui.on_gui_opened then
-    modules.gui.on_gui_opened(event)
-  end
-end)
-
-script.on_event(defines.events.on_gui_closed, function(event)
-  if modules.gui and modules.gui.on_gui_closed then
-    modules.gui.on_gui_closed(event)
-  end
-end)
-
-script.on_event(defines.events.on_gui_click, function(event)
-  if modules.gui and modules.gui.on_gui_click then
-    modules.gui.on_gui_click(event)
-  end
-end)
-
-script.on_event(defines.events.on_gui_value_changed, function(event)
-  if modules.gui and modules.gui.on_gui_value_changed then
-    modules.gui.on_gui_value_changed(event)
-  end
-end)
-
-script.on_event(defines.events.on_player_removed, function(event)
-  if modules.gui and modules.gui.on_player_removed then
-    modules.gui.on_player_removed(event)
-  end
-end)
+for _, method in ipairs({
+  "on_selected_entity_changed", "on_gui_opened", "on_gui_closed", "on_gui_click",
+  "on_gui_value_changed", "on_player_created", "on_player_joined_game", "on_player_removed",
+  "on_player_changed_surface", "on_player_left_game", "on_runtime_mod_setting_changed",
+  "on_script_trigger_effect", "on_forces_merged"
+}) do
+  script.on_event(defines.events[method], function(event) dispatch(method, event) end)
+end
 
 -- Tick Dispatch
 -- Fast cadence (every 15 ticks = 4 Hz by default; exact mechanical interval configurable)

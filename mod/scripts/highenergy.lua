@@ -5,6 +5,7 @@
 -- and multi-target extraction sharing.
 
 local energy = require("scripts.util.energy")
+local inspect = require("scripts.util.inspector")
 
 local M = {}
 local bus = nil
@@ -533,8 +534,8 @@ local function rebuild_beamlines(he)
   end
 end
 
-local function refresh_renders(he, tick)
-  clear_renders(he)
+local function refresh_renders(he, tick, changed)
+  if changed then clear_renders(he) end
   local segments = he.segments
   if not segments or #segments == 0 then return end
 
@@ -543,31 +544,25 @@ local function refresh_renders(he, tick)
     local seg = segments[i]
     local surf = game.surfaces[seg.surface_index]
     if surf and surf.valid then
-      local high_e = (seg.mev or 0) >= HIGH_ENERGY_REQ_MEV
-      local width = math.max(2.0, math.min(7.5, 2.0 + (seg.mev or 0) / 100.0)) * pulse
-      local outer_col = high_e
-        and { r = 0.96, g = 0.22, b = 1.00, a = 0.38 }
-        or  { r = 0.72, g = 0.30, b = 0.98, a = 0.32 }
-      local core_col = high_e
-        and { r = 1.00, g = 0.72, b = 1.00, a = 0.95 }
-        or  { r = 0.90, g = 0.45, b = 1.00, a = 0.88 }
-
-      he.render_ids[#he.render_ids + 1] = rendering.draw_line{
-        color = outer_col,
-        width = width * 2.2,
-        from = seg.from,
-        to = seg.to,
-        surface = surf,
-        draw_on_ground = false
-      }
-      he.render_ids[#he.render_ids + 1] = rendering.draw_line{
-        color = core_col,
-        width = width,
-        from = seg.from,
-        to = seg.to,
-        surface = surf,
-        draw_on_ground = false
-      }
+      local width = math.max(1.5, math.min(4.5, 1.5 + (seg.mev or 0) / 150)) * pulse
+      local k = i * 2
+      local halo, core = he.render_ids[k-1], he.render_ids[k]
+      if halo and halo.valid and core and core.valid then
+        -- Preserve the draw objects until the ray path actually changes.
+        halo.width, core.width = width * 2.2, width
+      else
+        if halo and halo.valid then halo.destroy() end
+        if core and core.valid then core.destroy() end
+        local high = (seg.mev or 0) >= HIGH_ENERGY_REQ_MEV
+        he.render_ids[k-1] = rendering.draw_line{
+          color = high and {0.96,0.22,1,0.38} or {0.72,0.30,0.98,0.32},
+          width = width * 2.2, from = seg.from, to = seg.to, surface = surf
+        }
+        he.render_ids[k] = rendering.draw_line{
+          color = high and {1,0.72,1,0.95} or {0.90,0.45,1,0.88},
+          width = width, from = seg.from, to = seg.to, surface = surf
+        }
+      end
     end
   end
 end
@@ -590,7 +585,7 @@ local function apply_targets(he)
         ent.local_effect = nil
         ent.custom_status = {
           diode = defines.entity_status_diode.yellow,
-          label = string.format("Select recipe (Beam: %.0f MeV)", mev)
+          label = { "er-advanced.he-select", string.format("%.0f", mev) }
         }
         rec.speed_mult = 0
       elseif mev < req_mev or current <= 0 then
@@ -598,7 +593,7 @@ local function apply_targets(he)
         ent.local_effect = nil
         ent.custom_status = {
           diode = defines.entity_status_diode.red,
-          label = string.format("Need %.0f MeV (current: %.0f MeV)", req_mev, mev)
+          label = { "er-advanced.he-required", string.format("%.0f", mev), string.format("%.0f", req_mev) }
         }
         rec.speed_mult = 0
       else
@@ -654,7 +649,7 @@ function M.on_built(entity)
     entity.disabled_by_script = true
     entity.custom_status = {
       diode = defines.entity_status_diode.red,
-      label = "No particle beam (0 MeV)"
+      label = { "er-advanced.he-no-beam" }
     }
   end
   he.dirty = true
@@ -729,14 +724,13 @@ function M.update(tick, _dt_ticks)
     end
   end
 
-  if he.dirty then
-    rebuild_beamlines(he)
-  end
+  local changed = he.dirty
+  if changed then rebuild_beamlines(he) end
 
   apply_targets(he)
 
   if he.segments and #he.segments > 0 then
-    refresh_renders(he, tick)
+    refresh_renders(he, tick, changed)
   else
     clear_renders(he)
   end
@@ -753,7 +747,8 @@ function M.get_target_beam(unit_number)
   return rec.beam_mev or 0, rec.current or 0, rec.ring_id
 end
 
-function M.get_inspector_data(unit_number)
+function M.get_inspector_data(unit_number, localised)
+  local T = inspect.translator(localised, "er-advanced")
   local he = get_he()
   local kind, rec = lookup_accel_entity(he, unit_number)
   if not (kind and rec and rec.entity and rec.entity.valid) then
@@ -763,86 +758,123 @@ function M.get_inspector_data(unit_number)
   local ring = rec.ring_id and he.rings[rec.ring_id] or nil
   local bottlenecks = {}
   local metrics = {}
-  local status_text = "Idle"
+  local status_text = T("idle", "Idle")
   local status_level = "warn"
+  local mev = rec.beam_mev or 0
+  local beam = string.format("%.0f", mev)
 
   if kind == "injector" then
     local pwr = is_powered(rec.entity)
     status_level = pwr and "ok" or "error"
-    status_text = pwr and string.format("Injecting %.0f MeV", INJECTOR_MEV) or "Unpowered"
-    metrics[#metrics + 1] = { label = "Injection Energy", value = string.format("%.0f MeV", pwr and INJECTOR_MEV or 0) }
-    metrics[#metrics + 1] = { label = "Max Segment Span", value = string.format("%d tiles", MAX_SEGMENT_TILES) }
-    if not pwr then bottlenecks[#bottlenecks + 1] = "Supply 2 MW electric power to Particle Injector" end
+    status_text = pwr and T("he-inject", "Injecting %s MeV", string.format("%.0f", INJECTOR_MEV))
+      or T("no-power", "Unpowered")
+    metrics[#metrics + 1] = { label = T("he-injection", "Injection Energy"), value = string.format("%.0f MeV", pwr and INJECTOR_MEV or 0) }
+    metrics[#metrics + 1] = { label = T("he-span", "Max Segment Span"), value = T("tiles", "%s tiles", tostring(MAX_SEGMENT_TILES)) }
+    if not pwr then
+      bottlenecks[1] = T("he-power-injector", "Supply 2 MW electric power to Particle Injector")
+    end
 
   elseif kind == "cavity" then
     local pwr = is_powered(rec.entity)
-    status_level = pwr and ((rec.beam_mev or 0) > 0 and "ok" or "warn") or "error"
-    status_text = pwr
-      and ((rec.beam_mev or 0) > 0 and string.format("Accelerating (+%.0f MeV/pass)", CAVITY_GAIN_MEV) or "Powered (No beam)")
-      or "Unpowered (+0 MeV)"
-    metrics[#metrics + 1] = { label = "Energy Gain", value = string.format("+%.0f MeV / pass", pwr and CAVITY_GAIN_MEV or 0) }
-    metrics[#metrics + 1] = { label = "Beam Energy", value = string.format("%.0f MeV", rec.beam_mev or 0) }
-    if not pwr then bottlenecks[#bottlenecks + 1] = "Supply 3 MW electric power to Accelerator Cavity" end
+    local gain = string.format("%.0f", pwr and CAVITY_GAIN_MEV or 0)
+    if not pwr then
+      status_text, status_level = T("he-off", "Unpowered (+0 MeV)"), "error"
+      bottlenecks[1] = T("he-power-cavity", "Supply 3 MW electric power to Accelerator Cavity")
+    elseif mev <= 0 then
+      status_text = T("he-waiting", "Powered (No beam)")
+      bottlenecks[1] = T("he-align", "Align the upstream beam. Keep each segment within 32 tiles.")
+    else
+      status_text, status_level = T("he-accelerating", "Accelerating (+%s MeV/pass)", gain), "ok"
+    end
+    metrics[#metrics + 1] = { label = T("he-gain", "Energy Gain"), value = T("he-per-pass", "+%s MeV / pass", gain) }
+    metrics[#metrics + 1] = { label = T("he-energy", "Beam Energy"), value = beam .. " MeV" }
 
   elseif kind == "magnet" then
     local pwr = is_powered(rec.entity)
     local limit, total_field, sc_field = get_magnet_rigidity(rec.entity)
-    status_level = pwr and "ok" or "error"
-    status_text = pwr
-      and string.format("Bending (Rigidity cap: %.0f MeV)", limit)
-      or "Unpowered (Beam cannot bend)"
-    metrics[#metrics + 1] = { label = "Rigidity Limit", value = string.format("%.0f MeV", limit) }
-    metrics[#metrics + 1] = { label = "Superconducting Field", value = string.format("%.1f T (total %.1f T, need >= 8.0 T SC)", sc_field, total_field) }
-    metrics[#metrics + 1] = { label = "Beam Energy", value = string.format("%.0f MeV", rec.beam_mev or 0) }
-    metrics[#metrics + 1] = { label = "Bend Rule", value = "Perp entry -> Facing; Straight -> CW 90°" }
+    local cap = string.format("%.0f", limit)
     if not pwr then
-      bottlenecks[#bottlenecks + 1] = "Supply 1 MW electric power to Bending Magnet"
-    elseif sc_field < SUPER_FIELD_TESLA then
-      bottlenecks[#bottlenecks + 1] = "Tip: Place a cooled Superconducting Coil (>= 8.0 T SC) nearby to raise rigidity from 100 MeV to 500 MeV"
+      status_text, status_level = T("he-magnet-off", "Unpowered (Beam cannot bend)"), "error"
+      bottlenecks[1] = T("he-power-magnet", "Supply 1 MW electric power to Bending Magnet")
+    elseif mev <= 0 then
+      status_text = T("he-waiting", "Powered (No beam)")
+      bottlenecks[1] = T("he-align", "Align the upstream beam. Keep each segment within 32 tiles.")
+    elseif not ring and rec.last_beam_dir and not compute_bend_exit(rec.entity.direction, rec.last_beam_dir) then
+      status_text = T("he-reversed", "Beam hits the exit face")
+      bottlenecks[1] = T("he-turn", "Rotate the magnet for side or rear entry.")
+    else
+      status_text, status_level = T("he-bending", "Bending (Rigidity cap: %s MeV)", cap), "ok"
+      if sc_field < SUPER_FIELD_TESLA and not ring then
+        bottlenecks[1] = T("he-upgrade", "Tip: Place a cooled Superconducting Coil (>= 8.0 T SC) nearby to raise rigidity from 100 MeV to 500 MeV")
+      end
     end
+    metrics[#metrics + 1] = { label = T("he-limit", "Rigidity Limit"), value = cap .. " MeV" }
+    metrics[#metrics + 1] = {
+      label = T("he-super", "Superconducting Field"),
+      value = T("he-total", "%s T (total %s T, need >= 8.0 T SC)", string.format("%.1f", sc_field), string.format("%.1f", total_field))
+    }
+    metrics[#metrics + 1] = { label = T("he-energy", "Beam Energy"), value = beam .. " MeV" }
+    metrics[#metrics + 1] = { label = T("he-bend", "Bend Rule"), value = T("he-bend-rule", "Perp entry -> Facing; Straight -> CW 90°") }
 
   elseif kind == "extractor" then
-    local mev = rec.beam_mev or 0
     status_level = mev > 0 and "ok" or "warn"
-    status_text = mev > 0 and string.format("Extracting %.0f MeV branch", mev) or "Idle (No beam)"
-    metrics[#metrics + 1] = { label = "Passed Beam Energy", value = string.format("%.0f MeV", mev) }
-    metrics[#metrics + 1] = { label = "Tap Rule", value = "Main straight; Branch CW 90° (or facing if perp)" }
+    status_text = mev > 0 and T("he-extract", "Extracting %s MeV branch", beam) or T("he-idle", "Idle (No beam)")
+    metrics[#metrics + 1] = { label = T("he-passed", "Passed Beam Energy"), value = beam .. " MeV" }
+    metrics[#metrics + 1] = {
+      label = T("he-tap", "Tap Rule"),
+      value = T("he-tap-rule", "Main straight; Branch CW 90° (or facing if perp)")
+    }
 
   elseif kind == "target" then
-    local mev = rec.beam_mev or 0
     local current = rec.current or 0
-    local req = rec.req_mev or LOW_ENERGY_REQ_MEV
-    if not rec.req_mev then
-      status_level = "warn"
-      status_text = string.format("No recipe (Beam: %.0f MeV)", mev)
+    local req = get_recipe_req_mev(rec.entity)
+    local speed = string.format("%.2fx", rec.speed_mult or 0)
+    local status = rec.entity.status
+    local S = defines.entity_status
+    if not req then
+      status_text = T("he-select", "No recipe (Beam: %s MeV)", beam)
     elseif mev < req or current <= 0 then
       status_level = "error"
-      status_text = string.format("Insufficient Beam (%.0f / %.0f MeV)", mev, req)
+      status_text = T("he-required", "Insufficient Beam (%s / %s MeV)", beam, string.format("%.0f", req))
       if req >= HIGH_ENERGY_REQ_MEV then
-        bottlenecks[#bottlenecks + 1] = "Requires >= 150 MeV (build a Superconducting Ring with >= 8 T Bending Magnets, or chain 6+ Accelerator Cavities)"
+        bottlenecks[1] = T("he-strong", "Requires >= 150 MeV (build a Superconducting Ring with >= 8 T Bending Magnets, or chain 6+ Accelerator Cavities)")
       else
-        bottlenecks[#bottlenecks + 1] = "Connect a Particle Injector + Accelerator Cavity (>= 30 MeV linear or closed ring)"
+        bottlenecks[1] = T("he-basic", "Connect a Particle Injector + Accelerator Cavity (>= 30 MeV linear or closed ring)")
       end
+    elseif status == S.full_output then
+      status_text = T("output-full", "Output full")
+      bottlenecks[1] = T("unload-output", "Remove products from the output.")
+    elseif status == S.item_ingredient_shortage or status == S.no_ingredients then
+      status_text = T("item-shortage", "Missing ingredients")
+    elseif status == S.recipe_not_researched then
+      status_text = T("recipe-locked", "Recipe not researched")
+    elseif status == S.disabled_by_control_behavior then
+      status_text = T("circuit-off", "Disabled by circuit")
+    elseif status == S.working then
+      status_text, status_level = T("he-active", "Active @ %s MeV (%s speed)", beam, speed), "ok"
     else
-      status_level = "ok"
-      status_text = string.format("Active @ %.0f MeV (%.2fx speed)", mev, rec.speed_mult or 0)
+      status_text = T("paused", "Paused")
     end
-    metrics[#metrics + 1] = { label = "Received Beam", value = string.format("%.0f MeV", mev) }
-    metrics[#metrics + 1] = { label = "Beam Current", value = string.format("%.2fx", current) }
-    metrics[#metrics + 1] = { label = "Required Energy", value = rec.req_mev and string.format("%.0f MeV", rec.req_mev) or "Select recipe" }
-    metrics[#metrics + 1] = { label = "Effective Speed", value = string.format("%.2fx", rec.speed_mult or 0) }
+    metrics[#metrics + 1] = { label = T("he-received", "Received Beam"), value = beam .. " MeV" }
+    metrics[#metrics + 1] = { label = T("he-current", "Beam Current"), value = string.format("%.2fx", current) }
+    metrics[#metrics + 1] = {
+      label = T("he-needed", "Required Energy"),
+      value = req and string.format("%.0f MeV", req) or T("select-recipe", "Select recipe")
+    }
+    metrics[#metrics + 1] = { label = T("speed", "Effective Speed"), value = speed }
   end
 
   if ring then
     metrics[#metrics + 1] = {
-      label = "Recirculating Ring",
-      value = string.format("#%d (%.0f MeV, %d cavities, %d targets)", ring.id, ring.mev, ring.cavity_count, ring.target_count)
+      label = T("he-ring", "Recirculating Ring"),
+      value = T("he-ring-value", "#%s (%s MeV, %s cavities, %s targets)", tostring(ring.id),
+        string.format("%.0f", ring.mev), tostring(ring.cavity_count), tostring(ring.target_count))
     }
     if ring.target_count > 1 and ring.cavity_count < ring.target_count then
-      bottlenecks[#bottlenecks + 1] = "Multiple targets sharing ring: add Accelerator Cavities or split low-energy recipes"
+      bottlenecks[#bottlenecks + 1] = T("he-share", "Multiple targets sharing ring: add Accelerator Cavities or split low-energy recipes")
     end
     if ring.rigidity_cap <= BASE_RIGIDITY_MEV and ring.cavity_count >= 1 then
-      bottlenecks[#bottlenecks + 1] = "Ring rigidity capped at 100 MeV: cool Bending Magnets with >= 8 T Superconducting Coils for 500 MeV"
+      bottlenecks[#bottlenecks + 1] = T("he-cap", "Ring rigidity capped at 100 MeV: cool Bending Magnets with >= 8 T Superconducting Coils for 500 MeV")
     end
   end
 

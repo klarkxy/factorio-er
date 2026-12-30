@@ -15,6 +15,7 @@
 
 local er_storage = require("scripts.util.storage")
 local energy = require("scripts.util.energy")
+local inspect = require("scripts.util.inspector")
 
 local M = {}
 
@@ -316,6 +317,7 @@ end
 --   2 = Cold In (E {1,1}),   4 = Cold Out (W {-1,1})
 local function step_passive_heat_exchange(entity, rec, tick, dt_ticks)
   if (entity.fluids_count or 0) < 4 then
+    rec.passive_issue = "inputs"
     rec.passive_q_watts = 0
     return
   end
@@ -343,6 +345,7 @@ local function step_passive_heat_exchange(entity, rec, tick, dt_ticks)
   if hot_in and not cold_in then
     local l_h, s_h = inspect_downstream_out_space(entity, 3, hot_in.name)
     local space_h = total_out_space(l_h, s_h, nil)
+    rec.passive_issue = space_h <= 0.05 and "hot_full" or "cold_in"
     local mh = math.min(hot_in.amount, space_h, max_flow)
     if mh > 0.05 then
       local removed = consume_passive_input(entity, 1, mh, h_kind, h_ent, h_idx)
@@ -366,6 +369,7 @@ local function step_passive_heat_exchange(entity, rec, tick, dt_ticks)
   elseif cold_in and not hot_in then
     local l_c, s_c = inspect_downstream_out_space(entity, 4, cold_in.name)
     local space_c = total_out_space(l_c, s_c, nil)
+    rec.passive_issue = space_c <= 0.05 and "cold_full" or "hot_in"
     local mc = math.min(cold_in.amount, space_c, max_flow)
     if mc > 0.05 then
       local removed = consume_passive_input(entity, 2, mc, c_kind, c_ent, c_idx)
@@ -387,6 +391,7 @@ local function step_passive_heat_exchange(entity, rec, tick, dt_ticks)
     rec.passive_q_watts = 0
     return
   elseif not (hot_in and cold_in) then
+    rec.passive_issue = "inputs"
     rec.passive_q_watts = 0
     return
   end
@@ -410,6 +415,7 @@ local function step_passive_heat_exchange(entity, rec, tick, dt_ticks)
 
   local m = math.min(hot_in.amount, cold_in.amount, space_hot_out, space_cold_out, max_flow)
   if m <= 0.05 then
+    rec.passive_issue = space_hot_out <= 0.05 and "hot_full" or "cold_full"
     rec.passive_q_watts = 0
     return
   end
@@ -479,6 +485,7 @@ local function step_passive_heat_exchange(entity, rec, tick, dt_ticks)
     end
   end
 
+  rec.passive_issue = q_transferred <= 0 and "temperature" or nil
   rec.passive_q_watts = q_transferred / math.max(0.01, dt_sec)
   rec.last_hot_in_t = t_hot_in
   rec.last_hot_out_t = t_hot_out
@@ -747,6 +754,7 @@ function M.update(tick, dt_ticks)
       if entity.get_recipe() == nil then
         step_passive_heat_exchange(entity, rec, tick, dt_ticks)
       else
+        rec.passive_issue = nil
         rec.passive_q_watts = 0
         rec.last_exchange_tick = tick
       end
@@ -887,7 +895,9 @@ function M.is_entity_cooled(entity)
   return false, 15.0
 end
 
-function M.get_inspector_data(unit_number)
+function M.get_inspector_data(unit_number, localised)
+  local T = inspect.translator(localised, "er-advanced")
+  local S = defines.entity_status
   local cryo = get_cryo()
 
   -- Heat Exchanger
@@ -896,42 +906,74 @@ function M.get_inspector_data(unit_number)
     local e = ex.entity
     local recipe = e.get_recipe()
     local chain = ex.chain_size or 1
-    local bonus = ex.bonus or 0
-    local mode_str = recipe and ("Recipe: " .. recipe.name) or "Passive Counter-Flow (No Recipe)"
-    local st_text = string.format("%s (%d-stage, +%.0f%%)", recipe and "Active" or "Passive", chain, bonus * 100)
-
+    local stages = tostring(chain)
+    local bonus = string.format("+%.0f%%", (ex.bonus or 0) * 100)
+    local mode_str = recipe and T("cr-recipe", "Recipe: %s", localised and recipe.localised_name or recipe.name)
+      or T("cr-passive-mode", "Passive Counter-Flow (No Recipe)")
     local metrics = {
-      { label = "Mode", value = mode_str },
-      { label = "Counter-Flow Series", value = string.format("%d stage(s) (+%.0f%% efficiency)", chain, bonus * 100) }
+      { label = T("cr-mode", "Mode"), value = mode_str },
+      { label = T("cr-series", "Counter-Flow Series"), value = T("cr-bonus", "%s stage(s) (%s efficiency)", stages, bonus) }
     }
+    local st_text, level = T("paused", "Paused"), "warn"
+    local bottlenecks = {}
     if not recipe then
-      metrics[#metrics + 1] = { label = "Passive Heat Transfer", value = energy.format_watts(ex.passive_q_watts or 0) }
+      local watts = ex.passive_q_watts or 0
+      metrics[#metrics + 1] = { label = T("cr-transfer", "Passive Heat Transfer"), value = energy.format_watts(watts) }
       if ex.last_hot_in_t and ex.last_hot_out_t then
         metrics[#metrics + 1] = {
-          label = "Hot Stream (W->E)",
+          label = T("cr-hot", "Hot Stream (W->E)"),
           value = string.format("%.1f°C -> %.1f°C", ex.last_hot_in_t, ex.last_hot_out_t)
         }
       end
       if ex.last_cold_in_t and ex.last_cold_out_t then
         metrics[#metrics + 1] = {
-          label = "Cold Stream (E->W)",
+          label = T("cr-cold", "Cold Stream (E->W)"),
           value = string.format("%.1f°C -> %.1f°C", ex.last_cold_in_t, ex.last_cold_out_t)
         }
       end
+      -- A recipe-less exchanger is simulated by the script, so native no_recipe
+      -- says nothing about flow. Use the same sample as the heat-transfer metric.
+      local issue = ex.passive_issue
+      if watts > 0 then
+        st_text, level = T("cr-passive", "Passive (%s-stage, %s)", stages, bonus), "ok"
+      elseif issue == "hot_full" or issue == "cold_full" then
+        st_text = issue == "hot_full" and T("cr-hot-full", "Hot outlet blocked") or T("cr-cold-full", "Cold outlet blocked")
+        bottlenecks[1] = T("cr-drain", "Drain both outlets and check for incompatible fluids.")
+      elseif issue == "temperature" then
+        st_text = T("cr-no-transfer", "No heat transfer")
+        bottlenecks[1] = T("cr-gradient", "Check the flow direction and inlet temperatures.")
+      else
+        st_text = issue == "hot_in" and T("cr-hot-in", "Waiting for hot input")
+          or issue == "cold_in" and T("cr-cold-in", "Waiting for cold input")
+          or T("cr-flows", "Waiting for both streams")
+        bottlenecks[1] = T("cr-feed", "Feed both inlets in opposite directions.")
+      end
     else
-      metrics[#metrics + 1] = { label = "Effective Speed", value = string.format("%.2fx", e.crafting_speed or 1.0) }
+      metrics[#metrics + 1] = { label = T("speed", "Effective Speed"), value = string.format("%.2fx", e.crafting_speed or 1.0) }
+      if e.status == S.working then
+        st_text, level = T("cr-active", "Active (%s-stage, %s)", stages, bonus), "ok"
+      elseif e.status == S.full_output then
+        st_text = T("cr-full", "Fluid output blocked")
+        bottlenecks[1] = T("cr-drain", "Drain both outlets and check for incompatible fluids.")
+      elseif e.status == S.fluid_ingredient_shortage or e.status == S.no_ingredients then
+        st_text = T("fluid-shortage", "Missing input fluid")
+        bottlenecks[1] = T("cr-feed-recipe", "Supply 165°C steam and 15°C coolant.")
+      elseif e.status == S.recipe_not_researched then
+        st_text = T("recipe-locked", "Recipe not researched")
+      elseif e.status == S.disabled_by_control_behavior then
+        st_text = T("circuit-off", "Disabled by circuit")
+      end
     end
 
-    local bottlenecks = {}
-    if chain < 2 then
-      bottlenecks[#bottlenecks + 1] = "Tip: chain 2–4 Heat Exchangers side-by-side in counter-flow for up to +120% efficiency and >midpoint crossover!"
+    if chain < 2 and level == "ok" then
+      bottlenecks[1] = T("cr-chain", "Tip: chain 2–4 Heat Exchangers side-by-side in counter-flow for up to +120% efficiency and >midpoint crossover!")
     end
 
     return {
       title = { "entity-name.er-heat-exchanger" },
       domain = "cryogenics",
       status_text = st_text,
-      status_level = "ok",
+      status_level = level,
       metrics = metrics,
       bottlenecks = bottlenecks
     }
@@ -943,27 +985,54 @@ function M.get_inspector_data(unit_number)
     local e = hp.entity
     local is_chilling, live_cold = evaluate_live_heat_pump(e)
     local q_cold, q_hot = energy.heat_pump_balance(1e6)
-    local st_text = "Idle"
-    local level = "warn"
-    if e.status == defines.entity_status.working then
-      st_text = is_chilling and "Working (5-tile Cryo Aura Active)" or "Working (Non-Chilling Recipe)"
+    local st_text, level = T("paused", "Paused"), "warn"
+    local bottlenecks = {}
+    if e.status == S.working then
+      st_text = is_chilling and T("cr-pumping", "Working (5-tile Cryo Aura Active)")
+        or T("cr-non-chilling", "Working (Non-Chilling Recipe)")
       level = "ok"
-    elseif e.status == defines.entity_status.full_output then
-      st_text = "STALLED — Hot Output Blocked!"
-      level = "error"
-    elseif e.status == defines.entity_status.no_power or e.status == defines.entity_status.low_power then
-      st_text = "Low / No Power (1 MW)"
-      level = "error"
-    elseif e.status == defines.entity_status.fluid_ingredient_shortage then
-      st_text = "Missing Coolant / Water Input"
-      level = "warn"
+    elseif e.status == S.full_output then
+      st_text, level = T("cr-stalled", "STALLED — Hot Output Blocked!"), "error"
+      bottlenecks[1] = T("cr-pump-drain", "Drain both outputs and connect a Cooling Tower or industrial heat consumer.")
+    elseif e.status == S.no_power or e.status == S.low_power then
+      st_text, level = T("cr-power", "Low / No Power (1 MW)"), "error"
+    elseif e.status == S.fluid_ingredient_shortage or e.status == S.no_ingredients then
+      local recipe = e.get_recipe()
+      if localised and recipe and recipe.name == "er-heat-pump-chill" then
+        st_text = T("cr-coolant-input", "Needs 15°C coolant")
+      else
+        st_text = T("cr-pump-input", "Missing Coolant / Water Input")
+        bottlenecks[1] = T("cr-pump-feed", "Supply 15°C coolant. Steam production also needs water.")
+      end
+    elseif e.status == S.no_recipe then
+      st_text = T("select-recipe", "Select recipe")
+      bottlenecks[1] = T("cr-choose", "Select a Heat Pump chilling recipe to generate -80°C coolant and activate the 5-tile cryo aura.")
+    elseif e.status == S.recipe_not_researched then
+      st_text = T("recipe-locked", "Recipe not researched")
+    elseif e.status == S.disabled_by_control_behavior then
+      st_text = T("circuit-off", "Disabled by circuit")
     end
 
-    local bottlenecks = {}
-    if e.status == defines.entity_status.full_output then
-      bottlenecks[#bottlenecks + 1] = "Hot-side output full (Q_hot = Q_cold + W)! Connect a Cooling Tower or industrial heat consumer to reject waste heat."
-    elseif e.status == defines.entity_status.no_recipe then
-      bottlenecks[#bottlenecks + 1] = "Select a Heat Pump chilling recipe to generate -80°C coolant and activate the 5-tile cryo aura."
+    local hot_label = T("cr-reject", "Hot Reject Temp")
+    local hot_value = energy.format_temp(hp.hot_temp)
+    if localised then
+      -- Both pump recipes put the hot stream last (box 3 or 4). The legacy
+      -- remote value defaults to 200°C even with an empty steam outlet.
+      local count = e.fluids_count or 0
+      local hot = count >= 3 and e.get_fluid(count)
+      if hot and hot.amount > 0 then
+        hot_value = energy.format_temp(hot.temperature)
+      else
+        hot_value = T("cr-empty", "No fluid")
+        local recipe = e.get_recipe()
+        for _, product in ipairs(recipe and recipe.products or {}) do
+          if product.type == "fluid" and (product.temperature or 0) > 15 then
+            hot_label = T("cr-hot-target", "Hot-side target")
+            hot_value = energy.format_temp(product.temperature)
+            break
+          end
+        end
+      end
     end
 
     return {
@@ -972,9 +1041,11 @@ function M.get_inspector_data(unit_number)
       status_text = st_text,
       status_level = level,
       metrics = {
-        { label = "Thermodynamic Balance", value = string.format("Qc %s + W 1.0 MW = Qh %s", energy.format_watts(q_cold), energy.format_watts(q_hot)) },
-        { label = "Cryo Aura (5 tiles)", value = is_chilling and string.format("ACTIVE (%s)", energy.format_temp(live_cold)) or "Inactive" },
-        { label = "Hot Reject Temp", value = energy.format_temp(hp.hot_temp) }
+        { label = T("cr-balance", "Thermodynamic Balance"),
+          value = T("cr-heat", "Qc %s + W 1.0 MW = Qh %s", energy.format_watts(q_cold), energy.format_watts(q_hot)) },
+        { label = T("cr-aura", "Cryo Aura (5 tiles)"), value = is_chilling
+          and T("cr-cooled", "ACTIVE (%s)", energy.format_temp(live_cold)) or T("cr-inactive", "Inactive") },
+        { label = hot_label, value = hot_value }
       },
       bottlenecks = bottlenecks
     }
@@ -986,18 +1057,30 @@ function M.get_inspector_data(unit_number)
     local e = ct.entity
     local airflow = ct.airflow or 0
     local boost = ct.boost or 0
-    local level = (e.status == defines.entity_status.working) and "ok" or "warn"
-    local st_text = (e.status == defines.entity_status.working)
-      and string.format("Rejecting Heat (%.2fx)", e.crafting_speed or (1.0 + boost))
-      or "Idle"
-    if e.status == defines.entity_status.no_power then
-      st_text = "No Power"
-      level = "error"
-    end
-
+    local speed = string.format("%.2fx", e.crafting_speed or (1.0 + boost))
+    local st_text, level = T("paused", "Paused"), "warn"
     local bottlenecks = {}
-    if airflow <= 0.01 then
-      bottlenecks[#bottlenecks + 1] = "Tip: aim a Blower or Electric Fan at this Cooling Tower for +100% cooling speed per unit airflow!"
+    if e.status == S.working then
+      st_text, level = T("cr-tower", "Rejecting Heat (%s)", speed), "ok"
+      if airflow <= 0.01 then
+        bottlenecks[1] = T("cr-fans", "Tip: aim a Blower or Electric Fan at this Cooling Tower for +100% cooling speed per unit airflow!")
+      end
+    elseif e.status == S.full_output then
+      st_text = T("cr-full", "Fluid output blocked")
+      bottlenecks[1] = T("cr-tower-drain", "Drain the cooled fluid from the outlet.")
+    elseif e.status == S.no_power or e.status == S.low_power then
+      st_text = e.status == S.no_power and T("no-power", "No Power") or T("low-power", "Low Power")
+      level = "error"
+      bottlenecks[1] = T("cr-tower-power", "Supply 150 kW to the cooling tower.")
+    elseif e.status == S.no_recipe then
+      st_text = T("select-recipe", "Select recipe")
+    elseif e.status == S.fluid_ingredient_shortage or e.status == S.no_ingredients then
+      st_text = T("fluid-shortage", "Missing input fluid")
+      bottlenecks[1] = T("cr-tower-feed", "Supply steam or coolant at 40°C or above, as the recipe requires.")
+    elseif e.status == S.recipe_not_researched then
+      st_text = T("recipe-locked", "Recipe not researched")
+    elseif e.status == S.disabled_by_control_behavior then
+      st_text = T("circuit-off", "Disabled by circuit")
     end
 
     return {
@@ -1006,8 +1089,9 @@ function M.get_inspector_data(unit_number)
       status_text = st_text,
       status_level = level,
       metrics = {
-        { label = "Airflow Boost", value = string.format("%.2f (+%.0f%% speed)", airflow, boost * 100) },
-        { label = "Effective Speed", value = string.format("%.2fx", e.crafting_speed or (1.0 + boost)) }
+        { label = T("cr-airflow", "Airflow Boost"), value = T("cr-air-bonus", "%s (%s speed)",
+          string.format("%.2f", airflow), string.format("+%.0f%%", boost * 100)) },
+        { label = T("speed", "Effective Speed"), value = speed }
       },
       bottlenecks = bottlenecks
     }

@@ -89,7 +89,8 @@ data:extend({
         secondary_draw_orders = { north = -1 }
       }
     },
-    fluid_boxes_off_when_no_fluid_recipe = true,
+    -- Shaft orientation must survive selecting ordinary solid recipes.
+    fluid_boxes_off_when_no_fluid_recipe = false,
     graphics_set = gfx.crafting_graphics_set("er-mechanical-assembler", 3, 3),
     working_sound = gfx.working_sound("mechanical")
   },

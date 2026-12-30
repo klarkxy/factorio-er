@@ -8,6 +8,7 @@
 
 local er_storage = require("scripts.util.storage")
 local energy = require("scripts.util.energy")
+local inspect = require("scripts.util.inspector")
 
 local M = {}
 
@@ -28,27 +29,46 @@ local function get_met()
   return er_storage.ensure().metallurgy
 end
 
-local function status_label(status)
-  if status == defines.entity_status.working then
-    return "Working", "ok"
-  elseif status == defines.entity_status.low_temperature then
-    return "Low Temperature (< 450°C)", "error"
-  elseif status == defines.entity_status.no_recipe then
-    return "No Recipe Selected", "warn"
-  elseif status == defines.entity_status.no_ingredients or status == defines.entity_status.item_ingredient_shortage then
-    return "Missing Solid Inputs", "warn"
-  elseif status == defines.entity_status.fluid_ingredient_shortage then
-    return "Missing Molten Metal", "warn"
-  elseif status == defines.entity_status.full_output then
-    return "Output Full", "warn"
-  elseif status == defines.entity_status.no_power or status == defines.entity_status.low_power then
-    return "Low / No Power", "error"
-  elseif status == defines.entity_status.disabled_by_script then
-    return "No Shaft RPM", "error"
-  elseif status == defines.entity_status.disabled_by_control_behavior then
-    return "Circuit Disabled", "warn"
+local S = defines.entity_status
+local PORT = { [0] = "↑", [4] = "→", [8] = "↓", [12] = "←" }
+local COMPASS = { [0] = "N", [4] = "E", [8] = "S", [12] = "W" }
+
+local function machine_state(e, T)
+  local mech = bus.modules.mechanical
+  local st = mech and mech.get_crafter_status and mech.get_crafter_status(e) or e.status
+  if st == S.working then
+    return st, T("working", "Working"), "ok"
+  elseif st == S.low_temperature then
+    return st, T("cold-blast", "Low Temperature (< 450°C)"), "error"
+  elseif st == S.no_recipe then
+    return st, T("no-recipe", "No Recipe Selected"), "warn", T("choose-recipe", "Open the machine and select a recipe.")
+  elseif st == S.no_ingredients or st == S.item_ingredient_shortage then
+    return st, T("missing-items", "Missing Solid Inputs"), "warn", T("supply-items", "Feed the listed items with an inserter.")
+  elseif st == S.fluid_ingredient_shortage then
+    return st, T("no-molten", "Missing Molten Metal"), "warn"
+  elseif st == S.full_output then
+    return st, T("output-full", "Output Full"), "warn", T("clear-output", "Unload the finished items with an inserter.")
+  elseif st == S.no_power or st == S.low_power then
+    if st == S.low_power then return st, T("low-power", "Low / No Power"), "warn" end
+    return st, T("no-power", "Low / No Power"), "error"
+  elseif st == S.disabled_by_control_behavior then
+    return st, T("circuit", "Circuit Disabled"), "warn", T("check-circuit", "Check the enable condition and signal.")
+  elseif st == S.recipe_not_researched then
+    return st, T("locked", "Recipe locked"), "warn", T("unlock", "Research this recipe or choose an unlocked one.")
+  elseif st == S.frozen then
+    return st, T("frozen", "Frozen"), "warn", T("thaw", "Heat the machine to thaw it.")
+  elseif st == S.marked_for_deconstruction then
+    return st, T("deconstruction", "Marked for deconstruction"), "warn", T("cancel-removal", "Cancel deconstruction to resume.")
   end
-  return "Idle", "warn"
+  return st, T("idle", "Idle"), "warn"
+end
+
+local function metal_name(f, localised)
+  return localised and prototypes.fluid[f.name].localised_name or f.name
+end
+
+local function molten_level(f, cap, T, localised)
+  return T("metal-level", "%s: %s / %s", metal_name(f, localised), string.format("%.0f", f.amount), string.format("%.0f", cap))
 end
 
 function M.bind(runtime_bus)
@@ -173,7 +193,6 @@ function M.update(tick, dt_ticks)
     else
       if mech and mech.get_machine_rpm then
         if rec.stalled_no_mech then
-          entity.active = true
           entity.disabled_by_script = false
           entity.custom_status = nil
           rec.stalled_no_mech = false
@@ -181,7 +200,6 @@ function M.update(tick, dt_ticks)
         rec.last_rpm = mech.get_machine_rpm(unit) or 0
       else
         rec.last_rpm = 0
-        entity.active = false
         entity.disabled_by_script = true
         entity.custom_status = {
           diode = defines.entity_status_diode.red,
@@ -215,137 +233,156 @@ local function read_first_fluid(entity, start_idx, end_idx, required_prod_type)
   return nil, 0, nil
 end
 
-function M.get_inspector_data(unit_number)
+function M.get_inspector_data(unit_number, localised)
+  local T = inspect.translator(localised, "er-drive")
   local met = get_met()
 
-  -- Blast Furnace
   local bf = met.furnaces[unit_number]
   if bf and bf.entity and bf.entity.valid then
     local e = bf.entity
-    local st_text, st_level = status_label(e.status)
+    local st, label, level, hint = machine_state(e, T)
     local temp = e.temperature or 15
     local airflow = bf.airflow or 0
     local boost = bf.boost or 0
-    local eff_speed = e.crafting_speed or (2.0 * (1.0 + boost))
-    local out_fluid, out_cap = read_first_fluid(e, 1, e.fluids_count, "output")
-    local molten_str = out_fluid
-      and string.format("%s: %.0f / %.0f (%.0f°C)", out_fluid.name, out_fluid.amount, out_cap, out_fluid.temperature or 0)
-      or "Empty"
-
-    local bottlenecks = {}
-    if temp < BLAST_MIN_TEMP then
-      bottlenecks[#bottlenecks + 1] = string.format("Core temperature %.0f°C < 450°C — connect heat pipe from Combustion Chamber or Electric Heater", temp)
+    local speed = string.format("%.2fx", e.crafting_speed or (2.0 * (1.0 + boost)))
+    local f, cap = read_first_fluid(e, 1, e.fluids_count, "output")
+    local molten = f and T("molten-hot", "%s: %s / %s (%s)", metal_name(f, localised),
+      string.format("%.0f", f.amount), string.format("%.0f", cap), string.format("%.0f°C", f.temperature or 0))
+      or T("empty", "Empty")
+    local dir = bus.grid.snap_cardinal(e.direction)
+    if st == S.full_output then
+      hint = T("drain-blast", "Pipe molten metal from the two outlets %s to a pool or caster.", PORT[dir])
+    elseif st == S.no_recipe then
+      hint = T("choose-blast", "Select a molten metal smelting recipe (iron, copper, or steel)")
+    elseif st == S.fluid_ingredient_shortage then
+      hint = T("supply-iron", "Pipe molten iron into either side inlet (%s).", dir % 8 == 0 and "←→" or "↑↓")
+    elseif st == S.working and airflow <= 0.01 then
+      hint = T("boost-blast", "Optional: direct a Blower or Electric Fan at this furnace for up to +100% smelting speed")
     end
-    if e.status == defines.entity_status.full_output then
-      bottlenecks[#bottlenecks + 1] = "Molten output backed up — pipe North ports to a Molten Pool or Casting Machines"
-    elseif e.status == defines.entity_status.no_recipe then
-      bottlenecks[#bottlenecks + 1] = "Select a molten metal smelting recipe (iron, copper, or steel)"
-    elseif airflow <= 0.01 then
-      bottlenecks[#bottlenecks + 1] = "Optional: direct a Blower or Electric Fan at this furnace for up to +100% smelting speed"
+    local tips = { hint }
+    if st == S.low_temperature or (temp < BLAST_MIN_TEMP and (st == S.item_ingredient_shortage or st == S.fluid_ingredient_shortage)) then
+      tips[#tips + 1] = T("heat-blast", "Core temperature %s°C < 450°C — connect heat pipe from Combustion Chamber or Electric Heater",
+        string.format("%.0f", temp))
     end
-
     return {
       title = { "entity-name.er-blast-furnace" },
       domain = "metallurgy",
-      status_text = string.format("%s (%.2fx speed)", st_text, eff_speed),
-      status_level = st_level,
+      status_text = localised and st ~= S.working and label or T("metal-speed", "%s (%s speed)", label, speed),
+      status_level = level,
       metrics = {
-        { label = "Temperature", value = string.format("%s (min 450°C)", energy.format_temp(temp)) },
-        { label = "Airflow Boost", value = string.format("%.2f (+%.0f%% speed & heat)", airflow, boost * 100) },
-        { label = "Effective Speed", value = string.format("%.2fx", eff_speed) },
-        { label = "Molten Output", value = molten_str }
+        { label = T("temperature", "Temperature"), value = T("min-temperature", "%s (min %s)", energy.format_temp(temp), "450°C") },
+        { label = T("air-boost", "Airflow Boost"), value = T("blast-boost", "%s (%s speed & heat)",
+          string.format("%.2f", airflow), string.format("+%.0f%%", boost * 100)) },
+        { label = T("speed", "Effective Speed"), value = speed },
+        { label = T("molten-out", "Molten Output"), value = molten }
       },
-      bottlenecks = bottlenecks
+      bottlenecks = tips
     }
   end
 
-  -- Molten Pool
   local pool = met.pools[unit_number]
   if pool and pool.entity and pool.entity.valid then
     local e = pool.entity
-    local fc = e.fluids_count or 0
-    local f = fc >= 1 and e.get_fluid(1) or nil
-    local cap = (fc >= 1 and e.get_fluid_capacity(1)) or 25000
-    local pct = f and (f.amount / cap * 100) or 0
-    local status_str = f and string.format("Storing %s (%.1f%%)", f.name, pct) or "Empty Reservoir"
-    local level = (f and pct > 98) and "warn" or "ok"
-
-    local bottlenecks = {}
+    local f = e.fluids_count >= 1 and e.get_fluid(1) or nil
+    local cap = (e.fluids_count >= 1 and e.get_fluid_capacity(1)) or 25000
+    local pct = f and cap > 0 and (f.amount / cap * 100) or 0
+    local name = f and metal_name(f, localised) or T("none", "None")
+    local tips = {}
     if not f then
-      bottlenecks[#bottlenecks + 1] = "Connect Blast Furnace outputs to share molten metal across casting lines"
+      tips[1] = T("supply-pool", "Connect Blast Furnace outputs to share molten metal across casting lines")
     elseif pct > 98 then
-      bottlenecks[#bottlenecks + 1] = "Reservoir nearly full — add Casting Machines or Rolling Mills to consume molten metal"
+      tips[1] = T("drain-pool", "Reservoir nearly full — add Casting Machines or Rolling Mills to consume molten metal")
     end
-
     return {
       title = { "entity-name.er-molten-pool" },
       domain = "metallurgy",
-      status_text = status_str,
-      status_level = level,
+      status_text = f and T("pool-storage", "Storing %s (%s)", name, string.format("%.1f%%", pct)) or T("pool-empty", "Empty Reservoir"),
+      status_level = pct > 98 and "warn" or "ok",
       metrics = {
-        { label = "Fluid", value = f and f.name or "None" },
-        { label = "Fill Level", value = string.format("%.0f / %.0f (%.1f%%)", f and f.amount or 0, cap, pct) },
-        { label = "Temperature", value = f and energy.format_temp(f.temperature) or "—" }
+        { label = T("fluid", "Fluid"), value = name },
+        { label = T("fill", "Fill Level"), value = string.format("%.0f / %.0f (%.1f%%)", f and f.amount or 0, cap, pct) },
+        { label = T("temperature", "Temperature"), value = f and energy.format_temp(f.temperature) or "—" }
       },
-      bottlenecks = bottlenecks
+      bottlenecks = tips
     }
   end
 
-  -- Casting Machine
   local caster = met.casters[unit_number]
   if caster and caster.entity and caster.entity.valid then
     local e = caster.entity
-    local st_text, st_level = status_label(e.status)
+    local st, label, level, hint = machine_state(e, T)
     local f, cap = read_first_fluid(e, 1, e.fluids_count)
     local recipe = e.get_recipe()
-    local bottlenecks = {}
-    if e.status == defines.entity_status.fluid_ingredient_shortage then
-      bottlenecks[#bottlenecks + 1] = "Molten bus starved — feed W/E pass-through pipe from a Molten Pool or Blast Furnace"
-    elseif e.status == defines.entity_status.full_output then
-      bottlenecks[#bottlenecks + 1] = "Cast product output full — unload finished parts via inserter"
+    local speed = string.format("%.2fx", e.crafting_speed or 2.0)
+    local horizontal = bus.grid.snap_cardinal(e.direction) % 8 == 0
+    local axis = localised and (horizontal and "←→" or "↑↓") or (horizontal and "W/E" or "N/S")
+    if st == S.fluid_ingredient_shortage then
+      hint = T("supply-caster", "Molten bus starved — feed %s pass-through pipe from a Molten Pool or Blast Furnace", axis)
+    elseif st == S.full_output then
+      hint = T("clear-output", "Cast product output full — unload finished parts via inserter")
     end
-
+    local tips = { hint }
+    if (e.status == S.no_power or e.status == S.low_power) and st ~= S.no_recipe and st ~= S.full_output then
+      tips[#tips + 1] = T("cast-power", "Connect the caster to a grid supplying 150 kW.")
+    end
     return {
       title = { "entity-name.er-casting-machine" },
       domain = "metallurgy",
-      status_text = string.format("%s (%.2fx)", st_text, e.crafting_speed or 2.0),
-      status_level = st_level,
+      status_text = localised and st ~= S.working and label or T("metal-speed", "%s (%s)", label, speed),
+      status_level = level,
       metrics = {
-        { label = "Recipe", value = recipe and recipe.name or "None" },
-        { label = "Molten Bus (W/E)", value = f and string.format("%s: %.0f / %.0f", f.name, f.amount, cap) or "Empty" },
-        { label = "Speed", value = string.format("%.2fx", e.crafting_speed or 2.0) }
+        { label = T("recipe", "Recipe"), value = recipe and (localised and recipe.localised_name or recipe.name) or T("none", "None") },
+        { label = T("cast-bus", "Molten Bus (%s)", axis), value = f and molten_level(f, cap, T, localised) or T("empty", "Empty") },
+        { label = T("speed", "Speed"), value = speed }
       },
-      bottlenecks = bottlenecks
+      bottlenecks = tips
     }
   end
 
-  -- Rolling Mill
   local mill = met.mills[unit_number]
   if mill and mill.entity and mill.entity.valid then
     local e = mill.entity
-    local mech = bus and bus.modules and bus.modules.mechanical
+    local mech = bus.modules.mechanical
     local rpm = (mech and mech.get_machine_rpm and mech.get_machine_rpm(unit_number)) or mill.last_rpm or 0
     local net = mech and mech.get_network_info and mech.get_network_info(unit_number)
-    local st_text, st_level = status_label(e.status)
+    local st, label, level, hint = machine_state(e, T)
     local f, cap = read_first_fluid(e, 1, e.fluids_count)
-    local bottlenecks = {}
-    if rpm <= 0.01 then
-      bottlenecks[#bottlenecks + 1] = "No mechanical shaft RPM — connect W/E through-shaft to Waterwheel, Steam Engine, or Electric Motor"
-    elseif e.status == defines.entity_status.fluid_ingredient_shortage then
-      bottlenecks[#bottlenecks + 1] = "Connect molten metal supply to North input port"
+    local dir = bus.grid.snap_cardinal(e.direction)
+    local inlet = localised and PORT[dir] or COMPASS[dir]
+    local horizontal = dir % 8 == 0
+    local axis = localised and (horizontal and "←→" or "↑↓") or (horizontal and "W/E" or "N/S")
+    local ready = st == S.disabled_by_script or st == S.working or st == S.normal
+    if st == S.fluid_ingredient_shortage then
+      hint = T("supply-mill", "Connect molten metal supply to %s input port", inlet)
+    elseif ready then
+      if rpm <= 0 then
+        if mech and (not net or net.available_rpm > 0 or (net.potential_steam_rpm or 0) > 0) then
+          label, level = T("waiting-shaft", "Standby (RPM yielded)"), "warn"
+        else
+          label, level = T("no-shaft", "No Shaft RPM"), "error"
+          hint = T("mill-power", "No mechanical shaft RPM — connect %s through-shaft to Waterwheel, Steam Engine, or Electric Motor", axis)
+        end
+      elseif st ~= S.working then
+        label, level = T("waiting-start", "Ready (waiting to start)"), "warn"
+      end
     end
-
+    local metrics = {
+      { label = T("allocated", "Shaft RPM"), value = localised and not ready and T("released", "No share requested")
+        or T("mill-speed", "%s (%s base 1.5)", energy.format_rpm(rpm), string.format("%.2fx", energy.rpm_to_speed_mult(rpm))) },
+      { label = T("shaft-network", "Shaft Network"), value = net and T("mill-network", "#%s (%s active)",
+        tostring(net.id or 0), tostring(net.active_count or 0)) or T("disconnected", "Unconnected") },
+      { label = T("mill-input", "Molten Input (%s)", inlet), value = f and molten_level(f, cap, T, localised) or T("none", "None") }
+    }
+    if localised then
+      metrics[#metrics + 1] = { label = T("available", "Available RPM"), value = energy.format_rpm(net and net.available_rpm or 0) }
+    end
     return {
       title = { "entity-name.er-rolling-mill" },
       domain = "metallurgy",
-      status_text = string.format("%s (%s)", st_text, energy.format_rpm(rpm)),
-      status_level = rpm > 0.01 and st_level or "error",
-      metrics = {
-        { label = "Shaft RPM", value = string.format("%s (%.2fx base 1.5)", energy.format_rpm(rpm), energy.rpm_to_speed_mult(rpm)) },
-        { label = "Shaft Network", value = net and string.format("#%d (%d active)", net.id or 0, net.active_count or 0) or "Unconnected" },
-        { label = "Molten Input (N)", value = f and string.format("%s: %.0f / %.0f", f.name, f.amount, cap) or "None" }
-      },
-      bottlenecks = bottlenecks
+      status_text = localised and level ~= "ok" and label or T("metal-speed", "%s (%s)", label, energy.format_rpm(rpm)),
+      status_level = level,
+      metrics = metrics,
+      bottlenecks = { hint }
     }
   end
 
