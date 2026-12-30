@@ -2,7 +2,10 @@
 -- furnaces and radars when the mod is first enabled in a populated factory.
 local gfx = require("prototypes.sounds_and_sprites")
 local controls = require("scripts.util.controls")
-local tracked = { ["stone-furnace"]=true, ["steel-furnace"]=true, radar=true, lab=true, biolab=true, ["er-steam-turret"]=true }
+local tracked = {
+  ["stone-furnace"] = true, ["steel-furnace"] = true, radar = true,
+  lab = true, biolab = true, ["er-steam-turret"] = true, ["er-rock-embankment"] = true
+}
 for name in pairs(gfx.ENTITY_SPECS) do tracked[name] = true end
 local names = {}
 for name in pairs(tracked) do
