@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="272" viewBox="0 0 720 272" role="img" aria-labelledby="title">
+  <title id="title">North-facing wheel and two assemblers. Squares mark shaft ports.</title>
+  <defs>
+    <pattern id="grid" width="58" height="58" x="99" y="64" patternUnits="userSpaceOnUse">
+      <path d="M0 58V0H58" fill="none" stroke="#bca886" stroke-width="1.5"/>
+    </pattern>
+    <pattern id="water" width="34" height="14" patternUnits="userSpaceOnUse">
+      <path d="M0 7q8-5 17 0t17 0" stroke="#377587" fill="none" stroke-width="2"/>
+    </pattern>
+    <g id="port"><rect x="-10" y="-10" width="20" height="20" fill="#ed812e" stroke="#193846" stroke-width="3"/></g>
+    <g id="assembler" stroke="#193846" stroke-width="4">
+      <rect x="-80" y="-80" width="160" height="160" rx="6" fill="#ffefd3"/>
+      <path d="M-87 0H87" stroke-width="12"/>
+      <path d="M-87 0H87" stroke="#ed812e" stroke-width="4"/>
+      <g fill="#193846">
+        <path id="tooth" d="M-9-54H9L12-34H-12ZM-9 54H9L12 34H-12Z"/>
+        <use href="#tooth" transform="rotate(45)"/><use href="#tooth" transform="rotate(90)"/><use href="#tooth" transform="rotate(135)"/>
+        <circle r="43"/><circle r="29" fill="#ffefd3"/><circle r="12"/>
+      </g>
+      <use href="#port" x="-80"/><use href="#port" x="80"/>
+    </g>
+  </defs>
+  <rect width="720" height="272" fill="#f9e6c6"/>
+  <rect width="720" height="272" fill="url(#grid)"/>
+  <path d="M0 0H320L235 92H0Z" fill="#a8cdd0"/>
+  <path d="M0 0H320L235 92H0Z" fill="url(#water)"/>
+  <g transform="translate(186 151)" stroke="#193846" stroke-width="4">
+    <rect x="-80" y="-80" width="160" height="160" rx="6" fill="#ffefd3"/>
+    <path d="M0 80V0M-80 0H80" stroke-width="12"/>
+    <path d="M0 80V0M-80 0H80" stroke="#ed812e" stroke-width="4"/>
+    <rect x="-48" y="-112" width="96" height="100" rx="5" fill="#193846"/>
+    <path d="M-40-98H40M-40-78H40M-40-58H40M-40-38H40" stroke="#ed812e" stroke-width="10"/>
+    <circle r="29" fill="#ed812e"/><circle r="13" fill="#193846"/>
+    <use href="#port" x="-80"/><use href="#port" y="80"/><use href="#port" x="80"/>
+  </g>
+  <use href="#assembler" x="360" y="151"/>
+  <use href="#assembler" x="534" y="151"/>
+  <path d="M670 20l-13 37 13-7 13 7Z" fill="#193846"/>
+  <text x="670" y="80" text-anchor="middle" font-family="sans-serif" font-size="21" font-weight="700" fill="#193846">N</text>
+</svg>

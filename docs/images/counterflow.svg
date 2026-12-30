@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="276" viewBox="0 0 720 276" role="img" aria-labelledby="title">
+  <title id="title">Two exchangers. Hot fluid enters from the upper left, cold fluid from the lower right.</title>
+  <defs>
+    <g id="stage" stroke="#193846" stroke-width="4">
+      <rect width="204" height="204" fill="#fff1d8" rx="6"/>
+      <path d="M68 0V204M136 0V204M0 68H204M0 136H204" stroke="#dac4a3" stroke-width="1.5"/>
+      <path d="M48 87v26m-7-6 7 9 7-9m47-20v26m-7-6 7 9 7-9m47-20v26m-7-6 7 9 7-9" fill="none"/>
+    </g>
+    <path id="arrow" d="M-20-20L18 0-20 20Z"/>
+  </defs>
+  <rect width="720" height="276" fill="#f9e6c6"/>
+  <use href="#stage" x="156" y="36"/><use href="#stage" x="360" y="36"/>
+  <g fill="#b94416">
+    <path d="M40 70H662" stroke="#b94416" stroke-width="11"/>
+    <use href="#arrow" x="127" y="70"/><use href="#arrow" x="258" y="70"/>
+    <use href="#arrow" x="462" y="70"/><use href="#arrow" x="664" y="70"/>
+  </g>
+  <g fill="#146178" transform="rotate(180 360 138)">
+    <path d="M40 70H662" stroke="#146178" stroke-width="11" stroke-dasharray="20 7"/>
+    <use href="#arrow" x="127" y="70"/><use href="#arrow" x="258" y="70"/>
+    <use href="#arrow" x="462" y="70"/><use href="#arrow" x="664" y="70"/>
+  </g>
+  <g font-size="22" font-family="sans-serif" font-weight="bold" fill="#193846" text-anchor="middle">
+    <text x="76" y="49">300°C</text><text x="648" y="248">0°C</text>
+  </g>
+</svg>
