@@ -15,10 +15,12 @@ local milestones = {
   { id = "first_optical_bounce",        page = "optics" },
   { id = "first_superconducting_coil",  page = "superconductivity" },
   { id = "first_accelerator_ring",      page = "ring" },
-  { id = "first_joint_trial_victory",   page = "endgame" }
+  { id = "first_rocket_launch",         page = "endgame" }
 }
 
-local known = {}
+local known = {
+  first_joint_trial_victory = true
+}
 for _, entry in ipairs(milestones) do
   known[entry.id] = true
 end
@@ -59,7 +61,11 @@ function M.is_unlocked(force_or_name, milestone_id)
   local force = resolve_force(force_or_name)
   if not (force and force.valid) then return false end
   local records = force_records(force)
-  return records ~= nil and records[milestone_id] ~= nil
+  if not records then return false end
+  if milestone_id == "first_rocket_launch" or milestone_id == "first_joint_trial_victory" then
+    return records.first_rocket_launch ~= nil or records.first_joint_trial_victory ~= nil
+  end
+  return records[milestone_id] ~= nil
 end
 
 -- Merge by first occurrence. The source name can be reused for a new force.

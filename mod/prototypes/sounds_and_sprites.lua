@@ -98,8 +98,11 @@ M.ENTITY_SPECS = {
   ["er-beam-extractor"]       = { w = 3, h = 3, domain = "highenergy",       directional = true  },
   ["er-particle-target"]      = { w = 3, h = 3, domain = "highenergy",       directional = false },
 
-  -- Endgame (1)
-  ["er-joint-trial-hub"]      = { w = 5, h = 5, domain = "endgame",          directional = false },
+  -- Endgame & Aerospace Launch Complex (4 — er-joint-trial-hub retired to hidden migration prototype; #38)
+  ["er-joint-trial-hub"]        = { w = 5, h = 5, domain = "endgame",          directional = false },
+  ["er-rocket-assembly-bay"]    = { w = 5, h = 5, domain = "endgame",          directional = false },
+  ["er-propellant-umbilical"]   = { w = 3, h = 3, domain = "endgame",          directional = true  },
+  ["er-launch-control-station"] = { w = 3, h = 3, domain = "endgame",          directional = false },
 
   -- Control & Instrumentation (10 — Issue #30 ONI-style zero-code automation & gauges)
   ["er-sensor-bridge"]        = { w = 1, h = 1, domain = "control",          directional = true  },
@@ -142,6 +145,11 @@ M.MAT_BYPROD_SPECS = {
   ["er-flare-stack"]         = { w = 2, h = 2, domain = "chemistry",  rot4 = false },
   ["er-effluent-evaporator"] = { w = 3, h = 3, domain = "cryogenics", rot4 = false },
   ["er-scrap-recycler"]      = { w = 3, h = 3, domain = "metallurgy", rot4 = true  }
+}
+
+-- PR-4e (#38) 9x9 Modular Heavy Launch Pad (uses native RocketSilo multi-layer door/rocket rig + custom icon)
+M.AEROSPACE_SPECS = {
+  ["er-launch-pad"] = { w = 9, h = 9, domain = "endgame", rot4 = false }
 }
 
 -- 8 Flat Tierless Discipline Science Card Palette & Codes (#24)
@@ -318,7 +326,7 @@ local FALLBACK_ICONS = {
 local FALLBACK_TECH_ICON = "__base__/graphics/technology/automation-1.png"
 
 local function resolve_spec(id, tile_w, tile_h, opts)
-  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id] or M.MAT_BYPROD_SPECS[id]
+  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id] or M.MAT_BYPROD_SPECS[id] or M.AEROSPACE_SPECS[id]
   local w = tile_w or (spec and spec.w) or 1
   local h = tile_h or (spec and spec.h) or 1
   local domain = (opts and opts.domain) or (spec and spec.domain) or "mechanical"
@@ -339,7 +347,7 @@ function M.icons(id, domain)
       }
     }
   end
-  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id] or M.MAT_BYPROD_SPECS[id]
+  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id] or M.MAT_BYPROD_SPECS[id] or M.AEROSPACE_SPECS[id]
   local dom = domain or (spec and spec.domain) or "mechanical"
   if M.USE_CUSTOM_SPRITES then
     return {

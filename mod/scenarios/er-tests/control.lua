@@ -71,7 +71,7 @@ end
 local function unlock_all_er_techs()
   local force = game.forces["player"]
   for name, tech in pairs(force.technologies) do
-    if name:sub(1, 3) == "er-" and tech.enabled and not tech.prototype.hidden then
+    if name:sub(1, 3) == "er-" and not name:match("^er%-infinite%-") and tech.enabled and not tech.prototype.hidden then
       tech.researched = true
     end
   end
@@ -93,6 +93,7 @@ local worldgen_test = require("__engineering-revolution__/scenarios/er-tests/wor
 local tech_prod_test = require("__engineering-revolution__/scenarios/er-tests/tech_production_test")
 local mat_byprod_test = require("__engineering-revolution__/scenarios/er-tests/materials_byproducts_test")
 local opening_deadlock_test = require("__engineering-revolution__/scenarios/er-tests/opening_deadlock_test")
+local aerospace_victory_test = require("__engineering-revolution__/scenarios/er-tests/aerospace_victory_test")
 
 -- Arena Builder (flat grass + long shoreline water strip at y in [-25, -20])
 -- ============================================================================
@@ -616,6 +617,9 @@ local function setup_all_rigs(surface)
   -- 6F: Macro-Transport (#32) — Water-Rail Shipping, Intermodal Port<->Train & Free-Flight Aviation
   state.rigs.transport = transport_test.setup(surface, assert_true, tlog)
 
+  -- 6G: Modular Ground Launch Complex (#38) — Assembly Bay + Propellant Umbilical + 24m Launch Control + 9x9 Launch Pad
+  aerospace_victory_test.setup(surface, assert_true)
+
   -- 6E: GUI Inspector Smoke Test — Spawn one of every remaining ER entity not already placed so we check ALL active entities!
   local placed_by_name = {}
   for _, e in ipairs(surface.find_entities({ { -160, -150 }, { 365, 160 } })) do
@@ -839,6 +843,25 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
+  if mode == "aerospace" or mode == "aerospace_victory" then
+    local surface = game.surfaces[1]
+    if tick == 1 then
+      build_arena(surface, 8, -160, -96, -28, 40)
+      aerospace_victory_test.run_static_audit(assert_true, tlog)
+      unlock_all_er_techs()
+      aerospace_victory_test.setup(surface, assert_true)
+    elseif aerospace_victory_test.step(tick, assert_true, tlog) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      if state.failed then
+        for i, f in ipairs(state.failures) do
+          tlog(string.format("  FAILURE #%d: %s", i, f))
+        end
+      end
+      script.finish_test(not state.failed)
+    end
+    return
+  end
+
   if mode == "tech_production" then
     local surface = game.surfaces[1]
     if tick == 1 then
@@ -947,6 +970,7 @@ script.on_event(defines.events.on_tick, function(event)
     audit.run(assert_true, tlog)
     tech_prod_test.run_static_audit(assert_true, tlog)
     mat_byprod_test.run_static_audit(assert_true, tlog)
+    aerospace_victory_test.run_static_audit(assert_true, tlog)
     optics_suite.run_instant_checks(surface, assert_true, assert_near, tlog)
     build_arena(surface, 7, -100, 192, -28, 76)
     unlock_all_er_techs()
@@ -964,6 +988,7 @@ script.on_event(defines.events.on_tick, function(event)
 
   armor.step(tick)
   opening_deadlock_test.step(tick, assert_true, tlog)
+  aerospace_victory_test.step(tick, assert_true, tlog)
   thermal_airflow_test.step(tick, assert_true, assert_near, tlog)
   control_ui_test.step(tick, assert_true, tlog)
   if tick > 1 then

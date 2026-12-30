@@ -24,6 +24,35 @@ if mods["space-age"] then
   if ce_tech then
     ce_tech.research_trigger = nil
   end
+
+  -- Propagate Space Age space-platform launch & heating properties onto `er-launch-pad` (#38, #40)
+  local base_silo = data.raw["rocket-silo"] and data.raw["rocket-silo"]["rocket-silo"]
+  local er_pad = data.raw["rocket-silo"] and data.raw["rocket-silo"]["er-launch-pad"]
+  if base_silo and er_pad then
+    er_pad.launch_to_space_platforms = base_silo.launch_to_space_platforms
+    er_pad.to_be_inserted_to_rocket_inventory_size = base_silo.to_be_inserted_to_rocket_inventory_size
+    er_pad.logistic_trash_inventory_size = base_silo.logistic_trash_inventory_size
+    er_pad.heating_energy = base_silo.heating_energy
+  end
+  local base_r = data.raw["rocket-silo-rocket"] and data.raw["rocket-silo-rocket"]["rocket-silo-rocket"]
+  local pad_r = data.raw["rocket-silo-rocket"] and data.raw["rocket-silo-rocket"]["er-launch-pad-rocket"]
+  if base_r and pad_r then
+    pad_r.inventory_size = base_r.inventory_size
+    pad_r.cargo_pod_entity = base_r.cargo_pod_entity
+  end
+  local pad_item = data.raw.item and data.raw.item["er-launch-pad"]
+  if pad_item then
+    pad_item.flags = pad_item.flags or {}
+    local has_flag = false
+    for _, fl in ipairs(pad_item.flags) do
+      if fl == "draw-logistic-overlay" then has_flag = true end
+    end
+    if not has_flag then pad_item.flags[#pad_item.flags + 1] = "draw-logistic-overlay" end
+  end
+  for _, aname in ipairs({ "er-rocket-assembly-bay", "er-propellant-umbilical", "er-launch-control-station" }) do
+    local am = data.raw["assembling-machine"] and data.raw["assembling-machine"][aname]
+    if am then am.heating_energy = "150kW" end
+  end
 end
 
 local overhaul = require("prototypes.vanilla_overhaul")

@@ -54,5 +54,9 @@ data:extend({
   { type = "recipe-category", name = "er-solid-disposal" },
   { type = "recipe-category", name = "er-gas-disposal" },
   { type = "recipe-category", name = "er-liquid-disposal" },
-  { type = "recipe-category", name = "er-scrap-recycling" }
+  { type = "recipe-category", name = "er-scrap-recycling" },
+  { type = "recipe-category", name = "er-rocket-assembly" },
+  { type = "recipe-category", name = "er-propellant-conditioning" },
+  { type = "recipe-category", name = "er-launch-telemetry" },
+  { type = "recipe-category", name = "er-rocket-integration" }
 })

@@ -678,7 +678,40 @@ add_building_recipe("er-step-sequencer", false, 3.0, {
   item_ing("copper-plate", 4)
 }, 1, "control", 10)
 
--- Domain 11: Endgame legacy trial hub (kept hidden from main victory path until #38)
+-- Domain 11: Aerospace Launch Complex (4 active buildings — #38) + hidden legacy er-joint-trial-hub
+add_building_recipe("er-rocket-assembly-bay", false, 10.0, {
+  item_ing("steel-plate", 20),
+  item_ing("er-precision-frame", 10),
+  item_ing("er-electric-motor", 6),
+  item_ing("iron-gear-wheel", 15),
+  item_ing("concrete", 30)
+}, 1, "endgame", 1)
+
+add_building_recipe("er-propellant-umbilical", false, 6.0, {
+  item_ing("steel-plate", 12),
+  item_ing("er-precision-frame", 6),
+  item_ing("pump", 4),
+  item_ing("pipe", 10),
+  item_ing("electronic-circuit", 10)
+}, 1, "endgame", 2)
+
+add_building_recipe("er-launch-control-station", false, 8.0, {
+  item_ing("steel-plate", 10),
+  item_ing("er-precision-frame", 6),
+  item_ing("processing-unit", 8),
+  item_ing("radar", 2),
+  item_ing("copper-cable", 10)
+}, 1, "endgame", 3)
+
+add_building_recipe("er-launch-pad", false, 25.0, {
+  item_ing("steel-plate", 100),
+  item_ing("concrete", 100),
+  item_ing("er-precision-frame", 40),
+  item_ing("pipe", 40),
+  item_ing("processing-unit", 40),
+  item_ing("er-electric-motor", 20)
+}, 1, "endgame", 4)
+
 recipes[#recipes + 1] = {
   type = "recipe", name = "er-joint-trial-hub", enabled = false, hidden = true,
   hidden_in_factoriopedia = true, auto_recycle = false, energy_required = 30.0,
@@ -4000,6 +4033,214 @@ local specialty_alloy_recipes = {
   }
 }
 
+local aerospace_recipes = {
+  -- 1. Modular Rocket Stage: [CORE] Common Route (zero specialty alloys!)
+  {
+    type = "recipe",
+    name = "er-rocket-stage",
+    categories = { "er-rocket-assembly" },
+    enabled = false,
+    energy_required = 8.0,
+    allow_productivity = true,
+    icons = gfx.icons("er-rocket-stage", "endgame"),
+    subgroup = "er-endgame",
+    order = "e01[er-rocket-stage]-a[standard]",
+    ingredients = {
+      item_ing("low-density-structure", 5),
+      item_ing("er-precision-frame", 2),
+      item_ing("steel-plate", 2),
+      { type = "fluid", name = "lubricant", amount = 20 }
+    },
+    results = {
+      { type = "item", name = "er-rocket-stage", amount = 1 }
+    }
+  },
+  -- 2. Modular Rocket Stage: Optional Aluminum Airframe Route (2x yield, #26/#38)
+  {
+    type = "recipe",
+    name = "er-rocket-stage-aluminum",
+    categories = { "er-rocket-assembly" },
+    enabled = false,
+    energy_required = 8.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(gfx.icons("er-rocket-stage", "endgame"), "er-aluminum-plate", "intermediates"),
+    subgroup = "er-endgame",
+    order = "e01[er-rocket-stage]-b[aluminum]",
+    ingredients = {
+      item_ing("er-aluminum-plate", 4),
+      item_ing("low-density-structure", 3),
+      item_ing("er-precision-frame", 2),
+      { type = "fluid", name = "lubricant", amount = 20 }
+    },
+    results = {
+      { type = "item", name = "er-rocket-stage", amount = 2 }
+    }
+  },
+  -- 3. Modular Rocket Stage: Optional Titanium-Superalloy Route (3x yield, #26/#37/#38)
+  {
+    type = "recipe",
+    name = "er-rocket-stage-titanium",
+    categories = { "er-rocket-assembly" },
+    enabled = false,
+    energy_required = 8.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(gfx.icons("er-rocket-stage", "endgame"), "er-titanium-alloy", "intermediates"),
+    subgroup = "er-endgame",
+    order = "e01[er-rocket-stage]-c[titanium]",
+    ingredients = {
+      item_ing("er-titanium-alloy", 3),
+      item_ing("er-superalloy-plate", 2),
+      item_ing("er-precision-frame", 2),
+      { type = "fluid", name = "lubricant", amount = 20 }
+    },
+    results = {
+      { type = "item", name = "er-rocket-stage", amount = 3 }
+    }
+  },
+  -- 4. Conditioned Propellant: [CORE] Common Route (rocket-fuel + water -> piped er-conditioned-propellant)
+  {
+    type = "recipe",
+    name = "er-condition-propellant",
+    categories = { "er-propellant-conditioning" },
+    enabled = false,
+    energy_required = 4.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-conditioned-propellant", "fluids"),
+    subgroup = "er-endgame",
+    order = "e02[er-conditioned-propellant]-a[standard]",
+    ingredients = {
+      item_ing("rocket-fuel", 2),
+      { type = "fluid", name = "water", amount = 50 }
+    },
+    results = {
+      { type = "fluid", name = "er-conditioned-propellant", amount = 100, temperature = 5 }
+    }
+  },
+  -- 5. Conditioned Propellant: Optional Cryogenic Sub-Cooled Boost (2x propellant yield, #36/#38)
+  {
+    type = "recipe",
+    name = "er-condition-propellant-cryo",
+    categories = { "er-propellant-conditioning" },
+    enabled = false,
+    energy_required = 4.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(gfx.icons("er-conditioned-propellant", "fluids"), "er-thermal-coolant", "fluids"),
+    subgroup = "er-endgame",
+    order = "e02[er-conditioned-propellant]-b[cryo]",
+    ingredients = {
+      item_ing("rocket-fuel", 2),
+      { type = "fluid", name = "water", amount = 40 },
+      { type = "fluid", name = "er-thermal-coolant", amount = 30, maximum_temperature = -20, ignored_by_stats = 30 }
+    },
+    results = {
+      { type = "fluid", name = "er-conditioned-propellant", amount = 200, temperature = -35 },
+      { type = "fluid", name = "er-thermal-coolant", amount = 30, temperature = 15, ignored_by_productivity = 30, ignored_by_stats = 30 }
+    }
+  },
+  -- 6. Orbital Telemetry Payload ([CORE], craftable in Rocket Assembly Bay OR Launch Control Station)
+  {
+    type = "recipe",
+    name = "er-orbital-payload",
+    categories = { "er-rocket-assembly", "er-launch-telemetry" },
+    enabled = false,
+    energy_required = 15.0,
+    allow_productivity = true,
+    icons = gfx.icons("er-orbital-payload", "endgame"),
+    subgroup = "er-endgame",
+    order = "e03[er-orbital-payload]",
+    ingredients = {
+      item_ing("low-density-structure", 10),
+      item_ing("er-precision-frame", 6),
+      item_ing("processing-unit", 10),
+      item_ing("solar-panel", 5),
+      item_ing("accumulator", 5),
+      item_ing("radar", 1)
+    },
+    results = {
+      { type = "item", name = "er-orbital-payload", amount = 1 }
+    }
+  },
+  -- 7. Flight Avionics & Telemetry Hardware Recovery (shared non-card process in Launch Control Station)
+  {
+    type = "recipe",
+    name = "er-telemetry-hardware-recovery",
+    categories = { "er-launch-telemetry" },
+    enabled = false,
+    energy_required = 6.0,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(gfx.icons("er-orbital-telemetry", "endgame"), "er-precision-frame", "intermediates"),
+    subgroup = "er-endgame",
+    order = "e04[er-orbital-telemetry]-b[recovery]",
+    ingredients = {
+      item_ing("er-orbital-telemetry", 2),
+      item_ing("steel-plate", 2)
+    },
+    results = {
+      { type = "item", name = "er-precision-frame", amount = 2 },
+      { type = "item", name = "processing-unit", amount = 1 }
+    }
+  },
+  -- 8. Orbital Telemetry Data Decoding -> Multi-Discipline Science Packs for Sustained Infinite SPM Sinks
+  {
+    type = "recipe",
+    name = "er-decode-orbital-telemetry",
+    categories = { "er-launch-telemetry", "er-precision-machining" },
+    enabled = false,
+    energy_required = 5.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-orbital-telemetry", "endgame"),
+    subgroup = "er-science-cards",
+    order = "09[er-decode-orbital-telemetry]",
+    ingredients = {
+      item_ing("er-orbital-telemetry", 1)
+    },
+    results = {
+      { type = "item", name = "er-card-mechanical", amount = 2 },
+      { type = "item", name = "er-card-thermal",    amount = 2 },
+      { type = "item", name = "er-card-material",   amount = 2 },
+      { type = "item", name = "er-card-fluid",      amount = 2 },
+      { type = "item", name = "er-card-chemical",   amount = 2 },
+      { type = "item", name = "er-card-electrical", amount = 2 }
+    }
+  },
+  -- 9. Hidden Fixed Launch-Pad Vehicle Integration Recipe (1 modular stage + 100 conditioned propellant / step, 20 steps = 1 rocket)
+  {
+    type = "recipe",
+    name = "er-launch-pad-integration",
+    categories = { "er-rocket-integration" },
+    enabled = true,
+    hidden = true,
+    hidden_in_factoriopedia = true,
+    hide_from_player_crafting = true,
+    auto_recycle = false,
+    allow_productivity = true,
+    allow_decomposition = false,
+    energy_required = 2.5,
+    icons = gfx.icons("er-launch-pad", "endgame"),
+    subgroup = "er-endgame",
+    order = "z-internal[er-launch-pad-integration]",
+    ingredients = {
+      item_ing("er-rocket-stage", 1),
+      { type = "fluid", name = "er-conditioned-propellant", amount = 100 }
+    },
+    results = {
+      { type = "item", name = "er-launch-pad-part", amount = 1 }
+    }
+  }
+}
+
 for _, list in ipairs({
   universal_intermediate_recipes,
   science_card_recipes,
@@ -4010,6 +4251,7 @@ for _, list in ipairs({
   em_recipes,
   highenergy_recipes,
   endgame_recipes,
+  aerospace_recipes,
   disposal_recipes,
   composite_and_mineral_recipes,
   recycling_recipes,

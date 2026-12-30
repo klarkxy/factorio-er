@@ -54,7 +54,8 @@ for _, method in ipairs({
   "on_gui_checked_state_changed", "on_gui_elem_changed", "on_gui_switch_state_changed",
   "on_player_created", "on_player_joined_game", "on_player_removed",
   "on_player_changed_surface", "on_player_left_game", "on_runtime_mod_setting_changed",
-  "on_script_trigger_effect", "on_forces_merged", "on_player_cursor_stack_changed", "on_pre_build"
+  "on_script_trigger_effect", "on_forces_merged", "on_player_cursor_stack_changed",
+  "on_pre_build", "on_rocket_launched"
 }) do
   script.on_event(defines.events[method], function(event) dispatch(method, event) end)
 end
@@ -94,8 +95,8 @@ end
 local processes = {
   {2, modules.thermal}, {3, modules.metallurgy}, {6, modules.chemistry},
   {9, modules.cryogenics}, {12, modules.electromagnetism}, {15, modules.control_elements},
-  {18, modules.optics}, {21, modules.highenergy}, {25, modules.motion},
-  {27, modules.transport}, {29, modules.control_elements}
+  {18, modules.optics}, {21, modules.highenergy}, {23, modules.endgame},
+  {25, modules.motion}, {27, modules.transport}, {29, modules.control_elements}
 }
 local scheduled = {}
 for _, entry in ipairs(processes) do scheduled[entry[1]] = entry[2].update end
@@ -156,14 +157,23 @@ remote.add_interface("engineering_revolution", {
   get_storage_summary = function()
     local er = er_storage.get()
     local history = er.migration_history or {}
+    local pforce = er.endgame and er.endgame.launches_by_force and er.endgame.launches_by_force.player or nil
     return {
       version = er.version,
       entity_count = table_size(er.entities),
       mech_networks = table_size(er.mechanical.networks),
       trials_completed = er.endgame.trials_completed,
+      rockets_launched = er.endgame.rockets_launched or 0,
+      ground_victory = (pforce and pforce.victory == true) or false,
       migration_count = #history,
       migration_history = history
     }
+  end,
+  get_aerospace_state = function(unit_or_force)
+    if modules.endgame and modules.endgame.get_aerospace_state then
+      return modules.endgame.get_aerospace_state(unit_or_force)
+    end
+    return nil
   end,
   force_sync = function()
     local tick = game.tick

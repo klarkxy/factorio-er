@@ -1,16 +1,30 @@
--- Engineering Revolution: Ground Joint-Run Endgame Runtime
--- Repeatable 3-phase full-factory stress trial on er-joint-trial-hub:
---   Phase 1: Bulk Surge (iron, copper, steel, gears)
---   Phase 2: Precision & Thermal Load Switch (precision frames, processing units, steam, coolant)
---   Phase 3: Full Combined Peak (bulk + precision + high-energy matrix + engineering data + fluids)
--- Zero buildings destroyed on failure; records exact deficit_log diagnostics.
--- Each force earns its own first ground victory on completing tier 1.
+-- Factorio: Megastructures — Aerospace Launch Complex & First-Rocket-Launch Victory Runtime (#38)
+-- Modular 4-Building Ground Launch Complex:
+--   1. er-rocket-assembly-bay     (5x5, 1.5 MW, manufactures er-rocket-stage & er-orbital-payload)
+--   2. er-propellant-umbilical    (3x3, 600 kW, conditions fuel + water/cryo into er-conditioned-propellant)
+--   3. er-launch-control-station  (3x3, 500 kW + R/G wire, arms er-launch-pad within 24 tiles & decodes telemetry)
+--   4. er-launch-pad              (9x9 rocket-silo, integrates 20 stages + 2000 propellant + payload -> Launch!)
+-- Victory Contract (#38, #40):
+--   * First successful rocket launch from `er-launch-pad` achieves Ground Victory in Base / Quality-only;
+--     in `? space-age`, celebrates the ground milestone & delivers downlink telemetry without overriding SA victory.
+--   * Legacy `er-joint-trial-hub` is retired from victory blocking (kept functional & hidden for v0.1.0 save migration
+--     and scenario/GUI backwards compatibility).
 
 local inspect = require("scripts.util.inspector")
 local supply = require("scripts.util.trial_supply")
 
 local M = {}
 local bus = nil
+
+local LAUNCH_CONTROL_RADIUS = 24.0
+local LAUNCH_CONTROL_R2 = LAUNCH_CONTROL_RADIUS * LAUNCH_CONTROL_RADIUS
+
+local AEROSPACE_ENTITIES = {
+  ["er-rocket-assembly-bay"] = "bays",
+  ["er-propellant-umbilical"] = "umbilicals",
+  ["er-launch-control-station"] = "control_stations",
+  ["er-launch-pad"] = "pads"
+}
 
 local DEFAULT_PHASE_SECONDS = 60
 local DEFAULT_GRACE_SECONDS = 15
@@ -59,16 +73,285 @@ local PHASES = {
   }
 }
 
-local function get_eg()
-  return bus.storage.get().endgame
+local function ensure_aerospace_tables(eg)
+  if type(eg.hubs) ~= "table" then eg.hubs = {} end
+  if type(eg.running) ~= "table" then eg.running = {} end
+  if type(eg.bays) ~= "table" then eg.bays = {} end
+  if type(eg.umbilicals) ~= "table" then eg.umbilicals = {} end
+  if type(eg.control_stations) ~= "table" then eg.control_stations = {} end
+  if type(eg.pads) ~= "table" then eg.pads = {} end
+  if type(eg.launches_by_force) ~= "table" then eg.launches_by_force = {} end
+  if eg.trials_completed == nil then eg.trials_completed = 0 end
+  if eg.rockets_launched == nil then eg.rockets_launched = 0 end
+  return eg
 end
+
+local function get_eg()
+  return ensure_aerospace_tables(bus.storage.get().endgame)
+end
+
+local function launch_force_record(eg, force_or_name)
+  local fname = type(force_or_name) == "string" and force_or_name or (force_or_name and force_or_name.name) or "player"
+  local rec = eg.launches_by_force[fname]
+  if not rec then
+    rec = {
+      launches = 0,
+      victory = false,
+      first_launch_tick = nil,
+      telemetry_received = 0
+    }
+    eg.launches_by_force[fname] = rec
+  end
+  return rec
+end
+
+local function is_entity_powered(entity)
+  if not (entity and entity.valid) then return false end
+  local buf = entity.electric_buffer_size
+  if not buf or buf <= 0 then return true end
+  return (entity.energy or 0) > 1
+end
+
+local function is_circuit_disabled(entity)
+  local cb = entity.get_control_behavior()
+  if cb and cb.valid and cb.disabled then
+    return true
+  end
+  return entity.status == defines.entity_status.disabled_by_control_behavior
+end
+
+-- Locate nearest Launch Control & Telemetry Center within 24 tiles on the same surface & force.
+-- Returns: arm_state ("armed" | "station_circuit_hold" | "station_unpowered" | "no_station"), best_station_rec, best_dist
+local function evaluate_pad_control_link(eg, pad_entity)
+  local surf_idx = pad_entity.surface_index
+  local fname = pad_entity.force.name
+  local px, py = pad_entity.position.x, pad_entity.position.y
+
+  local best_armed, best_armed_d2 = nil, math.huge
+  local best_hold, best_hold_d2 = nil, math.huge
+  local best_unpowered, best_unpowered_d2 = nil, math.huge
+
+  for unit, srec in pairs(eg.control_stations) do
+    local st = srec and srec.entity
+    if not (st and st.valid) then
+      eg.control_stations[unit] = nil
+    elseif st.surface_index == surf_idx and st.force.name == fname then
+      local dx = st.position.x - px
+      local dy = st.position.y - py
+      local d2 = dx * dx + dy * dy
+      if d2 <= LAUNCH_CONTROL_R2 then
+        local powered = is_entity_powered(st)
+        local c_disabled = is_circuit_disabled(st) or st.disabled_by_script
+        if powered and not c_disabled then
+          if d2 < best_armed_d2 then
+            best_armed, best_armed_d2 = srec, d2
+          end
+        elseif powered and c_disabled then
+          if d2 < best_hold_d2 then
+            best_hold, best_hold_d2 = srec, d2
+          end
+        else
+          if d2 < best_unpowered_d2 then
+            best_unpowered, best_unpowered_d2 = srec, d2
+          end
+        end
+      end
+    end
+  end
+
+  if best_armed then
+    return "armed", best_armed, math.sqrt(best_armed_d2)
+  elseif best_hold then
+    return "station_circuit_hold", best_hold, math.sqrt(best_hold_d2)
+  elseif best_unpowered then
+    return "station_unpowered", best_unpowered, math.sqrt(best_unpowered_d2)
+  end
+  return "no_station", nil, nil
+end
+
+local function sync_launch_pads(eg)
+  local diode = defines.entity_status_diode
+  for _, srec in pairs(eg.control_stations) do
+    srec.armed_pads = 0
+    srec.pads_in_range = 0
+  end
+
+  for unit, prec in pairs(eg.pads) do
+    local pad = prec and prec.entity
+    if not (pad and pad.valid) then
+      eg.pads[unit] = nil
+    else
+      local arm_state, srec, dist = evaluate_pad_control_link(eg, pad)
+      prec.arm_state = arm_state
+      prec.linked_station_unit = srec and srec.entity and srec.entity.valid and srec.entity.unit_number or nil
+      prec.linked_station_dist = dist
+
+      if srec then
+        srec.pads_in_range = (srec.pads_in_range or 0) + 1
+      end
+
+      if arm_state == "armed" then
+        if srec then srec.armed_pads = (srec.armed_pads or 0) + 1 end
+        if pad.disabled_by_script then
+          pad.disabled_by_script = false
+        end
+        local parts = pad.rocket_parts or 0
+        local req = pad.prototype.rocket_parts_required or 20
+        local prop = pad.get_fluid_count("er-conditioned-propellant")
+        local in_inv = pad.get_inventory(defines.inventory.crafter_input)
+        local stages = in_inv and in_inv.get_item_count("er-rocket-stage") or 0
+
+        if not is_entity_powered(pad) then
+          pad.custom_status = { diode = diode.red, label = { "er-advanced.no-power" } }
+        elseif parts >= req or pad.rocket_silo_status == defines.rocket_silo_status.rocket_ready then
+          pad.custom_status = { diode = diode.green, label = { "er-advanced.pad-custom-ready" } }
+        elseif prop < 100 and (pad.crafting_progress or 0) == 0 then
+          pad.custom_status = { diode = diode.yellow, label = { "er-advanced.pad-custom-no-propellant" } }
+        elseif stages < 1 and (pad.crafting_progress or 0) == 0 then
+          pad.custom_status = { diode = diode.yellow, label = { "er-advanced.pad-custom-no-stages" } }
+        else
+          pad.custom_status = {
+            diode = diode.green,
+            label = { "er-advanced.pad-custom-integrating", tostring(parts), tostring(req) }
+          }
+        end
+      else
+        if not pad.disabled_by_script then
+          pad.disabled_by_script = true
+        end
+        if arm_state == "station_circuit_hold" then
+          pad.custom_status = { diode = diode.yellow, label = { "er-advanced.pad-custom-circuit-hold" } }
+        elseif arm_state == "station_unpowered" then
+          pad.custom_status = { diode = diode.red, label = { "er-advanced.pad-custom-station-unpowered" } }
+        else
+          pad.custom_status = { diode = diode.red, label = { "er-advanced.pad-custom-no-station" } }
+        end
+      end
+    end
+  end
+end
+
+local function deliver_downlink_telemetry(srec, count)
+  if not (srec and srec.entity and srec.entity.valid and prototypes.item["er-orbital-telemetry"]) then
+    return 0
+  end
+  local st = srec.entity
+  local rec_proto = st.get_recipe()
+  local inserted = 0
+  if rec_proto and (rec_proto.name == "er-decode-orbital-telemetry" or rec_proto.name == "er-telemetry-hardware-recovery") then
+    local in_inv = st.get_inventory(defines.inventory.crafter_input)
+    if in_inv then
+      inserted = in_inv.insert({ name = "er-orbital-telemetry", count = count })
+    end
+  end
+  if inserted < count then
+    inserted = inserted + st.insert({ name = "er-orbital-telemetry", count = count - inserted })
+  end
+  srec.telemetry_received = (srec.telemetry_received or 0) + count
+  return inserted
+end
+
+function M.on_rocket_launched(event)
+  local silo = event and event.rocket_silo
+  local rocket = event and event.rocket
+  local force = (silo and silo.valid and silo.force) or (rocket and rocket.valid and rocket.force)
+  if not (force and force.valid) then return end
+
+  local eg = get_eg()
+  sync_launch_pads(eg)
+
+  local frec = launch_force_record(eg, force)
+  frec.launches = (frec.launches or 0) + 1
+  eg.rockets_launched = (eg.rockets_launched or 0) + 1
+
+  local prec = (silo and silo.valid and silo.unit_number) and eg.pads[silo.unit_number] or nil
+  if prec then
+    prec.launches = (prec.launches or 0) + 1
+    prec.last_launch_tick = game.tick
+    local srec = prec.linked_station_unit and eg.control_stations[prec.linked_station_unit] or nil
+    if srec then
+      deliver_downlink_telemetry(srec, 2)
+      frec.telemetry_received = (frec.telemetry_received or 0) + 2
+    end
+  end
+
+  local ms = bus.modules and bus.modules.milestones
+  if ms and ms.trigger then
+    ms.trigger(force, "first_rocket_launch")
+  end
+
+  if silo and silo.valid and silo.name == "er-launch-pad" and not frec.victory then
+    frec.victory = true
+    frec.first_launch_tick = game.tick
+    force.print({ "er-campaign.rocket-victory-notice", tostring(frec.launches) })
+    if not (script.active_mods and script.active_mods["space-age"]) then
+      game.set_game_state{
+        game_finished = true,
+        player_won = true,
+        can_continue = true,
+        victorious_force = force
+      }
+    end
+  end
+end
+
+function M.get_aerospace_state(unit_or_force)
+  local eg = get_eg()
+  sync_launch_pads(eg)
+  if type(unit_or_force) == "number" then
+    local prec = eg.pads[unit_or_force]
+    if prec and prec.entity and prec.entity.valid then
+      local pad = prec.entity
+      local frec = launch_force_record(eg, pad.force)
+      return {
+        kind = "pad",
+        unit_number = unit_or_force,
+        arm_state = prec.arm_state,
+        disabled_by_script = pad.disabled_by_script,
+        linked_station_unit = prec.linked_station_unit,
+        linked_station_dist = prec.linked_station_dist,
+        rocket_parts = pad.rocket_parts or 0,
+        rocket_parts_required = pad.prototype.rocket_parts_required or 20,
+        propellant = pad.get_fluid_count("er-conditioned-propellant"),
+        launches = prec.launches or 0,
+        force_launches = frec.launches or 0,
+        force_victory = frec.victory == true
+      }
+    end
+    local srec = eg.control_stations[unit_or_force]
+    if srec and srec.entity and srec.entity.valid then
+      return {
+        kind = "control_station",
+        unit_number = unit_or_force,
+        powered = is_entity_powered(srec.entity),
+        circuit_disabled = is_circuit_disabled(srec.entity),
+        armed_pads = srec.armed_pads or 0,
+        pads_in_range = srec.pads_in_range or 0,
+        telemetry_received = srec.telemetry_received or 0
+      }
+    end
+    return nil
+  end
+  local fname = type(unit_or_force) == "string" and unit_or_force or "player"
+  local frec = launch_force_record(eg, fname)
+  return {
+    force = fname,
+    launches = frec.launches or 0,
+    victory = frec.victory == true,
+    first_launch_tick = frec.first_launch_tick,
+    telemetry_received = frec.telemetry_received or 0,
+    total_rockets_launched = eg.rockets_launched or 0
+  }
+end
+
+-- ============================================================================
+-- Legacy v0.1.0 Joint-Run Trial Support (Non-Victory Migration & Scenario Safety)
+-- ============================================================================
 
 local function tier_scale(tier)
   return tier == 3 and 4 or tier == 2 and 2 or 1
 end
 
--- Keep IDs in the simulation and its logs. The inspector uses short names so
--- even the nine supplies at peak load fit in the same narrow column.
 local SUPPLY_NAMES = {
   ["iron-plate"]            = { "er-advanced.supply-iron", "Iron plate" },
   ["copper-plate"]          = { "er-advanced.supply-copper", "Copper plate" },
@@ -77,10 +360,11 @@ local SUPPLY_NAMES = {
   ["er-precision-frame"]    = { "er-advanced.supply-frame", "Precision frame" },
   ["processing-unit"]       = { "er-advanced.supply-cpu", "Processing unit" },
   ["er-high-energy-matrix"] = { "er-advanced.supply-matrix", "High-energy matrix" },
-  ["er-engineering-data"]   = { "er-advanced.supply-data", "Engineering data card" },
+  ["er-engineering-data"]   = { "er-engineering-data", "Engineering data card" },
   ["steam"]                 = { "er-advanced.supply-steam", "Steam" },
   ["er-thermal-coolant"]    = { "er-advanced.supply-coolant", "Thermal coolant" }
 }
+SUPPLY_NAMES["er-engineering-data"] = { "er-advanced.supply-data", "Engineering data card" }
 
 local function supply_name(name, localised)
   local entry = SUPPLY_NAMES[name]
@@ -90,7 +374,6 @@ end
 
 local function join_supplies(parts, localised)
   if not localised then return table.concat(parts, ", ") end
-  -- At most nine entries and eight separators, below the 20-parameter limit.
   local result = { "" }
   for i, part in ipairs(parts) do
     if i > 1 then result[#result + 1] = "  " end
@@ -124,7 +407,6 @@ local function format_missing_list(missing, localised, compact)
       parts[i] = compact and T("supply-disabled-short", "Hub disabled or frozen")
         or T("supply-disabled", "Check circuit conditions, research and freezing.")
     else
-      -- Do not round a fractional fluid shortage up to an apparent full supply.
       local have = m.have or 0
       if localised and have < (m.need or 0) then have = math.floor(have * 10) / 10 end
       local ratio = string.format(localised and "%g/%.0f" or "%.0f/%.0f", have, m.need or 0)
@@ -179,15 +461,14 @@ local function force_result(eg, force)
   return result
 end
 
--- A pre-upgrade save has one global victory flag. Attribute known victories
--- only to their owner. Never use the global flag to lock out another force.
 local function migrate_results(eg)
+  ensure_aerospace_tables(eg)
   if eg.forces then return end
   eg.forces = {}
   if not eg.victory_declared then return end
   local identified = false
   for _, rec in pairs(eg.hubs) do
-    if rec.entity.valid and rec.status == "completed" and rec.tier == 1 then
+    if rec.entity and rec.entity.valid and rec.status == "completed" and rec.tier == 1 then
       local result = force_result(eg, rec.entity.force)
       result.victory = true
       result.wins = result.wins + 1
@@ -292,8 +573,6 @@ end
 
 function M.on_init()
   local eg = get_eg()
-  eg.trials_completed = eg.trials_completed or 0
-  eg.running = eg.running or {}
   migrate_results(eg)
 end
 
@@ -305,7 +584,6 @@ function M.on_configuration_changed()
     if rec.entity and rec.entity.valid then
       if rec.status == "running" then
         if not rec.expected_recipe then
-          -- Preserve legacy progress, but take a fresh full second of power.
           rec.last_trial_tick, rec.tick_accum = game.tick, 0
           rec.owner = rec.entity.force.name
           if rec.tier >= 1 and rec.tier <= 3 and PHASES[rec.phase] then
@@ -320,16 +598,30 @@ function M.on_configuration_changed()
       if rec.status ~= "idle" then refresh_trial_status(rec) end
     end
   end
+  sync_launch_pads(eg)
 end
 
 function M.on_forces_merged(event)
   local eg = get_eg()
-  local src = eg.forces[event.source_name]
-  if src then
-    local dst = force_result(eg, event.destination)
-    dst.wins = dst.wins + src.wins
-    dst.victory = dst.victory or src.victory
-    eg.forces[event.source_name] = nil
+  if eg.forces then
+    local src = eg.forces[event.source_name]
+    if src then
+      local dst = force_result(eg, event.destination)
+      dst.wins = dst.wins + src.wins
+      dst.victory = dst.victory or src.victory
+      eg.forces[event.source_name] = nil
+    end
+  end
+  local lsrc = eg.launches_by_force[event.source_name]
+  if lsrc then
+    local ldst = launch_force_record(eg, event.destination)
+    ldst.launches = (ldst.launches or 0) + (lsrc.launches or 0)
+    ldst.telemetry_received = (ldst.telemetry_received or 0) + (lsrc.telemetry_received or 0)
+    ldst.victory = ldst.victory or lsrc.victory
+    if lsrc.first_launch_tick and (not ldst.first_launch_tick or lsrc.first_launch_tick < ldst.first_launch_tick) then
+      ldst.first_launch_tick = lsrc.first_launch_tick
+    end
+    eg.launches_by_force[event.source_name] = nil
   end
   for unit in pairs(eg.running) do
     local rec = eg.hubs[unit]
@@ -338,18 +630,50 @@ function M.on_forces_merged(event)
 end
 
 function M.on_built(entity)
-  if not (entity and entity.valid and entity.unit_number and entity.name == "er-joint-trial-hub") then return end
+  if not (entity and entity.valid and entity.unit_number) then return end
   local eg = get_eg()
-  eg.hubs[entity.unit_number] = {
-    entity = entity, name = entity.name, status = "idle",
-    tier = 1, phase = 1, phase_elapsed = 0,
-    phase_duration = DEFAULT_PHASE_SECONDS, grace_window = DEFAULT_GRACE_SECONDS,
-    deficit_streak = 0, phase_deficit_total = 0, deficit_log = {}
-  }
+  local bucket_key = AEROSPACE_ENTITIES[entity.name]
+  if bucket_key then
+    eg[bucket_key][entity.unit_number] = {
+      entity = entity,
+      name = entity.name,
+      launches = 0,
+      telemetry_received = 0,
+      armed_pads = 0,
+      pads_in_range = 0,
+      arm_state = "no_station"
+    }
+    if entity.name == "er-launch-pad" or entity.name == "er-launch-control-station" then
+      sync_launch_pads(eg)
+    end
+    return
+  end
+
+  if entity.name == "er-joint-trial-hub" then
+    eg.hubs[entity.unit_number] = {
+      entity = entity, name = entity.name, status = "idle",
+      tier = 1, phase = 1, phase_elapsed = 0,
+      phase_duration = DEFAULT_PHASE_SECONDS, grace_window = DEFAULT_GRACE_SECONDS,
+      deficit_streak = 0, phase_deficit_total = 0, deficit_log = {}
+    }
+  end
 end
 
 function M.on_removed(_entity, unit_number)
   local eg = get_eg()
+  local need_pad_sync = false
+  for _, bucket_key in pairs(AEROSPACE_ENTITIES) do
+    if eg[bucket_key] and eg[bucket_key][unit_number] then
+      if bucket_key == "pads" or bucket_key == "control_stations" then
+        need_pad_sync = true
+      end
+      eg[bucket_key][unit_number] = nil
+    end
+  end
+  if need_pad_sync then
+    sync_launch_pads(eg)
+  end
+
   local rec = eg.hubs[unit_number]
   if rec then
     supply.return_items(rec)
@@ -358,23 +682,18 @@ function M.on_removed(_entity, unit_number)
   end
 end
 
+-- Legacy trial completion records force trial statistics ONLY; it NEVER blocks or triggers game victory (#38).
 local function complete(eg, rec, tick)
   local force = rec.entity.force
   local result = force_result(eg, force)
   rec.status, rec.completed_tick = "completed", tick
   eg.trials_completed = (eg.trials_completed or 0) + 1
   result.wins = result.wins + 1
+  if rec.tier == 1 then
+    result.victory = true
+  end
   close_trial(eg, rec)
   force.print({ "er-advanced.trial-won", tostring(rec.tier), tostring(result.wins) })
-  if rec.tier == 1 and not result.victory then
-    result.victory = true
-    local ms = bus.modules.milestones
-    if ms and ms.trigger then ms.trigger(force, "first_joint_trial_victory") end
-    game.set_game_state{
-      game_finished = true, player_won = true, can_continue = true,
-      victorious_force = force
-    }
-  end
 end
 
 local function record_shortage(eg, rec, tick, missing)
@@ -416,11 +735,9 @@ local function settle_second(eg, rec, tick)
   refresh_trial_status(rec)
 end
 
--- The dispatcher can call on_tick, update and remote.force_sync in the same
--- tick. Only count distinct sampled ticks, never extrapolate over a gap.
 function M.on_tick(tick)
   local eg = get_eg()
-  if not eg.running then M.on_configuration_changed() end
+  if not eg.running or not eg.forces then M.on_configuration_changed() end
   for unit in pairs(eg.running) do
     local rec = eg.hubs[unit]
     if not (rec and rec.entity and rec.entity.valid) then
@@ -439,14 +756,16 @@ function M.on_tick(tick)
   end
 end
 
-M.update = M.on_tick
+function M.update(tick, _dt_ticks)
+  local eg = get_eg()
+  sync_launch_pads(eg)
+  if tick then M.on_tick(tick) end
+end
 
 -- ============================================================================
--- Inspector & Selection Overlay
+-- Inspector & Selection Overlay (4 Aerospace Complex Buildings + Legacy Hub)
 -- ============================================================================
 
--- The three start buttons always use the default duration, even after a
--- shorter trial started by a scenario. Cache only immutable translation keys.
 local trial_previews = {}
 
 local function buffer_value(rec, index, name, T, localised)
@@ -473,9 +792,188 @@ local function diagnosis(missing, failed, T, localised)
     or T("trial-missing", "Shortage: %s", details)
 end
 
-function M.get_inspector_data(unit_number, localised)
+local function build_aerospace_inspector(eg, unit_number, localised)
   local T = inspect.translator(localised, "er-advanced")
+
+  -- 1. Modular Heavy Launch Pad (9x9 rocket-silo)
+  local prec = eg.pads[unit_number]
+  if prec and prec.entity and prec.entity.valid then
+    sync_launch_pads(eg)
+    local pad = prec.entity
+    local frec = launch_force_record(eg, pad.force)
+    local parts = pad.rocket_parts or 0
+    local req = pad.prototype.rocket_parts_required or 20
+    local prop = pad.get_fluid_count("er-conditioned-propellant")
+    local in_inv = pad.get_inventory(defines.inventory.crafter_input)
+    local stages = in_inv and in_inv.get_item_count("er-rocket-stage") or 0
+    local cargo_inv = pad.get_inventory(defines.inventory.rocket_silo_rocket)
+    local has_payload = cargo_inv and (not cargo_inv.is_empty()) or false
+
+    local status_level = "ok"
+    local status_text
+    local bottlenecks = {}
+
+    if prec.arm_state == "no_station" then
+      status_level = "error"
+      status_text = T("pad-status-no-station", "Unarmed — No Launch Control Center within 24 tiles")
+      bottlenecks[1] = T("pad-hint-no-station", "Build and power a Launch Control & Telemetry Center within 24 tiles to arm launch readiness.")
+    elseif prec.arm_state == "station_unpowered" then
+      status_level = "error"
+      status_text = T("pad-status-station-unpowered", "Unarmed — Launch Control Center has no electric power")
+      bottlenecks[1] = T("pad-hint-station-unpowered", "Supply 500 kW electric power to the nearby Launch Control & Telemetry Center.")
+    elseif prec.arm_state == "station_circuit_hold" then
+      status_level = "warn"
+      status_text = T("pad-status-circuit-hold", "Launch Hold — Disabled by circuit at Launch Control Center")
+      bottlenecks[1] = T("pad-hint-circuit-hold", "Clear the circuit hold condition on the Launch Control & Telemetry Center to resume countdown.")
+    elseif not is_entity_powered(pad) then
+      status_level = "error"
+      status_text = T("no-power", "No power")
+      bottlenecks[1] = T("pad-hint-power", "Connect the Launch Pad to the electric grid (1.2 MW integration / 4.0 MW launch).")
+    elseif parts >= req or pad.rocket_silo_status == defines.rocket_silo_status.rocket_ready then
+      status_level = "ok"
+      if has_payload then
+        status_text = T("pad-status-launching", "Armed — Orbital vehicle fueled & launching")
+      else
+        status_text = T("pad-status-ready", "Armed — Vehicle 100%% integrated (awaiting payload)")
+        bottlenecks[1] = T("pad-hint-payload", "Insert an Orbital Telemetry Payload (or space platform pack) to launch.")
+      end
+    elseif prop < 100 and (pad.crafting_progress or 0) == 0 then
+      status_level = "warn"
+      status_text = T("pad-status-no-propellant", "Armed — Waiting for Conditioned Rocket Propellant")
+      bottlenecks[1] = T("pad-hint-propellant", "Pipe Conditioned Rocket Propellant from a Propellant Umbilical Tower into the South, West or East flange.")
+    elseif stages < 1 and (pad.crafting_progress or 0) == 0 then
+      status_level = "warn"
+      status_text = T("pad-status-no-stages", "Armed — Waiting for Modular Rocket Stages")
+      bottlenecks[1] = T("pad-hint-stages", "Feed Modular Rocket Stages from a Rocket Stage Assembly Bay.")
+    else
+      status_level = "ok"
+      status_text = T("pad-status-integrating", "Armed — Integrating rocket stages (%s / %s)", tostring(parts), tostring(req))
+    end
+
+    local link_val = prec.linked_station_dist
+      and T("pad-link-dist", "%.1f / 24 tiles", string.format("%.1f", prec.linked_station_dist))
+      or T("pad-link-none", "None (max 24 tiles)")
+
+    local metrics = {
+      { label = T("pad-metric-control", "Launch Control Link"), value = link_val },
+      { label = T("pad-metric-stages", "Stage Integration"), value = string.format("%d / %d", parts, req) },
+      { label = T("pad-metric-propellant", "Conditioned Propellant"), value = string.format("%.0f / 2000", prop) },
+      { label = T("pad-metric-launches", "Rockets Launched"), value = tostring(frec.launches or 0) },
+      { label = T("trial-victory", "Ground Victory"), value = frec.victory and T("trial-won-yes", "Yes") or T("trial-won-no", "No") }
+    }
+    return {
+      title = { "entity-name.er-launch-pad" },
+      domain = "endgame",
+      status_text = status_text,
+      status_level = status_level,
+      metrics = metrics,
+      bottlenecks = bottlenecks
+    }
+  end
+
+  -- 2. Launch Control & Telemetry Center (3x3)
+  local srec = eg.control_stations[unit_number]
+  if srec and srec.entity and srec.entity.valid then
+    sync_launch_pads(eg)
+    local st = srec.entity
+    local frec = launch_force_record(eg, st.force)
+    local powered = is_entity_powered(st)
+    local c_disabled = is_circuit_disabled(st)
+    local status_level, status_text
+    local bottlenecks = {}
+    if not powered then
+      status_level = "error"
+      status_text = T("no-power", "No power")
+      bottlenecks[1] = T("pad-hint-station-unpowered", "Supply 500 kW electric power to arm nearby Launch Pads.")
+    elseif c_disabled then
+      status_level = "warn"
+      status_text = T("circuit-off", "Disabled by circuit")
+      bottlenecks[1] = T("pad-hint-circuit-hold", "Circuit hold active — linked Launch Pads are safely paused.")
+    elseif (srec.armed_pads or 0) > 0 then
+      status_level = "ok"
+      status_text = T("ctrl-status-arming", "Telemetry Lock — Arming %s Launch Pad(s)", tostring(srec.armed_pads))
+    else
+      status_level = "warn"
+      status_text = T("ctrl-status-standby", "Standby — No Launch Pad within 24 tiles")
+      bottlenecks[1] = T("ctrl-hint-place-pad", "Place a Modular Heavy Launch Pad within 24 tiles of this telemetry center.")
+    end
+    return {
+      title = { "entity-name.er-launch-control-station" },
+      domain = "endgame",
+      status_text = status_text,
+      status_level = status_level,
+      metrics = {
+        { label = T("ctrl-metric-pads", "Armed Launch Pads (24 tiles)"), value = string.format("%d / %d", srec.armed_pads or 0, srec.pads_in_range or 0) },
+        { label = T("ctrl-metric-telemetry", "Orbital Downlinks Received"), value = tostring(srec.telemetry_received or 0) },
+        { label = T("pad-metric-launches", "Rockets Launched"), value = tostring(frec.launches or 0) }
+      },
+      bottlenecks = bottlenecks
+    }
+  end
+
+  -- 3. Propellant Umbilical Tower (3x3)
+  local urec = eg.umbilicals[unit_number]
+  if urec and urec.entity and urec.entity.valid then
+    local umb = urec.entity
+    local rec_proto = umb.get_recipe()
+    local out_prop = umb.get_fluid_count("er-conditioned-propellant")
+    local powered = is_entity_powered(umb)
+    local status_level = (not powered and "error") or (rec_proto and "ok" or "warn")
+    local status_text = (not powered and T("no-power", "No power"))
+      or (rec_proto and T("umb-status-active", "Conditioning rocket propellant") or T("select-recipe", "Select a recipe"))
+    local bottlenecks = {}
+    if not rec_proto then
+      bottlenecks[1] = T("umb-hint-recipe", "Select standard propellant conditioning (rocket fuel + water) or cryogenic 2× conditioning.")
+    end
+    return {
+      title = { "entity-name.er-propellant-umbilical" },
+      domain = "endgame",
+      status_text = status_text,
+      status_level = status_level,
+      metrics = {
+        { label = T("pad-metric-propellant", "Conditioned Propellant"), value = string.format("%.0f / 1000", out_prop) },
+        { label = T("umb-metric-batches", "Batches Conditioned"), value = tostring(umb.products_finished or 0) }
+      },
+      bottlenecks = bottlenecks
+    }
+  end
+
+  -- 4. Rocket Stage Assembly Bay (5x5)
+  local brec = eg.bays[unit_number]
+  if brec and brec.entity and brec.entity.valid then
+    local bay = brec.entity
+    local rec_proto = bay.get_recipe()
+    local lube = bay.get_fluid_count("lubricant")
+    local powered = is_entity_powered(bay)
+    local status_level = (not powered and "error") or (rec_proto and "ok" or "warn")
+    local status_text = (not powered and T("no-power", "No power"))
+      or (rec_proto and T("bay-status-active", "Fabricating aerospace hardware") or T("select-recipe", "Select a recipe"))
+    local bottlenecks = {}
+    if not rec_proto then
+      bottlenecks[1] = T("bay-hint-recipe", "Select Modular Rocket Stage or Orbital Telemetry Payload assembly.")
+    end
+    return {
+      title = { "entity-name.er-rocket-assembly-bay" },
+      domain = "endgame",
+      status_text = status_text,
+      status_level = status_level,
+      metrics = {
+        { label = T("bay-metric-lube", "Hydraulic Lubricant"), value = string.format("%.0f / 1000", lube) },
+        { label = T("bay-metric-built", "Assemblies Completed"), value = tostring(bay.products_finished or 0) }
+      },
+      bottlenecks = bottlenecks
+    }
+  end
+
+  return nil
+end
+
+function M.get_inspector_data(unit_number, localised)
   local eg = get_eg()
+  local aero_info = build_aerospace_inspector(eg, unit_number, localised)
+  if aero_info then return aero_info end
+
+  local T = inspect.translator(localised, "er-advanced")
   local rec = eg.hubs[unit_number]
   if not (rec and rec.entity and rec.entity.valid) then return nil end
 
@@ -555,7 +1053,6 @@ function M.get_inspector_data(unit_number, localised)
     end
   end
 
-  -- Keep the original remote metrics in order. Append live supply and grace data.
   local tier_label = T("trial-tier", "Current Tier")
   local tier_value = T("trial-scale", "Tier %s (%sx throughput)", tier, string.format("%d", scale))
   local metrics = {
@@ -568,8 +1065,6 @@ function M.get_inspector_data(unit_number, localised)
     table.insert(metrics, 1, { label = T("trial-wins", "Trials Completed"), value = wins })
   end
   if active_phase then
-    -- Normal running already shows the clock in the header. During shortages
-    -- the header shows the streak instead, so keep the paused clock in view.
     if not localised or rec.status == "failed" or (rec.deficit_streak or 0) > 0 then
       metrics[#metrics + 1] = {
         label = T("trial-progress", "Phase Progress"),
@@ -612,20 +1107,75 @@ function M.get_inspector_data(unit_number, localised)
 end
 
 function M.get_selection_overlay(entity)
-  if not (entity and entity.valid and entity.name == "er-joint-trial-hub") then
-    return nil
-  end
+  if not (entity and entity.valid) then return nil end
+  local eg = get_eg()
   local p = entity.position
-  return {
-    {
-      type = "rectangle",
-      left_top = { x = p.x - 2.6, y = p.y - 2.6 },
-      right_bottom = { x = p.x + 2.6, y = p.y + 2.6 },
-      color = { r = 1.00, g = 0.85, b = 0.30, a = 0.70 },
-      width = 2.5,
-      filled = false
+
+  if entity.name == "er-launch-control-station" then
+    local shapes = {
+      {
+        type = "circle",
+        target = p,
+        radius = LAUNCH_CONTROL_RADIUS,
+        color = { r = 0.35, g = 0.90, b = 0.55, a = 0.45 },
+        width = 2.0,
+        filled = false
+      }
     }
-  }
+    for _, prec in pairs(eg.pads) do
+      local pad = prec and prec.entity
+      if pad and pad.valid and pad.surface_index == entity.surface_index and pad.force.name == entity.force.name then
+        local dx, dy = pad.position.x - p.x, pad.position.y - p.y
+        if dx * dx + dy * dy <= LAUNCH_CONTROL_R2 then
+          shapes[#shapes + 1] = {
+            type = "line",
+            from = p,
+            to = pad.position,
+            color = { r = 0.35, g = 0.95, b = 0.55, a = 0.75 },
+            width = 2.5
+          }
+        end
+      end
+    end
+    return shapes
+  elseif entity.name == "er-launch-pad" then
+    local prec = eg.pads[entity.unit_number]
+    local armed = prec and prec.arm_state == "armed"
+    local col = armed and { r = 0.35, g = 0.95, b = 0.55, a = 0.75 } or { r = 1.00, g = 0.35, b = 0.25, a = 0.75 }
+    local shapes = {
+      {
+        type = "rectangle",
+        left_top = { x = p.x - 4.6, y = p.y - 4.6 },
+        right_bottom = { x = p.x + 4.6, y = p.y + 4.6 },
+        color = col,
+        width = 2.5,
+        filled = false
+      }
+    }
+    local srec = prec and prec.linked_station_unit and eg.control_stations[prec.linked_station_unit] or nil
+    if srec and srec.entity and srec.entity.valid then
+      shapes[#shapes + 1] = {
+        type = "line",
+        from = p,
+        to = srec.entity.position,
+        color = col,
+        width = 2.5
+      }
+    end
+    return shapes
+  elseif entity.name == "er-joint-trial-hub" then
+    return {
+      {
+        type = "rectangle",
+        left_top = { x = p.x - 2.6, y = p.y - 2.6 },
+        right_bottom = { x = p.x + 2.6, y = p.y + 2.6 },
+        color = { r = 1.00, g = 0.85, b = 0.30, a = 0.70 },
+        width = 2.5,
+        filled = false
+      }
+    }
+  end
+  return nil
 end
 
 return M

@@ -62,7 +62,7 @@ topic("electromagnetism", "er-magnetic-sorter", "er-electromagnetism")
 topic("superconductivity", "er-superconducting-coil", "er-superconductivity")
 topic("highenergy", "er-particle-injector", "er-particle-acceleration")
 topic("ring", "er-bending-magnet", "er-particle-acceleration")
-topic("endgame", "er-joint-trial-hub", "er-ground-joint-trial")
+topic("endgame", "er-launch-pad", "er-launch-complex")
 
 function M.bind(entries, read_records)
   milestones, force_records = entries, read_records
