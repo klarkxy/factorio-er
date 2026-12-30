@@ -16,6 +16,13 @@ local function make_effect_receiver()
   }
 end
 
+-- Dedicated recipe categories so 0W er-heat-exchanger cannot craft 1MW heat-pump or cooling-tower recipes
+for _, cat in ipairs({ "er-heat-pump", "er-cooling-tower" }) do
+  if not data.raw["recipe-category"][cat] then
+    data:extend({ { type = "recipe-category", name = cat } })
+  end
+end
+
 data:extend({
   -- ==========================================================================
   -- 1. er-heat-exchanger (3x3 assembling-machine, void passive counter-flow)
@@ -96,7 +103,7 @@ data:extend({
     corpse = "medium-remnants",
     collision_box = { { -1.2, -1.2 }, { 1.2, 1.2 } },
     selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
-    crafting_categories = { "er-cryo-exchange" },
+    crafting_categories = { "er-heat-pump" },
     crafting_speed = 1.0,
     energy_usage = "1MW",
     energy_source = {
@@ -159,7 +166,7 @@ data:extend({
     corpse = "medium-remnants",
     collision_box = { { -1.2, -1.2 }, { 1.2, 1.2 } },
     selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
-    crafting_categories = { "er-cryo-exchange" },
+    crafting_categories = { "er-cooling-tower" },
     crafting_speed = 1.0,
     energy_usage = "150kW",
     energy_source = {

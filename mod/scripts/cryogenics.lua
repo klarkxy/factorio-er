@@ -187,7 +187,7 @@ local function consume_passive_input(entity, index, amount, src_kind, src_ent, s
 end
 
 local function refund_passive_input(entity, index, fluid_table, src_kind, src_ent, src_idx)
-  if (fluid_table.amount or 0) <= 0.001 then return end
+  if (fluid_table.amount or 0) <= 1e-6 then return end
   if src_kind == "box" then
     if index >= 1 and index <= (entity.fluids_count or 0) then
       entity.add_fluid(index, fluid_table)
@@ -216,7 +216,7 @@ end
 
 local function write_passive_output(entity, index, fluid_table)
   local rem = fluid_table.amount or 0
-  if rem <= 0.01 or index < 1 or index > (entity.fluids_count or 0) then return 0 end
+  if rem <= 1e-6 or index < 1 or index > (entity.fluids_count or 0) then return 0 end
 
   -- Push directly into downstream chained er-heat-exchanger first so zero-pipe chains prime immediately
   local nbs = entity.get_fluid_box_neighbours(index)
@@ -232,13 +232,13 @@ local function write_passive_output(entity, index, fluid_table)
             temperature = fluid_table.temperature
           })
           rem = rem - (pushed or 0)
-          if rem <= 0.01 then break end
+          if rem <= 1e-6 then break end
         end
       end
     end
   end
 
-  if rem > 0.01 then
+  if rem > 1e-6 then
     local added = entity.add_fluid(index, {
       name = fluid_table.name,
       amount = rem,
@@ -247,7 +247,7 @@ local function write_passive_output(entity, index, fluid_table)
     rem = rem - (added or 0)
   end
 
-  if rem > 0.01 and nbs then
+  if rem > 1e-6 and nbs then
     for i = 1, #nbs do
       local nb = nbs[i]
       local ne = nb and nb.entity
@@ -258,7 +258,7 @@ local function write_passive_output(entity, index, fluid_table)
           temperature = fluid_table.temperature
         })
         rem = rem - (seg_added or 0)
-        if rem <= 0.01 then break end
+        if rem <= 1e-6 then break end
       end
     end
   end
@@ -320,8 +320,13 @@ local function step_passive_heat_exchange(entity, rec, tick, dt_ticks)
     return
   end
 
-  -- Prevent duplicate passive heat/fluid transfer when force_sync() is called multiple times on the same tick
-  local elapsed_ticks = rec.last_exchange_tick and (tick - rec.last_exchange_tick) or (dt_ticks or 30)
+  -- Initialize baseline tick on first sight (no free 0.5s pulse on newly placed exchangers)
+  -- and skip duplicate passive exchange when force_sync() is called multiple times on the same tick.
+  if rec.last_exchange_tick == nil then
+    rec.last_exchange_tick = tick
+    return
+  end
+  local elapsed_ticks = tick - rec.last_exchange_tick
   if elapsed_ticks <= 0 then
     return
   end
@@ -341,13 +346,13 @@ local function step_passive_heat_exchange(entity, rec, tick, dt_ticks)
     local mh = math.min(hot_in.amount, space_h, max_flow)
     if mh > 0.05 then
       local removed = consume_passive_input(entity, 1, mh, h_kind, h_ent, h_idx)
-      if removed > 0.01 then
+      if removed > 1e-6 then
         local written = write_passive_output(entity, 3, {
           name = hot_in.name,
           amount = removed,
           temperature = hot_in.temperature
         })
-        if removed - written > 0.01 then
+        if removed - written > 1e-6 then
           refund_passive_input(entity, 1, {
             name = hot_in.name,
             amount = removed - written,
@@ -364,13 +369,13 @@ local function step_passive_heat_exchange(entity, rec, tick, dt_ticks)
     local mc = math.min(cold_in.amount, space_c, max_flow)
     if mc > 0.05 then
       local removed = consume_passive_input(entity, 2, mc, c_kind, c_ent, c_idx)
-      if removed > 0.01 then
+      if removed > 1e-6 then
         local written = write_passive_output(entity, 4, {
           name = cold_in.name,
           amount = removed,
           temperature = cold_in.temperature
         })
-        if removed - written > 0.01 then
+        if removed - written > 1e-6 then
           refund_passive_input(entity, 2, {
             name = cold_in.name,
             amount = removed - written,
@@ -444,13 +449,13 @@ local function step_passive_heat_exchange(entity, rec, tick, dt_ticks)
   local mh = consume_passive_input(entity, 1, m, h_kind, h_ent, h_idx)
   local mc = consume_passive_input(entity, 2, m, c_kind, c_ent, c_idx)
 
-  if mh > 0.01 then
+  if mh > 1e-6 then
     local written_h = write_passive_output(entity, 3, {
       name = hot_in.name,
       amount = mh,
       temperature = t_hot_out
     })
-    if mh - written_h > 0.01 then
+    if mh - written_h > 1e-6 then
       refund_passive_input(entity, 1, {
         name = hot_in.name,
         amount = mh - written_h,
@@ -459,13 +464,13 @@ local function step_passive_heat_exchange(entity, rec, tick, dt_ticks)
     end
   end
 
-  if mc > 0.01 then
+  if mc > 1e-6 then
     local written_c = write_passive_output(entity, 4, {
       name = cold_in.name,
       amount = mc,
       temperature = t_cold_out
     })
-    if mc - written_c > 0.01 then
+    if mc - written_c > 1e-6 then
       refund_passive_input(entity, 2, {
         name = cold_in.name,
         amount = mc - written_c,
@@ -543,7 +548,7 @@ function M.on_built(entity)
       bonus = 0,
       had_effect = false,
       passive_q_watts = 0,
-      last_exchange_tick = nil
+      last_exchange_tick = game and game.tick or nil
     }
   elseif entity.name == "er-heat-pump" then
     cryo.pumps[unit] = {
@@ -676,6 +681,40 @@ function M.update(tick, dt_ticks)
       end
     end
 
+    -- Compute weakly connected component size to cap cyclic cascade depth strictly <= #comp
+    local comp_size = {}
+    local visited_comp = {}
+    for i = 1, #unit_list do
+      local start = unit_list[i]
+      if not visited_comp[start] then
+        local comp = {}
+        local queue = { start }
+        visited_comp[start] = true
+        local head = 1
+        while head <= #queue do
+          local cur = queue[head]
+          head = head + 1
+          comp[#comp + 1] = cur
+          for nxt in pairs(out_edges[cur]) do
+            if not visited_comp[nxt] then
+              visited_comp[nxt] = true
+              queue[#queue + 1] = nxt
+            end
+          end
+          for prev in pairs(in_edges[cur]) do
+            if not visited_comp[prev] then
+              visited_comp[prev] = true
+              queue[#queue + 1] = prev
+            end
+          end
+        end
+        local csz = #comp
+        for k = 1, csz do
+          comp_size[comp[k]] = csz
+        end
+      end
+    end
+
     -- Compute exact directed series cascade depth per exchanger (parallel branches never inflate depth!)
     for i = 1, #unit_list do
       local u = unit_list[i]
@@ -687,7 +726,7 @@ function M.update(tick, dt_ticks)
       local vis_out = { [u] = true }
       local d_in = longest_directed_depth(u, in_edges, vis_in, 1)
       local d_out = longest_directed_depth(u, out_edges, vis_out, 1)
-      local chain_size = math.min(MAX_COUNTERFLOW_CHAIN, d_in + d_out - 1)
+      local chain_size = math.min(MAX_COUNTERFLOW_CHAIN, comp_size[u] or 1, d_in + d_out - 1)
       local bonus = STAGE_BONUS_PER_LINK * math.max(0, chain_size - 1)
 
       rec.chain_size = chain_size

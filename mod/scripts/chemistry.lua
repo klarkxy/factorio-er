@@ -319,21 +319,33 @@ function M.update(tick, dt_ticks)
         in_seg_to_stages[sidx] = {}
       end
 
-      local in_segs = {}
-      local in_units = {}
+      local feed_in_segs = {}
+      local feed_in_units = {}
+      local reflux_in_segs = {}
+      local reflux_in_units = {}
+      local all_in_segs = {}
+      local all_in_units = {}
       local out_segs = {}
       local out_units = {}
+      local in_ordinal = 0
       local fcount = entity.fluids_count or 0
       for i = 1, fcount do
         local fbp = entity.get_fluid_box_prototype(i)
         if fbp and fbp.production_type == "output" then
           collect_fluidbox_links(entity, i, out_segs, out_units)
         else
-          collect_fluidbox_links(entity, i, in_segs, in_units)
+          in_ordinal = in_ordinal + 1
+          collect_fluidbox_links(entity, i, all_in_segs, all_in_units)
+          if in_ordinal == 1 then
+            collect_fluidbox_links(entity, i, feed_in_segs, feed_in_units)
+          else
+            -- Input #2 (South port {0, 1}) is the dedicated reflux input port
+            collect_fluidbox_links(entity, i, reflux_in_segs, reflux_in_units)
+          end
         end
       end
 
-      for sid in pairs(in_segs) do
+      for sid in pairs(all_in_segs) do
         local list = in_seg_to_stages[sidx][sid]
         if not list then
           list = {}
@@ -345,8 +357,12 @@ function M.update(tick, dt_ticks)
       stages_by_surface[sidx][unit] = {
         rec = rec,
         entity = entity,
-        in_segs = in_segs,
-        in_units = in_units,
+        feed_in_segs = feed_in_segs,
+        feed_in_units = feed_in_units,
+        reflux_in_segs = reflux_in_segs,
+        reflux_in_units = reflux_in_units,
+        all_in_segs = all_in_segs,
+        all_in_units = all_in_units,
         out_segs = out_segs,
         out_units = out_units
       }
@@ -391,7 +407,7 @@ function M.update(tick, dt_ticks)
 
       -- Direct output-port -> input-port attachment (zero-pipe stacked distillation column!)
       for v in pairs(su.out_units) do
-        if v ~= u and stage_map[v] and stage_map[v].in_units[u] then
+        if v ~= u and stage_map[v] and stage_map[v].all_in_units[u] then
           out_edges[u][v] = true
           in_edges[v][u] = true
           undir_series[u][v] = true
@@ -400,7 +416,8 @@ function M.update(tick, dt_ticks)
       end
     end
 
-    -- Determine direct port-verified reflux per stage
+    -- Determine direct port-verified reflux per stage strictly on reflux input fluidbox #2 (South port)
+    -- Disconnecting the condenser reflux pipe immediately removes the bonus (never triggered by stale fluid).
     local ref_segs = active_reflux_segs[sidx] or {}
     local ref_conds = active_reflux_condensers[sidx] or {}
     local stage_direct_reflux = {}
@@ -408,22 +425,20 @@ function M.update(tick, dt_ticks)
     for i = 1, #unit_list do
       local u = unit_list[i]
       local su = stage_map[u]
-      local has_ref = (su.entity.get_fluid_count("er-reflux-vapor") or 0) > 0.1
+      local has_ref = false
 
-      -- Check condenser reflux-vapor output segment -> this stage's input segment
-      if not has_ref then
-        for sid in pairs(su.in_segs) do
-          if ref_segs[sid] then
-            has_ref = true
-            break
-          end
+      -- Check active condenser reflux-vapor output segment -> this stage's South reflux input (#2)
+      for sid in pairs(su.reflux_in_segs) do
+        if ref_segs[sid] then
+          has_ref = true
+          break
         end
       end
 
-      -- Check direct condenser reflux-vapor output port -> this stage's input port
+      -- Check direct active condenser reflux-vapor output port -> this stage's South reflux input (#2)
       if not has_ref then
         for cunit, targets in pairs(ref_conds) do
-          if su.in_units[cunit] and targets[u] then
+          if su.reflux_in_units[cunit] and targets[u] then
             has_ref = true
             break
           end
@@ -433,33 +448,72 @@ function M.update(tick, dt_ticks)
       stage_direct_reflux[u] = has_ref
     end
 
-    -- Propagate reflux strictly across connected series columns (never across unpiped/parallel stages)
-    local stage_has_reflux = {}
-    local visited_ref = {}
+    -- Compute weakly connected component size (to cap cyclic cascade depth strictly <= #comp)
+    local comp_size = {}
+    local visited_comp = {}
     for i = 1, #unit_list do
       local start = unit_list[i]
-      if not visited_ref[start] then
+      if not visited_comp[start] then
         local comp = {}
         local queue = { start }
-        visited_ref[start] = true
+        visited_comp[start] = true
         local head = 1
-        local col_reflux = false
         while head <= #queue do
           local cur = queue[head]
           head = head + 1
           comp[#comp + 1] = cur
-          if stage_direct_reflux[cur] then
-            col_reflux = true
-          end
           for nxt in pairs(undir_series[cur]) do
-            if not visited_ref[nxt] then
-              visited_ref[nxt] = true
+            if not visited_comp[nxt] then
+              visited_comp[nxt] = true
               queue[#queue + 1] = nxt
             end
           end
         end
-        for k = 1, #comp do
-          stage_has_reflux[comp[k]] = col_reflux
+        local csz = #comp
+        for k = 1, csz do
+          comp_size[comp[k]] = csz
+        end
+      end
+    end
+
+    -- Propagate reflux strictly along directed paths (forward along out_edges and separately backward
+    -- along in_edges — never turning corners across un-refluxed parallel sibling branches!)
+    local stage_has_reflux = {}
+    local fwd_q = {}
+    local fwd_vis = {}
+    local bwd_q = {}
+    local bwd_vis = {}
+    for i = 1, #unit_list do
+      local u = unit_list[i]
+      if stage_direct_reflux[u] then
+        stage_has_reflux[u] = true
+        fwd_vis[u] = true
+        fwd_q[#fwd_q + 1] = u
+        bwd_vis[u] = true
+        bwd_q[#bwd_q + 1] = u
+      end
+    end
+    local fh = 1
+    while fh <= #fwd_q do
+      local cur = fwd_q[fh]
+      fh = fh + 1
+      for nxt in pairs(out_edges[cur]) do
+        if not fwd_vis[nxt] then
+          fwd_vis[nxt] = true
+          stage_has_reflux[nxt] = true
+          fwd_q[#fwd_q + 1] = nxt
+        end
+      end
+    end
+    local bh = 1
+    while bh <= #bwd_q do
+      local cur = bwd_q[bh]
+      bh = bh + 1
+      for prev in pairs(in_edges[cur]) do
+        if not bwd_vis[prev] then
+          bwd_vis[prev] = true
+          stage_has_reflux[prev] = true
+          bwd_q[#bwd_q + 1] = prev
         end
       end
     end
@@ -475,7 +529,7 @@ function M.update(tick, dt_ticks)
       local vis_out = { [u] = true }
       local d_in = longest_directed_depth(u, in_edges, vis_in, 1)
       local d_out = longest_directed_depth(u, out_edges, vis_out, 1)
-      local chain_size = math.min(MAX_STAGE_CHAIN, d_in + d_out - 1)
+      local chain_size = math.min(MAX_STAGE_CHAIN, comp_size[u] or 1, d_in + d_out - 1)
 
       local has_ref = stage_has_reflux[u] or false
       local extra_stages = math.max(0, chain_size - 1)
