@@ -416,6 +416,16 @@ local function refund_canal_charge(actor_entity, player, surface, pos, quality_n
   end
 end
 
+local VALID_EXCAVATE_REASONS = {
+  occupied = true,
+  already_water = true,
+  self_trap = true,
+  not_ground = true,
+  invalid_tile = true,
+  uncharted = true,
+  collision_aborted = true
+}
+
 function M.on_script_trigger_effect(event)
   if not event then return end
   local eid = event.effect_id
@@ -423,25 +433,38 @@ function M.on_script_trigger_effect(event)
     return
   end
 
-  local surface = game.surfaces[event.surface_index]
-  if not (surface and surface.valid) then return end
-  local pos = event.target_position or (event.target_entity and event.target_entity.position)
-  if not pos then return end
+  local actor = event.cause_entity or event.source_entity
+  local player = resolve_actor_player(actor)
+  local surface = (event.surface_index and game.surfaces[event.surface_index])
+    or (actor and actor.valid and actor.surface)
+    or nil
+  local pos = event.target_position
+    or (event.target_entity and event.target_entity.position)
+    or event.source_position
+    or (actor and actor.valid and actor.position)
+    or nil
 
   if eid == "er-cliff-explosives-detonated" then
-    M.blast_at(surface, pos, { radius = 2.2, also_cliffs = false })
+    if surface and surface.valid and pos then
+      M.blast_at(surface, pos, { radius = 2.2, also_cliffs = false })
+    end
     return
   end
 
   -- eid == "er-canal-excavate"
-  local actor = event.cause_entity or event.source_entity
-  local player = resolve_actor_player(actor)
-  local res = M.excavate_tile(surface, pos)
-  if not res.ok then
+  if not (surface and surface.valid and pos) then
+    refund_canal_charge(actor, player, surface, pos, event.quality)
+    return
+  end
+
+  local ok_call, res = pcall(M.excavate_tile, surface, pos)
+  if (not ok_call) or type(res) ~= "table" or (not res.ok) then
     refund_canal_charge(actor, player, surface, pos, event.quality)
     if player and player.valid then
+      local reason = (ok_call and type(res) == "table" and VALID_EXCAVATE_REASONS[res.reason] and res.reason)
+        or "invalid_tile"
       player.create_local_flying_text({
-        text = { "er-terrain.excavate-blocked-" .. tostring(res.reason) },
+        text = { "er-terrain.excavate-blocked-" .. reason },
         position = pos,
         color = { r = 1.0, g = 0.68, b = 0.28 }
       })

@@ -916,7 +916,7 @@ script.on_event(defines.events.on_tick, function(event)
     local ok_fail_start = remote.call("engineering_revolution", "start_joint_trial", state.rigs.endgame.hub.unit_number, { tier = 1, duration_override = 6 })
     assert_true(ok_fail_start == true, "Endgame: started failure-diagnostic Joint Trial on empty Hub")
 
-    -- GUI Inspector smoke test across ALL 51 ER entities!
+    -- GUI Inspector smoke test across ALL placeable ER entities!
     local insp_ok = 0
     local insp_bad = {}
     for _, name in ipairs(audit.entities) do
@@ -928,8 +928,9 @@ script.on_event(defines.events.on_tick, function(event)
         insp_bad[#insp_bad + 1] = name
       end
     end
-    assert_true(insp_ok == #audit.entities, string.format("GUI Inspector get_inspector_data valid on ALL 51 ER entities (%d/51, bad=%s)",
-      insp_ok, table.concat(insp_bad, ",")))
+    assert_true(insp_ok == #audit.entities,
+      string.format("GUI Inspector get_inspector_data valid on ALL %d ER entities (%d/%d, bad=%s)",
+        #audit.entities, insp_ok, #audit.entities, table.concat(insp_bad, ",")))
     return
   end
 

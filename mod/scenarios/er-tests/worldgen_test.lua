@@ -112,18 +112,18 @@ function M.audit_prototypes(assert_true, tlog)
     "WORLDGEN_PROFILES selects clean profile mode: " .. tostring(profiles.mode))
 
   local nauvis_loc = prototypes.space_location and prototypes.space_location["nauvis"]
-  if nauvis_loc and nauvis_loc.map_gen_settings then
-    local mgs = nauvis_loc.map_gen_settings
-    local unmapped = {}
-    for _, spec in ipairs(resource_defs.RESOURCES) do
-      if not (mgs.autoplace_controls and mgs.autoplace_controls[spec.id]) then
-        unmapped[#unmapped + 1] = spec.id
-      end
+  assert_true(nauvis_loc ~= nil and nauvis_loc.map_gen_settings ~= nil,
+    "Planet Nauvis space_location prototype exposes map_gen_settings")
+  local mgs = (nauvis_loc and nauvis_loc.map_gen_settings) or {}
+  local unmapped = {}
+  for _, spec in ipairs(resource_defs.RESOURCES) do
+    if not (mgs.autoplace_controls and mgs.autoplace_controls[spec.id]) then
+      unmapped[#unmapped + 1] = spec.id
     end
-    assert_true(#unmapped == 0,
-      string.format("Planet Nauvis map_gen_settings enables all 34 resource controls (unmapped=%s)",
-        table.concat(unmapped, ",")))
   end
+  assert_true(#unmapped == 0,
+    string.format("Planet Nauvis map_gen_settings enables all 34 resource controls (unmapped=%s)",
+      table.concat(unmapped, ",")))
 
   -- Verify 4 Reversible Terrain Tools & Nauvis-local cliff-explosives
   local emb = prototypes.entity["er-rock-embankment"]
@@ -423,6 +423,20 @@ local function setup_depletion_and_terrain_tests(surface, assert_true, tlog)
   assert_true(emb_info ~= nil and emb_info.domain == "terrain" and emb_info.status_level == "ok",
     "er-rock-embankment registered in spatial registry & exposes terrain inspector diagnostics")
 
+  -- Also exercise the live in-game GUI inspector path (`gui.lua` -> `INSPECTOR_MODULE_ORDER` -> `focus_inspector`)
+  local p1 = game.get_player(1)
+  assert_true(p1 ~= nil and p1.valid and p1.connected,
+    "Player 1 connected for live GUI inspector verification")
+  local focused_ok = p1 and remote.call("engineering_revolution", "focus_inspector", p1.index, emb1.unit_number) or false
+  local frame = p1 and p1.gui.left.er_inspector_frame or nil
+  assert_true(focused_ok == true and frame ~= nil and frame.valid and frame.tags.unit_number == emb1.unit_number,
+    "Live GUI Inspector opens er_inspector_frame for er-rock-embankment via gui.lua INSPECTOR_MODULE_ORDER")
+  if p1 then
+    remote.call("engineering_revolution", "focus_inspector", p1.index, nil)
+  end
+  assert_true(p1 ~= nil and p1.gui.left.er_inspector_frame == nil,
+    "Live GUI Inspector cleanly dismisses er-rock-embankment frame when cleared")
+
   -- Reversibility via deconstruction / mining: returns er-rock-embankment item cleanly
   local emb_decon = surface.create_entity({
     name = "er-rock-embankment",
@@ -587,6 +601,20 @@ local function request_biter_path(surface, start_pos, goal_pos, allow_destroy, f
   })
 end
 
+local function enqueue_biter_path(tag, surface, start_pos, goal_pos, allow_destroy, force_name, retries)
+  local id = request_biter_path(surface, start_pos, goal_pos, allow_destroy, force_name)
+  runner.pending_paths[id] = {
+    tag = tag,
+    surface = surface,
+    start_pos = start_pos,
+    goal_pos = goal_pos,
+    allow_destroy = allow_destroy,
+    force_name = force_name,
+    retries = retries or 0
+  }
+  return id
+end
+
 local function path_requires_destroy(path)
   if not path then return false end
   for i = 1, #path do
@@ -601,11 +629,18 @@ function M.on_path_finished(event, assert_true, tlog)
   if not (runner and runner.pending_paths and runner.pending_paths[event.id]) then
     return
   end
-  local tag = runner.pending_paths[event.id]
+  local req = runner.pending_paths[event.id]
   runner.pending_paths[event.id] = nil
-  runner.path_results[tag] = {
+  if event.try_again_later and req.retries < 8 and req.surface and req.surface.valid then
+    enqueue_biter_path(
+      req.tag, req.surface, req.start_pos, req.goal_pos,
+      req.allow_destroy, req.force_name, req.retries + 1
+    )
+    return
+  end
+  runner.path_results[req.tag] = {
     path = event.path,
-    try_again = event.try_again_later
+    try_again = event.try_again_later == true
   }
 end
 
@@ -645,6 +680,9 @@ function M.tick(tick, assert_true, tlog)
 
     -- All 6 seeds audited! Check cross-seed biome, mountain clustering & resource assertions
     local agg = runner.aggregate
+    assert_true(agg.flatland_samples > 0 and agg.mountain_samples > 0,
+      string.format("Clustered Mountains: sampled non-empty flatland (%d) and mountain (%d) outer regions",
+        agg.flatland_samples, agg.mountain_samples))
     assert_true(agg.flatland_cliffs == 0,
       string.format("Clustered Mountains: 0 scattered micro-cliffs across %d low-ridge flatland regions",
         agg.flatland_samples))
@@ -682,8 +720,7 @@ function M.tick(tick, assert_true, tlog)
         raise_built = true
       })
     end
-    local id_chokepoint = request_biter_path(surface, { -8.5, -2.0 }, { 16.5, -2.0 }, false, "enemy")
-    runner.pending_paths[id_chokepoint] = "embankment_chokepoint"
+    enqueue_biter_path("embankment_chokepoint", surface, { -8.5, -2.0 }, { 16.5, -2.0 }, false, "enemy")
 
     -- Also spawn a live small-biter and issue a real movement command around the embankment!
     local live_biter = surface.create_entity({
@@ -791,7 +828,7 @@ function M.tick(tick, assert_true, tlog)
     end
     local p1_destroy = p1 and p1.path and path_requires_destroy(p1.path) or false
     local flanked = (max_waypoint_y >= 1.2) or (min_waypoint_y <= -5.2)
-    assert_true(p1 ~= nil and p1.path ~= nil and (not p1_destroy) and flanked,
+    assert_true(p1 ~= nil and (not p1.try_again) and p1.path ~= nil and (not p1_destroy) and flanked,
       string.format("Biter Pathing (Chokepoint): C++ enemy pathfinder routes around er-rock-embankment ridge (y=[%.1f..%.1f], destroy=%s)",
         min_waypoint_y, max_waypoint_y, tostring(p1_destroy)))
     assert_true(runner.live_biter ~= nil and runner.live_biter.valid and runner.live_biter.position.x > -8.2,
@@ -810,10 +847,8 @@ function M.tick(tick, assert_true, tlog)
       surface.create_entity({ name = "er-rock-embankment", position = { 22.0, by }, force = "player", raise_built = true })
     end
 
-    local id_sealed_nodestroy = request_biter_path(surface, { 6.5, -2.5 }, { 16.5, -2.5 }, false, "player")
-    local id_sealed_attack    = request_biter_path(surface, { 6.5, -2.5 }, { 16.5, -2.5 }, false, "enemy")
-    runner.pending_paths[id_sealed_nodestroy] = "embankment_sealed_no_destroy"
-    runner.pending_paths[id_sealed_attack]    = "embankment_sealed_attackable"
+    enqueue_biter_path("embankment_sealed_no_destroy", surface, { 6.5, -2.5 }, { 16.5, -2.5 }, false, "player")
+    enqueue_biter_path("embankment_sealed_attackable", surface, { 6.5, -2.5 }, { 16.5, -2.5 }, false, "enemy")
 
     -- Build a closed `water-shallow` perimeter around (16.5, 28.5) -> biters MUST still traverse shallow millraces!
     local shallow_ring = {}
@@ -826,8 +861,7 @@ function M.tick(tick, assert_true, tlog)
       shallow_ring[#shallow_ring + 1] = { name = "water-shallow", position = { 20, wy } }
     end
     surface.set_tiles(shallow_ring)
-    local id_shallow = request_biter_path(surface, { 8.5, 28.5 }, { 16.5, 28.5 }, false)
-    runner.pending_paths[id_shallow] = "shallow_trench_traversable"
+    enqueue_biter_path("shallow_trench_traversable", surface, { 8.5, 28.5 }, { 16.5, 28.5 }, false, "enemy")
 
     -- Build a closed deep `"water"` canal moat around (16.5, 44.5) -> blocks standard ground biters!
     local deep_ring = {}
@@ -840,8 +874,7 @@ function M.tick(tick, assert_true, tlog)
       deep_ring[#deep_ring + 1] = { name = "water", position = { 20, wy } }
     end
     surface.set_tiles(deep_ring)
-    local id_deep = request_biter_path(surface, { 8.5, 44.5 }, { 16.5, 44.5 }, false)
-    runner.pending_paths[id_deep] = "deep_canal_blocked"
+    enqueue_biter_path("deep_canal_blocked", surface, { 8.5, 44.5 }, { 16.5, 44.5 }, false, "enemy")
 
     runner.phase = "wait_p2"
     runner.phase_start_tick = tick
@@ -858,14 +891,22 @@ function M.tick(tick, assert_true, tlog)
     assert_true(runner.relocated_drill ~= nil and runner.relocated_drill.valid
       and (runner.relocated_drill.mining_target ~= nil or (runner.fresh_patch.valid and runner.fresh_patch.amount < 10)),
       "Depleted Mine Relocation: blueprinted mining rig stamps, powers up & mines fresh composite deposit")
-    assert_true(pr["embankment_sealed_no_destroy"] ~= nil and pr["embankment_sealed_no_destroy"].path == nil,
+    assert_true(pr["embankment_sealed_no_destroy"] ~= nil
+      and (not pr["embankment_sealed_no_destroy"].try_again)
+      and pr["embankment_sealed_no_destroy"].path == nil,
       "Biter Pathing: sealed er-rock-embankment enclosure physically blocks non-breaching ground movement (0 gaps)")
-    assert_true(pr["embankment_sealed_attackable"] ~= nil and pr["embankment_sealed_attackable"].path ~= nil
+    assert_true(pr["embankment_sealed_attackable"] ~= nil
+      and (not pr["embankment_sealed_attackable"].try_again)
+      and pr["embankment_sealed_attackable"].path ~= nil
       and path_requires_destroy(pr["embankment_sealed_attackable"].path),
       "Biter Pathing (Anti-Lockout): enemy biters compute destructible breach path against 4000-HP er-rock-embankment")
-    assert_true(pr["shallow_trench_traversable"] ~= nil and pr["shallow_trench_traversable"].path ~= nil,
+    assert_true(pr["shallow_trench_traversable"] ~= nil
+      and (not pr["shallow_trench_traversable"].try_again)
+      and pr["shallow_trench_traversable"].path ~= nil,
       "Biter Pathing (Anti-Lockout): Rank-1 inland 'water-shallow' millrace remains traversable by biters (zero 1-tile moat cheese)")
-    assert_true(pr["deep_canal_blocked"] ~= nil and pr["deep_canal_blocked"].path == nil,
+    assert_true(pr["deep_canal_blocked"] ~= nil
+      and (not pr["deep_canal_blocked"].try_again)
+      and pr["deep_canal_blocked"].path == nil,
       "Biter Pathing: deep navigable 'water' canal blocks standard non-amphibious ground biters")
 
     -- Phase P3: Blast breach in sealed embankment box AND place landfill bridge across deep canal -> verify both paths recover!
@@ -879,10 +920,8 @@ function M.tick(tick, assert_true, tlog)
       { name = "landfill", position = { 12, 45 } }
     })
 
-    local id_breach_recov = request_biter_path(surface, { 6.5, -2.0 }, { 16.5, -2.0 }, false, "enemy")
-    local id_bridge_recov = request_biter_path(surface, { 8.5, 44.5 }, { 16.5, 44.5 }, false, "enemy")
-    runner.pending_paths[id_breach_recov] = "embankment_breach_recovered"
-    runner.pending_paths[id_bridge_recov] = "canal_landfill_recovered"
+    enqueue_biter_path("embankment_breach_recovered", surface, { 6.5, -2.0 }, { 16.5, -2.0 }, false, "enemy")
+    enqueue_biter_path("canal_landfill_recovered", surface, { 8.5, 44.5 }, { 16.5, 44.5 }, false, "enemy")
 
     runner.phase = "wait_p3"
     runner.phase_start_tick = tick
@@ -896,10 +935,14 @@ function M.tick(tick, assert_true, tlog)
     end
 
     local pr = runner.path_results
-    assert_true(pr["embankment_breach_recovered"] ~= nil and pr["embankment_breach_recovered"].path ~= nil
+    assert_true(pr["embankment_breach_recovered"] ~= nil
+      and (not pr["embankment_breach_recovered"].try_again)
+      and pr["embankment_breach_recovered"].path ~= nil
       and not path_requires_destroy(pr["embankment_breach_recovered"].path),
       "Biter Pathing Recovery: blasting er-rock-embankment immediately restores unobstructed zero-destroy pathfinding")
-    assert_true(pr["canal_landfill_recovered"] ~= nil and pr["canal_landfill_recovered"].path ~= nil,
+    assert_true(pr["canal_landfill_recovered"] ~= nil
+      and (not pr["canal_landfill_recovered"].try_again)
+      and pr["canal_landfill_recovered"].path ~= nil,
       "Biter Pathing Recovery: landfilling across deep canal immediately restores causeway pathfinding")
 
     runner.phase = "done"

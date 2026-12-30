@@ -28,6 +28,7 @@ if mods["space-age"] then
       end
     end
     ce_tech.prerequisites = prereqs
+    ce_tech.research_trigger = nil
     ce_tech.unit = {
       count = 200,
       time = 30,

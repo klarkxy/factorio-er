@@ -6,10 +6,10 @@ The [prototype audit](../../mod/scenarios/er-tests/audit.lua) defines the invent
 
 | Class | Count | Scope |
 | --- | ---: | --- |
-| Placeable ER entities | 51 | 50 industrial buildings including the trial hub, plus the steam turret |
-| ER inventory items | 66 | 51 placement items, 3 intermediates, 1 research tool, 2 ammunition items, 3 suits and 6 equipment items |
-| Fluids | 5 | Three melts, coolant and reflux vapor |
-| Authored recipes | 117 | ER IDs excluding generated `-recycling` and `-barrel` suffixes |
+| Placeable ER entities | 52 | 50 industrial buildings including the trial hub, plus the steam turret and engineered rock embankment |
+| ER inventory items | 92 | 52 placement items, 24 solid raw and composite resource items, 1 terrain excavation capsule, 3 intermediates, 1 research tool, 2 ammunition items, 3 suits and 6 equipment items |
+| Fluids | 7 | Three melts, coolant, reflux vapor, natural gas and mineral brine |
+| Authored recipes | 120 | ER IDs excluding generated `-recycling` and `-barrel` suffixes |
 | ER technologies | 34 | 21 in [technologies.lua](../../mod/prototypes/technologies.lua), 5 in [defense.lua](../../mod/prototypes/defense.lua), 8 in [armor.lua](../../mod/prototypes/armor.lua) |
 
 ## Entities
@@ -153,6 +153,16 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 
 The turret fires `er-steam-jet` using the `er-steam` ammo category. Its 4–19 tile attack consumes 1.8 steam per shot at a six-tick cooldown. The `er-condensation` sticker applies a 0.6 movement multiplier for 75 ticks. The pulse rocket uses `er-pulse-projectile` and `er-pulse-drag`. The `er-pulse-ring` script effect draws the impact. These helpers are outside the placement count.
 
+### Terrain and natural resources
+
+[Resource roster](../../mod/prototypes/resource_defs.lua) · [Resource prototypes](../../mod/prototypes/resources.lua) · [Nauvis worldgen](../../mod/prototypes/worldgen.lua) · [Terrain tools](../../mod/prototypes/terrain_tools.lua) · [Runtime](../../mod/scripts/terrain.lua)
+
+| ID | 中文 | Tiles | Type |
+| --- | --- | --- | --- |
+| `er-rock-embankment` | 人工筑山岩体 | 2×2 | `simple-entity-with-owner` |
+
+All **34 natural resources** on Nauvis are finite and depletable (`infinite = false`), partitioned into **26 Independent deposits** (the 6 vanilla resources plus 16 new solid minerals, `er-groundwater-well` on `basic-fluid` yielding `water`, `er-natural-gas`, `er-subterranean-brine` and `er-geothermal-vent` on `er-geothermal`) and **8 Composite multi-mineral deposits** (`er-polymetal-sulfide`, `er-ferro-manganese-nodule`, `er-cupro-nickel-matte-ore`, `er-titanomagnetite-ore`, `er-rare-earth-bastnasite`, `er-pegmatite-lithium-crystal`, `er-phosphorite-evaporite` and `er-oil-sand`). Each of the 28 `er-*` deposits registers a matching `resource` entity and `autoplace-control` outside the placeable-building count, coupled to 10 regional Nauvis biome noise expressions and `WORLDGEN_PROFILES`.
+
 ### Existing buildings with ER behavior
 
 | Existing ID | Changes |
@@ -163,7 +173,7 @@ The turret fires `er-steam-jet` using the `er-steam` ammo category. Its 4–19 t
 
 ## Items and fluids
 
-[Industrial placement items and intermediates](../../mod/prototypes/items.lua) · [Fluids](../../mod/prototypes/fluids.lua) · [Turret and ammo](../../mod/prototypes/defense.lua)
+[Industrial placement items and intermediates](../../mod/prototypes/items.lua) · [Fluids](../../mod/prototypes/fluids.lua) · [Turret and ammo](../../mod/prototypes/defense.lua) · [Terrain tools](../../mod/prototypes/terrain_tools.lua)
 
 | ID | 中文 | Type |
 | --- | --- | --- |
@@ -173,11 +183,16 @@ The turret fires `er-steam-jet` using the `er-steam` ammo category. Its 4–19 t
 | `er-engineering-data` | 工程数据卡 | `tool` |
 | `er-induction-magazine` | 电磁脉冲弹匣 | `ammo` |
 | `er-pulse-rocket` | 电弧脉冲火箭弹 | `ammo` |
+| `er-canal-excavator-charge` | 运河开凿装药 | `capsule` |
 | `er-molten-iron` | 熔融铁水 | `fluid` |
 | `er-molten-copper` | 熔融铜水 | `fluid` |
 | `er-molten-steel` | 熔融钢水 | `fluid` |
 | `er-thermal-coolant` | 宽温区热媒载冷剂 | `fluid` |
 | `er-reflux-vapor` | 塔顶回流蒸汽 | `fluid` |
+| `er-natural-gas` | 天然气 | `fluid` |
+| `er-subterranean-brine` | 地下矿物卤水 | `fluid` |
+
+In addition to the table above, [items.lua](../../mod/prototypes/items.lua) generates **24 solid resource items** from [`resource_defs.lua`](../../mod/prototypes/resource_defs.lua): 16 independent ores in subgroup `er-raw-resources` (`er-tin-ore`, `er-lead-ore`, `er-zinc-ore`, `er-bauxite-ore`, `er-nickel-ore`, `er-titanium-ore`, `er-tungsten-ore`, `er-chromium-ore`, `er-gold-ore`, `er-thorium-ore`, `er-quartz-sand`, `er-limestone`, `er-graphite-ore`, `er-sulfur-deposit`, `er-fluorite-ore`, `er-peat-lignite`) and 8 composite ores in subgroup `er-composite-resources` (`er-polymetal-sulfide`, `er-ferro-manganese-nodule`, `er-cupro-nickel-matte-ore`, `er-titanomagnetite-ore`, `er-rare-earth-bastnasite`, `er-pegmatite-lithium-crystal`, `er-phosphorite-evaporite`, `er-oil-sand`).
 
 ### Armor and grid equipment
 
@@ -215,7 +230,7 @@ The card art also covers `space-science-pack` and, where installed, `metallurgic
 
 ## Recipes
 
-[recipes.lua](../../mod/prototypes/recipes.lua) supplies 103 recipes, including the 50 industrial buildings. [Defense](../../mod/prototypes/defense.lua) adds five and [armor](../../mod/prototypes/armor.lua) adds nine. The four initially enabled ER recipes are `er-waterwheel`, `er-mechanical-assembler`, `er-shaft` and `er-blower`.
+[recipes.lua](../../mod/prototypes/recipes.lua) supplies 103 recipes, including the 50 industrial buildings. [Defense](../../mod/prototypes/defense.lua) adds five, [armor](../../mod/prototypes/armor.lua) adds nine and [terrain_tools.lua](../../mod/prototypes/terrain_tools.lua) adds three. The four initially enabled ER recipes are `er-waterwheel`, `er-mechanical-assembler`, `er-shaft` and `er-blower`.
 
 ### Three ways to make engineering data
 
@@ -245,6 +260,7 @@ Construction, suits, grid items and ammo use their item IDs. The following group
 | Optics | `er-optical-precision-frame`, `er-optical-advanced-circuit`, `er-optical-processing-unit` |
 | Electromagnetism | `er-mag-sort-iron`, `er-mag-sort-copper`, `er-mag-superconducting-wire`, `er-induct-steel` |
 | Particle processing | `er-beam-enrich-steel`, `er-beam-enrich-uranium`, `er-beam-high-energy-matrix` |
+| Terrain engineering | `er-rock-embankment`, `er-canal-excavator-charge`, `er-canal-excavator-charge-explosive` |
 | Joint trial | Nine `er-joint-trial-t{tier}-p{phase}` recipes and three combined `er-joint-trial-tier-{tier}` recipes. Both indices run from 1 to 3. Only the matching phase recipe is valid during [active settlement](ARCHITECTURE.md#joint-trials). |
 
 ## Research
