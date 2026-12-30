@@ -72,7 +72,12 @@ class VisualAndPrototypeInvariantsTest(unittest.TestCase):
 
     def test_entity_specs_shadow_tint_and_directional_dimensions(self) -> None:
         """Mirrors tools/test_visuals.lua lines 9-26 against sounds_and_sprites.lua & actual PNGs."""
-        self.assertEqual(len(self.specs), 50, "Expected 50 canonical entries in ENTITY_SPECS")
+        self.assertGreaterEqual(len(self.specs), 53, "Expected at least 53 canonical entries in ENTITY_SPECS")
+        self.assertEqual(
+            set(self.specs.keys()),
+            set(self.manifest["entities"].keys()),
+            "ENTITY_SPECS keys must match manifest['entities'] keys",
+        )
 
         # Verify main sprite receives tint while shadow layer does not, and no_shadow returns single main layer
         self.assertIn("tint = opts and opts.tint", self.sounds_lua)
@@ -158,6 +163,8 @@ class VisualAndPrototypeInvariantsTest(unittest.TestCase):
             manifest_files.add((MOD_DIR / rec["filename"].removeprefix("__engineering-revolution__/")).resolve())
         for rec in self.manifest["technologies"].values():
             manifest_files.add((MOD_DIR / rec["filename"].removeprefix("__engineering-revolution__/")).resolve())
+        for rec in (self.manifest.get("sprites") or {}).values():
+            manifest_files.add((MOD_DIR / rec["rel_path"]).resolve())
         for rec in (self.manifest.get("misc") or {}).values():
             manifest_files.add((MOD_DIR / rec["rel_path"]).resolve())
 

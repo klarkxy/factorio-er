@@ -78,6 +78,7 @@ return function(bus, dispatch)
     end
     if not (tracked[entity.name] and entity.unit_number) then
       notify_spatial(entity)
+      if event then dispatch("on_world_entity_changed", entity) end
       return
     end
     local er, unit = bus.storage.get(), entity.unit_number
@@ -97,6 +98,9 @@ return function(bus, dispatch)
       if entity.name == "er-gearbox" and bus.modules.mechanical.on_controls_changed then
         bus.modules.mechanical.on_controls_changed(entity)
       end
+      if bus.modules.optics and bus.modules.optics.on_controls_changed then
+        bus.modules.optics.on_controls_changed(entity)
+      end
       if entity.name == "er-airport" and bus.modules.transport then
         bus.modules.transport.on_airport_updated(er.transport and er.transport.airports and er.transport.airports[unit])
       end
@@ -112,10 +116,14 @@ return function(bus, dispatch)
       if pneu and pneu.on_bounds_changed then
         pneu.on_bounds_changed(rec.surface_index, rec.bounds)
       end
+      local opt = bus.modules and bus.modules.optics
+      if opt and opt.on_bounds_changed then
+        opt.on_bounds_changed(rec.surface_index, rec.bounds)
+      end
       grid.unregister_entity(unit, rec.surface_index, rec.bounds)
     end
     er.entities[unit] = nil
-    dispatch("on_removed", rec.entity, unit)
+    dispatch("on_removed", rec.entity, unit, rec.surface_index, rec.bounds)
   end
 
   local function moved(event)
@@ -129,12 +137,14 @@ return function(bus, dispatch)
     end
     if not entity.unit_number then
       notify_spatial(entity)
+      dispatch("on_world_entity_changed", entity)
       return
     end
     local unit = entity.unit_number
     local rec = bus.storage.get().entities[unit]
     if not rec then
       notify_spatial(entity)
+      dispatch("on_world_entity_changed", entity)
       return
     end
     local is_mobile = MOBILE_TYPES[entity.type] == true
@@ -143,10 +153,17 @@ return function(bus, dispatch)
       if pneu and pneu.on_bounds_changed then
         pneu.on_bounds_changed(rec.surface_index, rec.bounds)
       end
+      local opt = bus.modules and bus.modules.optics
+      if opt and opt.on_bounds_changed then
+        opt.on_bounds_changed(rec.surface_index, rec.bounds)
+      end
       grid.unregister_entity(unit, rec.surface_index, rec.bounds)
     end
     rec.direction, rec.surface_index, rec.position = entity.direction, entity.surface_index, entity.position
     rec.bounds = (not is_mobile) and grid.register_entity(entity) or nil
+    if event.name == defines.events.on_player_flipped_entity then
+      dispatch("on_flipped", entity, event.horizontal)
+    end
     dispatch("on_rotated", entity, event.previous_direction)
     notify_spatial(entity)
   end
@@ -167,6 +184,7 @@ return function(bus, dispatch)
         remove(entity.unit_number)
       else
         notify_spatial(entity)
+        dispatch("on_world_entity_changed", entity)
       end
     end
   end)
@@ -175,7 +193,11 @@ return function(bus, dispatch)
       bus.modules.equipment.on_object_destroyed(event.registration_number, event.useful_id)
     end
     local rec = bus.storage.get().entities[event.useful_id]
-    if rec and rec.registration == event.registration_number then remove(event.useful_id) end
+    if rec and rec.registration == event.registration_number then
+      remove(event.useful_id)
+    else
+      dispatch("on_untracked_destroyed", event)
+    end
     local pneu = bus.modules and bus.modules.pneumatic
     if pneu and pneu.on_watched_object_destroyed then
       pneu.on_watched_object_destroyed(event)
@@ -196,9 +218,13 @@ return function(bus, dispatch)
       if not player or player.force ~= entity.force then return end
     end
     controls.restore(er, entity, event)
+    if event.mirrored then
+      dispatch("on_flipped", entity, true)
+    end
     if rec.direction ~= entity.direction or event.mirrored then
       moved(event)
-    else
+    end
+    if entity and entity.valid then
       dispatch("on_controls_changed", entity)
     end
   end)
@@ -215,6 +241,9 @@ return function(bus, dispatch)
     er.grid[event.surface_index] = nil
     if er.pneumatic and er.pneumatic.watched_tiles then
       er.pneumatic.watched_tiles[event.surface_index] = nil
+    end
+    if er.optics and er.optics.watched_tiles then
+      er.optics.watched_tiles[event.surface_index] = nil
     end
   end)
 

@@ -560,6 +560,8 @@ function M.setup_live_rigs(surface, assert_true)
   }, assert_true)
   consumer_a.set_recipe("er-small-motor")
   add_speed_mods(consumer_a)
+  place(surface, { name = "steel-chest", position = { 88.5, 1.5 } }, assert_true)
+  place(surface, { name = "fast-inserter", position = { 88.5, 2.5 }, direction = defines.direction.south }, assert_true)
   local chest_a = place(surface, { name = "steel-chest", position = { 88.5, 7.5 } }, assert_true)
   place(surface, { name = "fast-inserter", position = { 88.5, 6.5 }, direction = defines.direction.south }, assert_true)
 
@@ -579,8 +581,7 @@ function M.setup_live_rigs(surface, assert_true)
   -- Phase 1 Upstream Route 1: Standard er-mechanical-assemblers
   local up_w1 = place(surface, { name = "er-mechanical-assembler", position = { 85.5, 7.5 }, direction = defines.direction.north }, assert_true)
   up_w1.set_recipe("er-iron-rod")
-  up_w1.insert({ name = "iron-plate", count = 100 })
-  add_speed_mods(up_w1)
+  up_w1.insert({ name = "iron-plate", count = 2 })
 
   local up_s1 = place(surface, { name = "er-mechanical-assembler", position = { 88.5, 10.5 }, direction = defines.direction.north }, assert_true)
   up_s1.set_recipe("er-bearing")
@@ -616,6 +617,8 @@ function M.setup_live_rigs(surface, assert_true)
   consumer_b.set_recipe("explosives")
   consumer_b.insert({ name = "coal", count = 200 })
   add_speed_mods(consumer_b)
+  place(surface, { name = "steel-chest", position = { 105.5, 18.5 } }, assert_true)
+  place(surface, { name = "fast-inserter", position = { 104.5, 18.5 }, direction = defines.direction.west }, assert_true)
   local cb_water = place(surface, { name = "infinity-pipe", position = { 101.5, 16.5 } }, assert_true)
   cb_water.set_infinity_pipe_filter({ name = "water", percentage = 1.0, temperature = 15, mode = "at-least" })
   local cb_water2 = place(surface, { name = "infinity-pipe", position = { 103.5, 16.5 } }, assert_true)
@@ -708,8 +711,8 @@ function M.on_tick(tick, surface, assert_true, tlog)
     return false
   end
 
-  -- Tick 240 (4s): Verify Waterwheel-driven Research Centers advancing, swap WW -> Electric Motor, AND swap Multi-Route Upstreams!
-  if tick == 240 then
+  -- Tick 420 (7s): Verify Waterwheel-driven Research Centers advancing, swap WW -> Electric Motor, AND swap Multi-Route Upstreams!
+  if tick == 420 then
     local rf = rigs.rf
     local labs = rigs.labs
     assert_true(not labs[1].disabled_by_script and not labs[3].disabled_by_script,
@@ -746,7 +749,7 @@ function M.on_tick(tick, surface, assert_true, tlog)
 
     local lw = place(surface, { name = "er-precision-lathe", position = { 85.5, 7.5 }, direction = defines.direction.north }, assert_true)
     lw.set_recipe("er-lathe-iron-rod")
-    lw.insert({ name = "steel-plate", count = 60 })
+    lw.insert({ name = "steel-plate", count = 2 })
 
     -- Facing SOUTH: W/E shaft ports stay horizontal while fluid input faces SOUTH onto lube_pipe (88.5, 12.5)!
     local ls = place(surface, { name = "er-precision-lathe", position = { 88.5, 10.5 }, direction = defines.direction.south }, assert_true)
@@ -786,9 +789,9 @@ function M.on_tick(tick, surface, assert_true, tlog)
     return false
   end
 
-  -- Tick 540 (9s): Verify Prime-Mover Swap Research Continuation, Native Triggers, and Both Multi-Route Swaps!
-  if tick == 540 then
-    tlog("=== PR-1c (#24) TICK 540: Research Prime-Mover Swap, Native Practice Triggers & Zero-Rebuild Multi-Route Swaps ===")
+  -- Tick 840 (14s): Verify Prime-Mover Swap Research Continuation, Native Triggers, and Both Multi-Route Swaps!
+  if tick == 840 then
+    tlog("=== PR-1c (#24) TICK 840: Research Prime-Mover Swap, Native Practice Triggers & Zero-Rebuild Multi-Route Swaps ===")
     local rf = rigs.rf
     local done_or_advanced = rf.technologies["er-continuous-logistics"].researched
       or (rf.research_progress > (rigs.progress_at_motor_swap or 0) + 0.25)
@@ -828,7 +831,7 @@ function M.on_tick(tick, surface, assert_true, tlog)
     assert_true(sb.up_chem.products_finished >= 2 and sb.consumer.products_finished > sb.count_before_swap,
       string.format("Multi-Route Swap #2: untouched sulfuric-acid consumer continued crafting after oil->coal-gas swap (%d -> %d)",
         sb.count_before_swap, sb.consumer.products_finished))
-    return true
+    return false
   end
 
   -- Tick 1140: Also verify `er-continuous-logistics` finished 100% natively on `er_tech_prod_force`!
@@ -836,6 +839,7 @@ function M.on_tick(tick, surface, assert_true, tlog)
     local rf = rigs.rf
     assert_true(rf.technologies["er-continuous-logistics"].researched and rf.recipes["transport-belt"].enabled,
       "Research Center: completed full er-continuous-logistics research and unlocked transport-belt")
+    return true
   end
 
   return false

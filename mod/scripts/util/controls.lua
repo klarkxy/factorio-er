@@ -7,6 +7,7 @@ local RATIOS = { ["50/50"]=true, ["25/75"]=true, ["75/25"]=true, priority_north=
 local GEAR_RATIOS = { torque_2_1=true, speed_1_2=true }
 local MODES = { manual=true, air=true, alarm=true }
 local BIAS = { low=true, balanced=true, high=true }
+local OPTIC_SPLITTER_MODES = { split_50_50=true, refract_45_cw=true, refract_45_ccw=true }
 local COMPARATORS = { ["<"]=true, ["<="]=true, ["≤"]=true, ["="]=true, ["=="]=true, [">="]=true, ["≥"]=true, [">"]=true, ["!="]=true, ["≠"]=true }
 
 function M.read(er, entity)
@@ -19,6 +20,20 @@ function M.read(er, entity)
     return { name = node.name, ratio = node.gear_ratio_mode or "torque_2_1" }
   elseif node and node.name == "er-power-splitter" then
     return { name = node.name, ratio = node.splitter_mode }
+  end
+  if er.optics then
+    local onode = er.optics.nodes and er.optics.nodes[id]
+    if onode and entity.name == "er-beam-splitter" then
+      return { name = "er-beam-splitter", mode = onode.mode or "split_50_50" }
+    end
+    local sh = er.optics.shutters and er.optics.shutters[id]
+    if sh and entity.name == "er-optical-shutter" then
+      return {
+        name = "er-optical-shutter",
+        open = sh.manual_open ~= false,
+        circuit_mode = sh.circuit_mode ~= false
+      }
+    end
   end
   local column = er.chemistry and er.chemistry.stages and er.chemistry.stages[id]
   if column then return { name = entity.name, bias = column.reflux_mode } end
@@ -61,6 +76,25 @@ function M.apply(er, entity, prefs)
     end
   elseif node and node.name == "er-power-splitter" and RATIOS[prefs.ratio] then
     node.splitter_mode = prefs.ratio
+  elseif er.optics and er.optics.nodes and er.optics.nodes[id] and entity.name == "er-beam-splitter" then
+    if OPTIC_SPLITTER_MODES[prefs.mode] then
+      er.optics.nodes[id].mode = prefs.mode
+      er.optics.dirty = true
+    end
+  elseif er.optics and er.optics.shutters and er.optics.shutters[id] and entity.name == "er-optical-shutter" then
+    local sh = er.optics.shutters[id]
+    local changed = false
+    if type(prefs.open) == "boolean" and sh.manual_open ~= prefs.open then
+      sh.manual_open = prefs.open
+      changed = true
+    end
+    if type(prefs.circuit_mode) == "boolean" and sh.circuit_mode ~= prefs.circuit_mode then
+      sh.circuit_mode = prefs.circuit_mode
+      changed = true
+    end
+    if changed then
+      er.optics.dirty = true
+    end
   elseif er.chemistry and er.chemistry.stages and er.chemistry.stages[id] and BIAS[prefs.bias] then
     er.chemistry.stages[id].reflux_mode = prefs.bias
   elseif er.defense and er.defense.radars and er.defense.radars[id] and type(prefs.watch) == "boolean" then

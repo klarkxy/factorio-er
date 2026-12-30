@@ -83,6 +83,7 @@ local trial_test = require("__engineering-revolution__/scenarios/er-tests/trial"
 local startup_test = require("__engineering-revolution__/scenarios/er-tests/startup")
 local defense_test = require("__engineering-revolution__/scenarios/er-tests/defense")
 local armor = require("__engineering-revolution__/scenarios/er-tests/armor")
+local optics_suite = require("__engineering-revolution__/scenarios/er-tests/optics_suite")
 local mech_v2_test = require("__engineering-revolution__/scenarios/er-tests/mechanical_v2")
 local transport_test = require("__engineering-revolution__/scenarios/er-tests/transport_test")
 local thermal_airflow_test = require("__engineering-revolution__/scenarios/er-tests/thermal_airflow")
@@ -831,6 +832,13 @@ script.on_event(defines.events.on_tick, function(event)
   end
 
   if mode == "trial" then trial_test.tick(tick) return end
+  if mode == "optics" then
+    if optics_suite.tick_standalone(tick, assert_true, assert_near, tlog) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      script.finish_test(not state.failed)
+    end
+    return
+  end
   if mode == "transport" then
     if transport_test.tick(tick, assert_true, tlog) then
       tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
@@ -874,17 +882,20 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
-  -- Tick 1: Build arena, run Suite 1 Audit, and spawn all rigs for Suites 2-6 + Wave 1 domains
+  -- Tick 1: Build arena, run Suite 1 Audit, run isolated PR-1e Optics instant checks, and spawn all rigs for Suites 2-6 + Wave 1 domains
   if tick == 1 then
     local surface = game.surfaces[1]
     build_arena(surface, 7, -100, 192, -28, 76)
     audit.run(assert_true, tlog)
     tech_prod_test.run_static_audit(assert_true, tlog)
+    optics_suite.run_instant_checks(surface, assert_true, assert_near, tlog)
+    build_arena(surface, 7, -100, 192, -28, 76)
     unlock_all_er_techs()
     tech_prod_test.setup_live_rigs(surface, assert_true)
     setup_all_rigs(surface)
     mech_v2_test.setup(surface, assert_true, assert_near)
     thermal_airflow_test.setup(surface, assert_true, tlog)
+    optics_suite.setup_hazard_rig(surface)
     armor.run(assert_true)
     return
   end
@@ -893,6 +904,9 @@ script.on_event(defines.events.on_tick, function(event)
   thermal_airflow_test.step(tick, assert_true, assert_near, tlog)
   if tick > 1 then
     transport_test.observe_tick(tick, assert_true, tlog)
+  end
+  if tick == 35 or tick == 50 or tick == 185 then
+    optics_suite.check_hazard_tick(tick, assert_true, assert_near)
   end
   tech_prod_test.on_tick(tick, game.surfaces[1], assert_true, tlog)
 

@@ -98,9 +98,16 @@ function M.ensure(default_version)
   -- Optics domain
   local opt = ensure_table(er, "optics")
   ensure_table(opt, "emitters")
+  ensure_table(opt, "heliostats")
   ensure_table(opt, "nodes")
+  ensure_table(opt, "shutters")
+  ensure_table(opt, "ug_couplers")
   ensure_table(opt, "receivers")
+  ensure_table(opt, "watched_tiles")
+  ensure_table(opt, "watched_blockers")
+  ensure_table(opt, "hazard_segments")
   ensure_table(opt, "render_ids")
+  ensure_table(opt, "preview_players")
   if opt.dirty == nil then opt.dirty = true end
 
   -- Electromagnetism domain

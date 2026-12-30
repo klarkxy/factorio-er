@@ -30,9 +30,10 @@ ALL_ENTITIES = {
   "er-distillation-stage", "er-reflux-condenser",
   -- Cryogenics (3)
   "er-heat-exchanger", "er-heat-pump", "er-cooling-tower",
-  -- Optics (8)
-  "er-laser-emitter", "er-optical-mirror", "er-beam-splitter", "er-beam-combiner",
-  "er-focusing-lens", "er-optical-absorber", "er-optical-pv", "er-optical-processor",
+  -- Optics (11)
+  "er-laser-emitter", "er-solar-heliostat", "er-optical-mirror", "er-beam-splitter", "er-beam-combiner",
+  "er-focusing-lens", "er-optical-shutter", "er-underground-optics",
+  "er-optical-absorber", "er-optical-pv", "er-optical-processor",
   -- Electromagnetism (4)
   "er-magnet-pole", "er-superconducting-coil", "er-magnetic-sorter", "er-induction-heater",
   -- High-Energy (5)
@@ -109,7 +110,7 @@ local function audit(assert_true, tlog)
     assert_true(modules[name], "Active module: " .. name)
   end
 
-  -- 70 Active Placeable ER Entities (+ 3 deprecated mechanical migration aliases still loadable)
+  -- 73 Active Placeable ER Entities (+ 3 deprecated mechanical migration aliases still loadable)
   local ent_missing = {}
   for _, name in ipairs(ALL_ENTITIES) do
     if not prototypes.entity[name] then ent_missing[#ent_missing + 1] = name end
@@ -136,8 +137,7 @@ local function audit(assert_true, tlog)
   for _, name in ipairs(ALL_ITEMS) do
     if not prototypes.item[name] then item_missing[#item_missing + 1] = name end
   end
-  assert_true(#item_missing == 0, string.format("All %d ER items exist (missing=%d)",
-    #ALL_ENTITIES + #ALL_ITEMS, #item_missing))
+  assert_true(#item_missing == 0, string.format("All %d active ER items exist (missing=%d)", #ALL_ENTITIES + #ALL_ITEMS, #item_missing))
 
   local data_item = prototypes.item["er-engineering-data"]
   assert_true(data_item ~= nil and data_item.type == "tool" and data_item.hidden == true,
