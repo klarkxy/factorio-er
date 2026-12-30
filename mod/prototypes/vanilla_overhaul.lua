@@ -486,9 +486,10 @@ function M.apply()
         local pname = ing[1] or ing.name
         local pcount = ing[2] or ing.amount or 1
         if pname and pname:sub(1, 8) == "er-card-" then
-          if not seen_card[pname] then
-            seen_card[pname] = true
-            new_ings[#new_ings + 1] = { pname, pcount }
+          local chosen = avail[pname] and pname or "er-card-mechanical"
+          if not seen_card[chosen] then
+            seen_card[chosen] = true
+            new_ings[#new_ings + 1] = { chosen, pcount }
           end
         elseif is_sa and sa_pack_set[pname] then
           if not seen_card[pname] then
@@ -577,18 +578,6 @@ function M.apply()
     { type = "item", name = "stone", amount = 4 },
     { type = "item", name = "coal", amount = 1 }
   }, "er-thermal", "a-bldg-02b[er-heat-pipe-fallback]")
-
-  if not data.raw.item["er-basic-smelter"] then
-    ensure_starter_fallback("er-combustion-chamber-fallback", "er-combustion-chamber", 3.5, {
-      { type = "item", name = "stone", amount = 12 },
-      { type = "item", name = "wood", amount = 4 }
-    }, "er-thermal", "a-bldg-01b[er-combustion-chamber-fallback]")
-
-    ensure_starter_fallback("er-central-smelter-fallback", "er-central-smelter", 4.0, {
-      { type = "item", name = "stone", amount = 15 },
-      { type = "item", name = "wood", amount = 4 }
-    }, "er-thermal", "a-bldg-03b[er-central-smelter-fallback]")
-  end
 end
 
 M.apply()

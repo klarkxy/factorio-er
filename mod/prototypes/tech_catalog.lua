@@ -536,7 +536,7 @@ local NODES = {
   },
   {
     name = "er-prism-beam-defense",
-    rank = 8, is_core = false,
+    rank = 9, is_core = false,
     icon_art = "er-tech-optics", domain = "optics",
     prerequisites = { "er-industrial-optics", "er-early-defense", "er-electrochemistry" },
     cards = "MEO", count = 120, time = 25,

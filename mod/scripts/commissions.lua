@@ -21,28 +21,28 @@ topic("drive", BASE, "er-mechanical-assembler", "mechanical",
   "iron-gear-wheel", 24, "pipe", 12)
 topic("grid", BASE, "er-generator", "power",
   "electronic-circuit", 40, "copper-cable", 120)
-topic("air", "er-industrial-ventilation", "er-cooling-tower", "ventilation",
+topic("air", "er-cryogenic-engineering", "er-cooling-tower", "ventilation",
   "stone-brick", 24, "steel-plate", 6)
 topic("foundry", "er-continuous-metallurgy", "er-casting-machine", "casting",
   "er-molten-iron", 250, "iron-gear-wheel", 12)
-topic("reflux", "er-reflux-chemistry", "er-distillation-stage", "chemistry",
+topic("reflux", "er-distillation-processing", "er-distillation-stage", "chemistry",
   "light-oil", 100, "petroleum-gas", 150)
-topic("bench", "er-precision-engineering", "er-precision-frame", "data",
-  "er-precision-frame", 2, "er-engineering-data", 1)
+topic("bench", "er-precision-machining", "er-precision-frame", "data",
+  "er-precision-frame", 2, "er-card-mechanical", 2)
 topic("recovery", "er-thermal-recovery", "er-waste-heat-recoverer", "recovery",
   "iron-plate", 60, "steel-plate", 10)
-topic("cold", "er-cryogenics", "er-heat-pump", "cooling",
+topic("cold", "er-cryogenic-engineering", "er-heat-pump", "cooling",
   "steam", 240, "plastic-bar", 12)
 topic("light", "er-industrial-optics", "er-optical-processor", "optics",
-  "advanced-circuit", 12, "er-engineering-data", 2)
-topic("field", "er-electromagnetism", "er-magnetic-sorter", "electromagnetism",
+  "advanced-circuit", 12, "er-card-optical", 2)
+topic("field", "er-electrochemistry", "er-magnetic-sorter", "electromagnetism",
   "er-superconducting-wire", 6, "copper-plate", 24)
 topic("beam", "er-particle-acceleration", "er-particle-target", "highenergy",
-  "er-high-energy-matrix", 2, "er-engineering-data", 4)
+  "er-high-energy-matrix", 2, "er-card-electrical", 4)
 topic("orbit", "er-superconductivity", "er-bending-magnet", "ring",
   "er-high-energy-matrix", 4, "er-superconducting-wire", 12)
-topic("expo", "er-ground-joint-trial", "er-joint-trial-hub", "endgame",
-  "er-precision-frame", 12, "er-engineering-data", 8)
+topic("expo", "er-launch-complex", "er-research-center", "endgame",
+  "er-precision-frame", 12, "er-card-electrical", 8)
 
 local TECH_FALLBACK = {
   ["er-industrial-ventilation"] = "er-cryogenic-engineering",
@@ -65,6 +65,7 @@ local function available(force, row)
   if not row or not studied(force, row.technology) then return false end
   if row.id == "expo" then
     return bus.modules.milestones.is_unlocked(force, "first_joint_trial_victory")
+      or (force.rockets_launched or 0) > 0
   elseif row.id == "orbit" then
     return studied(force, "er-particle-acceleration")
   elseif row.id == "air" then
@@ -169,11 +170,15 @@ local function shaft_running(mech, force, surface, test)
       for _, unit in ipairs(net.consumers) do
         local work = mech.machine_state[unit]
         local ent = work and work.active and local_entity(mech.nodes[unit], force, surface)
-        if ent and ent.name == "er-mechanical-assembler" and ent.status == defines.entity_status.working then
+        if ent and ent.status == defines.entity_status.working then
           if test then
-            local recipe = ent.get_recipe()
-            if recipe and recipe.name == "er-shaft-endurance-test" then return true end
-          else
+            if ent.name == "er-mechanical-assembler" or ent.name == "er-precision-lathe" then
+              local recipe = ent.get_recipe()
+              if recipe and (recipe.name == "er-card-mechanical" or recipe.name == "er-card-mechanical-precision") then
+                return true
+              end
+            end
+          elseif ent.name == "er-mechanical-assembler" then
             count = count + 1
             if count >= 2 then return true end
           end
