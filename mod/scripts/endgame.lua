@@ -135,19 +135,24 @@ local function evaluate_phase_second(hub_rec, tick)
   hub_rec.last_progress = cur_progress
   hub_rec.last_total_work = total_work
 
-  local tier_matches = (recipe_tier ~= nil and recipe_tier >= hub_rec.tier)
+  local tier_matches = (recipe_tier ~= nil and recipe_tier >= math.min(3, hub_rec.tier))
+  local min_delta_work = 0.15
+  if recipe and recipe.energy and recipe.energy > 0 and recipe_tier then
+    local tier_ratio = tier_scale(hub_rec.tier) / tier_scale(recipe_tier)
+    min_delta_work = (1.0 / recipe.energy) * tier_ratio * 0.75
+  end
   local actively_advancing = tier_matches
-    and (delta_products > 0 or delta_work > 0.0001)
+    and (delta_work >= min_delta_work)
     and ent.status ~= defines.entity_status.no_ingredients
     and ent.status ~= defines.entity_status.item_ingredient_shortage
     and ent.status ~= defines.entity_status.fluid_ingredient_shortage
 
   if actively_advancing then
-    -- Verify Phases 2 & 3 still have live fluid supply (prevents finishing a pre-buffered batch on dry pipes)
+    -- Always verify Phases 2 & 3 have live fluid supply (even on batch completion ticks)
     if #phase_def.fluids > 0 then
       for _, fl in ipairs(phase_def.fluids) do
         local have = ent.get_fluid_count(fl.name)
-        if have <= 0 and delta_products <= 0 then
+        if have < 1.0 then
           missing[#missing + 1] = { kind = "fluid", name = fl.name, have = have, need = fl.per_sec * scale }
         end
       end
@@ -186,14 +191,24 @@ local function evaluate_phase_second(hub_rec, tick)
     return false, missing
   end
 
-  -- Consume this second's sustained throughput cleanly
+  -- Consume this second's sustained throughput cleanly and verify actual removed quantities
   if input_inv then
     for _, ic in ipairs(item_checks) do
-      input_inv.remove({ name = ic.name, count = ic.count })
+      local removed = input_inv.remove({ name = ic.name, count = ic.count })
+      if (removed or 0) < ic.count then
+        missing[#missing + 1] = { kind = "item", name = ic.name, have = removed or 0, need = ic.count }
+      end
     end
   end
   for _, fc in ipairs(fluid_checks) do
-    consume_entity_fluid(ent, fc.name, fc.amount)
+    local removed = consume_entity_fluid(ent, fc.name, fc.amount)
+    if (removed or 0) < fc.amount - 0.01 then
+      missing[#missing + 1] = { kind = "fluid", name = fc.name, have = removed or 0, need = fc.amount }
+    end
+  end
+
+  if #missing > 0 then
+    return false, missing
   end
 
   return true, missing

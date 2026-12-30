@@ -563,6 +563,16 @@ function M.update(tick, dt_ticks)
     end
   end
 
+  if not opt.dirty then
+    for unit, rec in pairs(opt.receivers) do
+      if not (rec.entity and rec.entity.valid) then
+        opt.receivers[unit] = nil
+        opt.dirty = true
+        break
+      end
+    end
+  end
+
   if opt.dirty then
     rebuild_beam_graph(opt)
   end

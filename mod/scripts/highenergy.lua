@@ -52,9 +52,10 @@ end
 
 local function get_magnet_rigidity(entity)
   local em = bus and bus.modules and bus.modules.electromagnetism
-  local field = (em and em.get_entity_field) and em.get_entity_field(entity) or 0.0
-  local limit = (field >= SUPER_FIELD_TESLA) and SUPER_RIGIDITY_MEV or BASE_RIGIDITY_MEV
-  return limit, field
+  local total_field = (em and em.get_entity_field) and em.get_entity_field(entity) or 0.0
+  local sc_field = (em and em.get_entity_superconducting_field) and em.get_entity_superconducting_field(entity) or 0.0
+  local limit = (sc_field >= SUPER_FIELD_TESLA) and SUPER_RIGIDITY_MEV or BASE_RIGIDITY_MEV
+  return limit, total_field, sc_field
 end
 
 -- Intuitive bend rule:
@@ -782,19 +783,19 @@ function M.get_inspector_data(unit_number)
 
   elseif kind == "magnet" then
     local pwr = is_powered(rec.entity)
-    local limit, field = get_magnet_rigidity(rec.entity)
+    local limit, total_field, sc_field = get_magnet_rigidity(rec.entity)
     status_level = pwr and "ok" or "error"
     status_text = pwr
       and string.format("Bending (Rigidity cap: %.0f MeV)", limit)
       or "Unpowered (Beam cannot bend)"
     metrics[#metrics + 1] = { label = "Rigidity Limit", value = string.format("%.0f MeV", limit) }
-    metrics[#metrics + 1] = { label = "Local EM Field", value = string.format("%.1f T (SC >= 8.0 T)", field) }
+    metrics[#metrics + 1] = { label = "Superconducting Field", value = string.format("%.1f T (total %.1f T, need >= 8.0 T SC)", sc_field, total_field) }
     metrics[#metrics + 1] = { label = "Beam Energy", value = string.format("%.0f MeV", rec.beam_mev or 0) }
     metrics[#metrics + 1] = { label = "Bend Rule", value = "Perp entry -> Facing; Straight -> CW 90°" }
     if not pwr then
       bottlenecks[#bottlenecks + 1] = "Supply 1 MW electric power to Bending Magnet"
-    elseif field < SUPER_FIELD_TESLA then
-      bottlenecks[#bottlenecks + 1] = "Tip: Place a Superconducting Coil (>= 8.0 T) nearby to raise rigidity from 100 MeV to 500 MeV"
+    elseif sc_field < SUPER_FIELD_TESLA then
+      bottlenecks[#bottlenecks + 1] = "Tip: Place a cooled Superconducting Coil (>= 8.0 T SC) nearby to raise rigidity from 100 MeV to 500 MeV"
     end
 
   elseif kind == "extractor" then
@@ -814,7 +815,7 @@ function M.get_inspector_data(unit_number)
     elseif mev < req or current <= 0 then
       status_level = "error"
       status_text = string.format("Insufficient Beam (%.0f / %.0f MeV)", mev, req)
-      if req >= HIGH_ENERGY_REQ_MEV and mev <= BASE_RIGIDITY_MEV then
+      if req >= HIGH_ENERGY_REQ_MEV then
         bottlenecks[#bottlenecks + 1] = "Requires >= 150 MeV (build a Superconducting Ring with >= 8 T Bending Magnets, or chain 6+ Accelerator Cavities)"
       else
         bottlenecks[#bottlenecks + 1] = "Connect a Particle Injector + Accelerator Cavity (>= 30 MeV linear or closed ring)"

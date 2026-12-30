@@ -110,6 +110,7 @@ end
 
 local function rebuild_field_map(em)
   em.tile_field = {}
+  em.sc_tile_field = {}
   local grid = bus.grid
   local sc_active_force = nil
 
@@ -122,7 +123,8 @@ local function rebuild_field_map(em)
       rec.active_tesla = tesla
       rec.reason = reason
       if tesla > 0 then
-        if rec.name == "er-superconducting-coil" then
+        local is_sc = (rec.name == "er-superconducting-coil")
+        if is_sc then
           sc_active_force = ent.force
         end
         local sidx = ent.surface_index
@@ -130,6 +132,14 @@ local function rebuild_field_map(em)
         if not sfield then
           sfield = {}
           em.tile_field[sidx] = sfield
+        end
+        local scfield = nil
+        if is_sc then
+          scfield = em.sc_tile_field[sidx]
+          if not scfield then
+            scfield = {}
+            em.sc_tile_field[sidx] = scfield
+          end
         end
         local cx, cy = grid.pos_to_tile(ent.position)
         local r = rec.radius
@@ -139,6 +149,11 @@ local function rebuild_field_map(em)
             local v = (sfield[k] or 0) + tesla
             if v > MAX_FIELD_TESLA then v = MAX_FIELD_TESLA end
             sfield[k] = v
+            if scfield then
+              local sv = (scfield[k] or 0) + tesla
+              if sv > MAX_FIELD_TESLA then sv = MAX_FIELD_TESLA end
+              scfield[k] = sv
+            end
           end
         end
       end
@@ -272,7 +287,7 @@ end
 function M.update(_tick, _dt_ticks)
   local em = get_em()
 
-  -- Detect pole power/cooling transitions
+  -- Detect pole power/cooling transitions and keep diagnostic reason fresh
   if not em.dirty then
     for unit, rec in pairs(em.poles) do
       local ent = rec.entity
@@ -280,7 +295,10 @@ function M.update(_tick, _dt_ticks)
         em.poles[unit] = nil
         em.dirty = true
       else
-        local tesla = evaluate_pole_tesla(rec)
+        local tesla, new_reason = evaluate_pole_tesla(rec)
+        if new_reason ~= rec.reason then
+          rec.reason = new_reason
+        end
         if tesla ~= (rec.active_tesla or -1) then
           em.dirty = true
           break
@@ -318,6 +336,32 @@ function M.get_entity_field(entity)
   for tx = x1, x2 do
     for ty = y1, y2 do
       local v = sfield[grid.tile_key(tx, ty)]
+      if v and v > best then
+        best = v
+      end
+    end
+  end
+  return best
+end
+
+function M.get_superconducting_field_at(surface_index, tx, ty)
+  local em = get_em()
+  local scfield = em.sc_tile_field and em.sc_tile_field[surface_index]
+  if not scfield then return 0.0 end
+  return scfield[bus.grid.tile_key(tx, ty)] or 0.0
+end
+
+function M.get_entity_superconducting_field(entity)
+  if not (entity and entity.valid) then return 0.0 end
+  local em = get_em()
+  local scfield = em.sc_tile_field and em.sc_tile_field[entity.surface_index]
+  if not scfield then return 0.0 end
+  local grid = bus.grid
+  local x1, y1, x2, y2 = grid.entity_tile_bounds(entity)
+  local best = 0.0
+  for tx = x1, x2 do
+    for ty = y1, y2 do
+      local v = scfield[grid.tile_key(tx, ty)]
       if v and v > best then
         best = v
       end
