@@ -427,19 +427,43 @@ local function render_inspector_frame(player, ps, unit_number, info, owner_mod_n
   ps.active_unit = unit_number
 end
 
+local function has_interactive_actions(info)
+  return info and type(info.actions) == "table" and #info.actions > 0
+end
+
 local function sync_player_view(player, refresh_overlay)
   if not (player and player.valid) then return end
   local ui = get_ui()
   local ps = ensure_player_state(ui, player.index)
 
-  -- Prefer opened ER entity; otherwise hovered ER entity; otherwise auto-pinned interactive ER entity
+  -- Validate existing pinned interactive entity (must remain valid on player's current surface)
+  local valid_pin_ent = nil
+  local valid_pin_info = nil
+  local valid_pin_mod = nil
+  if ps.pinned_unit then
+    local pin_ent = resolve_entity_by_unit(player, ps.pinned_unit)
+    if pin_ent and pin_ent.valid and pin_ent.surface_index == player.surface_index then
+      local pin_info, pin_mod = query_inspector_data(ps.pinned_unit)
+      if pin_info then
+        valid_pin_ent = pin_ent
+        valid_pin_info = pin_info
+        valid_pin_mod = pin_mod
+      else
+        ps.pinned_unit = nil
+      end
+    else
+      ps.pinned_unit = nil
+    end
+  end
+
+  -- Priority: 1. Opened ER entity -> 2. Hovered interactive ER entity -> 3. Active pinned entity -> 4. Hovered non-interactive ER entity
   local target_unit = nil
   local target_info = nil
   local target_mod = nil
 
   if ps.opened_unit then
     local op_ent = resolve_entity_by_unit(player, ps.opened_unit)
-    if op_ent and op_ent.valid then
+    if op_ent and op_ent.valid and op_ent.surface_index == player.surface_index then
       local op_info, op_mod = query_inspector_data(ps.opened_unit)
       if op_info then
         target_unit = ps.opened_unit
@@ -457,16 +481,23 @@ local function sync_player_view(player, refresh_overlay)
       ps.selected_unit = sel.unit_number
       local sel_info, sel_mod = query_inspector_data(sel.unit_number)
       if sel_info then
-        if ps.dismissed_unit ~= sel.unit_number then
-          target_unit = sel.unit_number
-          target_info = sel_info
-          target_mod = sel_mod
-          -- Auto-pin ER entities with interactive actions (e.g. er-power-splitter, er-clutch)
-          -- so moving the cursor away to click the panel button keeps the panel open!
-          if type(sel_info.actions) == "table" and #sel_info.actions > 0 then
+        if has_interactive_actions(sel_info) then
+          -- Hovering an interactive ER entity replaces any prior pin (unless just dismissed)
+          if ps.dismissed_unit ~= sel.unit_number then
             ps.pinned_unit = sel.unit_number
-          else
-            ps.pinned_unit = nil
+            valid_pin_ent = sel
+            valid_pin_info = sel_info
+            valid_pin_mod = sel_mod
+            target_unit = sel.unit_number
+            target_info = sel_info
+            target_mod = sel_mod
+          end
+        elseif not valid_pin_ent then
+          -- Hovering a non-interactive ER entity (e.g. er-shaft) NEVER replaces an active pinned panel!
+          if ps.dismissed_unit ~= sel.unit_number then
+            target_unit = sel.unit_number
+            target_info = sel_info
+            target_mod = sel_mod
           end
         end
       end
@@ -476,27 +507,20 @@ local function sync_player_view(player, refresh_overlay)
     end
   end
 
-  if not target_unit and ps.pinned_unit then
-    local pin_ent = resolve_entity_by_unit(player, ps.pinned_unit)
-    if pin_ent and pin_ent.valid then
-      local pin_info, pin_mod = query_inspector_data(ps.pinned_unit)
-      if pin_info then
-        target_unit = ps.pinned_unit
-        target_info = pin_info
-        target_mod = pin_mod
-      else
-        ps.pinned_unit = nil
-      end
-    else
-      ps.pinned_unit = nil
-    end
+  if not target_unit and valid_pin_ent then
+    target_unit = ps.pinned_unit
+    target_info = valid_pin_info
+    target_mod = valid_pin_mod
   end
 
-  -- Overlays track the currently hovered ER entity, or the opened/pinned ER entity
+  -- Overlays always match the displayed target entity (falling back to hovered ER entity if none)
   if refresh_overlay then
-    local overlay_ent = (player.selected and player.selected.valid and query_inspector_data(player.selected.unit_number))
-      and player.selected
-      or resolve_entity_by_unit(player, target_unit)
+    local overlay_ent = resolve_entity_by_unit(player, target_unit)
+    if not (overlay_ent and overlay_ent.valid)
+      and player.selected and player.selected.valid
+      and query_inspector_data(player.selected.unit_number) then
+      overlay_ent = player.selected
+    end
     if overlay_ent and overlay_ent.valid then
       refresh_player_overlays(player, ps, overlay_ent)
     else
@@ -586,7 +610,7 @@ function M.on_rotated(entity, _prev_direction)
   local unit = entity.unit_number
   local ui = get_ui()
   for p_idx, ps in pairs(ui.players) do
-    if ps.active_unit == unit or ps.selected_unit == unit or ps.opened_unit == unit then
+    if ps.active_unit == unit or ps.pinned_unit == unit or ps.selected_unit == unit or ps.opened_unit == unit then
       local player = game.get_player(p_idx)
       if player and player.valid then
         sync_player_view(player, true)
@@ -600,25 +624,38 @@ function M.on_selected_entity_changed(event)
   if not (player and player.valid) then return end
   local ui = get_ui()
   local ps = ensure_player_state(ui, player.index)
-  ps.dismissed_unit = nil
+  local sel = player.selected
+  if not (sel and sel.valid and sel.unit_number == ps.dismissed_unit) then
+    ps.dismissed_unit = nil
+  end
   sync_player_view(player, true)
 end
 
 function M.on_gui_opened(event)
-  if event.gui_type ~= defines.gui_type.entity then return end
-  local entity = event.entity
-  if not (entity and entity.valid and entity.unit_number) then return end
   local player = game.get_player(event.player_index)
   if not (player and player.valid) then return end
 
-  local info = query_inspector_data(entity.unit_number)
-  if not info then return end
-
   local ui = get_ui()
   local ps = ensure_player_state(ui, player.index)
-  ps.opened_unit = entity.unit_number
-  ps.dismissed_unit = nil
-  sync_player_view(player, true)
+  local had_pin = (ps.pinned_unit ~= nil)
+  ps.pinned_unit = nil
+
+  if event.gui_type == defines.gui_type.entity then
+    local entity = event.entity
+    if entity and entity.valid and entity.unit_number then
+      local info = query_inspector_data(entity.unit_number)
+      if info then
+        ps.opened_unit = entity.unit_number
+        ps.dismissed_unit = nil
+        sync_player_view(player, true)
+        return
+      end
+    end
+  end
+
+  if had_pin then
+    sync_player_view(player, true)
+  end
 end
 
 function M.on_gui_closed(event)
