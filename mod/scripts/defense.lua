@@ -54,6 +54,7 @@ function M.bind(runtime_bus)
     { "defense", "er-steam-turret", "er-steam-defense" },
     { "alarm", "radar", "er-electrification" },
     { "arsenal", "er-induction-magazine", "er-induction-ammunition" },
+    { "suits", "er-work-suit", "er-work-suit" }
   }) do
     local key = "er-defense.guide-" .. p[1]
     register{

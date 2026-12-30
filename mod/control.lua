@@ -6,7 +6,7 @@ local grid = require("scripts.util.grid")
 local MODULE_NAMES = {
   "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy",
   "chemistry", "cryogenics", "electromagnetism", "optics", "highenergy",
-  "endgame", "milestones", "research", "gui"
+  "endgame", "milestones", "commissions", "research", "gui"
 }
 
 local modules, module_list = {}, {}
@@ -85,6 +85,7 @@ script.on_event(defines.events.on_tick, function(event)
   if update then update(tick, 30) end
   if tick % 60 == 0 then
     modules.milestones.update(tick, 60)
+    modules.commissions.update(tick, 60)
     modules.gui.update(tick, 60)
   end
 end)
