@@ -4,6 +4,7 @@
 --           er-cooling-fin (tracked for thermal dissipation).
 
 local energy = require("scripts.util.energy")
+local inspect = require("scripts.util.inspector")
 
 local M = {}
 
@@ -347,52 +348,60 @@ end
 -- GUI Inspector & Selection Overlays
 -- ============================================================================
 
-function M.get_inspector_data(unit_number)
+local OUTLET = { [NORTH] = "↑", [EAST] = "→", [SOUTH] = "↓", [WEST] = "←" }
+
+function M.get_inspector_data(unit_number, localised)
+  local T = inspect.translator(localised, "er-drive")
   local pneu = get_pneu()
 
   local brec = pneu.blowers[unit_number]
   if brec and brec.entity and brec.entity.valid then
+    local ent = brec.entity
+    local mechanical = bus.modules.mechanical
+    local blower = brec.name == "er-blower"
+    local rpm = blower and mechanical and mechanical.get_machine_rpm(unit_number) or 0
     local str = brec.last_strength or 0
-    if brec.name == "er-blower" then
-      local mechanical = bus.modules.mechanical
-      local rpm = brec.last_rpm or (mechanical and mechanical.get_machine_rpm(unit_number) or 0)
-      local net = mechanical and mechanical.get_network_info(unit_number) or nil
-      local bottlenecks = {}
-      if rpm <= 0 then
-        bottlenecks[#bottlenecks + 1] = "No mechanical RPM. Connect a shaft to East, West, or South side."
-      end
-      return {
-        title = { "entity-name.er-blower" },
-        domain = "pneumatic",
-        status_text = str > 0 and string.format("Blowing (A = %.2f)", str) or "Stalled (0 RPM)",
-        status_level = str > 0 and "ok" or "error",
-        metrics = {
-          { label = "Shaft Network", value = net and ("#" .. tostring(net.id)) or "Disconnected" },
-          { label = "Input RPM", value = energy.format_rpm(rpm) },
-          { label = "Airflow Strength", value = string.format("%.2f (max 2.00)", str) },
-          { label = "Cone Coverage", value = "2 × 6 tiles (+ Air Ducts)" }
-        },
-        bottlenecks = (#bottlenecks > 0) and bottlenecks or nil
-      }
+    if (blower and rpm <= 0) or ent.disabled_by_control_behavior then str = 0 end
+    local dir = OUTLET[bus.grid.snap_cardinal(ent.direction)]
+    local label, level, hint
+    if ent.disabled_by_control_behavior then
+      label, level = T("circuit", "Disabled by circuit network"), "warn"
+      hint = T("check-circuit", "Check the enable condition and signal.")
+    elseif blower and rpm <= 0 then
+      label, level = T("stalled", "Stalled (0 RPM)"), "error"
+      hint = T("blower-connect", "No mechanical RPM. Outlet faces %s. Connect a shaft to either side or the back.", dir)
+    elseif not blower and not brec.last_powered then
+      label, level = T("no-power", "No Power"), "error"
+      hint = T("fan-power", "Insufficient electric power (requires 250 kW).")
+    elseif str > 0 then
+      label, level = T("blowing", "Blowing (A = %s)", string.format("%.2f", str)), "ok"
     else
-      local powered = brec.last_powered == true
-      local bottlenecks = {}
-      if not powered then
-        bottlenecks[#bottlenecks + 1] = "Insufficient electric power (requires 250 kW)."
-      end
-      return {
-        title = { "entity-name.er-electric-fan" },
-        domain = "pneumatic",
-        status_text = powered and string.format("Blowing (A = %.2f)", str) or "No Power",
-        status_level = powered and "ok" or "error",
-        metrics = {
-          { label = "Power Draw", value = powered and "250 kW" or "0 W" },
-          { label = "Airflow Strength", value = string.format("%.2f", str) },
-          { label = "Cone Coverage", value = "2 × 8 tiles (+ Air Ducts)" }
-        },
-        bottlenecks = (#bottlenecks > 0) and bottlenecks or nil
-      }
+      -- Pneumatics samples the shaft before the new allocation each interval.
+      label, level = T("starting-fan", "Spinning up"), "warn"
     end
+
+    local metrics = {}
+    if blower then
+      local net = mechanical and mechanical.get_network_info(unit_number)
+      metrics[1] = { label = T("shaft-network", "Shaft Network"), value = net and ("#" .. tostring(net.id)) or T("disconnected", "Disconnected") }
+      metrics[2] = { label = T("input-rpm", "Input RPM"), value = energy.format_rpm(rpm) }
+    else
+      metrics[1] = { label = T("electric-draw", "Power Draw"), value = brec.last_powered and "250 kW" or "0 W" }
+    end
+    local strength = string.format("%.2f", str)
+    metrics[#metrics + 1] = { label = T("strength", "Airflow Strength"),
+      value = blower and T("blower-max", "%s (max 2.00)", strength) or strength }
+    local size = "2 × " .. tostring(blower and BLOWER_RANGE or FAN_RANGE)
+    metrics[#metrics + 1] = { label = T("cone", "Cone Coverage"),
+      value = T("cone-size", "%s tiles (+ Air Ducts)%s", size, localised and dir or "") }
+    return {
+      title = { "entity-name." .. brec.name },
+      domain = "pneumatic",
+      status_text = label,
+      status_level = level,
+      metrics = metrics,
+      bottlenecks = hint and { hint } or nil
+    }
   end
 
   local drec = pneu.ducts[unit_number]
@@ -401,15 +410,19 @@ function M.get_inspector_data(unit_number)
     local tx, ty = bus.grid.pos_to_tile(ent.position)
     local merged_str = M.get_airflow_at(ent.surface_index, tx, ty)
     local str = (merged_str > 0) and merged_str or (drec.last_strength or 0)
+    local strength = string.format("%.2f", str)
     return {
       title = { "entity-name.er-air-duct" },
       domain = "pneumatic",
-      status_text = str > 0 and string.format("Channeling (A = %.2f)", str) or "No Airflow",
+      status_text = str > 0 and T("channel", "Channeling (A = %s)", strength) or T("no-air", "No Airflow"),
       status_level = str > 0 and "ok" or "warn",
       metrics = {
-        { label = "Local Airflow", value = string.format("%.2f", str) },
-        { label = "Attenuation", value = "4% per tile (max 16 tiles)" }
-      }
+        { label = T("airflow", "Local Airflow"), value = strength },
+        { label = T("attenuation", "Attenuation"), value = T("duct-loss", "4% per tile (max 16 tiles)") }
+      },
+      bottlenecks = str <= 0 and {
+        T("duct-tip", "Outlet %s. Aim a fan at the back or side. Limit each path to 16 ducts.", OUTLET[bus.grid.snap_cardinal(ent.direction)])
+      } or nil
     }
   end
 
@@ -418,19 +431,17 @@ function M.get_inspector_data(unit_number)
     local ent = frec.entity
     local temp = ent.temperature or 15
     local air = M.get_entity_airflow(ent)
-    local diss_w = frec.last_dissipation_w
-    if diss_w == nil then
-      diss_w = (temp > 60) and (400000 * (1.0 + 2.5 * air)) or 0
-    end
+    local diss_w = frec.last_dissipation_w or 0
     return {
       title = { "entity-name.er-cooling-fin" },
       domain = "pneumatic",
-      status_text = diss_w > 0 and string.format("Cooling (%s)", energy.format_watts(diss_w)) or "Ambient (< 60 °C)",
+      status_text = diss_w > 0 and T("cooling", "Cooling (%s)", energy.format_watts(diss_w))
+        or (temp <= 60 and T("ambient", "Ambient (< 60 °C)") or T("idle", "Idle")),
       status_level = "ok",
       metrics = {
-        { label = "Temperature", value = energy.format_temp(temp) },
-        { label = "Airflow Boost", value = string.format("A = %.2f (%.2fx)", air, 1.0 + 2.5 * air) },
-        { label = "Heat Rejection", value = energy.format_watts(diss_w) }
+        { label = T("temperature", "Temperature"), value = energy.format_temp(temp) },
+        { label = T("air-boost", "Airflow Boost"), value = string.format("A = %.2f (%.2fx)", air, 1.0 + 2.5 * air) },
+        { label = T("heat-rejection", "Heat Rejection"), value = energy.format_watts(diss_w) }
       }
     }
   end

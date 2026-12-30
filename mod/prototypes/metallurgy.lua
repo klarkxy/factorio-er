@@ -66,7 +66,7 @@ data:extend({
         }
       }
     },
-    fluid_boxes_off_when_no_fluid_recipe = true,
+    fluid_boxes_off_when_no_fluid_recipe = false,
     allowed_effects = FULL_ALLOWED_EFFECTS,
     effect_receiver = make_effect_receiver(),
     module_slots = 2,
@@ -170,7 +170,7 @@ data:extend({
         }
       }
     },
-    fluid_boxes_off_when_no_fluid_recipe = true,
+    fluid_boxes_off_when_no_fluid_recipe = false,
     allowed_effects = FULL_ALLOWED_EFFECTS,
     effect_receiver = make_effect_receiver(),
     module_slots = 2,

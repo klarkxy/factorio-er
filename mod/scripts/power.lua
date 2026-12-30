@@ -5,6 +5,7 @@
 --   3. er-electric-heater (native electric reactor -> heat buffer)
 
 local energy = require("scripts.util.energy")
+local inspect = require("scripts.util.inspector")
 
 local M = {}
 
@@ -203,9 +204,11 @@ end
 -- GUI Inspector & Selection Overlays
 -- ============================================================================
 
-function M.get_inspector_data(unit_number)
+function M.get_inspector_data(unit_number, localised)
+  local T = inspect.translator(localised, "er-drive")
   local pwr = get_power()
   local mechanical = bus.modules.mechanical
+  local S = defines.entity_status
 
   local grec = pwr.generators[unit_number]
   if grec and grec.entity and grec.entity.valid then
@@ -214,35 +217,33 @@ function M.get_inspector_data(unit_number)
     local prod_w = grec.last_prod_w or 0
     local alloc_rpm = grec.last_allocated_rpm or 0
     local req_rpm = grec.last_rpm_needed or 0
-    local bottlenecks = {}
-    if req_rpm > 0.5 and alloc_rpm < req_rpm * 0.9 then
-      bottlenecks[#bottlenecks + 1] = "Shaft RPM insufficient for full electric demand."
-    end
-
-    local status_text, status_level
+    local output, demand = energy.format_watts(prod_w), energy.format_watts(demand_w)
+    local status_text, status_level, hint
     if demand_w <= 0 then
-      status_text = "Idle (0 RPM drawn from shaft)"
-      status_level = "ok"
+      status_text, status_level = T("generator-idle", "Idle (0 RPM drawn from shaft)"), "ok"
     elseif prod_w >= demand_w * 0.9 then
-      status_text = string.format("Generating %s", energy.format_watts(prod_w))
-      status_level = "ok"
+      status_text, status_level = T("generating", "Generating %s", output), "ok"
+    elseif alloc_rpm <= 0 then
+      status_text = T("generator-stall", "Under-driven (%s / %s)", output, demand)
+      status_level = "error"
+      hint = T("drive", "No RPM supplied to shaft network. Connect a waterwheel, steam engine, or motor.")
     else
-      status_text = string.format("Under-driven (%s / %s)", energy.format_watts(prod_w), energy.format_watts(demand_w))
+      status_text = T("under-driven", "Under-driven (%s / %s)", output, demand)
       status_level = "warn"
+      hint = T("weak-shaft", "Shaft RPM insufficient for full electric demand.")
     end
-
     return {
       title = { "entity-name.er-generator" },
       domain = "power",
       status_text = status_text,
       status_level = status_level,
       metrics = {
-        { label = "Shaft Network", value = net and ("#" .. tostring(net.id)) or "Disconnected" },
-        { label = "Electric Output", value = string.format("%s (demand %s)", energy.format_watts(prod_w), energy.format_watts(demand_w)) },
-        { label = "RPM Used", value = string.format("%s / %s", energy.format_rpm(alloc_rpm), energy.format_rpm(req_rpm)) },
-        { label = "Efficiency", value = "85% (4.25 kW / RPM, max 2.55 MW)" }
+        { label = T("shaft-network", "Shaft Network"), value = net and ("#" .. tostring(net.id)) or T("disconnected", "Disconnected") },
+        { label = T("electric-output", "Electric Output"), value = T("demand", "%s (demand %s)", output, demand) },
+        { label = T("used", "RPM Used"), value = string.format("%s / %s", energy.format_rpm(alloc_rpm), energy.format_rpm(req_rpm)) },
+        { label = T("efficiency", "Efficiency"), value = T("generator-eff", "85% (4.25 kW / RPM, max 2.55 MW)") }
       },
-      bottlenecks = (#bottlenecks > 0) and bottlenecks or nil
+      bottlenecks = hint and { hint } or nil
     }
   end
 
@@ -251,35 +252,30 @@ function M.get_inspector_data(unit_number)
     local net = mechanical and mechanical.get_network_info(unit_number) or nil
     local elec_w = mrec.last_elec_w or 0
     local rpm_out = mrec.last_rpm_out or 0
-    local bottlenecks = {}
-    if not mrec.last_standby and rpm_out < 1 then
-      bottlenecks[#bottlenecks + 1] = "No electric power supplied to motor."
-    end
-
-    local status_text, status_level
-    if mrec.last_standby then
-      status_text = "Standby (0 shaft demand)"
-      status_level = "ok"
+    local status_text, status_level, hint
+    if mrec.entity.disabled_by_control_behavior then
+      status_text, status_level = T("circuit", "Disabled by circuit network"), "warn"
+      hint = T("check-circuit", "Check the enable condition and signal.")
+    elseif mrec.last_standby then
+      status_text, status_level = T("motor-idle", "Standby (0 shaft demand)"), "ok"
     elseif rpm_out > 0 then
-      status_text = string.format("Driving %s", energy.format_rpm(rpm_out))
-      status_level = "ok"
+      status_text, status_level = T("driving", "Driving %s", energy.format_rpm(rpm_out)), "ok"
     else
-      status_text = "No Electric Power"
-      status_level = "error"
+      status_text, status_level = T("no-power", "No Electric Power"), "error"
+      hint = T("motor-power", "No electric power supplied to motor.")
     end
-
     return {
       title = { "entity-name.er-electric-motor" },
       domain = "power",
       status_text = status_text,
       status_level = status_level,
       metrics = {
-        { label = "Shaft Network", value = net and ("#" .. tostring(net.id)) or "Disconnected" },
-        { label = "Output RPM", value = string.format("%s (max 360 RPM)", energy.format_rpm(rpm_out)) },
-        { label = "Electric Draw", value = energy.format_watts(elec_w) },
-        { label = "Efficiency", value = "85% (round-trip 72.25%)" }
+        { label = T("shaft-network", "Shaft Network"), value = net and ("#" .. tostring(net.id)) or T("disconnected", "Disconnected") },
+        { label = T("output-rpm", "Output RPM"), value = T("motor-speed", "%s (max 360 RPM)", energy.format_rpm(rpm_out)) },
+        { label = T("electric-draw", "Electric Draw"), value = energy.format_watts(elec_w) },
+        { label = T("efficiency", "Efficiency"), value = T("motor-eff", "85% (round-trip 72.25%)") }
       },
-      bottlenecks = (#bottlenecks > 0) and bottlenecks or nil
+      bottlenecks = hint and { hint } or nil
     }
   end
 
@@ -287,15 +283,33 @@ function M.get_inspector_data(unit_number)
   if hrec and hrec.entity and hrec.entity.valid then
     local ent = hrec.entity
     local temp = ent.temperature or 15
+    local st = ent.status
+    local label, level, hint
+    if st == S.disabled_by_control_behavior then
+      label, level = T("circuit", "Disabled by circuit network"), "warn"
+      hint = T("check-circuit", "Check the enable condition and signal.")
+    elseif st == S.no_power or st == S.low_power then
+      label = st == S.no_power and T("no-power", "No Power") or T("low-power", "Low Power")
+      level = st == S.no_power and "error" or "warn"
+      hint = T("heater-power", "Connect a pole and allow 4 MW for the heater.")
+    elseif temp >= 1000 then
+      label, level = T("heater-full", "At the temperature limit"), "ok"
+      hint = T("heater-drain", "Connect heat pipes to a boiler or smelter.")
+    elseif st == S.working then
+      label, level = T("heating", "Heating (%s)", energy.format_temp(temp)), "ok"
+    else
+      label, level = T("idle", "Idle"), "warn"
+    end
     return {
       title = { "entity-name.er-electric-heater" },
       domain = "power",
-      status_text = string.format("Heating (%s)", energy.format_temp(temp)),
-      status_level = temp >= 150 and "ok" or "warn",
+      status_text = label,
+      status_level = level,
       metrics = {
-        { label = "Temperature", value = energy.format_temp(temp) },
-        { label = "Rated Output", value = "3.80 MW Heat / 4.00 MW Elec (95% eff)" }
-      }
+        { label = T("temperature", "Temperature"), value = energy.format_temp(temp) },
+        { label = T("rating", "Rated Output"), value = T("heater-rating", "3.80 MW Heat / 4.00 MW Elec (95% eff)") }
+      },
+      bottlenecks = hint and { hint } or nil
     }
   end
 

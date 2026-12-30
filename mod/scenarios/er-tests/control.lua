@@ -5,6 +5,8 @@
 --   pwsh -File .\tools\run_tests.ps1 -TestTicks 2400
 --   pwsh -File .\tools\run_tests.ps1 -EnableOptionalMods -TestTicks 2400
 
+local trial_test = require("__engineering-revolution__/scenarios/er-tests/trial")
+
 local state = {
   failed = false,
   failures = {},
@@ -917,6 +919,7 @@ end
 script.on_event(defines.events.on_tick, function(event)
   local tick = event.tick
   local mode = script.test_arg or ""
+  if mode == "trial" then trial_test.tick(tick) return end
 
   if mode == "stress100" or mode == "stress1000" then
     if tick == 1 then

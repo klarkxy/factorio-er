@@ -10,6 +10,7 @@
 
 local er_storage = require("scripts.util.storage")
 local energy = require("scripts.util.energy")
+local inspect = require("scripts.util.inspector")
 
 local M = {}
 
@@ -19,9 +20,9 @@ local MIN_DISTILL_TEMP = 250.0
 local MAX_STAGE_CHAIN = 4
 
 local REFLUX_MODES = {
-  low      = { ratio = 0.25, speed_mod =  0.20, recipe = "er-distill-crude-heavy-bias", label = "Low 25% (Heavy Bias / Fast)", next_mode = "balanced" },
-  balanced = { ratio = 0.50, speed_mod =  0.00, recipe = "er-distill-crude-balanced",   label = "Balanced 50%",                next_mode = "high"     },
-  high     = { ratio = 0.75, speed_mod = -0.15, recipe = "er-distill-crude-light-bias", label = "High 75% (Light Bias / Max)", next_mode = "low"      }
+  low      = { ratio = 0.25, speed_mod =  0.20, recipe = "er-distill-crude-heavy-bias", next_mode = "balanced" },
+  balanced = { ratio = 0.50, speed_mod =  0.00, recipe = "er-distill-crude-balanced",   next_mode = "high"     },
+  high     = { ratio = 0.75, speed_mod = -0.15, recipe = "er-distill-crude-light-bias", next_mode = "low"      }
 }
 
 local ER_DISTILL_RECIPES = {
@@ -564,96 +565,155 @@ function M.update(tick, dt_ticks)
   end
 end
 
-function M.get_inspector_data(unit_number)
+local S = defines.entity_status
+local PORT = { [0] = "↑", [4] = "→", [8] = "↓", [12] = "←" }
+
+-- Recipe input order differs between the stage and the condenser. Mirroring
+-- exchanges the side ports without moving the front and rear connections.
+local function feed_hint(e, recipe, first, second, T, localised)
+  local ordinal = 0
+  for _, ing in ipairs(recipe.ingredients) do
+    if ing.type == "fluid" then
+      ordinal = ordinal + 1
+      local port = ordinal == 1 and first or second
+      local fluid = ordinal <= e.fluids_count and e.get_fluid(ordinal)
+      if not fluid or fluid.name ~= ing.name or fluid.amount < ing.amount then
+        local name = localised and prototypes.fluid[ing.name].localised_name or ing.name
+        return T("feed-port", "Supply %s through the inlet %s.", name, port)
+      elseif ing.name == "er-thermal-coolant" and (fluid.temperature or 15) > 30 then
+        return T("lower-coolant", "Supply coolant at 30 °C or below through the inlet %s.", port)
+      end
+    end
+  end
+  return T("check-feed", "Check the recipe fluids and inlet temperatures.")
+end
+
+local function process_state(e, stage, T, localised)
+  local mech = bus.modules.mechanical
+  local st = mech and mech.get_crafter_status and mech.get_crafter_status(e) or e.status
+  local recipe = e.get_recipe()
+  local dir = bus.grid.snap_cardinal(e.direction)
+  local front, rear = PORT[dir], PORT[bus.grid.opposite(dir)]
+  local side = e.mirroring and bus.grid.rotate_cw(dir) or bus.grid.rotate_ccw(dir)
+  local inlet, outlet = PORT[side], PORT[bus.grid.opposite(side)]
+  local label, level, tips = nil, "warn", {}
+
+  if st == S.disabled_by_control_behavior then
+    label = T("circuit", "Disabled by circuit network")
+    tips[1] = T("check-circuit", "Check the enable condition and signal.")
+  elseif st == S.frozen then
+    label, tips[1] = T("frozen", "Frozen"), T("thaw", "Heat the machine to thaw it.")
+  elseif st == S.marked_for_deconstruction then
+    label, tips[1] = T("deconstruction", "Marked for deconstruction"), T("cancel-removal", "Cancel deconstruction to resume.")
+  elseif st == S.recipe_not_researched then
+    label, tips[1] = T("locked", "Recipe locked"), T("unlock", "Research this recipe or choose an unlocked one.")
+  elseif not recipe or st == S.no_recipe then
+    label, tips[1] = T("no-recipe", "No Recipe"), T("choose-recipe", "Open the machine and select a recipe.")
+  elseif st == S.full_output then
+    if stage then
+      label = T("fraction-full", "Fraction Output Full")
+      tips[1] = T("drain-stage", "Route each product to a separate pipe or tank on the outlet side %s.", front)
+    else
+      label = T("output-full", "Output Full")
+      tips[1] = T("condenser-drain", "Return vapor via %s. Drain the by-product via %s.", front, outlet)
+    end
+  elseif st == S.working then
+    level = "ok"
+    if stage then
+      label = T("working", "Working")
+      if not stage.has_reflux and (recipe.name == "er-distill-crude-light-bias" or recipe.name == "er-distill-heavy-cut") then
+        tips[1] = T("reflux-tip", "Pipe vapor from a running condenser to the return inlet %s.", rear)
+      elseif (stage.chain_size or 1) < 2 then
+        tips[1] = T("series-tip", "Pipe a compatible fraction from %s to the next stage. Use up to 4 stages.", front)
+      end
+    else
+      label = T("condensing", "Working (1.0x Standard)")
+    end
+  else
+    if st == S.fluid_ingredient_shortage or st == S.no_input_fluid then
+      label = T("missing-fluid", "Missing Feed Fluid")
+      tips[1] = feed_hint(e, recipe, stage and inlet or rear, stage and rear or inlet, T, localised)
+    elseif st == S.input_fluid_too_hot and not stage then
+      label = T("coolant-warm", "Coolant too warm")
+      tips[1] = T("lower-coolant", "Supply coolant at 30 °C or below through the inlet %s.", inlet)
+    elseif st == S.item_ingredient_shortage then
+      label, tips[1] = T("missing-items", "Missing ingredients"), T("supply-items", "Feed the listed items with an inserter.")
+    end
+    if stage and (st == S.low_temperature or (e.temperature or 15) < MIN_DISTILL_TEMP) then
+      if not label then label, level = T("stage-cold", "Low Heat (< 250°C)"), "error" end
+      tips[#tips + 1] = T("stage-heat", "Column temperature %s°C < 250°C — connect heat pipe to %s heat ports",
+        string.format("%.0f", e.temperature or 15), rear)
+    elseif not stage and (e.status == S.no_power or e.status == S.low_power) then
+      if not label then
+        label = e.status == S.no_power and T("no-power", "No Power") or T("low-power", "Low Power")
+        level = e.status == S.no_power and "error" or "warn"
+      end
+      tips[#tips + 1] = T("condenser-power", "Connect the condenser to a grid supplying 200 kW.")
+    end
+  end
+  return label or T("idle", "Idle"), level, tips, inlet
+end
+
+function M.get_inspector_data(unit_number, localised)
+  local T = inspect.translator(localised, "er-drive")
   local chem = get_chem()
 
-  -- Distillation Stage
   local st = chem.stages[unit_number]
   if st and st.entity and st.entity.valid then
     local e = st.entity
-    local temp = e.temperature or 15
-    local mode_cfg = REFLUX_MODES[st.reflux_mode] or REFLUX_MODES.balanced
-    local status_str = "Working"
-    local level = "ok"
-    if e.status == defines.entity_status.low_temperature then
-      status_str = "Low Heat (< 250°C)"
-      level = "error"
-    elseif e.status == defines.entity_status.no_recipe then
-      status_str = "No Recipe"
-      level = "warn"
-    elseif e.status == defines.entity_status.fluid_ingredient_shortage then
-      status_str = "Missing Feed Fluid"
-      level = "warn"
-    elseif e.status == defines.entity_status.full_output then
-      status_str = "Fraction Output Full"
-      level = "warn"
-    elseif e.status ~= defines.entity_status.working then
-      status_str = "Idle"
-      level = "warn"
+    local label, level, tips = process_state(e, st, T, localised)
+    local bias
+    if st.reflux_mode == "low" then
+      bias = T("bias-low", "Low 25% (Heavy Bias / Fast)")
+    elseif st.reflux_mode == "high" then
+      bias = T("bias-high", "High 75% (Light Bias / Max)")
+    else
+      bias = T("bias-normal", "Balanced 50%")
     end
-
-    local bottlenecks = {}
-    if temp < MIN_DISTILL_TEMP then
-      bottlenecks[#bottlenecks + 1] = string.format("Column temperature %.0f°C < 250°C — connect heat pipe to South heat ports", temp)
-    end
-    if not st.has_reflux then
-      bottlenecks[#bottlenecks + 1] = "No active Reflux Condenser piped to input — connect Reflux Vapor return for up to +50% separation productivity"
-    end
-    if st.chain_size < 2 then
-      bottlenecks[#bottlenecks + 1] = "Tip: pipe 2–4 Distillation Stages in series (North out -> South in) for multi-stage separation bonuses"
-    end
-
+    local prod = string.format("+%.0f%%", (st.prod_bonus or 0) * 100)
+    local speed = string.format("%+.0f%%", (st.speed_bonus or 0) * 100)
+    local reflux = st.has_reflux and T("active", "Active") or T("no-reflux", "None")
     return {
       title = { "entity-name.er-distillation-stage" },
       domain = "chemistry",
-      status_text = string.format("%s (+%.0f%% prod, %+.0f%% speed)", status_str, (st.prod_bonus or 0) * 100, (st.speed_bonus or 0) * 100),
+      status_text = localised and level ~= "ok" and label or T("stage-state", "%s (%s prod, %s speed)", label, prod, speed),
       status_level = level,
       metrics = {
-        { label = "Temperature", value = string.format("%s (min 250°C)", energy.format_temp(temp)) },
-        { label = "Series Column", value = string.format("%d stage(s) (reflux: %s)", st.chain_size or 1, st.has_reflux and "Active" or "None") },
-        { label = "Reflux Bias", value = mode_cfg.label },
-        { label = "Separation Bonus", value = string.format("+%.0f%% productivity, %+.0f%% speed", (st.prod_bonus or 0) * 100, (st.speed_bonus or 0) * 100) }
+        { label = T("temperature", "Temperature"), value = T("min-temperature", "%s (min %s)", energy.format_temp(e.temperature), "250°C") },
+        { label = T("stages", "Series Column"), value = T("series", "%s stage(s) (reflux: %s)", tostring(st.chain_size or 1), reflux) },
+        { label = T("bias", "Reflux Bias"), value = bias },
+        { label = T("bonus", "Separation Bonus"), value = T("bonus-value", "%s productivity, %s speed", prod, speed) }
       },
-      bottlenecks = bottlenecks,
+      bottlenecks = tips,
       actions = {
-        { id = "cycle_reflux_bias", caption = "Cycle Reflux Bias (25% / 50% / 75%)" }
+        { id = "cycle_reflux_bias", caption = T("cycle-bias", "Cycle Reflux Bias (25% / 50% / 75%)") }
       }
     }
   end
 
-  -- Reflux Condenser
   local cd = chem.condensers[unit_number]
   if cd and cd.entity and cd.entity.valid then
     local e = cd.entity
-    local level = (e.status == defines.entity_status.working) and "ok" or "warn"
-    local st_text = (e.status == defines.entity_status.working)
-      and (cd.chilled and "Working (2.0x Cryo Chilled!)" or "Working (1.0x Standard)")
-      or "Idle / Waiting"
-    if e.status == defines.entity_status.no_power then
-      st_text = "No Power"
-      level = "error"
+    local label, level, tips, inlet = process_state(e, nil, T, localised)
+    if level == "ok" then
+      if cd.chilled then
+        label = T("chilled", "Working (2.0x Cryo Chilled!)")
+      elseif e.get_recipe().name == "er-condense-reflux-cryo" then
+        tips[1] = T("chill-tip", "Supply coolant below 0 °C through %s to double speed.", inlet)
+      end
     end
-
-    local vapor = e.get_fluid_count("er-reflux-vapor") or 0
-    local bottlenecks = {}
-    if not cd.chilled then
-      bottlenecks[#bottlenecks + 1] = "Tip: supply chilled Thermal Coolant (< 0°C) from a Heat Pump to double condensation speed (2.0x)!"
-    end
-    if e.status == defines.entity_status.full_output then
-      bottlenecks[#bottlenecks + 1] = "Condenser output backed up — route Reflux Vapor to Distillation Stages and reject warm coolant"
-    end
-
     return {
       title = { "entity-name.er-reflux-condenser" },
       domain = "chemistry",
-      status_text = st_text,
+      status_text = label,
       status_level = level,
       metrics = {
-        { label = "Cryo Boost", value = cd.chilled and string.format("ACTIVE 2.0x (%s)", energy.format_temp(cd.coolant_temp)) or "Inactive (1.0x)" },
-        { label = "Reflux Vapor Buffered", value = string.format("%.0f", vapor) },
-        { label = "Effective Speed", value = string.format("%.2fx", e.crafting_speed or 1.0) }
+        { label = T("cryo", "Cryo Boost"), value = cd.chilled and T("cryo-on", "ACTIVE 2.0x (%s)", energy.format_temp(cd.coolant_temp))
+          or T("cryo-off", "Inactive (1.0x)") },
+        { label = T("vapor", "Reflux Vapor Buffered"), value = string.format("%.0f", e.get_fluid_count("er-reflux-vapor") or 0) },
+        { label = T("speed", "Effective Speed"), value = string.format("%.2fx", e.crafting_speed or 1.0) }
       },
-      bottlenecks = bottlenecks
+      bottlenecks = tips
     }
   end
 

@@ -3,6 +3,7 @@
 -- waterwheels, steam engines, electric motors, flywheels, clutches, power splitters, generators, blowers.
 
 local energy = require("scripts.util.energy")
+local inspect = require("scripts.util.inspector")
 
 local M = {}
 
@@ -145,6 +146,7 @@ end
 local function is_clutch_engaged(entity, node)
   if not (entity and entity.valid) then return false end
   if node.manual_engaged == false then return false end
+  if node.interlock_open then return false end
   if is_clutch_circuit_blocked(entity) then return false end
   return true
 end
@@ -189,107 +191,125 @@ local function get_world_ports(entity, spec, node)
   return out
 end
 
+local S = defines.entity_status
+
+-- Native status can be masked by script shutdown, low heat or loss of electricity.
+-- Keep the running path cheap. Only inspect inventories on a cold start or a stall.
+function M.get_crafter_status(entity)
+  local st = entity.status
+  if entity.disabled_by_control_behavior then return S.disabled_by_control_behavior end
+  if st == S.frozen or st == S.marked_for_deconstruction or st == S.recipe_not_researched then
+    return st
+  end
+  local recipe, quality = entity.get_recipe()
+  if not recipe then return S.no_recipe end
+  if st == S.working or st == S.low_power or (st == S.full_output and entity.fluids_count == 0)
+    or st == S.item_ingredient_shortage or st == S.fluid_ingredient_shortage then
+    return st
+  end
+
+  -- A blocked output takes precedence even if the next batch also lacks inputs.
+  local output = entity.get_output_inventory()
+  for _, product in ipairs(recipe.products) do
+    local amount = product.amount or product.amount_min or 1
+    if product.type == "item" and output and not output.is_empty() then
+      local item = { name = product.name, quality = quality }
+      if output.get_insertable_count(item) < math.max(1, math.floor(amount)) then
+        return S.full_output
+      end
+    elseif product.type == "fluid" then
+      for i = 1, entity.fluids_count do
+        local f = entity.get_fluid(i)
+        if f and f.name == product.name then
+          local box = entity.get_fluid_box_prototype(i)
+          if box and box.production_type ~= "input" and entity.get_fluid_capacity(i) - f.amount < amount then
+            return S.full_output, "fluid"
+          end
+        end
+      end
+    end
+  end
+
+  if st == S.full_output then return st end
+
+  -- Paused crafts have already consumed their inputs.
+  if not entity.is_crafting() then
+    local input = entity.get_inventory(defines.inventory.crafter_input)
+    for _, ingredient in ipairs(recipe.ingredients) do
+      if ingredient.type == "item" then
+        local item = { name = ingredient.name, quality = quality }
+        if not input or input.get_item_count(item) < ingredient.amount then
+          return S.item_ingredient_shortage
+        end
+      elseif ingredient.type == "fluid" then
+        -- An output containing the same fluid must not count as feed.
+        local amount = 0
+        for i = 1, entity.fluids_count do
+          local f = entity.get_fluid(i)
+          if f and f.name == ingredient.name then
+            local box = entity.get_fluid_box_prototype(i)
+            if box and box.production_type ~= "output" then amount = amount + f.amount end
+          end
+        end
+        if amount < ingredient.amount then return S.fluid_ingredient_shortage end
+      end
+    end
+  end
+  return st
+end
+
+local WAIT_LABELS = {
+  ["No recipe set"] = { "er-drive.no-recipe" },
+  ["Recipe locked"] = { "er-drive.locked" },
+  ["Output full"] = { "er-drive.output-full" },
+  ["Fluid output full"] = { "er-drive.fluid-full" },
+  ["Missing ingredients"] = { "er-drive.missing-items" },
+  ["Missing fluid"] = { "er-drive.missing-fluid" },
+  ["Output blocked"] = { "er-drive.blocked" },
+  ["No minable resources"] = { "er-drive.no-ore" },
+  ["Mining fluid required"] = { "er-drive.drill-fluid" },
+  ["Disabled by circuit network"] = { "er-drive.circuit" },
+  ["Frozen"] = { "er-drive.frozen" },
+  ["Marked for deconstruction"] = { "er-drive.deconstruction" }
+}
+
+local function show_stall(entity, reason)
+  local wait = WAIT_LABELS[reason]
+  entity.custom_status = {
+    diode = wait and defines.entity_status_diode.yellow or defines.entity_status_diode.red,
+    label = wait or { "er-status.no-rpm" }
+  }
+end
+
 -- Cold-start & active-only readiness check (docs/ARCHITECTURE.md §1.2)
 local function check_consumer_ready(entity, kind)
-  if not (entity and entity.valid) then
-    return false, "Invalid"
+  if not (entity and entity.valid) then return false, "Invalid" end
+  local st, output_type
+  if kind == "crafter" then
+    st, output_type = M.get_crafter_status(entity)
+  else
+    st = entity.disabled_by_control_behavior and S.disabled_by_control_behavior or entity.status
   end
-  if entity.disabled_by_control_behavior then
-    return false, "Disabled by circuit network"
-  end
-
-  if kind == "blower" then
-    return true, "Active"
-  end
+  if st == S.disabled_by_control_behavior then return false, "Disabled by circuit network" end
+  if st == S.frozen then return false, "Frozen" end
+  if st == S.marked_for_deconstruction then return false, "Marked for deconstruction" end
+  if kind == "blower" then return true, "Active" end
 
   if kind == "crafter" then
-    local recipe = entity.get_recipe()
-    if not recipe then
-      return false, "No recipe set"
+    if st == S.no_recipe then return false, "No recipe set" end
+    if st == S.recipe_not_researched then return false, "Recipe locked" end
+    if st == S.full_output then
+      return false, output_type == "fluid" and "Fluid output full" or "Output full"
     end
-
-    if not entity.disabled_by_script then
-      local st = entity.status
-      if st == defines.entity_status.working or st == defines.entity_status.low_power then
-        return true, "Working"
-      end
-      if st == defines.entity_status.full_output then
-        return false, "Output full"
-      end
-      if st == defines.entity_status.item_ingredient_shortage
-        or st == defines.entity_status.fluid_ingredient_shortage
-        or st == defines.entity_status.no_ingredients then
-        return false, "Missing ingredients"
-      end
-      if st == defines.entity_status.no_recipe then
-        return false, "No recipe set"
-      end
-      if st == defines.entity_status.disabled_by_control_behavior then
-        return false, "Disabled by circuit network"
-      end
-      if entity.is_crafting() then
-        return true, "Working"
-      end
-    end
-
-    local already_crafting = entity.is_crafting()
-
-    -- Detailed inventory + fluid readiness check for cold-start & transient ticks
-    local input_inv = entity.get_inventory(defines.inventory.crafter_input)
-    local output_inv = entity.get_inventory(defines.inventory.crafter_output)
-
-    -- Only check ingredients if not already mid-craft (in-progress craft already consumed inputs)
-    if not already_crafting then
-      local ingredients = recipe.ingredients
-      if ingredients then
-        for i = 1, #ingredients do
-          local ing = ingredients[i]
-          if ing.type == "item" then
-            if (not input_inv) or input_inv.get_item_count(ing.name) < ing.amount then
-              return false, "Missing ingredients"
-            end
-          elseif ing.type == "fluid" then
-            if entity.get_fluid_count(ing.name) < ing.amount then
-              return false, "Missing fluid"
-            end
-          end
-        end
-      end
-    end
-
-    -- ALWAYS check output space (even if frozen mid-craft!) so full output yields RPM
-    local products = recipe.products
-    if products then
-      local fc = entity.fluids_count or 0
-      for i = 1, #products do
-        local prod = products[i]
-        if prod.type == "item" then
-          local need_cnt = math.max(1, math.floor(prod.amount or prod.amount_min or 1))
-          if output_inv and not output_inv.is_empty() and not output_inv.can_insert({ name = prod.name, count = need_cnt }) then
-            return false, "Output full"
-          end
-        elseif prod.type == "fluid" and fc > 0 then
-          local prod_amt = math.max(0.01, prod.amount or prod.amount_min or 1)
-          for fi = 1, fc do
-            local proto = entity.get_fluid_box_prototype and entity.get_fluid_box_prototype(fi)
-            if (not proto) or proto.production_type == "output" or proto.production_type == "input-output" then
-              local f = entity.get_fluid(fi)
-              if f and f.name == prod.name then
-                local cap = entity.get_fluid_capacity(fi) or 0
-                if cap > 0 and (cap - f.amount) < prod_amt then
-                  return false, "Fluid output full"
-                end
-              end
-            end
-          end
-        end
-      end
-    end
-
-    return true, already_crafting and "Resuming" or "Ready"
+    if st == S.item_ingredient_shortage or st == S.no_ingredients then return false, "Missing ingredients" end
+    if st == S.fluid_ingredient_shortage then return false, "Missing fluid" end
+    if st == S.working or st == S.low_power then return true, "Working" end
+    return true, entity.is_crafting() and "Resuming" or "Ready"
   end
 
   if kind == "drill" then
+    if st == S.missing_required_fluid then return false, "Mining fluid required" end
+    if st == S.waiting_for_space_in_destination or st == S.full_output then return false, "Output blocked" end
     local target = entity.mining_target
     if not (target and target.valid) then
       -- Freshly placed or script-disabled drills may have mining_target == nil until enabled;
@@ -316,17 +336,8 @@ local function check_consumer_ready(entity, kind)
       return false, "No minable resources"
     end
     if not entity.disabled_by_script then
-      local st = entity.status
-      if st == defines.entity_status.working or st == defines.entity_status.low_power then
-        return true, "Working"
-      end
-      if st == defines.entity_status.waiting_for_space_in_destination
-        or st == defines.entity_status.full_output then
-        return false, "Output blocked"
-      end
-      if st == defines.entity_status.no_minable_resources then
-        return false, "No minable resources"
-      end
+      if st == S.working or st == S.low_power then return true, "Working" end
+      if st == S.no_minable_resources then return false, "No minable resources" end
     end
     local drop = entity.drop_target
     if drop and drop.valid then
@@ -420,7 +431,7 @@ local function rebuild_networks()
       if ncell then
         local opp = grid.opposite(wp.dir)
         local other = ncell[opp]
-        if other and other ~= unit then
+        if other and other ~= unit and nodes[other].entity.force_index == ent.force_index then
           -- Check if either side marks this edge as a splitter protected boundary
           local other_protected = false
           local other_ports = node_ports[other]
@@ -639,6 +650,13 @@ function M.update(tick, dt_ticks)
 
   -- 1. Check clutch dynamic state changes (circuit network or manual toggle)
   for unit, node in pairs(nodes) do
+    if node.entity.valid then
+      local force_index = node.entity.force_index
+      if node.force_index ~= force_index then
+        node.force_index = force_index
+        mech.dirty = true
+      end
+    end
     if node.name == "er-clutch" then
       local ent = node.entity
       if ent and ent.valid then
@@ -718,9 +736,11 @@ function M.update(tick, dt_ticks)
       local u = net.flywheels[i]
       local node = nodes[u]
       if node and node.entity and node.entity.valid then
+        -- The charge/discharge pass stops once demand is met. Clear all
+        -- previous rates on real steps, including wheels it won't visit.
+        if sim_dt_sec > 0 then node.last_delta_rpm = 0 end
         if (node.stored_rpm_s or 0) < FLYWHEEL_CAPACITY - 0.5 then
           fw_needs_charge = true
-          break
         end
       end
     end
@@ -987,8 +1007,6 @@ function M.update(tick, dt_ticks)
               fnode.last_delta_rpm = -max_rate -- negative = absorbing RPM from shaft
               surplus = surplus - max_rate
               total_charged_rpm = total_charged_rpm + max_rate
-            else
-              fnode.last_delta_rpm = 0
             end
           end
         end
@@ -1009,18 +1027,11 @@ function M.update(tick, dt_ticks)
               fnode.last_delta_rpm = max_rate -- positive = supplying RPM to shaft
               deficit = deficit - max_rate
               total_discharged_rpm = total_discharged_rpm + max_rate
-            else
-              fnode.last_delta_rpm = 0
             end
           end
         end
         supply = supply + total_discharged_rpm
         fw_delta = total_discharged_rpm
-      else
-        for i = 1, #net.flywheels do
-          local fnode = nodes[net.flywheels[i]]
-          if fnode then fnode.last_delta_rpm = 0 end
-        end
       end
     elseif #net.flywheels > 0 then
       -- Same-tick refresh (force_sync / toggle_clutch): preserve cached discharge/charge without double-stepping stored_rpm_s
@@ -1113,10 +1124,7 @@ function M.update(tick, dt_ticks)
           mstate.active = false
           if is_crafter_or_drill then
             ent.disabled_by_script = true
-            ent.custom_status = {
-              diode = defines.entity_status_diode.red,
-              label = { "er-status.no-rpm" }
-            }
+            show_stall(ent, mstate.reason)
             ent.local_effect = nil
           end
         else
@@ -1200,10 +1208,8 @@ function M.on_built(entity)
   -- Start void-powered mechanical crafters/drills stalled until first RPM tick
   if spec.kind == "crafter" or spec.kind == "drill" then
     entity.disabled_by_script = true
-    entity.custom_status = {
-      diode = defines.entity_status_diode.red,
-      label = { "er-status.no-rpm" }
-    }
+    local _, reason = check_consumer_ready(entity, spec.kind)
+    show_stall(entity, reason)
   end
 end
 
@@ -1312,129 +1318,201 @@ function M.on_gui_action(unit_number, action_id, player)
   return false
 end
 
-function M.get_inspector_data(unit_number)
+local ARROW = { [NORTH] = "↑", [EAST] = "→", [SOUTH] = "↓", [WEST] = "←" }
+
+local function wait_hint(T, reason, dir, ent, localised)
+  if reason == "No recipe set" then
+    return T("choose-recipe", "Open the machine and select a recipe.")
+  elseif reason == "Recipe locked" then
+    return T("unlock", "Research this recipe or choose an unlocked one.")
+  elseif reason == "Output full" then
+    return T("clear-output", "Unload the finished items with an inserter.")
+  elseif reason == "Fluid output full" then
+    return T("drain-fluid", "Drain the outlet %s into a tank or another machine.", ARROW[bus.grid.opposite(dir)])
+  elseif reason == "Missing ingredients" then
+    local recipe, quality = ent.get_recipe()
+    local input = ent.get_inventory(defines.inventory.crafter_input)
+    for _, ing in ipairs(recipe and recipe.ingredients or {}) do
+      if ing.type == "item" then
+        local count = input and input.get_item_count({ name = ing.name, quality = quality }) or 0
+        if count < ing.amount then
+          local item = localised and prototypes.item[ing.name].localised_name or ing.name
+          if localised and quality and quality.name ~= "normal" then
+            item = { "", "[quality=" .. quality.name .. "] ", item }
+          end
+          return T("feed-item", "Use an inserter to add %s × %s.", item, tostring(ing.amount - count))
+        end
+      end
+    end
+    return T("supply-items", "Feed the listed items with an inserter.")
+  elseif reason == "Missing fluid" then
+    return T("feed-fluid", "Pipe the recipe fluid into the inlet %s.", ARROW[dir])
+  elseif reason == "Output blocked" then
+    return T("drill-clear", "Clear the belt or chest at the drill output %s.", ARROW[dir])
+  elseif reason == "No minable resources" then
+    return T("drill-move", "Move the drill over a compatible ore patch.")
+  elseif reason == "Mining fluid required" then
+    return T("drill-fluid-tip", "Use a drill with a fluid inlet for this resource.")
+  elseif reason == "Disabled by circuit network" then
+    return T("check-circuit", "Check the enable condition and signal.")
+  elseif reason == "Frozen" then
+    return T("thaw", "Heat the machine to thaw it.")
+  elseif reason == "Marked for deconstruction" then
+    return T("cancel-removal", "Cancel deconstruction to resume.")
+  end
+end
+
+function M.get_inspector_data(unit_number, localised)
+  local T = inspect.translator(localised, "er-drive")
   local mech = get_mech()
   local node = mech.nodes[unit_number]
   if not (node and node.entity and node.entity.valid) then return nil end
 
-  -- Power & pneumatic & metallurgy modules provide their own specialized inspectors for shared entities
-  if node.name == "er-blower"
-    or node.name == "er-generator"
-    or node.name == "er-electric-motor"
-    or node.name == "er-rolling-mill" then
+  -- Shared entities have their own domain inspectors.
+  if node.name == "er-blower" or node.name == "er-generator"
+    or node.name == "er-electric-motor" or node.name == "er-rolling-mill" then
     return nil
   end
 
   local ent = node.entity
+  local dir = bus.grid.snap_cardinal(ent.direction)
   local nid = mech.node_to_net[unit_number]
   local net = nid and mech.networks[nid] or nil
   local avail = net and net.available_rpm or 0
   local total_m = net and net.consumer_count or 0
   local active_m = net and net.active_count or 0
-
   local metrics = {
-    { label = "Network", value = nid and string.format("#%d (%d machines, %d active)", nid, total_m, active_m) or "Isolated" },
-    { label = "Available RPM", value = energy.format_rpm(avail) }
+    { label = T("network", "Network"), value = nid and T("machines", "#%s (%s machines, %s active)",
+      tostring(nid), tostring(total_m), tostring(active_m)) or T("isolated", "Isolated") },
+    { label = T("available", "Available RPM"), value = energy.format_rpm(avail) }
   }
   local bottlenecks = {}
-  local actions = nil
-  local status_text = "Idle"
-  local status_level = "warn"
+  local actions
+  local status_text, status_level = nil, "warn"
 
   if node.role == "consumer" then
-    local mstate = mech.machine_state[unit_number] or {}
-    local rpm = mstate.rpm or 0
+    -- A machine can yield its share even on a live shaft. Read the current
+    -- blocker before considering the allocation from the last network tick.
+    local ready, reason = check_consumer_ready(ent, node.kind)
+    local rpm = ready and M.get_machine_rpm(unit_number) or 0
     local mult = energy.rpm_to_speed_mult(rpm)
     metrics[#metrics + 1] = {
-      label = "Allocated RPM",
-      value = string.format("%s (%.2fx)", energy.format_rpm(rpm), mult)
+      label = T("allocated", "Allocated RPM"),
+      value = localised and not ready and T("released", "No share requested")
+        or string.format("%s (%.2fx)", energy.format_rpm(rpm), mult)
     }
-    if rpm > 0 then
-      status_text = string.format("Working (%s / %.2fx)", energy.format_rpm(rpm), mult)
+    if not ready then
+      status_text = localised and WAIT_LABELS[reason] or reason
+      bottlenecks[1] = wait_hint(T, reason, dir, ent, localised)
+    elseif rpm > 0 and ent.status == S.working then
+      status_text = T("working-rpm", "Working (%s / %s)", energy.format_rpm(rpm), string.format("%.2fx", mult))
       status_level = "ok"
       if mult < 0.75 and active_m > 1 then
-        bottlenecks[#bottlenecks + 1] = "High load sharing: add RPM sources, use a clutch, or split branches."
+        bottlenecks[1] = T("load", "High load sharing: add RPM sources, use a clutch, or split branches.")
       end
-    elseif avail <= 0 then
-      status_text = "Stalled (0 RPM)"
-      status_level = "error"
-      bottlenecks[#bottlenecks + 1] = "No RPM supplied to shaft network. Connect a waterwheel, steam engine, or motor."
+    elseif rpm > 0 then
+      status_text = T("waiting-start", "Ready (waiting to start)")
+    elseif not net or avail > 0 or (net.potential_steam_rpm or 0) > 0 then
+      status_text = T("waiting-shaft", "Standby (RPM yielded)")
     else
-      status_text = mstate.reason or "Standby (RPM yielded)"
-      status_level = "warn"
-      if mstate.reason then
-        bottlenecks[#bottlenecks + 1] = mstate.reason .. " -> 100% of RPM share redistributed to active siblings."
-      end
+      status_text = T("stalled", "Stalled (0 RPM)")
+      status_level = "error"
+      bottlenecks[1] = T("drive", "No RPM supplied to shaft network. Connect a waterwheel, steam engine, or motor.")
     end
 
   elseif node.kind == "waterwheel" then
-    status_text = string.format("Generating %s", energy.format_rpm(WATERWHEEL_RPM))
+    local rpm = energy.format_rpm(WATERWHEEL_RPM)
+    status_text = T("generating", "Generating %s", rpm)
     status_level = "ok"
-    metrics[#metrics + 1] = { label = "Output", value = string.format("%s (%s eq.)", energy.format_rpm(WATERWHEEL_RPM), energy.format_watts(energy.rpm_to_watts(WATERWHEEL_RPM))) }
+    metrics[#metrics + 1] = { label = T("output", "Output"),
+      value = T("equivalent", "%s (%s eq.)", rpm, energy.format_watts(energy.rpm_to_watts(WATERWHEEL_RPM))) }
 
   elseif node.kind == "steam" then
     local steam_cnt = ent.get_fluid_count("steam")
     local out = node.last_rpm_out or 0
     local pot = node.potential_rpm or 0
-    metrics[#metrics + 1] = { label = "Output RPM", value = energy.format_rpm(out) }
-    metrics[#metrics + 1] = { label = "Steam Flow", value = string.format("%.1f /s (buffer %.0f)", node.last_steam_rate or 0, steam_cnt) }
+    metrics[#metrics + 1] = { label = T("output-rpm", "Output RPM"), value = energy.format_rpm(out) }
+    metrics[#metrics + 1] = { label = T("steam-flow", "Steam Flow"), value = T("steam-rate", "%s /s (buffer %s)",
+      string.format("%.1f", node.last_steam_rate or 0), string.format("%.0f", steam_cnt)) }
     if out > 0 then
-      status_text = string.format("Running (%s)", energy.format_rpm(out))
+      status_text = T("running", "Running (%s)", energy.format_rpm(out))
       status_level = "ok"
     elseif pot > 0 then
-      status_text = string.format("Standby (ready: %s)", energy.format_rpm(pot))
+      status_text = T("steam-ready", "Standby (ready: %s)", energy.format_rpm(pot))
       status_level = "ok"
     else
-      status_text = "No Steam"
+      local vertical = dir == NORTH or dir == SOUTH
+      local axis = localised and (vertical and "↑↓" or "←→") or (vertical and "North/South" or "West/East")
+      status_text = steam_cnt > 0.001 and T("cold-steam", "Steam too cold") or T("no-steam", "No Steam")
       status_level = "error"
-      bottlenecks[#bottlenecks + 1] = "Connect 165°C+ steam from a Heat Boiler to North/South pipe ports."
+      bottlenecks[1] = T("steam-tip", "Connect 165°C+ steam from a Heat Boiler to %s pipe ports.", axis)
     end
 
   elseif node.kind == "flywheel" then
     local stored = node.stored_rpm_s or 0
     local pct = (stored / FLYWHEEL_CAPACITY) * 100
     local delta = node.last_delta_rpm or 0
-    metrics[#metrics + 1] = { label = "Stored Energy", value = string.format("%.0f / %.0f RPM·s (%.0f%%)", stored, FLYWHEEL_CAPACITY, pct) }
+    metrics[#metrics + 1] = { label = T("stored-energy", "Stored Energy"),
+      value = string.format("%.0f / %.0f RPM·s (%.0f%%)", stored, FLYWHEEL_CAPACITY, pct) }
     if delta > 0.1 then
-      status_text = string.format("Discharging (+%s)", energy.format_rpm(delta))
-      status_level = "warn"
+      status_text = T("discharging", "Discharging (+%s)", energy.format_rpm(delta))
     elseif delta < -0.1 then
-      status_text = string.format("Charging (%s)", energy.format_rpm(-delta))
+      status_text = T("charging", "Charging (%s)", energy.format_rpm(-delta))
       status_level = "ok"
     elseif stored >= FLYWHEEL_CAPACITY - 1 then
-      status_text = "Charged (100%)"
+      status_text = T("charged", "Charged (100%)")
       status_level = "ok"
     else
-      status_text = string.format("Standby (%.0f%%)", pct)
-      status_level = "warn"
+      status_text = T("standby", "Standby (%s)", string.format("%.0f%%", pct))
     end
 
   elseif node.kind == "clutch" then
     local circuit_blocked = is_clutch_circuit_blocked(ent)
     local engaged = is_clutch_engaged(ent, node)
-    status_text = engaged and "Engaged (Conducting)" or "Disengaged (Split)"
+    local manual = node.manual_engaged ~= false
+    status_text = engaged and T("engaged-flow", "Engaged (Conducting)") or T("disengaged-flow", "Disengaged (Split)")
     status_level = engaged and "ok" or "warn"
-    metrics[#metrics + 1] = { label = "Manual State", value = (node.manual_engaged ~= false) and "Engaged" or "Disengaged" }
-    metrics[#metrics + 1] = { label = "Circuit Signal", value = circuit_blocked and "Blocked" or "Allow" }
+    metrics[#metrics + 1] = { label = T("manual", "Manual State"),
+      value = manual and T("engaged", "Engaged") or T("disengaged", "Disengaged") }
+    metrics[#metrics + 1] = { label = T("signal", "Circuit Signal"),
+      value = circuit_blocked and T("blocked-signal", "Blocked") or T("allowed-signal", "Allow") }
+    if circuit_blocked then bottlenecks[1] = T("check-circuit", "Check the enable condition and signal.") end
     actions = {
-      { id = "toggle_clutch", caption = (node.manual_engaged ~= false) and "Disengage Clutch" or "Engage Clutch" }
+      { id = "toggle_clutch", caption = manual and T("disengage", "Disengage Clutch") or T("engage", "Engage Clutch") }
     }
 
   elseif node.kind == "splitter" then
     local mode = node.splitter_mode or "50/50"
-    local mode_label = (mode == "priority_north") and "Priority Output" or mode
-    status_text = string.format("Mode: %s (Transfer: %s)", mode_label, energy.format_rpm(node.last_transfer_rpm or 0))
-    status_level = "ok"
-    metrics[#metrics + 1] = { label = "Split Mode", value = mode_label }
-    metrics[#metrics + 1] = { label = "Protected Branch", value = energy.format_rpm(node.last_transfer_rpm or 0) }
+    local mode_label = mode == "priority_north" and T("priority", "Priority Output") or mode
+    local connected = false
+    for _, link in ipairs(net and net.splitters_out or {}) do
+      if link.splitter_unit == unit_number then connected = true break end
+    end
+    local transfer = connected and node.last_transfer_rpm or 0
+    status_text = T("split-flow", "Mode: %s (Transfer: %s)", mode_label, energy.format_rpm(transfer))
+    status_level = connected and "ok" or "warn"
+    metrics[#metrics + 1] = { label = T("split-mode", "Split Mode"), value = mode_label }
+    metrics[#metrics + 1] = { label = T("branch", "Protected Branch%s", localised and ARROW[dir] or ""),
+      value = energy.format_rpm(transfer) }
+    if not connected then
+      bottlenecks[1] = T("branch-tip", "Connect a separate shaft at the green port %s.", ARROW[dir])
+    elseif transfer < 0 then
+      bottlenecks[1] = T("reverse-tip", "Negative flow returns power from the protected branch to the main shaft.")
+    end
     actions = {
-      { id = "cycle_splitter_mode", caption = "Cycle Split Mode (" .. mode_label .. ")" }
+      { id = "cycle_splitter_mode", caption = T("switch-mode", "Cycle Split Mode (%s)", mode_label) }
     }
 
   else
-    -- Shaft / corner / junction conductor
-    status_text = avail > 0 and string.format("Conducting (%s)", energy.format_rpm(avail)) or "Idle (0 RPM)"
+    status_text = avail > 0 and T("conducting", "Conducting (%s)", energy.format_rpm(avail)) or T("idle-shaft", "Idle (0 RPM)")
     status_level = avail > 0 and "ok" or "warn"
+    if avail <= 0 and net and net.ready_count > 0 then
+      bottlenecks[1] = T("drive", "No RPM supplied to shaft network. Connect a waterwheel, steam engine, or motor.")
+    end
+  end
+
+  if localised and net and avail == 0 and (net.potential_steam_rpm or 0) > 0 and node.kind ~= "steam" then
+    metrics[#metrics + 1] = { label = T("steam-reserve", "Steam on standby"), value = energy.format_rpm(net.potential_steam_rpm) }
   end
 
   return {
@@ -1492,7 +1570,7 @@ function M.get_selection_overlay(entity)
       if shown >= 48 then break end
       local nu = net.nodes[i]
       local nrec = mech.nodes[nu]
-      if nrec and nrec.entity and nrec.entity.valid and nu ~= unit then
+      if nrec and nrec.entity and nrec.entity.valid and nu ~= unit and nrec.entity.force_index == entity.force_index then
         local bb = nrec.entity.bounding_box
         local mstate = mech.machine_state[nu]
         local col

@@ -13,6 +13,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+if (-not $PSBoundParameters.ContainsKey("TestTicks")) {
+  if ($TestArg -eq "startup") { $TestTicks = 43600 }
+  if ($TestArg -eq "trial") { $TestTicks = 24000 }
+}
+
 $RepoRoot  = Split-Path -Parent $PSScriptRoot
 $ModSource = Join-Path $RepoRoot "mod"
 $WslModSrc = ($ModSource -replace '\\', '/') -replace '^([A-Za-z]):', { "/mnt/" + $_.Groups[1].Value.ToLower() }
@@ -141,5 +146,12 @@ if ($interesting) {
   $logLines | Select-Object -Last 40 | ForEach-Object { Write-Host $_ }
 }
 
+# The engine can return zero when it reaches a tick limit without finishing.
+# Require an explicit success for test suites, but allow sandbox startup runs.
+if ($exitCode -eq 0 -and -not $Benchmark -and $Scenario -eq "engineering-revolution/er-tests" -and
+    -not ($logLines -match "Test passed at tick")) {
+  Write-Warning "The test did not reach its end. Check the tick budget and the game log."
+  $exitCode = 1
+}
 Write-Host "[run_tests] Factorio WSL2 headless exit code: $exitCode"
 exit $exitCode

@@ -25,6 +25,14 @@ data:extend({
     order = "b[perf]-a[mech-interval]"
   },
   {
+    type = "string-setting",
+    name = "er-inspector-mode",
+    setting_type = "runtime-per-user",
+    default_value = "hover",
+    allowed_values = { "hover", "open", "off" },
+    order = "c[ui]-0[inspector]"
+  },
+  {
     type = "int-setting",
     name = "er-overlay-range",
     setting_type = "runtime-per-user",

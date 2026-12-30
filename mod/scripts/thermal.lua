@@ -7,6 +7,7 @@
 --   5. Peer API thermal.add_heat_joules(entity, joules) for optics & internal use
 
 local energy = require("scripts.util.energy")
+local inspect = require("scripts.util.inspector")
 
 local M = {}
 
@@ -206,6 +207,7 @@ function M.update(tick, dt_ticks)
           local delta_t = burned_j / CHAMBER_SPECIFIC_HEAT
           ent.temperature = math.min(CHAMBER_MAX_TEMP, (ent.temperature or 15) + delta_t)
           rec.last_boost_w = burned_j / dt_sec
+          if bus.modules.defense then bus.modules.defense.on_extra_fuel(ent, burned_j) end
         end
       end
 
@@ -397,7 +399,29 @@ end
 -- GUI Inspector & Selection Overlays
 -- ============================================================================
 
-function M.get_inspector_data(unit_number)
+local S = defines.entity_status
+local PORT = { [0] = "↑", [4] = "→", [8] = "↓", [12] = "←" }
+
+-- Furnaces pick recipes automatically. A cold or unfuelled furnace may
+-- hide a blocked output or an empty input behind its energy status.
+local function furnace_blocker(ent, T)
+  local st = ent.status
+  if st == S.working then return nil end
+  if st == S.disabled_by_control_behavior then
+    return T("circuit", "Disabled by circuit network"), T("check-circuit", "Check the enable condition and signal.")
+  end
+  local output = ent.get_output_inventory()
+  if st == S.full_output or (output and not output.is_empty() and output.is_full()) then
+    return T("output-full", "Output full"), T("clear-output", "Unload the finished items with an inserter.")
+  end
+  local input = ent.get_inventory(defines.inventory.crafter_input)
+  if st == S.no_ingredients or st == S.item_ingredient_shortage or (not ent.is_crafting() and input and input.is_empty()) then
+    return T("missing-items", "Missing ingredients"), T("feed-smelter", "Feed ore or other smeltable items. The furnace selects its recipe automatically.")
+  end
+end
+
+function M.get_inspector_data(unit_number, localised)
+  local T = inspect.translator(localised, "er-drive")
   local er = bus.storage.get()
   local thermal = er.thermal
   local erec = er.entities[unit_number]
@@ -412,69 +436,100 @@ function M.get_inspector_data(unit_number)
     local boost_w = rec.last_boost_w or 0
     local burner = ent.burner
     local has_fuel = burner and ((burner.remaining_burning_fuel or 0) > 0 or (burner.inventory and not burner.inventory.is_empty()))
-    local bottlenecks = {}
+    local burning = has_fuel and ent.status == S.working and temp < CHAMBER_MAX_TEMP
+    local label, level, hint
     if not has_fuel then
-      bottlenecks[#bottlenecks + 1] = "Out of chemical fuel. Feed coal or solid fuel."
-    elseif air > 0 and temp >= CHAMBER_BOOST_CEIL then
-      bottlenecks[#bottlenecks + 1] = "At 1000 °C ceiling: connect more heat pipes or heat consumers."
+      label, level = T("no-fuel", "Out of Fuel"), "error"
+      hint = T("feed-fuel", "Out of chemical fuel. Feed coal or solid fuel.")
+    elseif ent.status == S.disabled_by_control_behavior then
+      label, level = T("circuit", "Disabled by circuit network"), "warn"
+      hint = T("check-circuit", "Check the enable condition and signal.")
+    elseif temp >= CHAMBER_MAX_TEMP then
+      label, level = T("heater-full", "At the temperature limit"), "ok"
+      hint = T("heater-drain", "Connect heat pipes to a boiler or smelter.")
+    elseif burning then
+      label = T("burning", "Burning (%s, +%s airflow)", energy.format_temp(temp), energy.format_watts(boost_w))
+      level = "ok"
+      if air > 0 and temp >= CHAMBER_BOOST_CEIL then
+        hint = T("heat-ceiling", "Airflow boost stops at 995 °C. Connect more heat pipes or heat consumers.")
+      end
+    else
+      label, level = T("idle", "Idle"), "warn"
     end
     return {
       title = { "entity-name.er-combustion-chamber" },
       domain = "thermal",
-      status_text = has_fuel and string.format("Burning (%s, +%s airflow)", energy.format_temp(temp), energy.format_watts(boost_w)) or "Out of Fuel",
-      status_level = has_fuel and "ok" or "error",
+      status_text = label,
+      status_level = level,
       metrics = {
-        { label = "Temperature", value = energy.format_temp(temp) },
-        { label = "Base Output", value = "4.00 MW" },
-        { label = "Airflow Boost", value = string.format("A = %.2f (+%s)", air, energy.format_watts(boost_w)) },
-        { label = "Total Thermal", value = energy.format_watts((has_fuel and CHAMBER_BASE_W or 0) + boost_w) }
+        { label = T("temperature", "Temperature"), value = energy.format_temp(temp) },
+        { label = T("base-output", "Base Output"), value = "4.00 MW" },
+        { label = T("air-boost", "Airflow Boost"), value = string.format("A = %.2f (+%s)", air, energy.format_watts(boost_w)) },
+        { label = T("thermal-output", "Total Thermal"), value = energy.format_watts((burning and CHAMBER_BASE_W or 0) + boost_w) }
       },
-      bottlenecks = (#bottlenecks > 0) and bottlenecks or nil
+      bottlenecks = hint and { hint } or nil
     }
 
   elseif name == "er-central-smelter" then
     local temp = ent.temperature or 15
-    local working = (ent.status == defines.entity_status.working)
-    local bottlenecks = {}
-    if temp < 150 then
-      bottlenecks[#bottlenecks + 1] = "Below 150 °C minimum working temperature. Connect heat pipes to a Combustion Chamber."
+    local working = ent.status == S.working
+    local label, hint = furnace_blocker(ent, T)
+    local level = "warn"
+    if working then
+      label, level = T("smelt", "Smelting (%s)", energy.format_temp(temp)), "ok"
+    elseif not label and (ent.status == S.low_temperature or temp < 150) then
+      label, level = T("smelter-cold", "Low Temperature (< 150 °C)"), "error"
+      hint = T("heat-smelter", "Below 150 °C minimum working temperature. Connect heat pipes to a Combustion Chamber.")
     end
     return {
       title = { "entity-name.er-central-smelter" },
       domain = "thermal",
-      status_text = working and string.format("Smelting (%s)", energy.format_temp(temp))
-        or (temp < 150 and "Low Temperature (< 150 °C)" or "Idle"),
-      status_level = working and "ok" or (temp < 150 and "error" or "warn"),
+      status_text = label or T("idle", "Idle"),
+      status_level = level,
       metrics = {
-        { label = "Temperature", value = string.format("%s (min 150 °C)", energy.format_temp(temp)) },
-        { label = "Crafting Speed", value = string.format("%.2fx", ent.crafting_speed or 2.0) },
-        { label = "Waste Heat", value = working and "Recoverable (up to 35%)" or "None" }
+        { label = T("temperature", "Temperature"), value = T("min-temperature", "%s (min %s)", energy.format_temp(temp), "150 °C") },
+        { label = T("speed", "Crafting Speed"), value = string.format("%.2fx", ent.crafting_speed or 2.0) },
+        { label = T("waste-heat", "Waste Heat"), value = working and T("recoverable", "Recoverable (up to 35%)") or T("none", "None") }
       },
-      bottlenecks = (#bottlenecks > 0) and bottlenecks or nil
+      bottlenecks = hint and { hint } or nil
     }
 
   elseif name == "er-heat-boiler" then
     local temp = ent.temperature or 15
     local water = ent.get_fluid_count("water")
     local steam = ent.get_fluid_count("steam")
-    local bottlenecks = {}
-    if temp < 165 then
-      bottlenecks[#bottlenecks + 1] = "Below 165 °C boiling threshold. Connect South heat port to heat pipe network."
-    end
-    if water < 1 then
-      bottlenecks[#bottlenecks + 1] = "No water input on West/East pipe ports."
+    local st = ent.status
+    local dir = bus.grid.snap_cardinal(ent.direction)
+    local tips, label, level = {}, nil, "warn"
+    if st == S.disabled_by_control_behavior then
+      label = T("circuit", "Disabled by circuit network")
+      tips[1] = T("check-circuit", "Check the enable condition and signal.")
+    elseif st == S.full_output or (steam > 0 and ent.fluids_count >= 2 and steam >= ent.get_fluid_capacity(2)) then
+      label = T("steam-full", "Steam output full")
+      tips[1] = T("drain-boiler", "Pipe steam from the outlet %s to an engine or tank.", PORT[dir])
+    else
+      if st == S.no_input_fluid or st == S.low_input_fluid or water <= 0 then
+        label = water <= 0 and T("no-water", "No Water") or T("low-water", "Low water")
+        tips[1] = T("water-tip", "Supply water through either side inlet (%s).", dir % 8 == 0 and "←→" or "↑↓")
+      end
+      if st == S.low_temperature or temp < 165 then
+        label = label or T("boiler-cold", "Standby / Low Heat")
+        tips[#tips + 1] = T("boiler-heat", "Below 165 °C boiling threshold. Connect %s heat port to heat pipe network.", PORT[bus.grid.opposite(dir)])
+      elseif not label and st == S.working then
+        label, level = T("boiling", "Boiling (%s)", energy.format_temp(temp)), "ok"
+      end
     end
     return {
       title = { "entity-name.er-heat-boiler" },
       domain = "thermal",
-      status_text = (temp >= 165 and water >= 1) and string.format("Boiling (%s)", energy.format_temp(temp)) or "Standby / Low Heat",
-      status_level = (temp >= 165 and water >= 1) and "ok" or "warn",
+      status_text = label or T("idle", "Idle"),
+      status_level = level,
       metrics = {
-        { label = "Temperature", value = string.format("%s (min 165 °C)", energy.format_temp(temp)) },
-        { label = "Water / Steam", value = string.format("%.0f / %.0f", water, steam) },
-        { label = "Max Rating", value = "3.60 MW (120 steam/s)" }
+        { label = T("temperature", "Temperature"), value = T("min-temperature", "%s (min %s)", energy.format_temp(temp), "165 °C") },
+        { label = T("boiler-mix", "Water / Steam"), value = string.format("%.0f / %.0f", water, steam) },
+        { label = T("rating", "Max Rating"), value = T("boiler-rating", "3.60 MW (120 steam/s)") }
       },
-      bottlenecks = (#bottlenecks > 0) and bottlenecks or nil
+      bottlenecks = (#tips > 0) and tips or nil
     }
 
   elseif name == "er-thermal-accumulator" then
@@ -487,9 +542,9 @@ function M.get_inspector_data(unit_number)
       status_text = string.format("%s (%.0f / %.0f MJ)", energy.format_temp(temp), stored_mj, max_mj),
       status_level = "ok",
       metrics = {
-        { label = "Temperature", value = energy.format_temp(temp) },
-        { label = "Stored Heat", value = string.format("%.1f MJ (%.0f%%)", stored_mj, (stored_mj / max_mj) * 100) },
-        { label = "Heat Capacity", value = "5.0 MJ / °C" }
+        { label = T("temperature", "Temperature"), value = energy.format_temp(temp) },
+        { label = T("stored-heat", "Stored Heat"), value = string.format("%.1f MJ (%.0f%%)", stored_mj, (stored_mj / max_mj) * 100) },
+        { label = T("heat-capacity", "Heat Capacity"), value = "5.0 MJ / °C" }
       }
     }
 
@@ -498,23 +553,23 @@ function M.get_inspector_data(unit_number)
     local temp = ent.temperature or 15
     local rec_w = rec.last_recovered_w or 0
     local srcs = rec.last_source_count or 0
-    local bottlenecks = {}
-    if srcs == 0 then
-      bottlenecks[#bottlenecks + 1] = "Place within 2 tiles of working Central Smelters, Blast Furnaces, or Induction Heaters."
-    elseif temp >= RECOVERER_MAX_TEMP - 1 then
-      bottlenecks[#bottlenecks + 1] = "At 450 °C grade cap: connect heat pipes to low-temp consumers."
+    local hint
+    if temp >= RECOVERER_MAX_TEMP then
+      hint = T("recover-limit", "At 450 °C grade cap: connect heat pipes to low-temp consumers.")
+    elseif srcs == 0 then
+      hint = T("recover-near", "Place within 2 tiles of working Central Smelters, Blast Furnaces, or Induction Heaters.")
     end
     return {
       title = { "entity-name.er-waste-heat-recoverer" },
       domain = "thermal",
-      status_text = rec_w > 0 and string.format("Recovering %s", energy.format_watts(rec_w)) or "Idle",
+      status_text = rec_w > 0 and T("recovering", "Recovering %s", energy.format_watts(rec_w)) or T("idle", "Idle"),
       status_level = rec_w > 0 and "ok" or "warn",
       metrics = {
-        { label = "Temperature", value = string.format("%s (cap 450 °C)", energy.format_temp(temp)) },
-        { label = "Recovered Power", value = energy.format_watts(rec_w) },
-        { label = "Active Furnaces", value = tostring(srcs) }
+        { label = T("temperature", "Temperature"), value = T("recover-temp", "%s (cap 450 °C)", energy.format_temp(temp)) },
+        { label = T("recovered", "Recovered Power"), value = energy.format_watts(rec_w) },
+        { label = T("furnaces", "Active Furnaces"), value = tostring(srcs) }
       },
-      bottlenecks = (#bottlenecks > 0) and bottlenecks or nil
+      bottlenecks = hint and { hint } or nil
     }
 
   elseif name == "er-heat-pipe" then
@@ -525,27 +580,35 @@ function M.get_inspector_data(unit_number)
       status_text = energy.format_temp(temp),
       status_level = temp >= 150 and "ok" or "warn",
       metrics = {
-        { label = "Temperature", value = energy.format_temp(temp) },
-        { label = "Heat Capacity", value = "100 kJ / °C (200 MW max transfer)" }
+        { label = T("temperature", "Temperature"), value = energy.format_temp(temp) },
+        { label = T("heat-capacity", "Heat Capacity"), value = T("pipe-capacity", "100 kJ / °C (200 MW max transfer)") }
       }
     }
 
   elseif name == "stone-furnace" or name == "steel-furnace" then
     local rec = thermal.stone_furnaces[unit_number]
     local air = (rec and rec.last_airflow) or get_entity_airflow(ent)
-    if air <= 0 then
-      return nil -- Do not clutter vanilla stone furnace UI unless actively airflow-boosted
+    if air <= 0 then return nil end
+    local boost = string.format("+%.0f%%", air * 60)
+    local label, hint = furnace_blocker(ent, T)
+    local level = "warn"
+    if ent.status == S.working then
+      label, level = T("air-smelting", "Airflow Boosted (%s speed & burn)", boost), "ok"
+    elseif not label and ent.status == S.no_fuel then
+      label, level = T("no-fuel", "Out of Fuel"), "error"
+      hint = T("feed-fuel", "Out of chemical fuel. Feed coal or solid fuel.")
     end
     return {
       title = { "entity-name." .. name },
       domain = "thermal",
-      status_text = string.format("Airflow Boosted (+%.0f%% speed & burn)", air * 60),
-      status_level = "ok",
+      status_text = label or T("idle", "Idle"),
+      status_level = level,
       metrics = {
-        { label = "Airflow", value = string.format("A = %.2f", air) },
-        { label = "Smelting Speed", value = string.format("%.2fx", ent.crafting_speed or 1.0) },
-        { label = "Fuel Burn Rate", value = string.format("+%.0f%% (conserved)", air * 60) }
-      }
+        { label = T("airflow", "Airflow"), value = string.format("A = %.2f", air) },
+        { label = T("smelt-speed", "Smelting Speed"), value = string.format("%.2fx", ent.crafting_speed or 1.0) },
+        { label = T("burn-rate", "Fuel Burn Rate"), value = T("fuel-boost", "%s (conserved)", boost) }
+      },
+      bottlenecks = hint and { hint } or nil
     }
   end
 

@@ -4,6 +4,7 @@
 -- thermal/PV/processor receivers, and live LuaRendering beam visuals.
 
 local energy = require("scripts.util.energy")
+local inspect = require("scripts.util.inspector")
 
 local M = {}
 local bus = nil
@@ -429,7 +430,7 @@ local function apply_receivers(opt, tick, dt_ticks)
           ent.local_effect = nil
           ent.custom_status = {
             diode = defines.entity_status_diode.red,
-            label = string.format("Need 500 kW optical (%s)", energy.format_watts(watts))
+            label = { "er-advanced.op-required", energy.format_watts(watts) }
           }
           rec.speed_mult = 0
           rec.prod_bonus = 0
@@ -498,7 +499,7 @@ function M.on_built(entity)
       entity.disabled_by_script = true
       entity.custom_status = {
         diode = defines.entity_status_diode.red,
-        label = "Need 500 kW optical (0 W)"
+        label = { "er-advanced.op-required", "0 W" }
       }
     end
     opt.dirty = true
@@ -594,7 +595,8 @@ function M.get_received_beam(unit_number)
   return rec.watts or 0, rec.focus or 1.0
 end
 
-function M.get_inspector_data(unit_number)
+function M.get_inspector_data(unit_number, localised)
+  local T = inspect.translator(localised, "er-advanced")
   local opt = get_opt()
 
   local em = opt.emitters[unit_number]
@@ -603,22 +605,23 @@ function M.get_inspector_data(unit_number)
     local cooled = em.cooled
     local bottlenecks = {}
     if watts <= 0 then
-      bottlenecks[#bottlenecks + 1] = "No electric power supplied to laser emitter"
+      bottlenecks[1] = T("op-power", "No electric power supplied to laser emitter")
     elseif not cooled then
-      bottlenecks[#bottlenecks + 1] = "Tip: Cool with Cryogenics for 4 MW -> 2.8 MW high-power beam"
+      bottlenecks[1] = T("op-cool", "Tip: Cool with Cryogenics for 4 MW -> 2.8 MW high-power beam")
     end
     return {
       title = { "entity-name.er-laser-emitter" },
       domain = "optics",
-      status_text = watts > 0
-        and string.format("Emitting %s%s", energy.format_watts(watts), cooled and " (Cryo Boost)" or "")
-        or "Unpowered (0 W)",
+      status_text = watts <= 0 and T("op-off", "Unpowered (0 W)")
+        or (cooled and T("op-cooled", "Emitting %s (Cryo Boost)", energy.format_watts(watts))
+          or T("op-emitting", "Emitting %s", energy.format_watts(watts))),
       status_level = watts > 0 and "ok" or "error",
       metrics = {
-        { label = "Beam Output", value = energy.format_watts(watts) },
-        { label = "Efficiency", value = "70% (Electric -> Optical)" },
-        { label = "Cooling Mode", value = cooled and "Cryo-Boosted (4 MW)" or "Standard (2 MW)" },
-        { label = "Max Range", value = string.format("%d tiles", BASE_BEAM_RANGE) }
+        { label = T("op-output", "Beam Output"), value = energy.format_watts(watts) },
+        { label = T("op-efficiency", "Efficiency"), value = T("op-conversion", "70% (Electric -> Optical)") },
+        { label = T("op-mode", "Cooling Mode"), value = cooled
+          and T("op-boost", "Cryo-Boosted (4 MW)") or T("op-standard", "Standard (2 MW)") },
+        { label = T("op-range", "Max Range"), value = T("tiles", "%s tiles", tostring(BASE_BEAM_RANGE)) }
       },
       bottlenecks = bottlenecks
     }
@@ -629,39 +632,58 @@ function M.get_inspector_data(unit_number)
     local in_w = node.last_in_watts or 0
     local out_w = node.last_out_watts or 0
     local metrics = {
-      { label = "Incoming Beam", value = energy.format_watts(in_w) },
-      { label = "Outgoing Beam", value = energy.format_watts(out_w) }
+      { label = T("op-in", "Incoming Beam"), value = energy.format_watts(in_w) },
+      { label = T("op-out", "Outgoing Beam"), value = energy.format_watts(out_w) }
     }
     if node.name == "er-optical-mirror" then
       local md = bus.grid.snap_cardinal(node.entity.direction)
-      local orient = (md == NORTH or md == SOUTH) and "/ (N<->W, S<->E)" or "\\ (N<->E, S<->W)"
-      metrics[#metrics + 1] = { label = "Mirror Diagonal", value = orient }
-      metrics[#metrics + 1] = { label = "Transmission", value = "98%" }
+      local orient = (md == NORTH or md == SOUTH)
+        and T("op-slash", "/ (N<->W, S<->E)") or T("op-backslash", "\\ (N<->E, S<->W)")
+      metrics[#metrics + 1] = { label = T("op-mirror", "Mirror Diagonal"), value = orient }
+      metrics[#metrics + 1] = { label = T("op-transmission", "Transmission"), value = "98%" }
     elseif node.name == "er-beam-splitter" then
-      metrics[#metrics + 1] = { label = "Split Ratio", value = "50% Straight / 50% CW 90°" }
+      metrics[#metrics + 1] = { label = T("op-split", "Split Ratio"), value = T("op-split-rule", "50% Straight / 50% CW 90°") }
     elseif node.name == "er-beam-combiner" then
-      local dir_names = { [NORTH] = "N", [EAST] = "E", [SOUTH] = "S", [WEST] = "W" }
-      local cdir = bus.grid.snap_cardinal(node.entity.direction)
-      local in_ccw = dir_names[bus.grid.rotate_ccw(cdir)] or "W"
-      local in_opp = dir_names[bus.grid.opposite(cdir)] or "S"
-      local in_cw  = dir_names[bus.grid.rotate_cw(cdir)] or "E"
-      local out_lbl = dir_names[cdir] or "N"
-      metrics[#metrics + 1] = {
-        label = "Combine Efficiency",
-        value = string.format("96%% (%s/%s/%s -> %s)", in_ccw, in_opp, in_cw, out_lbl)
+      local dir_names = {
+        [NORTH] = T("op-north", "N"), [EAST] = T("op-east", "E"),
+        [SOUTH] = T("op-south", "S"), [WEST] = T("op-west", "W")
       }
-      metrics[#metrics + 1] = { label = "Output Focus", value = string.format("%.2fx", node.last_focus_out or 1.0) }
+      local cdir = bus.grid.snap_cardinal(node.entity.direction)
+      metrics[#metrics + 1] = {
+        label = T("op-combine", "Combine Efficiency"),
+        value = T("op-route", "96%% (%s/%s/%s -> %s)", dir_names[bus.grid.rotate_ccw(cdir)],
+          dir_names[bus.grid.opposite(cdir)], dir_names[bus.grid.rotate_cw(cdir)], dir_names[cdir])
+      }
+      metrics[#metrics + 1] = { label = T("op-focus-out", "Output Focus"), value = string.format("%.2fx", node.last_focus_out or 1.0) }
     elseif node.name == "er-focusing-lens" then
-      metrics[#metrics + 1] = { label = "Output Focus", value = string.format("%.2fx (max 4.0x)", node.last_focus_out or 1.0) }
-      metrics[#metrics + 1] = { label = "Post-Lens Range", value = string.format("%d tiles (95%% eff)", FOCUSED_BEAM_RANGE) }
+      metrics[#metrics + 1] = {
+        label = T("op-focus-out", "Output Focus"),
+        value = T("op-focus-limit", "%s (max 4.0x)", string.format("%.2fx", node.last_focus_out or 1.0))
+      }
+      metrics[#metrics + 1] = {
+        label = T("op-after-lens", "Post-Lens Range"),
+        value = T("op-lens-range", "%s tiles (95%% eff)", tostring(FOCUSED_BEAM_RANGE))
+      }
+    end
+    local status_text, bottlenecks
+    if in_w <= 0 then
+      status_text = T("op-no-beam", "Idle (No beam)")
+      bottlenecks = { T("op-align", "Align a powered Laser Emitter or mirror toward this component") }
+    elseif out_w <= 0 then
+      status_text = T("op-no-output", "Beam received but no output")
+      bottlenecks = { node.name == "er-beam-combiner"
+        and T("op-combiner-hint", "Use the sides or rear. Check range and avoid loops.")
+        or T("op-range-hint", "Shorten the incoming beam path.") }
+    else
+      status_text = T("op-passing", "Active (%s)", energy.format_watts(out_w))
     end
     return {
       title = { "entity-name." .. node.name },
       domain = "optics",
-      status_text = in_w > 0 and ("Active (" .. energy.format_watts(out_w) .. ")") or "Idle (No beam)",
-      status_level = in_w > 0 and "ok" or "warn",
+      status_text = status_text,
+      status_level = out_w > 0 and "ok" or "warn",
       metrics = metrics,
-      bottlenecks = in_w <= 0 and { "Align a powered Laser Emitter or mirror toward this component" } or {}
+      bottlenecks = bottlenecks or {}
     }
   end
 
@@ -671,36 +693,67 @@ function M.get_inspector_data(unit_number)
     local focus = recv.focus or 1.0
     local bottlenecks = {}
     local metrics = {
-      { label = "Received Beam", value = energy.format_watts(watts) },
-      { label = "Focus Factor", value = string.format("%.2fx", focus) }
+      { label = T("op-received", "Received Beam"), value = energy.format_watts(watts) },
+      { label = T("op-focus", "Focus Factor"), value = string.format("%.2fx", focus) }
     }
-    local status_text
+    local status_text = T("op-no-beam", "Idle (No beam)")
     local status_level = watts > 0 and "ok" or "warn"
+    local ent = recv.entity
+    local S = defines.entity_status
 
     if recv.name == "er-optical-absorber" then
       local heat_w = recv.thermal_watts or 0
-      metrics[#metrics + 1] = { label = "Thermal Input", value = energy.format_watts(heat_w) .. " (90%)" }
-      metrics[#metrics + 1] = { label = "Temperature", value = energy.format_temp(recv.entity.temperature) }
-      status_text = watts > 0 and ("Heating (" .. energy.format_watts(heat_w) .. ")") or "Idle (No beam)"
+      metrics[#metrics + 1] = { label = T("op-heat", "Thermal Input"), value = energy.format_watts(heat_w) .. " (90%)" }
+      metrics[#metrics + 1] = { label = T("op-temperature", "Temperature"), value = energy.format_temp(ent.temperature) }
+      if watts > 0 and ent.temperature >= ABSORBER_MAX_TEMP then
+        status_text, status_level = T("op-hot", "At thermal limit"), "warn"
+        bottlenecks[1] = T("op-hot-hint", "Connect heat pipes to a heat consumer.")
+      elseif watts > 0 then
+        status_text = T("op-heating", "Heating (%s)", energy.format_watts(heat_w))
+      end
     elseif recv.name == "er-optical-pv" then
       local elec_w = recv.electric_watts or 0
-      metrics[#metrics + 1] = { label = "Electric Output", value = energy.format_watts(elec_w) .. " (65%)" }
-      status_text = watts > 0 and ("Generating " .. energy.format_watts(elec_w)) or "Idle (No beam)"
+      local buffer = ent.electric_buffer_size or 0
+      metrics[#metrics + 1] = { label = T("op-electric", "Electric Output"), value = energy.format_watts(elec_w) .. " (65%)" }
+      if watts > 0 and buffer > 0 and ent.energy >= buffer then
+        status_text, status_level = T("op-full", "Power buffer full"), "warn"
+        bottlenecks[1] = T("op-grid", "Connect a load or store the excess power.")
+      elseif watts > 0 then
+        status_text = T("op-generating", "Generating %s", energy.format_watts(elec_w))
+      end
     else -- er-optical-processor
+      local status = ent.status
+      local prod = string.format("+%.0f%%", (recv.prod_bonus or 0) * 100)
+      status_level = "warn"
       if watts < PROCESSOR_MIN_W then
         status_level = "error"
-        status_text = string.format("Underpowered (%s / 500 kW)", energy.format_watts(watts))
-        bottlenecks[#bottlenecks + 1] = "Needs >= 500 kW laser beam to operate"
-      else
-        local mult = recv.speed_mult or (watts / PROCESSOR_BASE_W)
-        local prod = recv.prod_bonus or 0
-        status_text = string.format("Working (%.2fx speed%s)", mult, prod > 0 and ", +25% prod" or "")
+        status_text = T("op-required", "Underpowered (%s / 500 kW)", energy.format_watts(watts))
+        bottlenecks[1] = T("op-increase", "Needs >= 500 kW laser beam to operate")
+      elseif status == S.full_output then
+        status_text = T("output-full", "Output full")
+        bottlenecks[1] = T("unload-output", "Remove products from the output.")
+      elseif status == S.no_recipe then
+        status_text = T("select-recipe", "Select recipe")
+      elseif status == S.item_ingredient_shortage or status == S.no_ingredients then
+        status_text = T("item-shortage", "Missing ingredients")
+      elseif status == S.recipe_not_researched then
+        status_text = T("recipe-locked", "Recipe not researched")
+      elseif status == S.disabled_by_control_behavior then
+        status_text = T("circuit-off", "Disabled by circuit")
+      elseif status == S.working then
+        local speed = string.format("%.2fx", recv.speed_mult or (watts / PROCESSOR_BASE_W))
+        status_level = "ok"
+        status_text = (recv.prod_bonus or 0) > 0
+          and T("op-boosted", "Working (%s speed, %s prod)", speed, prod)
+          or T("op-working", "Working (%s speed)", speed)
         if focus < 2.0 then
-          bottlenecks[#bottlenecks + 1] = "Tip: Place a Focusing Lens inline for >= 2.0x focus (+25% productivity)"
+          bottlenecks[1] = T("op-lens", "Tip: Place a Focusing Lens inline for >= 2.0x focus (+25% productivity)")
         end
+      else
+        status_text = T("paused", "Paused")
       end
-      metrics[#metrics + 1] = { label = "Speed Multiplier", value = string.format("%.2fx", recv.speed_mult or 0) }
-      metrics[#metrics + 1] = { label = "Focus Productivity", value = string.format("+%.0f%%", (recv.prod_bonus or 0) * 100) }
+      metrics[#metrics + 1] = { label = T("multiplier", "Speed Multiplier"), value = string.format("%.2fx", recv.speed_mult or 0) }
+      metrics[#metrics + 1] = { label = T("op-productivity", "Focus Productivity"), value = prod }
     end
 
     return {
