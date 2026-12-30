@@ -2762,6 +2762,55 @@
       "icon_size": 64,
       "width": 64,
       "height": 64
+    },
+    "er-steam-turret": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-steam-turret.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-induction-magazine": {
+      "kind": "ammo",
+      "filename": "__engineering-revolution__/graphics/icons/er-induction-magazine.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-pulse-rocket": {
+      "kind": "ammo",
+      "filename": "__engineering-revolution__/graphics/icons/er-pulse-rocket.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-work-suit": {
+      "kind": "armor",
+      "filename": "__engineering-revolution__/graphics/icons/er-work-suit.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-mobility-armor": {
+      "kind": "armor",
+      "filename": "__engineering-revolution__/graphics/icons/er-mobility-armor.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-engineering-exosuit": {
+      "kind": "armor",
+      "filename": "__engineering-revolution__/graphics/icons/er-engineering-exosuit.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-research-card": {
+      "kind": "tool",
+      "filename": "__engineering-revolution__/graphics/icons/er-research-card.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
     }
   },
   "technologies": {
@@ -2830,6 +2879,64 @@
       "icon_size": 256,
       "width": 256,
       "height": 256
+    },
+    "er-steam-turret": {
+      "filename": "__engineering-revolution__/graphics/technology/er-steam-turret.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-induction-magazine": {
+      "filename": "__engineering-revolution__/graphics/technology/er-induction-magazine.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-pulse-rocket": {
+      "filename": "__engineering-revolution__/graphics/technology/er-pulse-rocket.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-work-suit": {
+      "filename": "__engineering-revolution__/graphics/technology/er-work-suit.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-mobility-armor": {
+      "filename": "__engineering-revolution__/graphics/technology/er-mobility-armor.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-engineering-exosuit": {
+      "filename": "__engineering-revolution__/graphics/technology/er-engineering-exosuit.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-research-card": {
+      "filename": "__engineering-revolution__/graphics/technology/er-research-card.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    }
+  },
+  "misc": {
+    "ground-victory": {
+      "filename": "__engineering-revolution__/graphics/ground-victory.png",
+      "rel_path": "graphics/ground-victory.png",
+      "width": 400,
+      "height": 600,
+      "mode": "RGBA"
+    },
+    "thumbnail": {
+      "filename": "__engineering-revolution__/thumbnail.png",
+      "rel_path": "thumbnail.png",
+      "width": 144,
+      "height": 144,
+      "mode": "RGB"
     }
   }
 }

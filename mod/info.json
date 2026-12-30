@@ -1,12 +1,13 @@
 {
   "name": "engineering-revolution",
   "version": "0.1.0",
-  "title": "Engineering Revolution (工程革命)",
-  "author": "Engineering Revolution Team",
+  "title": "Factorio: Megastructures (异星工厂：巨构)",
+  "author": "Factorio: Megastructures Team",
   "factorio_version": "2.1",
   "dependencies": [
     "base >= 2.1.0",
     "? quality",
+    "? elevated-rails",
     "? space-age"
   ],
   "description": "A ground-based industrial overhaul. Start with a waterwheel and a row of assemblers. How you connect the machines determines how they share power."
