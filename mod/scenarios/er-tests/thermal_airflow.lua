@@ -157,6 +157,12 @@ function M.setup(surface, check, tlog)
   ug_far_hot.temperature = 440.0
   ug_far_cold.temperature = 15.0
 
+  -- Zero-gap adjacent pair (span = 0, step = 1 -> must NOT pair as underground span!):
+  local ug_adj_hot = place(surface, { name = "er-underground-heat-pipe", position = { 94.5, 15.5 }, direction = W })
+  local ug_adj_cold = place(surface, { name = "er-underground-heat-pipe", position = { 95.5, 15.5 }, direction = E })
+  ug_adj_hot.temperature = 440.0
+  ug_adj_cold.temperature = 15.0
+
   -- Residual Thermal Inertia: er-thermal-accumulator (5 MJ/°C) at 430 °C with NO heat source drives smelter!
   local res_acc = place(surface, { name = "er-thermal-accumulator", position = { 112.5, 8.5 } })
   res_acc.temperature = 430.0
@@ -168,6 +174,7 @@ function M.setup(surface, check, tlog)
     ug_in = ug_in, ug_out = ug_out, ug_smelter = ug_smelter,
     iso_hot = ug_iso_hot, iso_cold = ug_iso_cold,
     far_hot = ug_far_hot, far_cold = ug_far_cold,
+    adj_cold = ug_adj_cold,
     res_acc = res_acc, res_smelter = res_smelter
   }
 
@@ -220,6 +227,7 @@ function M.setup(surface, check, tlog)
   place(surface, { name = "pipe", position = { 95.5, 33.5 } })
   place(surface, { name = "er-shaft", position = { 96.5, 33.5 }, direction = N })
   place(surface, { name = "er-heat-pipe", position = { 97.5, 33.5 } })
+  place(surface, { name = "car", position = { 96.0, 34.5 } })
 
   -- 2B: Porous cooling fins (Fin 1 at d=1 receives A0=1.4; Fin 2 at d=2 receives 1.4 * 0.90 * 0.55 = 0.693)
   local fan_porous = place(surface, { name = "er-electric-fan", position = { 92.0, 38.0 }, direction = E })
@@ -335,6 +343,8 @@ function M.step(tick, check, assert_near, tlog)
     assert_near(a_d6, 1.4 * (0.90 ^ 5), 0.01, "PR-1b Airflow: belt+pipe+shaft+heat-pipe all pass 1.0 (d=6 = 0.8267)")
     assert_near(a_d8, 1.4 * (0.90 ^ 7), 0.01, "PR-1b Airflow: fan max reach d=8 = 0.6696")
     assert_near(a_d9, 0.0, 0.001, "PR-1b Airflow: strictly 0 beyond 2x8 open corridor (d=9 = 0)")
+    local a_car_downstream = remote.call(API, "get_airflow_at", sidx, 98, 34)
+    assert_near(a_car_downstream, 1.4 * (0.90 ^ 5), 0.01, "PR-1b Airflow: mobile car never caches stale tau=0 occlusion")
 
     -- 2B: Porous 0.55 attenuation across cooling fins
     local fin1_air = remote.call(API, "get_airflow_at_entity", r.air.fin_1)
@@ -388,6 +398,7 @@ function M.step(tick, check, assert_near, tlog)
     assert_near(recv_mj / sent_mj, 0.92, 0.01, "PR-1b UG Heat Pipe: exact 8% transfer loss (eta = 0.92)")
     check(e_after_mj < 250.0, string.format("PR-1b UG Heat Pipe: strictly dissipative (%.1f MJ < 250.0 MJ)", e_after_mj))
     assert_near(r.ug.far_cold.temperature, 15.0, 0.01, "PR-1b UG Heat Pipe: span 5 (> 4) strictly unpaired (15.0 °C)")
+    assert_near(r.ug.adj_cold.temperature, 15.0, 0.01, "PR-1b UG Heat Pipe: zero-gap adjacent mouths (span 0) strictly unpaired (15.0 °C)")
   end
 
   -- Tick 240: Verify Occlusion Removal Recovery, Electric Heater 92% Conservation, and Perform Upstream Source Swaps!

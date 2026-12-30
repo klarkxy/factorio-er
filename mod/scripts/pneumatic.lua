@@ -66,7 +66,13 @@ local IGNORED_TYPES = {
   ["spider-unit"] = true,
   ["construction-robot"] = true,
   ["logistic-robot"] = true,
-  ["combat-robot"] = true
+  ["combat-robot"] = true,
+  ["car"] = true,
+  ["spider-vehicle"] = true,
+  ["locomotive"] = true,
+  ["cargo-wagon"] = true,
+  ["fluid-wagon"] = true,
+  ["artillery-wagon"] = true
 }
 
 -- Porous airflow receivers: receive incoming A(d) and attenuate downstream column by 0.55
@@ -196,16 +202,10 @@ local function classify_entity_occlusion(entity, emitter_unit)
   if LOW_PROFILE_NAMES[ename] then
     return 1.0
   end
-  if etype == "gate" then
-    if entity.is_opened and entity.is_opened() then
-      return 1.0
-    end
-    return 0.0
-  end
   if LOW_PROFILE_TYPES[etype] then
     return 1.0
   end
-  -- All other solid buildings, chests, tanks, walls, cliffs block open airflow
+  -- All other solid buildings, chests, tanks, walls, gates, and cliffs block open airflow
   return 0.0
 end
 
@@ -811,7 +811,7 @@ function M.get_inspector_data(unit_number, localised)
       label, level = T("blowing", "Blowing (A = %s)", string.format("%.2f", str)), "ok"
       if blocker then
         local bname = localised and blocker.localised_name or blocker.name
-        hint = T("airflow-blocked", "Airflow occluded %s tiles %s by %s — clear the open corridor.",
+        hint = T("airflow-blocked", "Airflow blocked %s tiles ahead (%s) by %s — clear the open corridor.",
           tostring(bdist or 1), dir, bname)
       end
     else

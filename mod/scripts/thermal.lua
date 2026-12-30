@@ -101,6 +101,10 @@ end
 
 -- Determine whether a furnace (er-basic-smelter / er-central-smelter) is currently attempting a T4 (750 °C) recipe
 local function smelter_requires_750(ent)
+  local rec = ent.get_recipe and ent.get_recipe() or nil
+  if rec and HIGH_TEMP_750_RECIPES[rec.name] then
+    return true
+  end
   local input = ent.get_inventory(defines.inventory.crafter_input)
   if input and not input.is_empty() then
     for slot = 1, #input do
@@ -108,12 +112,6 @@ local function smelter_requires_750(ent)
       if st and st.valid_for_read then
         return HIGH_TEMP_750_INPUT_ITEMS[st.name] == true
       end
-    end
-  end
-  if ent.is_crafting() then
-    local rec = ent.get_recipe and ent.get_recipe() or nil
-    if rec and HIGH_TEMP_750_RECIPES[rec.name] then
-      return true
     end
   end
   return false
@@ -229,15 +227,15 @@ local function rebuild_ug_heat_pairs(thermal)
         if hit_u and hit_u ~= u then
           local other = thermal.ug_pipes[hit_u]
           if other and not other.partner_unit then
-            if other.dir == ug_dir then
+            if other.dir == ug_dir and step >= 2 then
               rec.partner_unit = hit_u
               other.partner_unit = u
               rec.span_tiles = step - 1
               other.span_tiles = step - 1
               pairs_list[#pairs_list + 1] = { a = u, b = hit_u, span = step - 1 }
               break
-            elseif other.dir == rec.dir then
-              -- Blocked by another underground heat entrance facing the same direction
+            else
+              -- Adjacent zero-gap mouth (step == 1) or same-direction entrance blocks underground span
               break
             end
           else
@@ -636,11 +634,67 @@ function M.bind(runtime_bus)
 end
 
 function M.on_init()
-  get_thermal().ug_dirty = true
+  local er = bus.storage.get()
+  local thermal = get_thermal()
+  thermal.ug_dirty = true
+  thermal.tier_remapped_at_schema = tonumber(er and er.version) or 2
 end
 
 function M.on_configuration_changed()
-  get_thermal().ug_dirty = true
+  local er = bus.storage.get()
+  local thermal = get_thermal()
+  thermal.ug_dirty = true
+
+  -- Prune stale domain handles and register any pre-existing er.entities missing from new v2 tables
+  for _, tbl in ipairs({
+    thermal.fireboxes, thermal.chambers, thermal.smelters, thermal.ug_pipes,
+    thermal.geo_wells, thermal.recoverers, thermal.accumulators, thermal.stone_furnaces
+  }) do
+    for u, rec in pairs(tbl) do
+      if not (rec and rec.entity and rec.entity.valid) then
+        tbl[u] = nil
+      end
+    end
+  end
+
+  for u, erec in pairs(er.entities or {}) do
+    local ent = erec and erec.entity
+    if ent and ent.valid then
+      local name = ent.name
+      if (name == "er-firebox" and not thermal.fireboxes[u])
+        or (name == "er-combustion-chamber" and not thermal.chambers[u])
+        or ((name == "er-basic-smelter" or name == "er-central-smelter") and not thermal.smelters[u])
+        or (name == "er-underground-heat-pipe" and not thermal.ug_pipes[u])
+        or (name == "er-geothermal-well" and not thermal.geo_wells[u])
+        or (name == "er-waste-heat-recoverer" and not thermal.recoverers[u])
+        or (name == "er-thermal-accumulator" and not thermal.accumulators[u])
+        or ((name == "stone-furnace" or name == "steel-furnace") and not thermal.stone_furnaces[u]) then
+        M.on_built(ent)
+      end
+      if name == "er-central-smelter" and thermal.smelters[u] and not thermal.smelters[u].name then
+        thermal.smelters[u].name = name
+      end
+    end
+  end
+
+  -- One-shot legacy v0.1.0 (150 °C smelter band) -> 5-tier T3 (350 °C+) temperature remap
+  -- Runs once even when mod version in info.json stays 0.1.0 across saves without migration scripts.
+  if (thermal.tier_remapped_at_schema or 0) < 2 then
+    local legacy_names = { "er-combustion-chamber", "er-heat-pipe", "er-central-smelter" }
+    for _, surface in pairs(game.surfaces) do
+      local ents = surface.find_entities_filtered({ name = legacy_names })
+      for i = 1, #ents do
+        local e = ents[i]
+        if e and e.valid and e.temperature then
+          local t = e.temperature
+          if t >= 150.0 and t < 455.0 then
+            e.temperature = math.min(455.0, 355.0 + (t - 150.0) * (100.0 / 305.0))
+          end
+        end
+      end
+    end
+    thermal.tier_remapped_at_schema = 2
+  end
 end
 
 function M.on_built(entity)
@@ -752,7 +806,8 @@ local function inspect_reactor_core(ent, rec, base_w, max_temp, boost_ceil, T)
     label = T("burning", "Burning (%s, +%s airflow)", energy.format_temp(temp), energy.format_watts(boost_w))
     level = "ok"
     if air > 0 and temp >= boost_ceil then
-      hint = T("heat-ceiling", "At ceiling temperature — draw heat through more heat pipes or consumers.")
+      hint = T("heat-ceiling", "At %s °C the airflow boost stops. Draw heat through more pipes.",
+        string.format("%.0f", boost_ceil))
     end
   else
     label, level = T("idle", "Idle"), "warn"
