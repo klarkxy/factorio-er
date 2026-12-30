@@ -117,7 +117,7 @@ data:extend({
   },
 
   -- ==========================================================================
-  -- STAGE 2: ELECTRIFICATION
+  -- STAGE 2: ELECTRIFICATION & OPTIONAL ZERO-CODE AUTOMATION (#30)
   -- ==========================================================================
   {
     type = "technology",
@@ -137,6 +137,44 @@ data:extend({
       time = 20
     },
     order = "b-er-2a[electrification]"
+  },
+  {
+    type = "technology",
+    name = "er-oni-automation",
+    icons = gfx.tech_icons("er-tech-control", "control"),
+    prerequisites = { "er-electrification", "circuit-network" },
+    effects = unlock_recipes({
+      "er-sensor-bridge",
+      "er-analog-gauge",
+      "er-signal-filter",
+      "er-signal-delay",
+      "er-signal-timer",
+      "er-pulse-counter",
+      "er-memory-latch",
+      "er-hysteresis-switch"
+    }),
+    unit = {
+      count = 50,
+      ingredients = PACKS_RG,
+      time = 15
+    },
+    order = "b-er-2b[oni-automation]"
+  },
+  {
+    type = "technology",
+    name = "er-sequence-control",
+    icons = gfx.tech_icons("er-tech-control", "control"),
+    prerequisites = { "er-oni-automation" },
+    effects = unlock_recipes({
+      "er-signal-selector",
+      "er-step-sequencer"
+    }),
+    unit = {
+      count = 90,
+      ingredients = PACKS_RG,
+      time = 20
+    },
+    order = "b-er-2c[sequence-control]"
   },
 
   -- ==========================================================================

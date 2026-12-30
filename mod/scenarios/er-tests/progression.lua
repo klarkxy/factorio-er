@@ -43,7 +43,8 @@ function M.run(check)
   for _, id in ipairs({
     "military", "production-science-pack", "utility-science-pack", "rocket-silo",
     "er-cryogenics", "er-industrial-optics", "er-continuous-metallurgy",
-    "er-reflux-chemistry", "er-industrial-ventilation", "er-work-suit"
+    "er-reflux-chemistry", "er-industrial-ventilation", "er-work-suit",
+    "er-oni-automation", "er-sequence-control"
   }) do check(not main[id], id .. " is an optional branch") end
   local stock = {
     character = true, wood = true, coal = true, stone = true,

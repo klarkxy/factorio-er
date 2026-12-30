@@ -6,11 +6,11 @@ The [prototype audit](../../mod/scenarios/er-tests/audit.lua) defines the invent
 
 | Class | Count | Scope |
 | --- | ---: | --- |
-| Placeable ER entities | 67 | 59 active industrial buildings including the trial hub (retired `er-air-duct`, `er-shaft-corner`, `er-shaft-junction`, `er-power-splitter` hidden for migration safety), 6 macro-transport stations and vehicles, plus the steam turret and engineered rock embankment |
-| ER inventory items | 118 | 67 active placement items, 1 water-rail planner (`er-shipping-lane`), 1 aviation fuel, 24 solid raw and composite resource items, 1 terrain excavation capsule, 3 intermediates, 1 research tool, 2 ammunition items, 4 suits and 14 equipment items |
+| Placeable ER entities | 80 | 62 active industrial buildings including 3 new 8-way optical nodes and the trial hub (retired `er-air-duct`, `er-shaft-corner`, `er-shaft-junction`, `er-power-splitter` hidden for migration safety), 10 ONI-style zero-code control and instrumentation entities, 6 macro-transport stations and vehicles, plus the steam turret and engineered rock embankment |
+| ER inventory items | 131 | 80 active placement items, 1 water-rail planner (`er-shipping-lane`), 1 aviation fuel, 24 solid raw and composite resource items, 1 terrain excavation capsule, 3 intermediates, 1 research tool, 2 ammunition items, 4 suits and 14 equipment items |
 | Fluids | 8 | Three melts, coolant, reflux vapor, natural gas, mineral brine, plus hidden virtual `er-mech-drive` |
-| Authored recipes | 149 | Active ER IDs excluding hidden retired/internal recipes and generated `-recycling` / `-barrel` suffixes |
-| ER technologies | 39 | 21 in [technologies.lua](../../mod/prototypes/technologies.lua), 5 in [defense.lua](../../mod/prototypes/defense.lua), 11 in [armor.lua](../../mod/prototypes/armor.lua), 2 in [transport.lua](../../mod/prototypes/transport.lua) |
+| Authored recipes | 162 | Active ER IDs excluding hidden retired/internal recipes and generated `-recycling` / `-barrel` suffixes |
+| ER technologies | 41 | 23 in [technologies.lua](../../mod/prototypes/technologies.lua) (including optional `er-oni-automation` and `er-sequence-control`), 5 in [defense.lua](../../mod/prototypes/defense.lua), 11 in [armor.lua](../../mod/prototypes/armor.lua), 2 in [transport.lua](../../mod/prototypes/transport.lua) |
 
 ## Entities
 
@@ -147,6 +147,23 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 | `er-bending-magnet` | 束流偏转磁体 | 3×3 | `electric-energy-interface` |
 | `er-beam-extractor` | 束流提取器 | 3×3 | `simple-entity-with-owner` |
 | `er-particle-target` | 高能材料靶站 | 3×3 | `assembling-machine` |
+
+### Control and instrumentation
+
+[Prototypes](../../mod/prototypes/control.lua) · [Runtime](../../mod/scripts/control_elements.lua)
+
+| ID | 中文 | Tiles | Type |
+| --- | --- | --- | --- |
+| `er-sensor-bridge` | 工业传感器接口 | 1×1 | `constant-combinator` |
+| `er-analog-gauge` | 工业指针仪表盘（16 档指针） | 1×1 | `simple-entity-with-owner` |
+| `er-signal-filter` | 信号持续滤波器 | 1×1 | `decider-combinator` |
+| `er-signal-delay` | 信号延时保持器 | 1×1 | `decider-combinator` |
+| `er-signal-timer` | 周期定时器 | 1×1 | `constant-combinator` |
+| `er-pulse-counter` | 脉冲发生与计数器 | 1×1 | `arithmetic-combinator` |
+| `er-memory-latch` | 双稳态记忆锁存器 | 1×1 | `decider-combinator` |
+| `er-hysteresis-switch` | 迟滞阈值控制器 | 1×1 | `decider-combinator` |
+| `er-signal-selector` | 多路信号切换器 | 1×2 | `decider-combinator` |
+| `er-step-sequencer` | 步进时序控制器 | 2×2 | `constant-combinator` |
 
 ### Endgame
 
@@ -354,6 +371,8 @@ The [base recipe and research snapshot](../../tools/balance/baseline.json) gives
 | `er-beam-isotopes` | 600 × 30 s · RGBE | `er-particle-acceleration`, `uranium-processing`, `electric-mining-drill` |
 | `er-maritime-shipping` | 90 × 20 s · RG | `railway`, `fluid-handling` |
 | `er-aviation-logistics` | 180 × 25 s · RGB | `er-maritime-shipping`, `er-precision-engineering`, `electric-engine`, `concrete` |
+| `er-oni-automation` | 50 × 15 s · RG | `er-electrification`, `circuit-network` |
+| `er-sequence-control` | 90 × 20 s · RG | `er-oni-automation` |
 
 `er-industrial-ventilation` unlocks the tower and wet scrubbing. Cryogenics adds heat rejection and condensation. Electromagnetism already unlocks wire production. The coil and its cooling recipe need superconductivity. A straight beamline can supply the trial without a ring.
 

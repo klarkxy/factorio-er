@@ -155,6 +155,7 @@ STATIC_TECH_ICONS: list[str] = [
     "er-mobility-armor",
     "er-engineering-exosuit",
     "er-research-card",
+    "er-tech-control",
 ]
 
 STATIC_MISC_ASSETS: dict[str, dict[str, Any]] = {
@@ -180,6 +181,16 @@ STATIC_ENTITIES: list[tuple[str, str, int, int]] = [
     ("er-solar-heliostat", "optics", 2, 2),
     ("er-optical-shutter", "optics", 1, 1),
     ("er-underground-optics", "optics", 1, 1),
+    ("er-sensor-bridge", "control", 1, 1),
+    ("er-analog-gauge", "control", 1, 1),
+    ("er-signal-filter", "control", 1, 1),
+    ("er-signal-delay", "control", 1, 1),
+    ("er-signal-timer", "control", 1, 1),
+    ("er-pulse-counter", "control", 1, 1),
+    ("er-memory-latch", "control", 1, 1),
+    ("er-hysteresis-switch", "control", 1, 1),
+    ("er-signal-selector", "control", 1, 2),
+    ("er-step-sequencer", "control", 2, 2),
 ]
 
 OPTICS_8WAY_VARIATION_ENTITIES: list[tuple[str, int, int]] = [
@@ -237,6 +248,7 @@ def build_static_sprites_manifest() -> dict[str, dict[str, Any]]:
         ("er-optic-beam-halo", 64, 64),
         ("er-optic-beam-core", 64, 1024),
         ("er-optic-beam-flare", 512, 512),
+        ("er-step-sequencer-cam", 512, 512),
     ):
         sprites[stem] = {
             "filename": f"__engineering-revolution__/graphics/entity/{stem}.png",
@@ -244,6 +256,24 @@ def build_static_sprites_manifest() -> dict[str, dict[str, Any]]:
             "width": w,
             "height": h,
             "is_shadow": False,
+        }
+
+    for v in range(16):
+        stem = f"er-analog-gauge-v{v}"
+        sprites[stem] = {
+            "filename": f"__engineering-revolution__/graphics/entity/{stem}.png",
+            "rel_path": f"graphics/entity/{stem}.png",
+            "width": 64,
+            "height": 64,
+            "is_shadow": False,
+        }
+        sh_stem = f"{stem}-shadow"
+        sprites[sh_stem] = {
+            "filename": f"__engineering-revolution__/graphics/entity/{sh_stem}.png",
+            "rel_path": f"graphics/entity/{sh_stem}.png",
+            "width": 64,
+            "height": 64,
+            "is_shadow": True,
         }
     return sprites
 
@@ -793,8 +823,9 @@ def build_all() -> dict[str, Any]:
             "height": 256,
         }
 
-    # 5. Register procedural 3D orthographic 8-way optical entities & 3-layer beam sprites
+    # 5. Register procedural 3D orthographic 8-way optical & 10 control entities
     subprocess.run([sys.executable, "tools/art/build_optics_sprites.py"], cwd=REPO_ROOT, check=True)
+    subprocess.run([sys.executable, "tools/art/build_control_sprites.py"], cwd=REPO_ROOT, check=True)
     for entity_id, domain, tile_w, tile_h in STATIC_ENTITIES:
         out_w = tile_w * PX_PER_TILE
         out_h = tile_h * PX_PER_TILE

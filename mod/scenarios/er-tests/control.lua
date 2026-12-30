@@ -90,6 +90,7 @@ local optics_suite = require("__engineering-revolution__/scenarios/er-tests/opti
 local mech_v2_test = require("__engineering-revolution__/scenarios/er-tests/mechanical_v2")
 local transport_test = require("__engineering-revolution__/scenarios/er-tests/transport_test")
 local thermal_airflow_test = require("__engineering-revolution__/scenarios/er-tests/thermal_airflow")
+local control_ui_test = require("__engineering-revolution__/scenarios/er-tests/control_ui_test")
 local perf_suite = require("__engineering-revolution__/scenarios/er-tests/perf")
 local worldgen_test = require("__engineering-revolution__/scenarios/er-tests/worldgen_test")
 
@@ -628,7 +629,7 @@ local function setup_all_rigs(surface)
       if sx >= -15.0 and sx <= -5.5 then sx = -4.5 end
       local ent = place(surface, { name = name, position = { sx, 64.5 } })
       placed_by_name[name] = ent
-      sx = sx + 5
+      sx = sx + 3.5
     end
   end
   state.rigs.inspectors = placed_by_name
@@ -856,6 +857,23 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
+  if mode == "control_ui" then
+    if tick == 1 then
+      local surface = game.surfaces[1]
+      unlock_all_er_techs()
+      control_ui_test.setup(surface, assert_true)
+    elseif control_ui_test.step(tick, assert_true, tlog) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      if state.failed then
+        for i, f in ipairs(state.failures) do
+          tlog(string.format("  FAILURE #%d: %s", i, f))
+        end
+      end
+      script.finish_test(not state.failed)
+    end
+    return
+  end
+
   if mode == "stress100" or mode == "stress1000" then
     if tick == 1 then
       local target = (mode == "stress1000") and 1000 or 100
@@ -879,6 +897,7 @@ script.on_event(defines.events.on_tick, function(event)
     setup_all_rigs(surface)
     mech_v2_test.setup(surface, assert_true, assert_near)
     thermal_airflow_test.setup(surface, assert_true, tlog)
+    control_ui_test.setup(surface, assert_true)
     optics_suite.setup_hazard_rig(surface)
     armor.run(assert_true)
     return
@@ -886,6 +905,7 @@ script.on_event(defines.events.on_tick, function(event)
 
   armor.step(tick)
   thermal_airflow_test.step(tick, assert_true, assert_near, tlog)
+  control_ui_test.step(tick, assert_true, tlog)
   if tick > 1 then
     transport_test.observe_tick(tick, assert_true, tlog)
   end

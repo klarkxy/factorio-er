@@ -528,6 +528,72 @@ add_building_recipe("er-joint-trial-hub", false, 30.0, {
   item_ing("concrete", 100)
 }, 1, "endgame", 1)
 
+-- Domain 12: Control & Instrumentation (10 — Issue #30 ONI-style zero-code automation & gauges)
+add_building_recipe("er-sensor-bridge", false, 1.5, {
+  item_ing("copper-plate", 2),
+  item_ing("copper-cable", 2),
+  item_ing("electronic-circuit", 1)
+}, 1, "control", 1)
+
+add_building_recipe("er-analog-gauge", false, 1.0, {
+  item_ing("copper-plate", 2),
+  item_ing("iron-gear-wheel", 1),
+  item_ing("iron-plate", 1)
+}, 1, "control", 2)
+
+add_building_recipe("er-signal-filter", false, 1.5, {
+  item_ing("iron-plate", 2),
+  item_ing("iron-gear-wheel", 1),
+  item_ing("electronic-circuit", 2),
+  item_ing("copper-cable", 2)
+}, 1, "control", 3)
+
+add_building_recipe("er-signal-delay", false, 1.5, {
+  item_ing("iron-plate", 2),
+  item_ing("copper-plate", 1),
+  item_ing("electronic-circuit", 2),
+  item_ing("copper-cable", 2)
+}, 1, "control", 4)
+
+add_building_recipe("er-signal-timer", false, 1.5, {
+  item_ing("copper-plate", 2),
+  item_ing("iron-gear-wheel", 2),
+  item_ing("electronic-circuit", 2)
+}, 1, "control", 5)
+
+add_building_recipe("er-pulse-counter", false, 1.5, {
+  item_ing("iron-plate", 2),
+  item_ing("iron-gear-wheel", 2),
+  item_ing("electronic-circuit", 2)
+}, 1, "control", 6)
+
+add_building_recipe("er-memory-latch", false, 1.5, {
+  item_ing("iron-plate", 2),
+  item_ing("copper-plate", 2),
+  item_ing("electronic-circuit", 1),
+  item_ing("copper-cable", 2)
+}, 1, "control", 7)
+
+add_building_recipe("er-hysteresis-switch", false, 1.5, {
+  item_ing("copper-plate", 2),
+  item_ing("steel-plate", 1),
+  item_ing("electronic-circuit", 2)
+}, 1, "control", 8)
+
+add_building_recipe("er-signal-selector", false, 2.0, {
+  item_ing("steel-plate", 2),
+  item_ing("iron-gear-wheel", 2),
+  item_ing("electronic-circuit", 4),
+  item_ing("copper-cable", 4)
+}, 1, "control", 9)
+
+add_building_recipe("er-step-sequencer", false, 3.0, {
+  item_ing("steel-plate", 4),
+  item_ing("iron-gear-wheel", 6),
+  item_ing("electronic-circuit", 6),
+  item_ing("copper-plate", 4)
+}, 1, "control", 10)
+
 -- ============================================================================
 -- 2. Baseline Intermediate Assembly Recipe (Stage 4)
 --    (Alternative high-yield routes exist in Rolling Mill & Optical Processor!)

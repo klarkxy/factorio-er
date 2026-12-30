@@ -36,6 +36,10 @@ ALL_ENTITIES = {
   -- High-Energy (5)
   "er-particle-injector", "er-accelerator-cavity", "er-bending-magnet",
   "er-beam-extractor", "er-particle-target",
+  -- Control & Instrumentation (10)
+  "er-sensor-bridge", "er-analog-gauge", "er-signal-filter", "er-signal-delay",
+  "er-signal-timer", "er-pulse-counter", "er-memory-latch", "er-hysteresis-switch",
+  "er-signal-selector", "er-step-sequencer",
   -- Endgame, defense and terrain (3)
   "er-joint-trial-hub", "er-steam-turret", "er-rock-embankment",
   -- Macro-Transport (6)
@@ -111,6 +115,8 @@ ALL_TECHS = {
   "er-field-engineering-1",
   "er-maritime-shipping",
   "er-aviation-logistics",
+  "er-oni-automation",
+  "er-sequence-control",
 }
 
 -- ============================================================================
@@ -122,7 +128,8 @@ local function audit(assert_true, tlog)
   for _, name in ipairs(loaded) do modules[name] = true end
   for _, name in ipairs({
     "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy", "chemistry", "cryogenics",
-    "electromagnetism", "optics", "highenergy", "endgame", "terrain", "transport", "milestones", "commissions", "equipment", "motion", "research", "gui"
+    "electromagnetism", "optics", "highenergy", "control_elements", "endgame", "terrain", "transport",
+    "milestones", "commissions", "equipment", "motion", "research", "gui"
   }) do
     assert_true(modules[name], "Active module: " .. name)
   end
@@ -179,14 +186,14 @@ local function audit(assert_true, tlog)
     end
   end
   tlog("Auto-generated/retired ER recipes excluded: " .. tostring(#extra_recipes))
-  assert_true(er_recipe_count == 152, string.format("All 152 active ER recipes exist (actual=%d)", er_recipe_count))
+  assert_true(er_recipe_count == 162, string.format("All 162 active ER recipes exist (actual=%d)", er_recipe_count))
 
-  -- 39 ER Technologies
+  -- 41 ER Technologies
   local tech_missing = {}
   for _, name in ipairs(ALL_TECHS) do
     if not prototypes.technology[name] then tech_missing[#tech_missing + 1] = name end
   end
-  assert_true(#tech_missing == 0, string.format("All 39 ER technologies exist (missing=%d)", #tech_missing))
+  assert_true(#tech_missing == 0, string.format("All 41 ER technologies exist (missing=%d)", #tech_missing))
 
   -- Tech Tree DAG: Cycle Check (Kahn topological sort across ALL technologies) + Reachability
   local indeg = {}
@@ -235,7 +242,7 @@ local function audit(assert_true, tlog)
   for _, name in ipairs(ALL_TECHS) do
     if not reachable[name] then unreachable_er[#unreachable_er + 1] = name end
   end
-  assert_true(#unreachable_er == 0, string.format("All 39 ER technologies reachable from start (unreachable=%d)", #unreachable_er))
+  assert_true(#unreachable_er == 0, string.format("All 41 ER technologies reachable from start (unreachable=%d)", #unreachable_er))
 
   -- Verify every ER recipe is either enabled at start OR unlocked by at least one reachable technology
   local unlocked_recipes = {}
