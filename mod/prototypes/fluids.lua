@@ -138,3 +138,23 @@ data:extend({
     hidden_in_factoriopedia = true
   }
 })
+
+-- Coal Gas (oil-free hydrocarbon synthesis & chemical multi-route carrier, #24/#26)
+if not (data.raw.fluid and data.raw.fluid["er-coal-gas"]) then
+  data:extend({
+    {
+      type = "fluid",
+      name = "er-coal-gas",
+      subgroup = "er-fluids",
+      order = "f[er-coal-gas]",
+      icons = gfx.icons("er-coal-gas", "fluids"),
+      default_temperature = 25,
+      max_temperature = 500,
+      gas_temperature = 25,
+      heat_capacity = "500J",
+      base_color = { r = 0.62, g = 0.54, b = 0.28 },
+      flow_color = { r = 0.88, g = 0.78, b = 0.42 },
+      auto_barrel = false
+    }
+  })
+end

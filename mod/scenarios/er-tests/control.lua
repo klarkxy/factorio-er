@@ -71,10 +71,7 @@ end
 local function unlock_all_er_techs()
   local force = game.forces["player"]
   for name, tech in pairs(force.technologies) do
-    if name:sub(1, 3) == "er-" or name == "steel-processing" or name == "oil-processing"
-      or name == "advanced-oil-processing" or name == "automation" or name == "automation-2"
-      or name == "logistics" or name == "fluid-handling" or name == "electronics"
-      or name == "circuit-network" or name == "laser" or name == "uranium-processing" then
+    if name:sub(1, 3) == "er-" and tech.enabled and not tech.prototype.hidden then
       tech.researched = true
     end
   end
@@ -92,6 +89,7 @@ local transport_test = require("__engineering-revolution__/scenarios/er-tests/tr
 local thermal_airflow_test = require("__engineering-revolution__/scenarios/er-tests/thermal_airflow")
 local perf_suite = require("__engineering-revolution__/scenarios/er-tests/perf")
 local worldgen_test = require("__engineering-revolution__/scenarios/er-tests/worldgen_test")
+local tech_prod_test = require("__engineering-revolution__/scenarios/er-tests/tech_production_test")
 
 -- Arena Builder (flat grass + long shoreline water strip at y in [-25, -20])
 -- ============================================================================
@@ -615,9 +613,9 @@ local function setup_all_rigs(surface)
   -- 6F: Macro-Transport (#32) — Water-Rail Shipping, Intermodal Port<->Train & Free-Flight Aviation
   state.rigs.transport = transport_test.setup(surface, assert_true, tlog)
 
-  -- 6E: GUI Inspector Smoke Test — Spawn one of every remaining ER entity not already placed so we check ALL 61!
+  -- 6E: GUI Inspector Smoke Test — Spawn one of every remaining ER entity not already placed so we check ALL 70!
   local placed_by_name = {}
-  for _, e in ipairs(surface.find_entities({ { -115, -150 }, { 148, 80 } })) do
+  for _, e in ipairs(surface.find_entities({ { -160, -150 }, { 365, 80 } })) do
     if e.valid and e.unit_number and e.name:sub(1, 3) == "er-" then
       placed_by_name[e.name] = e
     end
@@ -819,6 +817,20 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
+  if mode == "tech_production" then
+    local surface = game.surfaces[1]
+    if tick == 1 then
+      build_arena(surface, 7, -100, 192, -28, 76)
+      tech_prod_test.run_static_audit(assert_true, tlog)
+      unlock_all_er_techs()
+      tech_prod_test.setup_live_rigs(surface, assert_true)
+    elseif tech_prod_test.on_tick(tick, surface, assert_true, tlog) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      script.finish_test(not state.failed)
+    end
+    return
+  end
+
   if mode == "trial" then trial_test.tick(tick) return end
   if mode == "optics" then
     if optics_suite.tick_standalone(tick, assert_true, assert_near, tlog) then
@@ -870,12 +882,16 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
-  -- Tick 1: Build arena, run Suite 1 Audit, run isolated PR-1e Optics Suite, and spawn all rigs for Suites 2-6
+  -- Tick 1: Build arena, run Suite 1 Audit, run isolated PR-1e Optics instant checks, and spawn all rigs for Suites 2-6 + Wave 1 domains
   if tick == 1 then
     local surface = game.surfaces[1]
-    build_arena(surface, 7, -100, 146, -28, 76)
+    build_arena(surface, 7, -100, 192, -28, 76)
     audit.run(assert_true, tlog)
+    tech_prod_test.run_static_audit(assert_true, tlog)
     optics_suite.run_instant_checks(surface, assert_true, assert_near, tlog)
+    build_arena(surface, 7, -100, 192, -28, 76)
+    unlock_all_er_techs()
+    tech_prod_test.setup_live_rigs(surface, assert_true)
     setup_all_rigs(surface)
     mech_v2_test.setup(surface, assert_true, assert_near)
     thermal_airflow_test.setup(surface, assert_true, tlog)
@@ -892,6 +908,7 @@ script.on_event(defines.events.on_tick, function(event)
   if tick == 35 or tick == 50 or tick == 185 then
     optics_suite.check_hazard_tick(tick, assert_true, assert_near)
   end
+  tech_prod_test.on_tick(tick, game.surfaces[1], assert_true, tlog)
 
   -- Tick 120 (2s): Initial steady-state checks across Playtests 1, 3, Optics, EM, HE Linear & Uncooled Ring, Cryo Heat Pump Active, GUI Inspector
   if tick == 120 then

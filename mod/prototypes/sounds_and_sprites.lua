@@ -101,8 +101,6 @@ M.ENTITY_SPECS = {
 }
 
 -- PR-1a (#20, #21) Expanded Mechanical Entities
--- Note: uses `rot4` key so tools/build_sprites.py's legacy v0.1.0 `directional = true` regex
--- continues validating the 50 manifest.json entities without modification until PR-0/PR-1f merge.
 M.MECH_V2_SPECS = {
   ["er-hand-crank"]               = { w = 2, h = 2, domain = "mechanical", rot4 = true  },
   ["er-windmill"]                 = { w = 3, h = 3, domain = "mechanical", rot4 = true  },
@@ -115,6 +113,85 @@ M.MECH_V2_SPECS = {
   ["er-long-mechanical-inserter"] = { w = 1, h = 1, domain = "mechanical", rot4 = false }
 }
 
+-- PR-1c (#24) Unified Research Center & Shared Process Machines
+-- Kept in a separate table using `rot4` so ENTITY_SPECS stays at the 50 canonical v0.1.0 entries
+-- validated by tools/build_sprites.py and tools/test_visuals.py before full art redraw (#29).
+M.TECH_PROD_SPECS = {
+  ["er-crusher-screener"] = { w = 3, h = 3, domain = "mechanical", rot4 = true  },
+  ["er-precision-lathe"]  = { w = 3, h = 3, domain = "mechanical", rot4 = true  },
+  ["er-research-center"]  = { w = 3, h = 3, domain = "mechanical", rot4 = false }
+}
+
+-- 8 Flat Tierless Discipline Science Card Palette & Codes (#24)
+M.DISCIPLINE_CARDS = {
+  ["er-card-mechanical"] = { code = "M", order = "01[mechanical]", badge = "__base__/graphics/icons/iron-gear-wheel.png",       tint = { r = 0.96, g = 0.72, b = 0.24, a = 1.0 } },
+  ["er-card-thermal"]    = { code = "T", order = "02[thermal]",    badge = "__engineering-revolution__/graphics/icons/er-heat-pipe.png", tint = { r = 1.00, g = 0.42, b = 0.16, a = 1.0 } },
+  ["er-card-material"]   = { code = "A", order = "03[material]",   badge = "__base__/graphics/icons/steel-plate.png",           tint = { r = 0.86, g = 0.30, b = 0.28, a = 1.0 } },
+  ["er-card-fluid"]      = { code = "F", order = "04[fluid]",      badge = "__base__/graphics/icons/fluid/steam.png",           tint = { r = 0.24, g = 0.82, b = 0.94, a = 1.0 } },
+  ["er-card-chemical"]   = { code = "H", order = "05[chemical]",   badge = "__base__/graphics/icons/sulfur.png",                tint = { r = 0.82, g = 0.90, b = 0.22, a = 1.0 } },
+  ["er-card-electrical"] = { code = "E", order = "06[electrical]", badge = "__base__/graphics/icons/copper-cable.png",          tint = { r = 0.30, g = 0.56, b = 1.00, a = 1.0 } },
+  ["er-card-optical"]    = { code = "O", order = "07[optical]",    badge = "__engineering-revolution__/graphics/icons/er-optical-mirror.png", tint = { r = 0.26, g = 0.96, b = 0.62, a = 1.0 } },
+  ["er-card-control"]    = { code = "C", order = "08[control]",    badge = "__base__/graphics/icons/electronic-circuit.png",    tint = { r = 0.74, g = 0.52, b = 0.98, a = 1.0 } }
+}
+
+M.CUSTOM_ICONS = {
+  -- Shared Process Machines & Unified Research Center
+  ["er-research-center"] = {
+    { icon = "__base__/graphics/icons/lab.png", icon_size = 64, tint = { r = 0.92, g = 0.78, b = 0.52, a = 1.0 } },
+    { icon = "__engineering-revolution__/graphics/icons/er-shaft.png", icon_size = 64, scale = 0.26, shift = { -8, 8 } }
+  },
+  ["er-crusher-screener"] = {
+    { icon = "__engineering-revolution__/graphics/icons/er-rolling-mill.png", icon_size = 64, tint = { r = 0.86, g = 0.78, b = 0.64, a = 1.0 } },
+    { icon = "__base__/graphics/icons/stone.png", icon_size = 64, scale = 0.25, shift = { 8, 8 } }
+  },
+  ["er-precision-lathe"] = {
+    { icon = "__engineering-revolution__/graphics/icons/er-mechanical-assembler.png", icon_size = 64, tint = { r = 0.76, g = 0.86, b = 0.96, a = 1.0 } },
+    { icon = "__base__/graphics/icons/iron-gear-wheel.png", icon_size = 64, scale = 0.25, shift = { 8, 8 }, tint = { r = 0.95, g = 0.84, b = 0.52, a = 1.0 } }
+  },
+
+  -- Universal Reusable Intermediates (#24, #26)
+  ["er-iron-rod"] = {
+    { icon = "__base__/graphics/icons/iron-stick.png", icon_size = 64, tint = { r = 0.86, g = 0.90, b = 0.96, a = 1.0 } }
+  },
+  ["er-steel-ball"] = {
+    { icon = "__base__/graphics/icons/cannon-shell.png", icon_size = 64, tint = { r = 0.82, g = 0.88, b = 0.95, a = 1.0 } },
+    { icon = "__base__/graphics/icons/steel-plate.png", icon_size = 64, scale = 0.23, shift = { 8, 8 } }
+  },
+  ["er-bearing"] = {
+    { icon = "__base__/graphics/icons/iron-gear-wheel.png", icon_size = 64, tint = { r = 0.88, g = 0.76, b = 0.44, a = 1.0 } },
+    { icon = "__base__/graphics/icons/steel-plate.png", icon_size = 64, scale = 0.24, shift = { -7, 7 } }
+  },
+  ["er-electromagnetic-coil"] = {
+    { icon = "__base__/graphics/icons/copper-cable.png", icon_size = 64, tint = { r = 1.00, g = 0.66, b = 0.34, a = 1.0 } },
+    { icon = "__base__/graphics/icons/iron-stick.png", icon_size = 64, scale = 0.26, shift = { 7, 7 } }
+  },
+  ["er-small-motor"] = {
+    { icon = "__base__/graphics/icons/electric-engine-unit.png", icon_size = 64, tint = { r = 0.84, g = 0.88, b = 0.96, a = 1.0 } }
+  },
+  ["er-quartz-sand"] = {
+    { icon = "__base__/graphics/icons/stone.png", icon_size = 64, tint = { r = 0.96, g = 0.94, b = 0.86, a = 1.0 } }
+  },
+  ["er-glass-sheet"] = {
+    { icon = "__base__/graphics/icons/plastic-bar.png", icon_size = 64, tint = { r = 0.74, g = 0.94, b = 0.98, a = 0.92 } }
+  },
+  ["er-optical-glass"] = {
+    { icon = "__base__/graphics/icons/plastic-bar.png", icon_size = 64, tint = { r = 0.56, g = 0.98, b = 0.88, a = 0.95 } },
+    { icon = "__engineering-revolution__/graphics/icons/er-focusing-lens.png", icon_size = 64, scale = 0.25, shift = { 8, 8 } }
+  },
+
+  -- Multi-route Coal Gasification Hydrocarbon Fluid
+  ["er-coal-gas"] = {
+    { icon = "__base__/graphics/icons/fluid/petroleum-gas.png", icon_size = 64, tint = { r = 0.88, g = 0.76, b = 0.38, a = 1.0 } },
+    { icon = "__base__/graphics/icons/coal.png", icon_size = 64, scale = 0.24, shift = { 8, 8 } }
+  }
+}
+
+for card_id, cspec in pairs(M.DISCIPLINE_CARDS) do
+  M.CUSTOM_ICONS[card_id] = {
+    { icon = "__engineering-revolution__/graphics/icons/er-research-card.png", icon_size = 64, tint = cspec.tint },
+    { icon = cspec.badge, icon_size = 64, scale = 0.24, shift = { 8, 8 } }
+  }
+end
 local FALLBACK_ICONS = {
   thermal          = "__base__/graphics/icons/nuclear-reactor.png",
   mechanical       = "__base__/graphics/icons/assembling-machine-1.png",
@@ -134,7 +211,7 @@ local FALLBACK_ICONS = {
 local FALLBACK_TECH_ICON = "__base__/graphics/technology/automation-1.png"
 
 local function resolve_spec(id, tile_w, tile_h, opts)
-  local spec = M.ENTITY_SPECS[id] or M.MECH_V2_SPECS[id]
+  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id]
   local w = tile_w or (spec and spec.w) or 1
   local h = tile_h or (spec and spec.h) or 1
   local domain = (opts and opts.domain) or (spec and spec.domain) or "mechanical"
@@ -144,7 +221,10 @@ local function resolve_spec(id, tile_w, tile_h, opts)
 end
 
 function M.icons(id, domain)
-  local spec = M.ENTITY_SPECS[id] or M.MECH_V2_SPECS[id]
+  if M.CUSTOM_ICONS and M.CUSTOM_ICONS[id] then
+    return table.deepcopy(M.CUSTOM_ICONS[id])
+  end
+  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id]
   local dom = domain or (spec and spec.domain) or "mechanical"
   if M.USE_CUSTOM_SPRITES then
     return {
@@ -159,6 +239,26 @@ function M.icons(id, domain)
       icon = FALLBACK_ICONS[dom] or "__base__/graphics/icons/iron-gear-wheel.png",
       icon_size = 64,
       tint = M.DOMAIN_COLORS[dom]
+    }
+  }
+end
+
+function M.practice_tech_icons(card_id)
+  local cspec = M.DISCIPLINE_CARDS and M.DISCIPLINE_CARDS[card_id]
+  if not cspec then
+    return M.tech_icons("er-tech-mechanical", "mechanical")
+  end
+  return {
+    {
+      icon = "__engineering-revolution__/graphics/technology/er-research-card.png",
+      icon_size = 256,
+      tint = cspec.tint
+    },
+    {
+      icon = cspec.badge,
+      icon_size = 64,
+      scale = 0.85,
+      shift = { 34, 34 }
     }
   }
 end
