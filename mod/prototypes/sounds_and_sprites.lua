@@ -4,7 +4,7 @@
 
 local M = {}
 
-M.USE_CUSTOM_SPRITES = false
+M.USE_CUSTOM_SPRITES = true
 
 M.DOMAIN_COLORS = {
   thermal          = { r = 1.00, g = 0.52, b = 0.18, a = 1.0 },
@@ -28,7 +28,7 @@ M.ENTITY_SPECS = {
   ["er-combustion-chamber"]   = { w = 3, h = 3, domain = "thermal",          directional = false },
   ["er-heat-pipe"]            = { w = 1, h = 1, domain = "thermal",          directional = false },
   ["er-central-smelter"]      = { w = 3, h = 3, domain = "thermal",          directional = false },
-  ["er-heat-boiler"]          = { w = 3, h = 2, domain = "thermal",          directional = false },
+  ["er-heat-boiler"]          = { w = 3, h = 2, domain = "thermal",          directional = true  },
   ["er-thermal-accumulator"]  = { w = 3, h = 3, domain = "thermal",          directional = false },
   ["er-waste-heat-recoverer"] = { w = 2, h = 2, domain = "thermal",          directional = false },
 
@@ -40,8 +40,8 @@ M.ENTITY_SPECS = {
   ["er-shaft"]                = { w = 1, h = 1, domain = "mechanical",       directional = true  },
   ["er-shaft-corner"]         = { w = 1, h = 1, domain = "mechanical",       directional = true  },
   ["er-shaft-junction"]       = { w = 1, h = 1, domain = "mechanical",       directional = false },
-  ["er-clutch"]               = { w = 1, h = 1, domain = "mechanical",       directional = false },
-  ["er-power-splitter"]       = { w = 1, h = 1, domain = "mechanical",       directional = false },
+  ["er-clutch"]               = { w = 1, h = 1, domain = "mechanical",       directional = true  },
+  ["er-power-splitter"]       = { w = 1, h = 1, domain = "mechanical",       directional = true  },
   ["er-flywheel"]             = { w = 3, h = 3, domain = "mechanical",       directional = false },
 
   -- Pneumatic (4)
@@ -71,7 +71,7 @@ M.ENTITY_SPECS = {
   ["er-cooling-tower"]        = { w = 3, h = 3, domain = "cryogenics",       directional = false },
 
   -- Optics (8)
-  ["er-laser-emitter"]        = { w = 3, h = 3, domain = "optics",           directional = false },
+  ["er-laser-emitter"]        = { w = 3, h = 3, domain = "optics",           directional = true  },
   ["er-optical-mirror"]       = { w = 1, h = 1, domain = "optics",           directional = true  },
   ["er-beam-splitter"]        = { w = 1, h = 1, domain = "optics",           directional = true  },
   ["er-beam-combiner"]        = { w = 1, h = 1, domain = "optics",           directional = true  },
@@ -87,10 +87,10 @@ M.ENTITY_SPECS = {
   ["er-induction-heater"]     = { w = 3, h = 3, domain = "electromagnetism", directional = false },
 
   -- High-Energy (5)
-  ["er-particle-injector"]    = { w = 3, h = 3, domain = "highenergy",       directional = false },
-  ["er-accelerator-cavity"]   = { w = 3, h = 3, domain = "highenergy",       directional = false },
+  ["er-particle-injector"]    = { w = 3, h = 3, domain = "highenergy",       directional = true  },
+  ["er-accelerator-cavity"]   = { w = 3, h = 3, domain = "highenergy",       directional = true  },
   ["er-bending-magnet"]       = { w = 3, h = 3, domain = "highenergy",       directional = true  },
-  ["er-beam-extractor"]       = { w = 3, h = 3, domain = "highenergy",       directional = false },
+  ["er-beam-extractor"]       = { w = 3, h = 3, domain = "highenergy",       directional = true  },
   ["er-particle-target"]      = { w = 3, h = 3, domain = "highenergy",       directional = false },
 
   -- Endgame (1)
