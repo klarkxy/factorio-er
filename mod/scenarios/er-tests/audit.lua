@@ -94,7 +94,7 @@ local function audit(assert_true, tlog)
   for _, name in ipairs(loaded) do modules[name] = true end
   for _, name in ipairs({
     "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy", "chemistry", "cryogenics",
-    "electromagnetism", "optics", "highenergy", "endgame", "milestones", "commissions", "research", "gui"
+    "electromagnetism", "optics", "highenergy", "endgame", "milestones", "commissions", "motion", "research", "gui"
   }) do
     assert_true(modules[name], "Active module: " .. name)
   end
