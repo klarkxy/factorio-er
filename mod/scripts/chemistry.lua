@@ -16,7 +16,7 @@ local M = {}
 
 local bus = nil
 
-local MIN_DISTILL_TEMP = 250.0
+local MIN_DISTILL_TEMP = 165.0
 local MAX_STAGE_CHAIN = 4
 
 local REFLUX_MODES = {
@@ -640,8 +640,8 @@ local function process_state(e, stage, T, localised)
       label, tips[1] = T("missing-items", "Missing ingredients"), T("supply-items", "Feed the listed items with an inserter.")
     end
     if stage and (st == S.low_temperature or (e.temperature or 15) < MIN_DISTILL_TEMP) then
-      if not label then label, level = T("stage-cold", "Low Heat (< 250°C)"), "error" end
-      tips[#tips + 1] = T("stage-heat", "Column temperature %s°C < 250°C — connect heat pipe to %s heat ports",
+      if not label then label, level = T("stage-cold", "Low Heat (< 165°C)"), "error" end
+      tips[#tips + 1] = T("stage-heat", "Column temperature %s°C < 165°C — connect heat pipe to %s heat ports",
         string.format("%.0f", e.temperature or 15), rear)
     elseif not stage and (e.status == S.no_power or e.status == S.low_power) then
       if not label then
@@ -679,7 +679,7 @@ function M.get_inspector_data(unit_number, localised)
       status_text = localised and level ~= "ok" and label or T("stage-state", "%s (%s prod, %s speed)", label, prod, speed),
       status_level = level,
       metrics = {
-        { label = T("temperature", "Temperature"), value = T("min-temperature", "%s (min %s)", energy.format_temp(e.temperature), "250°C") },
+        { label = T("temperature", "Temperature"), value = T("min-temperature", "%s (min %s)", energy.format_temp(e.temperature), "165°C") },
         { label = T("stages", "Series Column"), value = T("series", "%s stage(s) (reflux: %s)", tostring(st.chain_size or 1), reflux) },
         { label = T("bias", "Reflux Bias"), value = bias },
         { label = T("bonus", "Separation Bonus"), value = T("bonus-value", "%s productivity, %s speed", prod, speed) }

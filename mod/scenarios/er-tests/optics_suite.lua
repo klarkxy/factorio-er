@@ -325,6 +325,26 @@ function M.run_instant_checks(surface, assert_true, assert_near, tlog)
   clear_zone(surface, 125, 43, 178, 58)
   remote.call("engineering_revolution", "sync_optics")
 
+  -- 9b. Terrain Rock Embankment (#25 `er-rock-embankment`) Optical Occlusion & Blast Restoration
+  if prototypes.entity["er-rock-embankment"] then
+    local h_emb = place(surface, { name = "er-solar-heliostat", position = { 130.0, 48.0 }, direction = D.E })
+    local pv_emb = place(surface, { name = "er-optical-pv", position = { 140.0, 48.0 } })
+    remote.call("engineering_revolution", "sync_optics")
+    local w_clear = remote.call("engineering_revolution", "get_received_beam", pv_emb.unit_number)
+    assert_true(w_clear > 370e3, "Optics Terrain Occlusion: clear line before er-rock-embankment delivers solar beam")
+    local emb = place(surface, { name = "er-rock-embankment", position = { 135.0, 48.0 } })
+    remote.call("engineering_revolution", "sync_optics")
+    local w_emb_blocked = remote.call("engineering_revolution", "get_received_beam", pv_emb.unit_number)
+    assert_near(w_emb_blocked, 0.0, 1.0, "Optics Terrain Occlusion: er-rock-embankment blocks optical beam cleanly (0 W)")
+    emb.destroy{ raise_destroy = true }
+    remote.call("engineering_revolution", "sync_optics")
+    local w_emb_restored = remote.call("engineering_revolution", "get_received_beam", pv_emb.unit_number)
+    assert_near(w_emb_restored, w_clear, 1.0, "Optics Terrain Occlusion: removing er-rock-embankment restores full optical beam")
+    h_emb.destroy{ raise_destroy = true }
+    pv_emb.destroy{ raise_destroy = true }
+    remote.call("engineering_revolution", "sync_optics")
+  end
+
   -- 10. Pre-Placement Cursor Danger Preview Verification
   local endangered_chest = place(surface, { name = "steel-chest", position = { 138.5, 64.5 } })
   local preview_res = remote.call("engineering_revolution", "trace_optics_preview",
@@ -384,37 +404,39 @@ end
 -- Multi-Tick Live Hazard Irradiation Rig (Friendly Wall + Enemy Biter + Punch-Through!)
 -- ============================================================================
 function M.setup_hazard_rig(surface)
-  prepare_flat_zone(surface, 120, 60, 175, 95)
+  surface.request_to_generate_chunks({ 188, 76 }, 3)
+  surface.force_generate_chunk_requests()
+  prepare_flat_zone(surface, 160, 60, 215, 95)
   -- Cryo-cooled 2.8 MW laser emitter (piped -50 C coolant adjacent on West!) + Focusing Lens (2x focus -> I ~ 5.2 MW!)
   -- DPS = 40 * (5.2e6 / 5e5)^0.85 ~ 293 HP/s -> burns through a damaged friendly stone-wall & enemy biter rapidly!
-  local em, pwr, sub = power_emitter(surface, 128.5, 76.5, D.E)
-  local cryo_pipe = place(surface, { name = "infinity-pipe", position = { 126.5, 76.5 } })
+  local em, pwr, sub = power_emitter(surface, 168.5, 76.5, D.E)
+  local cryo_pipe = place(surface, { name = "infinity-pipe", position = { 166.5, 76.5 } })
   cryo_pipe.set_infinity_pipe_filter({ name = "er-thermal-coolant", percentage = 1.0, temperature = -50, mode = "at-least" })
 
-  local lens = place(surface, { name = "er-focusing-lens", position = { 133.0, 76.0 }, direction = D.E })
-  -- Friendly blocking stone-wall on ray axis y=76.5 at (137.5, 76.5), pre-weakened to 60 HP so punch-through occurs within ~1.5s!
-  local friendly_wall = place(surface, { name = "stone-wall", position = { 137.5, 76.5 }, force = "player" })
+  local lens = place(surface, { name = "er-focusing-lens", position = { 173.0, 76.0 }, direction = D.E })
+  -- Friendly blocking stone-wall on ray axis y=76.5 at (177.5, 76.5), pre-weakened to 60 HP so punch-through occurs within ~1.5s!
+  local friendly_wall = place(surface, { name = "stone-wall", position = { 177.5, 76.5 }, force = "player" })
   friendly_wall.health = 60
 
-  -- Enemy unit sitting directly in the active beam corridor BEFORE the wall at (135.5, 76.5), immobile so it stays in the beam
+  -- Enemy unit sitting directly in the active beam corridor BEFORE the wall at (175.5, 76.5), immobile so it stays in the beam
   local biter = surface.create_entity{
     name = "medium-biter",
-    position = { 135.5, 76.5 },
+    position = { 175.5, 76.5 },
     force = "enemy"
   }
   if biter and biter.valid then
     biter.disabled_by_script = true
   end
 
-  -- Downstream Optical PV sitting BEHIND the friendly stone-wall at (141.0, 76.0):
+  -- Downstream Optical PV sitting BEHIND the friendly stone-wall at (181.0, 76.0):
   -- Must receive 0 W while wall stands, then automatically receive >2 MW as soon as beam burns down the wall!
-  local downstream_pv = place(surface, { name = "er-optical-pv", position = { 141.0, 76.0 } })
+  local downstream_pv = place(surface, { name = "er-optical-pv", position = { 181.0, 76.0 } })
 
   -- Also run a live multi-tick red-wire circuit shutter transition rig in parallel (y = 88.5)!
-  local sh_em = power_emitter(surface, 128.5, 88.5, D.E)
-  local sh_ent = place(surface, { name = "er-optical-shutter", position = { 133.5, 88.5 } })
-  local sh_cc = place(surface, { name = "constant-combinator", position = { 133.5, 86.5 } })
-  local sh_pv = place(surface, { name = "er-optical-pv", position = { 138.0, 88.0 } })
+  local sh_em = power_emitter(surface, 168.5, 88.5, D.E)
+  local sh_ent = place(surface, { name = "er-optical-shutter", position = { 173.5, 88.5 } })
+  local sh_cc = place(surface, { name = "constant-combinator", position = { 173.5, 86.5 } })
+  local sh_pv = place(surface, { name = "er-optical-pv", position = { 178.0, 88.0 } })
   sh_cc.get_wire_connector(defines.wire_connector_id.circuit_red, true)
     .connect_to(sh_ent.get_wire_connector(defines.wire_connector_id.circuit_red, true), false)
   local sh_cb = sh_ent.get_or_create_control_behavior()
@@ -484,7 +506,7 @@ function M.check_hazard_tick(tick, assert_true, assert_near)
         w_punched / 1e6))
 
     -- Verify zero residual renders when entire hazard rig is removed!
-    clear_zone(ctx.surface, 120, 60, 175, 95)
+    clear_zone(ctx.surface, 160, 60, 215, 95)
     return true
   end
 

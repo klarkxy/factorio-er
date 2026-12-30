@@ -2893,6 +2893,76 @@
       "width": 64,
       "height": 64
     },
+    "er-combustion-engine": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-combustion-engine.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-gearbox": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-gearbox.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-hand-crank": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-hand-crank.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-high-pressure-turbine": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-high-pressure-turbine.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-large-windmill": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-large-windmill.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-long-mechanical-inserter": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-long-mechanical-inserter.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-mech-drive": {
+      "kind": "fluid",
+      "filename": "__engineering-revolution__/graphics/icons/er-mech-drive.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-mechanical-inserter": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-mechanical-inserter.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-underground-shaft": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-underground-shaft.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-windmill": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-windmill.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
     "er-solar-heliostat": {
       "kind": "entity",
       "filename": "__engineering-revolution__/graphics/icons/er-solar-heliostat.png",
@@ -3039,6 +3109,1014 @@
       "width": 144,
       "height": 144,
       "mode": "RGB"
+    },
+    "entity-er-combustion-engine-e-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-combustion-engine-e-shadow.png",
+      "rel_path": "graphics/entity/er-combustion-engine-e-shadow.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-combustion-engine-e": {
+      "filename": "__engineering-revolution__/graphics/entity/er-combustion-engine-e.png",
+      "rel_path": "graphics/entity/er-combustion-engine-e.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-combustion-engine-n-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-combustion-engine-n-shadow.png",
+      "rel_path": "graphics/entity/er-combustion-engine-n-shadow.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-combustion-engine-n": {
+      "filename": "__engineering-revolution__/graphics/entity/er-combustion-engine-n.png",
+      "rel_path": "graphics/entity/er-combustion-engine-n.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-combustion-engine-rotor": {
+      "filename": "__engineering-revolution__/graphics/entity/er-combustion-engine-rotor.png",
+      "rel_path": "graphics/entity/er-combustion-engine-rotor.png",
+      "width": 3072,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.0433
+    },
+    "entity-er-combustion-engine-s-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-combustion-engine-s-shadow.png",
+      "rel_path": "graphics/entity/er-combustion-engine-s-shadow.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-combustion-engine-s": {
+      "filename": "__engineering-revolution__/graphics/entity/er-combustion-engine-s.png",
+      "rel_path": "graphics/entity/er-combustion-engine-s.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-combustion-engine-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-combustion-engine-shadow.png",
+      "rel_path": "graphics/entity/er-combustion-engine-shadow.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-combustion-engine-w-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-combustion-engine-w-shadow.png",
+      "rel_path": "graphics/entity/er-combustion-engine-w-shadow.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-combustion-engine-w": {
+      "filename": "__engineering-revolution__/graphics/entity/er-combustion-engine-w.png",
+      "rel_path": "graphics/entity/er-combustion-engine-w.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-combustion-engine": {
+      "filename": "__engineering-revolution__/graphics/entity/er-combustion-engine.png",
+      "rel_path": "graphics/entity/er-combustion-engine.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-gearbox-e-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-gearbox-e-shadow.png",
+      "rel_path": "graphics/entity/er-gearbox-e-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-gearbox-e": {
+      "filename": "__engineering-revolution__/graphics/entity/er-gearbox-e.png",
+      "rel_path": "graphics/entity/er-gearbox-e.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-gearbox-n-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-gearbox-n-shadow.png",
+      "rel_path": "graphics/entity/er-gearbox-n-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-gearbox-n": {
+      "filename": "__engineering-revolution__/graphics/entity/er-gearbox-n.png",
+      "rel_path": "graphics/entity/er-gearbox-n.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-gearbox-rotor-e": {
+      "filename": "__engineering-revolution__/graphics/entity/er-gearbox-rotor-e.png",
+      "rel_path": "graphics/entity/er-gearbox-rotor-e.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-gearbox-rotor-n": {
+      "filename": "__engineering-revolution__/graphics/entity/er-gearbox-rotor-n.png",
+      "rel_path": "graphics/entity/er-gearbox-rotor-n.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-gearbox-rotor-s": {
+      "filename": "__engineering-revolution__/graphics/entity/er-gearbox-rotor-s.png",
+      "rel_path": "graphics/entity/er-gearbox-rotor-s.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-gearbox-rotor-w": {
+      "filename": "__engineering-revolution__/graphics/entity/er-gearbox-rotor-w.png",
+      "rel_path": "graphics/entity/er-gearbox-rotor-w.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-gearbox-s-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-gearbox-s-shadow.png",
+      "rel_path": "graphics/entity/er-gearbox-s-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-gearbox-s": {
+      "filename": "__engineering-revolution__/graphics/entity/er-gearbox-s.png",
+      "rel_path": "graphics/entity/er-gearbox-s.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-gearbox-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-gearbox-shadow.png",
+      "rel_path": "graphics/entity/er-gearbox-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-gearbox-w-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-gearbox-w-shadow.png",
+      "rel_path": "graphics/entity/er-gearbox-w-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-gearbox-w": {
+      "filename": "__engineering-revolution__/graphics/entity/er-gearbox-w.png",
+      "rel_path": "graphics/entity/er-gearbox-w.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-gearbox": {
+      "filename": "__engineering-revolution__/graphics/entity/er-gearbox.png",
+      "rel_path": "graphics/entity/er-gearbox.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-hand-crank-e-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-hand-crank-e-shadow.png",
+      "rel_path": "graphics/entity/er-hand-crank-e-shadow.png",
+      "width": 128,
+      "height": 128,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-hand-crank-e": {
+      "filename": "__engineering-revolution__/graphics/entity/er-hand-crank-e.png",
+      "rel_path": "graphics/entity/er-hand-crank-e.png",
+      "width": 128,
+      "height": 128,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-hand-crank-n-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-hand-crank-n-shadow.png",
+      "rel_path": "graphics/entity/er-hand-crank-n-shadow.png",
+      "width": 128,
+      "height": 128,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-hand-crank-n": {
+      "filename": "__engineering-revolution__/graphics/entity/er-hand-crank-n.png",
+      "rel_path": "graphics/entity/er-hand-crank-n.png",
+      "width": 128,
+      "height": 128,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-hand-crank-rotor": {
+      "filename": "__engineering-revolution__/graphics/entity/er-hand-crank-rotor.png",
+      "rel_path": "graphics/entity/er-hand-crank-rotor.png",
+      "width": 2048,
+      "height": 128,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.0653
+    },
+    "entity-er-hand-crank-s-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-hand-crank-s-shadow.png",
+      "rel_path": "graphics/entity/er-hand-crank-s-shadow.png",
+      "width": 128,
+      "height": 128,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-hand-crank-s": {
+      "filename": "__engineering-revolution__/graphics/entity/er-hand-crank-s.png",
+      "rel_path": "graphics/entity/er-hand-crank-s.png",
+      "width": 128,
+      "height": 128,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-hand-crank-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-hand-crank-shadow.png",
+      "rel_path": "graphics/entity/er-hand-crank-shadow.png",
+      "width": 128,
+      "height": 128,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-hand-crank-w-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-hand-crank-w-shadow.png",
+      "rel_path": "graphics/entity/er-hand-crank-w-shadow.png",
+      "width": 128,
+      "height": 128,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-hand-crank-w": {
+      "filename": "__engineering-revolution__/graphics/entity/er-hand-crank-w.png",
+      "rel_path": "graphics/entity/er-hand-crank-w.png",
+      "width": 128,
+      "height": 128,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-hand-crank": {
+      "filename": "__engineering-revolution__/graphics/entity/er-hand-crank.png",
+      "rel_path": "graphics/entity/er-hand-crank.png",
+      "width": 128,
+      "height": 128,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-high-pressure-turbine-e-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-high-pressure-turbine-e-shadow.png",
+      "rel_path": "graphics/entity/er-high-pressure-turbine-e-shadow.png",
+      "width": 320,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-high-pressure-turbine-e": {
+      "filename": "__engineering-revolution__/graphics/entity/er-high-pressure-turbine-e.png",
+      "rel_path": "graphics/entity/er-high-pressure-turbine-e.png",
+      "width": 320,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-high-pressure-turbine-n-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-high-pressure-turbine-n-shadow.png",
+      "rel_path": "graphics/entity/er-high-pressure-turbine-n-shadow.png",
+      "width": 192,
+      "height": 320,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-high-pressure-turbine-n": {
+      "filename": "__engineering-revolution__/graphics/entity/er-high-pressure-turbine-n.png",
+      "rel_path": "graphics/entity/er-high-pressure-turbine-n.png",
+      "width": 192,
+      "height": 320,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-high-pressure-turbine-s-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-high-pressure-turbine-s-shadow.png",
+      "rel_path": "graphics/entity/er-high-pressure-turbine-s-shadow.png",
+      "width": 192,
+      "height": 320,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-high-pressure-turbine-s": {
+      "filename": "__engineering-revolution__/graphics/entity/er-high-pressure-turbine-s.png",
+      "rel_path": "graphics/entity/er-high-pressure-turbine-s.png",
+      "width": 192,
+      "height": 320,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-high-pressure-turbine-w-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-high-pressure-turbine-w-shadow.png",
+      "rel_path": "graphics/entity/er-high-pressure-turbine-w-shadow.png",
+      "width": 320,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-high-pressure-turbine-w": {
+      "filename": "__engineering-revolution__/graphics/entity/er-high-pressure-turbine-w.png",
+      "rel_path": "graphics/entity/er-high-pressure-turbine-w.png",
+      "width": 320,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-large-windmill-e-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-large-windmill-e-shadow.png",
+      "rel_path": "graphics/entity/er-large-windmill-e-shadow.png",
+      "width": 320,
+      "height": 320,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-large-windmill-e": {
+      "filename": "__engineering-revolution__/graphics/entity/er-large-windmill-e.png",
+      "rel_path": "graphics/entity/er-large-windmill-e.png",
+      "width": 320,
+      "height": 320,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-large-windmill-n-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-large-windmill-n-shadow.png",
+      "rel_path": "graphics/entity/er-large-windmill-n-shadow.png",
+      "width": 320,
+      "height": 320,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-large-windmill-n": {
+      "filename": "__engineering-revolution__/graphics/entity/er-large-windmill-n.png",
+      "rel_path": "graphics/entity/er-large-windmill-n.png",
+      "width": 320,
+      "height": 320,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-large-windmill-rotor-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-large-windmill-rotor-shadow.png",
+      "rel_path": "graphics/entity/er-large-windmill-rotor-shadow.png",
+      "width": 5120,
+      "height": 320,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.0261
+    },
+    "entity-er-large-windmill-rotor": {
+      "filename": "__engineering-revolution__/graphics/entity/er-large-windmill-rotor.png",
+      "rel_path": "graphics/entity/er-large-windmill-rotor.png",
+      "width": 5120,
+      "height": 320,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.0189
+    },
+    "entity-er-large-windmill-s-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-large-windmill-s-shadow.png",
+      "rel_path": "graphics/entity/er-large-windmill-s-shadow.png",
+      "width": 320,
+      "height": 320,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-large-windmill-s": {
+      "filename": "__engineering-revolution__/graphics/entity/er-large-windmill-s.png",
+      "rel_path": "graphics/entity/er-large-windmill-s.png",
+      "width": 320,
+      "height": 320,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-large-windmill-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-large-windmill-shadow.png",
+      "rel_path": "graphics/entity/er-large-windmill-shadow.png",
+      "width": 320,
+      "height": 320,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-large-windmill-w-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-large-windmill-w-shadow.png",
+      "rel_path": "graphics/entity/er-large-windmill-w-shadow.png",
+      "width": 320,
+      "height": 320,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-large-windmill-w": {
+      "filename": "__engineering-revolution__/graphics/entity/er-large-windmill-w.png",
+      "rel_path": "graphics/entity/er-large-windmill-w.png",
+      "width": 320,
+      "height": 320,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-large-windmill": {
+      "filename": "__engineering-revolution__/graphics/entity/er-large-windmill.png",
+      "rel_path": "graphics/entity/er-large-windmill.png",
+      "width": 320,
+      "height": 320,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-0-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-0-shadow.png",
+      "rel_path": "graphics/entity/er-shaft-mask-0-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-0": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-0.png",
+      "rel_path": "graphics/entity/er-shaft-mask-0.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-1-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-1-shadow.png",
+      "rel_path": "graphics/entity/er-shaft-mask-1-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-1": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-1.png",
+      "rel_path": "graphics/entity/er-shaft-mask-1.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-10-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-10-shadow.png",
+      "rel_path": "graphics/entity/er-shaft-mask-10-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-10": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-10.png",
+      "rel_path": "graphics/entity/er-shaft-mask-10.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-11-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-11-shadow.png",
+      "rel_path": "graphics/entity/er-shaft-mask-11-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-11": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-11.png",
+      "rel_path": "graphics/entity/er-shaft-mask-11.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-12-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-12-shadow.png",
+      "rel_path": "graphics/entity/er-shaft-mask-12-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-12": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-12.png",
+      "rel_path": "graphics/entity/er-shaft-mask-12.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-13-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-13-shadow.png",
+      "rel_path": "graphics/entity/er-shaft-mask-13-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-13": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-13.png",
+      "rel_path": "graphics/entity/er-shaft-mask-13.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-14-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-14-shadow.png",
+      "rel_path": "graphics/entity/er-shaft-mask-14-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-14": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-14.png",
+      "rel_path": "graphics/entity/er-shaft-mask-14.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-15-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-15-shadow.png",
+      "rel_path": "graphics/entity/er-shaft-mask-15-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-15": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-15.png",
+      "rel_path": "graphics/entity/er-shaft-mask-15.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-2-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-2-shadow.png",
+      "rel_path": "graphics/entity/er-shaft-mask-2-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-2": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-2.png",
+      "rel_path": "graphics/entity/er-shaft-mask-2.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-3-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-3-shadow.png",
+      "rel_path": "graphics/entity/er-shaft-mask-3-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-3": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-3.png",
+      "rel_path": "graphics/entity/er-shaft-mask-3.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-4-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-4-shadow.png",
+      "rel_path": "graphics/entity/er-shaft-mask-4-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-4": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-4.png",
+      "rel_path": "graphics/entity/er-shaft-mask-4.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-5-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-5-shadow.png",
+      "rel_path": "graphics/entity/er-shaft-mask-5-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-5": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-5.png",
+      "rel_path": "graphics/entity/er-shaft-mask-5.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-6-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-6-shadow.png",
+      "rel_path": "graphics/entity/er-shaft-mask-6-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-6": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-6.png",
+      "rel_path": "graphics/entity/er-shaft-mask-6.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-7-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-7-shadow.png",
+      "rel_path": "graphics/entity/er-shaft-mask-7-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-7": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-7.png",
+      "rel_path": "graphics/entity/er-shaft-mask-7.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-8-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-8-shadow.png",
+      "rel_path": "graphics/entity/er-shaft-mask-8-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-8": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-8.png",
+      "rel_path": "graphics/entity/er-shaft-mask-8.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-9-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-9-shadow.png",
+      "rel_path": "graphics/entity/er-shaft-mask-9-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-mask-9": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-mask-9.png",
+      "rel_path": "graphics/entity/er-shaft-mask-9.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-rotor-0": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-rotor-0.png",
+      "rel_path": "graphics/entity/er-shaft-rotor-0.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.0431
+    },
+    "entity-er-shaft-rotor-1": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-rotor-1.png",
+      "rel_path": "graphics/entity/er-shaft-rotor-1.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.0587
+    },
+    "entity-er-shaft-rotor-10": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-rotor-10.png",
+      "rel_path": "graphics/entity/er-shaft-rotor-10.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-rotor-11": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-rotor-11.png",
+      "rel_path": "graphics/entity/er-shaft-rotor-11.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-rotor-12": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-rotor-12.png",
+      "rel_path": "graphics/entity/er-shaft-rotor-12.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-rotor-13": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-rotor-13.png",
+      "rel_path": "graphics/entity/er-shaft-rotor-13.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-rotor-14": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-rotor-14.png",
+      "rel_path": "graphics/entity/er-shaft-rotor-14.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-rotor-15": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-rotor-15.png",
+      "rel_path": "graphics/entity/er-shaft-rotor-15.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-rotor-2": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-rotor-2.png",
+      "rel_path": "graphics/entity/er-shaft-rotor-2.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.0571
+    },
+    "entity-er-shaft-rotor-3": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-rotor-3.png",
+      "rel_path": "graphics/entity/er-shaft-rotor-3.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-rotor-4": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-rotor-4.png",
+      "rel_path": "graphics/entity/er-shaft-rotor-4.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.0571
+    },
+    "entity-er-shaft-rotor-5": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-rotor-5.png",
+      "rel_path": "graphics/entity/er-shaft-rotor-5.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-rotor-6": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-rotor-6.png",
+      "rel_path": "graphics/entity/er-shaft-rotor-6.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-rotor-7": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-rotor-7.png",
+      "rel_path": "graphics/entity/er-shaft-rotor-7.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-shaft-rotor-8": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-rotor-8.png",
+      "rel_path": "graphics/entity/er-shaft-rotor-8.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.0587
+    },
+    "entity-er-shaft-rotor-9": {
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-rotor-9.png",
+      "rel_path": "graphics/entity/er-shaft-rotor-9.png",
+      "width": 1024,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-underground-shaft-e-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-shaft-e-shadow.png",
+      "rel_path": "graphics/entity/er-underground-shaft-e-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-underground-shaft-e": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-shaft-e.png",
+      "rel_path": "graphics/entity/er-underground-shaft-e.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-underground-shaft-n-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-shaft-n-shadow.png",
+      "rel_path": "graphics/entity/er-underground-shaft-n-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-underground-shaft-n": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-shaft-n.png",
+      "rel_path": "graphics/entity/er-underground-shaft-n.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-underground-shaft-s-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-shaft-s-shadow.png",
+      "rel_path": "graphics/entity/er-underground-shaft-s-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-underground-shaft-s": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-shaft-s.png",
+      "rel_path": "graphics/entity/er-underground-shaft-s.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-underground-shaft-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-shaft-shadow.png",
+      "rel_path": "graphics/entity/er-underground-shaft-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-underground-shaft-w-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-shaft-w-shadow.png",
+      "rel_path": "graphics/entity/er-underground-shaft-w-shadow.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-underground-shaft-w": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-shaft-w.png",
+      "rel_path": "graphics/entity/er-underground-shaft-w.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-underground-shaft": {
+      "filename": "__engineering-revolution__/graphics/entity/er-underground-shaft.png",
+      "rel_path": "graphics/entity/er-underground-shaft.png",
+      "width": 64,
+      "height": 64,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-windmill-e-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-windmill-e-shadow.png",
+      "rel_path": "graphics/entity/er-windmill-e-shadow.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-windmill-e": {
+      "filename": "__engineering-revolution__/graphics/entity/er-windmill-e.png",
+      "rel_path": "graphics/entity/er-windmill-e.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-windmill-n-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-windmill-n-shadow.png",
+      "rel_path": "graphics/entity/er-windmill-n-shadow.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-windmill-n": {
+      "filename": "__engineering-revolution__/graphics/entity/er-windmill-n.png",
+      "rel_path": "graphics/entity/er-windmill-n.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-windmill-rotor-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-windmill-rotor-shadow.png",
+      "rel_path": "graphics/entity/er-windmill-rotor-shadow.png",
+      "width": 3072,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.0723
+    },
+    "entity-er-windmill-rotor": {
+      "filename": "__engineering-revolution__/graphics/entity/er-windmill-rotor.png",
+      "rel_path": "graphics/entity/er-windmill-rotor.png",
+      "width": 3072,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.0457
+    },
+    "entity-er-windmill-s-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-windmill-s-shadow.png",
+      "rel_path": "graphics/entity/er-windmill-s-shadow.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-windmill-s": {
+      "filename": "__engineering-revolution__/graphics/entity/er-windmill-s.png",
+      "rel_path": "graphics/entity/er-windmill-s.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-windmill-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-windmill-shadow.png",
+      "rel_path": "graphics/entity/er-windmill-shadow.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-windmill-w-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-windmill-w-shadow.png",
+      "rel_path": "graphics/entity/er-windmill-w-shadow.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-windmill-w": {
+      "filename": "__engineering-revolution__/graphics/entity/er-windmill-w.png",
+      "rel_path": "graphics/entity/er-windmill-w.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
+    },
+    "entity-er-windmill": {
+      "filename": "__engineering-revolution__/graphics/entity/er-windmill.png",
+      "rel_path": "graphics/entity/er-windmill.png",
+      "width": 192,
+      "height": 192,
+      "mode": "RGBA",
+      "min_opaque_ratio": 0.08
     }
   },
   "sprites": {

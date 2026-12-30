@@ -166,10 +166,10 @@ local function build_industry(surface)
 
   -- Two casting outlets can consume the full airflow-boosted melt rate.
   local furnace = put(surface, "er-blast-furnace", -54, 16, N, "er-melt-iron-ore")
-  furnace.temperature = 650
+  furnace.temperature = 770
   feed(surface, -51.5, 16.5, E, "iron-ore")
   local heater = put(surface, "er-electric-heater", -54, 19)
-  heater.temperature = 700
+  heater.temperature = 790
   put(surface, "er-electric-fan", -58, 16, E)
   put(surface, "er-molten-pool", -54.5, 12.5)
   put(surface, "er-casting-machine", -51.5, 12.5, N, "er-cast-iron-gear")

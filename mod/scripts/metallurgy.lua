@@ -21,7 +21,7 @@ local OWNED = {
   ["er-rolling-mill"]    = "mills"
 }
 
-local BLAST_MIN_TEMP = 450.0
+local BLAST_MIN_TEMP = 750.0
 local BLAST_AIRFLOW_COEFF = 0.50 -- +50% speed & consumption per unit airflow (up to +100% at A=2.0)
 local BLAST_MAX_BOOST = 1.00     -- cap at +100% (2.0x total)
 
@@ -39,7 +39,7 @@ local function machine_state(e, T)
   if st == S.working then
     return st, T("working", "Working"), "ok"
   elseif st == S.low_temperature then
-    return st, T("cold-blast", "Low Temperature (< 450°C)"), "error"
+    return st, T("cold-blast", "Low Temperature (< 750°C)"), "error"
   elseif st == S.no_recipe then
     return st, T("no-recipe", "No Recipe Selected"), "warn", T("choose-recipe", "Open the machine and select a recipe.")
   elseif st == S.no_ingredients or st == S.item_ingredient_shortage then
@@ -261,7 +261,7 @@ function M.get_inspector_data(unit_number, localised)
     end
     local tips = { hint }
     if st == S.low_temperature or (temp < BLAST_MIN_TEMP and (st == S.item_ingredient_shortage or st == S.fluid_ingredient_shortage)) then
-      tips[#tips + 1] = T("heat-blast", "Core temperature %s°C < 450°C — connect heat pipe from Combustion Chamber or Electric Heater",
+      tips[#tips + 1] = T("heat-blast", "Core temperature %s°C < 750°C — connect heat pipe from Forced-Draft Combustion Chamber or Electric Heater",
         string.format("%.0f", temp))
     end
     return {
@@ -270,7 +270,7 @@ function M.get_inspector_data(unit_number, localised)
       status_text = localised and st ~= S.working and label or T("metal-speed", "%s (%s speed)", label, speed),
       status_level = level,
       metrics = {
-        { label = T("temperature", "Temperature"), value = T("min-temperature", "%s (min %s)", energy.format_temp(temp), "450°C") },
+        { label = T("temperature", "Temperature"), value = T("min-temperature", "%s (min %s)", energy.format_temp(temp), "750°C") },
         { label = T("air-boost", "Airflow Boost"), value = T("blast-boost", "%s (%s speed & heat)",
           string.format("%.2f", airflow), string.format("+%.0f%%", boost * 100)) },
         { label = T("speed", "Effective Speed"), value = speed },

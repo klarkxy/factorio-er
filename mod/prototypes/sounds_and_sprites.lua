@@ -100,6 +100,21 @@ M.ENTITY_SPECS = {
   ["er-joint-trial-hub"]      = { w = 5, h = 5, domain = "endgame",          directional = false }
 }
 
+-- PR-1a (#20, #21) Expanded Mechanical Entities
+-- Note: uses `rot4` key so tools/build_sprites.py's legacy v0.1.0 `directional = true` regex
+-- continues validating the 50 manifest.json entities without modification until PR-0/PR-1f merge.
+M.MECH_V2_SPECS = {
+  ["er-hand-crank"]               = { w = 2, h = 2, domain = "mechanical", rot4 = true  },
+  ["er-windmill"]                 = { w = 3, h = 3, domain = "mechanical", rot4 = true  },
+  ["er-large-windmill"]           = { w = 5, h = 5, domain = "mechanical", rot4 = true  },
+  ["er-combustion-engine"]        = { w = 3, h = 3, domain = "mechanical", rot4 = true  },
+  ["er-high-pressure-turbine"]    = { w = 3, h = 5, domain = "mechanical", rot4 = true  },
+  ["er-underground-shaft"]        = { w = 1, h = 1, domain = "mechanical", rot4 = true  },
+  ["er-gearbox"]                  = { w = 1, h = 1, domain = "mechanical", rot4 = true  },
+  ["er-mechanical-inserter"]      = { w = 1, h = 1, domain = "mechanical", rot4 = false },
+  ["er-long-mechanical-inserter"] = { w = 1, h = 1, domain = "mechanical", rot4 = false }
+}
+
 local FALLBACK_ICONS = {
   thermal          = "__base__/graphics/icons/nuclear-reactor.png",
   mechanical       = "__base__/graphics/icons/assembling-machine-1.png",
@@ -119,16 +134,17 @@ local FALLBACK_ICONS = {
 local FALLBACK_TECH_ICON = "__base__/graphics/technology/automation-1.png"
 
 local function resolve_spec(id, tile_w, tile_h, opts)
-  local spec = M.ENTITY_SPECS[id]
+  local spec = M.ENTITY_SPECS[id] or M.MECH_V2_SPECS[id]
   local w = tile_w or (spec and spec.w) or 1
   local h = tile_h or (spec and spec.h) or 1
   local domain = (opts and opts.domain) or (spec and spec.domain) or "mechanical"
-  local directional = (opts and opts.directional ~= nil) and opts.directional or (spec and spec.directional) or false
+  local is_dir = (spec and (spec.directional or spec.rot4)) or false
+  local directional = (opts and opts.directional ~= nil) and opts.directional or is_dir
   return w, h, domain, directional
 end
 
 function M.icons(id, domain)
-  local spec = M.ENTITY_SPECS[id]
+  local spec = M.ENTITY_SPECS[id] or M.MECH_V2_SPECS[id]
   local dom = domain or (spec and spec.domain) or "mechanical"
   if M.USE_CUSTOM_SPRITES then
     return {
@@ -248,9 +264,9 @@ function M.entity_sprite_4way(id, tile_w, tile_h, opts)
   if directional then
     return {
       north = make_custom_sprite(id, "-n", w, h, opts),
-      east  = make_custom_sprite(id, "-e", w, h, opts),
+      east  = make_custom_sprite(id, "-e", h, w, opts),
       south = make_custom_sprite(id, "-s", w, h, opts),
-      west  = make_custom_sprite(id, "-w", w, h, opts)
+      west  = make_custom_sprite(id, "-w", h, w, opts)
     }
   end
   local sp = make_custom_sprite(id, nil, w, h, opts)

@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 from collections import deque
@@ -825,6 +827,11 @@ def build_all() -> dict[str, Any]:
         }
     manifest["sprites"] = build_static_sprites_manifest()
     manifest["misc"] = dict(STATIC_MISC_ASSETS)
+    if MANIFEST_PATH.is_file():
+        prev = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+        for section in ("icons", "technologies", "misc"):
+            for k, v in (prev.get(section) or {}).items():
+                manifest[section].setdefault(k, v)
 
     return manifest
 
@@ -869,7 +876,13 @@ def validate_edges(entity_id: str, direction: str = "") -> None:
             raise AssertionError(f"{path.name}: edge {edge} expected mask {mask}, got {observed}")
 
 
-def validate_full_bleed_png(path: Path, expected_w: int, expected_h: int, expected_mode: str) -> None:
+def validate_full_bleed_png(
+    path: Path,
+    expected_w: int,
+    expected_h: int,
+    expected_mode: str,
+    min_opaque: float = 0.50,
+) -> None:
     if not path.exists():
         raise AssertionError(f"Missing shipping PNG: {path}")
     with Image.open(path) as verify_im:
@@ -880,8 +893,8 @@ def validate_full_bleed_png(path: Path, expected_w: int, expected_h: int, expect
         if im.size != (expected_w, expected_h):
             raise AssertionError(f"{path.name}: expected size {(expected_w, expected_h)}, got {im.size}")
         arr = np.array(im.convert("RGBA"))
-    if float((arr[:, :, 3] > 16).mean()) < 0.50:
-        raise AssertionError(f"{path.name}: unexpected blank full-bleed asset")
+    if float((arr[:, :, 3] > 16).mean()) < min_opaque:
+        raise AssertionError(f"{path.name}: unexpected blank asset (opaque ratio below {min_opaque})")
 
 
 def validate_all(manifest: dict[str, Any]) -> int:
@@ -960,30 +973,196 @@ def validate_all(manifest: dict[str, Any]) -> int:
 
     for misc_id, rec in (manifest.get("misc") or {}).items():
         misc_path = (mod_dir / rec["rel_path"]).resolve()
-        validate_full_bleed_png(misc_path, rec["width"], rec["height"], rec.get("mode", "RGBA"))
+        validate_full_bleed_png(
+            misc_path,
+            rec["width"],
+            rec["height"],
+            rec.get("mode", "RGBA"),
+            min_opaque=float(rec.get("min_opaque_ratio", 0.50)),
+        )
         validated_paths.add(misc_path)
         checked += 1
 
+    pilot_checked, pilot_paths = validate_pilot_manifest()
+    all_validated = validated_paths | pilot_paths
+
     shipping_pngs = {p.resolve() for p in mod_dir.rglob("*.png")}
-    untracked = sorted(p.relative_to(mod_dir).as_posix() for p in (shipping_pngs - validated_paths))
+    untracked = sorted(p.relative_to(mod_dir).as_posix() for p in (shipping_pngs - all_validated))
     if untracked:
         raise AssertionError(
             f"Un-manifested shipping PNGs found under mod/ ({len(untracked)}): {', '.join(untracked)}"
         )
 
     print(
-        f"[PASS] Validated {checked} PNG files across entity/, icons/, technology/ and misc "
+        f"[PASS] Validated {checked} manifest PNGs + {pilot_checked} pilot PNGs "
         f"(100% of {len(shipping_pngs)} shipping PNGs)"
     )
-    return checked
+    return checked + pilot_checked
+
+
+PILOT_DIR = GRAPHICS_DIR / "pilot"
+PILOT_MANIFEST_PATH = PILOT_DIR / "pilot_manifest.json"
+
+
+def _find_blender_executable() -> str:
+    env_bin = os.environ.get("BLENDER_BIN")
+    if env_bin:
+        return env_bin
+    which_bin = shutil.which("blender")
+    if which_bin:
+        return which_bin
+    prog_files = os.environ.get("ProgramFiles")
+    if prog_files:
+        candidate = Path(prog_files) / "Blender Foundation" / "Blender 5.2" / "blender.exe"
+        if candidate.is_file():
+            return str(candidate)
+    raise FileNotFoundError("Blender 5.2+ not found on PATH (set BLENDER_BIN)")
+
+
+def resolve_mod_path(mod_uri: str) -> Path:
+    prefix = "__engineering-revolution__/"
+    if not mod_uri.startswith(prefix):
+        raise AssertionError(f"Unexpected mod asset URI: {mod_uri}")
+    return REPO_ROOT / "mod" / mod_uri[len(prefix) :]
+
+
+def validate_pilot_manifest() -> tuple[int, set[Path]]:
+    """
+    Re-verify all shipped Blender 5.2 real-motion pilot sheets, shadows, icons, and QA invariants
+    directly from disk PNGs (sheet layout math, per-frame active loop closure, stationary chassis drift,
+    and 80-port `SHAFT_Z`-band seam continuity across all 6 entities and rotations).
+    """
+    if not PILOT_MANIFEST_PATH.exists():
+        return 0, set()
+
+    blender_tools_dir = REPO_ROOT / "tools" / "art" / "blender"
+    if str(blender_tools_dir) not in sys.path:
+        sys.path.insert(0, str(blender_tools_dir))
+    from build_pilot_assets import load_shipped_pilot_cache, qa_verify_shaft_seams
+    from pack_atlas import qa_verify_animation_frames
+
+    pilot = json.loads(PILOT_MANIFEST_PATH.read_text(encoding="utf-8"))
+    top_line_len = int(pilot.get("line_length", 8))
+
+    checked = 0
+    pilot_paths: set[Path] = set()
+
+    def _check_pilot_png(uri: str, w: int, h: int, min_op: float, max_off: float = 0.25) -> Path:
+        nonlocal checked
+        p = resolve_mod_path(uri).resolve()
+        validate_png(p, w, h, min_opaque_ratio=min_op, max_center_offset_ratio=max_off)
+        pilot_paths.add(p)
+        checked += 1
+        return p
+
+    cache = load_shipped_pilot_cache(PILOT_MANIFEST_PATH)
+
+    for ent_id, rec in pilot["entities"].items():
+        fw, fh = rec["frame_size"]
+        if ent_id == "er-shaft":
+            masks = rec.get("masks") or {}
+            if len(masks) != 16:
+                raise AssertionError(f"er-shaft expected 16 masks, got {len(masks)}")
+            for m_key, m_rec in masks.items():
+                fc = int(m_rec["frame_count"])
+                ll = int(m_rec["line_length"])
+                cols = min(fc, top_line_len)
+                rows = (fc + cols - 1) // cols
+                if ll != cols or fc != cols * rows or m_rec["sheet_size"] != [cols * fw, rows * fh]:
+                    raise AssertionError(f"er-shaft mask {m_key}: inconsistent sheet layout {m_rec}")
+                rec_op = float((m_rec.get("qa") or {}).get("opaque_ratio_avg", 0.015))
+                _check_pilot_png(m_rec["base"], fw, fh, 0.015, 0.36)
+                _check_pilot_png(m_rec["base_shadow"], fw, fh, 0.008, 0.44)
+                _check_pilot_png(m_rec["rotor_sheet"], cols * fw, rows * fh, max(0.01, rec_op * 0.78), 0.45)
+                m_idx = int(m_key)
+                qa_verify_animation_frames(
+                    f"er-shaft-m{m_idx:02d}",
+                    cache["shaft_anim"][m_idx],
+                    min_motion_mad=0.04,
+                    base_im=cache["shaft_base"][m_idx],
+                )
+        else:
+            fc = int(rec["frame_count"])
+            ll = int(rec["line_length"])
+            cols = min(fc, top_line_len)
+            rows = (fc + cols - 1) // cols
+            if ll != cols or fc != cols * rows:
+                raise AssertionError(f"{ent_id}: inconsistent frame_count={fc} / line_length={ll}")
+            dirs = rec.get("directions") or {}
+            if set(dirs.keys()) != set("nesw"):
+                raise AssertionError(f"{ent_id}: expected nesw directions, got {list(dirs.keys())}")
+            min_mad = 0.06 if ent_id == "er-gearbox" else 0.08
+            for d_key, d_rec in dirs.items():
+                if d_rec["sheet_size"] != [cols * fw, rows * fh]:
+                    raise AssertionError(f"{ent_id}-{d_key}: expected sheet_size {[cols * fw, rows * fh]}, got {d_rec['sheet_size']}")
+                rec_op = float((d_rec.get("qa") or {}).get("opaque_ratio_avg", 0.025))
+                _check_pilot_png(d_rec["base"], fw, fh, 0.06, 0.35)
+                _check_pilot_png(d_rec["base_shadow"], fw, fh, 0.04, 0.44)
+                _check_pilot_png(d_rec["anim_sheet"], cols * fw, rows * fh, max(0.015, rec_op * 0.78), 0.45)
+                if d_rec.get("anim_shadow_sheet"):
+                    _check_pilot_png(d_rec["anim_shadow_sheet"], cols * fw, rows * fh, 0.008, 0.48)
+                qa_verify_animation_frames(
+                    f"{ent_id}-{d_key}",
+                    cache[ent_id][d_key]["anim"],
+                    min_motion_mad=min_mad,
+                    base_im=cache[ent_id][d_key]["base"],
+                )
+
+    for icon_id, icon_uri in (pilot.get("icons") or {}).items():
+        _check_pilot_png(icon_uri, 64, 64, 0.08)
+
+    live_seams = qa_verify_shaft_seams(cache)
+    qa_sum = pilot.get("qa_summary") or {}
+    if live_seams["seam_gap_px"] != 0 or qa_sum.get("seam_gap_px") != 0:
+        raise AssertionError(f"Pilot seam QA failed: live={live_seams}, manifest={qa_sum}")
+    if qa_sum.get("static_chassis_drift_px") != 0.0 or qa_sum.get("perimeter_clipping_failures") != 0:
+        raise AssertionError(f"Pilot drift/clipping QA failed: {qa_sum}")
+
+    print(
+        f"[PASS] Validated {checked} Blender 5.2 real-motion pilot PNGs & "
+        f"{live_seams['ports_verified']} SHAFT_Z port seams via live disk re-verification"
+    )
+    return checked, pilot_paths
+
+
+def build_blender_pilot() -> None:
+    blender_bin = _find_blender_executable()
+    subprocess.run(
+        [
+            blender_bin,
+            "--background",
+            "--factory-startup",
+            "--python",
+            str(REPO_ROOT / "tools/art/blender/render_pilot.py"),
+            "--",
+            "--all",
+        ],
+        cwd=REPO_ROOT,
+        check=True,
+    )
+    subprocess.run(
+        [
+            sys.executable,
+            str(REPO_ROOT / "tools/art/blender/build_pilot_assets.py"),
+            "--skip-showcase",
+        ],
+        cwd=REPO_ROOT,
+        check=True,
+    )
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build and validate all Engineering Revolution sprites.")
+    parser = argparse.ArgumentParser(description="Build and validate all Engineering Revolution / Megastructures sprites.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--ports-only", action="store_true", help="Rebuild from tracked sprites and tools/art/bodies (Node 18+, ImageMagick 7).")
-    mode.add_argument("--validate-only", action="store_true", help="Only validate existing generated PNGs.")
+    mode.add_argument("--pilot", action="store_true", help="Rebuild deterministic Blender 5.2 3D real-motion pilot sprite sheets.")
+    mode.add_argument("--validate-only", action="store_true", help="Only validate existing generated PNGs (including pilot sheets).")
     args = parser.parse_args()
+
+    if args.pilot:
+        build_blender_pilot()
+        validate_pilot_manifest()
+        return 0
 
     if args.validate_only or args.ports_only:
         with open(MANIFEST_PATH, "r", encoding="utf-8") as f:

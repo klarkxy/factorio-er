@@ -59,6 +59,7 @@ function M.ensure(default_version)
   ensure_table(mech, "node_to_net")
   ensure_table(mech, "machine_state")
   ensure_table(mech, "nodes")
+  ensure_table(mech, "inserter_segments")
   if mech.next_net_id == nil then mech.next_net_id = 1 end
   if mech.dirty == nil then mech.dirty = true end
 
@@ -132,6 +133,19 @@ function M.ensure(default_version)
   local eg = ensure_table(er, "endgame")
   ensure_table(eg, "hubs")
   if eg.trials_completed == nil then eg.trials_completed = 0 end
+
+  -- Terrain domain (#25)
+  local terrain = ensure_table(er, "terrain")
+  ensure_table(terrain, "embankments")
+  ensure_table(terrain, "last_cliff_throw_tick")
+
+  -- Macro-Transport domain (#32)
+  local tr = ensure_table(er, "transport")
+  ensure_table(tr, "ports")
+  ensure_table(tr, "ships")
+  ensure_table(tr, "airports")
+  ensure_table(tr, "aircraft")
+  ensure_table(tr, "active_flights")
 
   -- Milestones & UI
   ensure_table(er, "milestones")
