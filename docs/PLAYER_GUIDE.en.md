@@ -4,37 +4,25 @@
 
 Choose **Freeplay** to build from scratch. To take apart a working production line, try the [Interactive Sandbox](#interactive-sandbox). On Windows you can start either mode from a [separate play profile](#separate-play-profile).
 
-## Make your first five gears
+## From hand-gathering to your first automated line
 
-Freeplay gives you **one Shoreline Waterwheel, two Mechanical Assemblers, eight Drive Shafts and one Mechanical Blower**. In a standard single-player start, the first 12 iron plates are split between your inventory and the crash debris. Search the wreckage and set aside 10 plates for gears.
+Freeplay **does not gift pre-built prime movers, mining drills, or furnaces** (vanilla burner drills and stone furnaces are retired). Instead, you land wearing an **Emergency Engineering Suit** pre-fitted with solar panels, a fully charged 20 MJ battery, and a starter personal roboport, plus 10 wear-free construction robots and 10 repair packs so personal blueprint layout and trial-and-error work from tick 0. The crashed spaceship and debris wrecks are passive salvage containers with zero power, crafting, or charging functions — loot them or preserve the ship untouched as a monument.
 
-### Quick start with water to the west
+### Zero-metal anti-deadlock opening (even inland with zero metal)
 
-On the default play profile map, look about 32 tiles west and 20 tiles south of spawn. On a different seed, find a straight bank with water to the west and land to the east.
+Every core starter machine has an alternate wood/stone fallback recipe (marked with a wood or stone corner badge) that outputs the **exact same entity**:
 
-1. Use **R** to face the wheel west. Keep the body on land with the paddles over water.
-2. **Face both assemblers west too.** Place them one after the other north of the wheel. Keep all three centers in the same column, **three tiles from center to center**. The edges touch. Choosing a gear or pipe recipe preserves the orientation.
-3. Give the first assembler 10 iron plates for gears and the second 2 for pipes. Leave the blower off the shaft. To see power sharing, feed both machines steadily, then stop feeding the pipe maker. At default settings the gear maker rises from 60 to 120 RPM.
+1. **Wind-powered mining**: Harvest wood and stone by hand to craft a **Small Wind Turbine** (90 RPM, 15 N·m), **Drive Shafts**, and a **Mechanical Mining Drill** (12 N·m). Connect the turbine's West/East/South shaft flange to drills placed on iron, copper, and coal deposits for continuous fuel-free mining.
+2. **Separated heat & smelting**: Craft a **Starter Firebox** (max 450°C), **Industrial Heat Pipes**, and a **Basic Heat Smelter** (min 350°C). Place the smelter directly against the firebox or link them via heat pipes, burn wood or coal to cross 350°C, and manually transfer your first mined ore batches to smelt iron and copper plates (smelting 10 iron plates naturally triggers Thermal Practice and unlocks Thermal Science Cards `T`).
+3. **Hand-crafted Mechanical Science & continuous logistics**: Turn your first iron plates into gears and metal rods to hand-craft **10 Mechanical Science Cards (`M`)**. Connect a **Unified Research Center** to your wind shaft and research **Continuous Belt & Shaft-Driven Logistics** (`er-continuous-logistics`) to unlock **unpowered** transport belts, underground belts, and splitters alongside W/E pass-through shaft-powered **Mechanical Pass-Through Inserters** (powering one end drives the entire row, drawing torque only while swinging).
 
-If the shoreline forces a gap, fill it with straight shafts aligned with the row. Press **Alt** for indicator lights. Hover to see shaft ports on the ground and readings in the inspector on the left. If a loaded machine stalls, check whether the adjacent ports face each other.
+## Eight flat discipline cards & electrification
 
-<details>
-<summary>What if the water is to the north?</summary>
+- Research uses **8 flat, tierless discipline science cards** (Mechanical `M`, Thermal `T`, Material `A`, Fluid `F`, Chemical `H`, Electrical `E`, Optical `O`, Control `C`). `M` is hand-craftable from tick 0; the other seven unlock naturally through simple engineering milestones (smelting 10 iron plates, smelting 5 steel plates, generating 500 steam, recovering 5 sulfur, building a shaft generator).
+- The **Unified Research Center** accepts all 8 cards and requires external mechanical shaft rotation (60 RPM = 1.0x researching speed; pauses cleanly at 0 RPM). Technologies consume only the cards matching their disciplines, leaving Optics and Control completely optional on the path to orbital rocket launch.
+- Scale up with 2:1 gearboxes, shoreline waterwheels and excavated millraces, heat-pipe steam engines, or internal combustion engines, then unlock electrification to transmit power long-distance via shaft alternators and industrial electric motors (with deliberate conversion losses and zero downstream rebuilds).
 
-Face all three machines north and line them up east to west. The wheel has ports on the east, west and rear edges. Each assembler has ports in the middle of the east and west sides. Orange squares mark the ports in the diagram.
-
-![Water is at the top. The wheel and two assemblers touch in one horizontal row with their shaft ports aligned.](images/shaft.svg)
-
-</details>
-
-## From red cards to electricity
-
-- Make **5 iron gears** by hand or machine to unlock automation tech cards (red). Craft them from gears and copper plates. Use a burner mining drill and a stone furnace to replenish iron and copper.
-- Switch the second assembler to electronic circuits. Supply iron plates and copper cable. Making **5 electronic circuits** unlocks electronics, including inserters and small electric poles.
-- Basic labs need no electricity. At default research cost, spend **10 red cards** on Mechanical Transmission & Power Splitting. Follow the main route through central heating, then spend **20 red cards** on steam power. Pneumatics is a separate branch.
-- Steam power, steel processing and logistic tech cards (green) open up electrification. Later, use chemical tech cards (blue) to research precision engineering. Select **Mechanical card production** in your original assemblers to make engineering data cards.
-
-**To check supply**, hover over a lab and read **Made / used** under **Surface · last minute**. The figures cover your team’s production and consumption across all qualities on that surface. A reading of `4 / 6` means you used two more cards than you made in the last minute. Stocks or imports can cover the difference.
+**To check supply**, hover over a Unified Research Center and read **Made / used** under **Surface · last minute**. The figures cover your team’s production and consumption across all qualities on that surface. A reading of `4 / 6` means you used two more cards than you made in the last minute. Stocks or imports can cover the difference.
 
 ## Reading the machines
 

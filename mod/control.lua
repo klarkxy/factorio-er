@@ -212,12 +212,16 @@ remote.add_interface("engineering_revolution", {
     return nil
   end,
   equip_starter_loadout = modules.equipment.equip_starter_loadout,
+  get_opening_loadout_spec = campaign.get_opening_loadout_spec,
   get_equipment_carrier_state = modules.equipment.get_carrier_state,
   set_mechanical_control = function(unit_number, opts)
     return modules.mechanical.set_control(unit_number, opts)
   end,
   get_mechanical_debug = function(unit_number)
     return modules.mechanical.get_debug_snapshot(unit_number)
+  end,
+  get_motion_debug = function(unit_number)
+    return modules.motion.get_debug_snapshot(unit_number)
   end,
   get_airflow_at = function(surface_index, tx, ty)
     return modules.pneumatic.get_airflow_at(surface_index, tx, ty)

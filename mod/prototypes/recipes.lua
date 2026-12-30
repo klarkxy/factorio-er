@@ -45,8 +45,57 @@ local function item_ing(name, amount)
   return { type = "item", name = name, amount = amount }
 end
 
+local function fallback_recipe_icons(product, domain, badge_item)
+  local layers
+  if product == "er-firebox" then
+    local mark = table.deepcopy(gfx.icons("er-heat-pipe", "thermal")[1])
+    mark.scale = 0.28
+    mark.shift = { 8, 8 }
+    layers = {
+      { icon = "__base__/graphics/icons/stone-furnace.png", icon_size = 64 },
+      mark
+    }
+  elseif product == "er-basic-smelter" then
+    local mark = table.deepcopy(gfx.icons("er-heat-pipe", "thermal")[1])
+    mark.scale = 0.28
+    mark.shift = { 8, 8 }
+    layers = {
+      { icon = "__base__/graphics/icons/steel-furnace.png", icon_size = 64 },
+      mark
+    }
+  else
+    layers = table.deepcopy(gfx.icons(product, domain))
+  end
+  layers[#layers + 1] = {
+    icon = "__base__/graphics/icons/" .. (badge_item or "wood") .. ".png",
+    icon_size = 64,
+    scale = 0.26,
+    shift = { -8, 8 }
+  }
+  return layers
+end
+
+local function add_fallback_recipe(name, product, energy_required, ingredients, domain, order_idx, badge_item)
+  recipes[#recipes + 1] = {
+    type = "recipe",
+    name = name,
+    categories = { "crafting" },
+    enabled = true,
+    energy_required = energy_required,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = fallback_recipe_icons(product, domain, badge_item),
+    ingredients = ingredients,
+    results = {
+      { type = "item", name = product, amount = 1 }
+    },
+    subgroup = "er-" .. domain,
+    order = string.format("a-bldg-%02db[%s]", order_idx or 1, name)
+  }
+end
+
 -- ============================================================================
--- 1. Building Recipes for ALL 50 ER Entities
+-- 1. Building Recipes for ALL Active ER Entities + 8 Zero-Metal Opening Fallbacks (#23)
 -- ============================================================================
 
 -- Domain 1: Thermal & Starter Heat Smelting
@@ -55,22 +104,10 @@ add_building_recipe("er-firebox", true, 2.0, {
   item_ing("iron-plate", 4)
 }, 1, "thermal", 0)
 
-recipes[#recipes + 1] = {
-  type = "recipe",
-  name = "er-firebox-fallback",
-  enabled = true,
-  energy_required = 3.5,
-  allow_decomposition = false,
-  ingredients = {
-    item_ing("stone", 12),
-    item_ing("wood", 4)
-  },
-  results = {
-    { type = "item", name = "er-firebox", amount = 1 }
-  },
-  subgroup = "er-thermal",
-  order = "a-bldg-00b[er-firebox-fallback]"
-}
+add_fallback_recipe("er-firebox-stone-fallback", "er-firebox", 3.5, {
+  item_ing("stone", 12),
+  item_ing("wood", 4)
+}, "thermal", 0, "stone")
 
 add_building_recipe("er-combustion-chamber", false, 3.0, {
   item_ing("stone-brick", 15),
@@ -83,22 +120,10 @@ add_building_recipe("er-heat-pipe", true, 0.5, {
   item_ing("iron-plate", 1)
 }, 1, "thermal", 2)
 
-recipes[#recipes + 1] = {
-  type = "recipe",
-  name = "er-heat-pipe-fallback",
-  enabled = true,
-  energy_required = 1.5,
-  allow_decomposition = false,
-  ingredients = {
-    item_ing("stone", 4),
-    item_ing("coal", 1)
-  },
-  results = {
-    { type = "item", name = "er-heat-pipe", amount = 1 }
-  },
-  subgroup = "er-thermal",
-  order = "a-bldg-02b[er-heat-pipe-fallback]"
-}
+add_fallback_recipe("er-heat-pipe-stone-fallback", "er-heat-pipe", 1.5, {
+  item_ing("stone", 4),
+  item_ing("wood", 2)
+}, "thermal", 2, "stone")
 
 add_building_recipe("er-underground-heat-pipe", false, 2.0, {
   item_ing("er-heat-pipe", 4),
@@ -111,22 +136,9 @@ add_building_recipe("er-basic-smelter", true, 2.5, {
   item_ing("iron-plate", 6)
 }, 1, "thermal", 3)
 
-recipes[#recipes + 1] = {
-  type = "recipe",
-  name = "er-basic-smelter-fallback",
-  enabled = true,
-  energy_required = 4.0,
-  allow_decomposition = false,
-  ingredients = {
-    item_ing("stone", 15),
-    item_ing("wood", 4)
-  },
-  results = {
-    { type = "item", name = "er-basic-smelter", amount = 1 }
-  },
-  subgroup = "er-thermal",
-  order = "a-bldg-03b[er-basic-smelter-fallback]"
-}
+add_fallback_recipe("er-basic-smelter-stone-fallback", "er-basic-smelter", 4.0, {
+  item_ing("stone", 16)
+}, "thermal", 3, "stone")
 
 add_building_recipe("er-central-smelter", false, 3.0, {
   item_ing("stone-brick", 12),
@@ -168,11 +180,21 @@ add_building_recipe("er-hand-crank", true, 1.5, {
   item_ing("iron-gear-wheel", 2)
 }, 1, "mechanical", 1)
 
+add_fallback_recipe("er-hand-crank-wood-fallback", "er-hand-crank", 2.5, {
+  item_ing("wood", 4),
+  item_ing("stone", 4)
+}, "mechanical", 1, "wood")
+
 add_building_recipe("er-windmill", true, 3.0, {
   item_ing("iron-plate", 8),
   item_ing("iron-gear-wheel", 4),
   item_ing("er-shaft", 2)
 }, 1, "mechanical", 2)
+
+add_fallback_recipe("er-windmill-wood-fallback", "er-windmill", 5.0, {
+  item_ing("wood", 12),
+  item_ing("stone", 10)
+}, "mechanical", 2, "wood")
 
 add_building_recipe("er-large-windmill", false, 8.0, {
   item_ing("er-precision-frame", 6),
@@ -180,7 +202,8 @@ add_building_recipe("er-large-windmill", false, 8.0, {
   item_ing("iron-gear-wheel", 16),
   item_ing("er-shaft", 6)
 }, 1, "mechanical", 3)
-add_building_recipe("er-waterwheel", true, 2.0, {
+
+add_building_recipe("er-waterwheel", false, 2.0, {
   item_ing("iron-plate", 12),
   item_ing("iron-gear-wheel", 6),
   item_ing("stone", 10)
@@ -211,6 +234,11 @@ add_building_recipe("er-shaft", true, 0.5, {
   item_ing("iron-plate", 1),
   item_ing("er-iron-rod", 1)
 }, 2, "mechanical", 8)
+
+add_fallback_recipe("er-shaft-wood-fallback", "er-shaft", 1.0, {
+  item_ing("wood", 2),
+  item_ing("stone", 1)
+}, "mechanical", 8, "wood")
 
 add_building_recipe("er-underground-shaft", false, 1.0, {
   item_ing("er-shaft", 4),
@@ -254,6 +282,11 @@ add_building_recipe("er-mechanical-drill", true, 2.0, {
   item_ing("er-shaft", 1)
 }, 1, "mechanical", 15)
 
+add_fallback_recipe("er-mechanical-drill-wood-fallback", "er-mechanical-drill", 5.0, {
+  item_ing("wood", 10),
+  item_ing("stone", 15)
+}, "mechanical", 15, "wood")
+
 add_building_recipe("er-mechanical-assembler", true, 2.0, {
   item_ing("iron-plate", 12),
   item_ing("iron-gear-wheel", 8),
@@ -265,22 +298,26 @@ add_building_recipe("er-crusher-screener", false, 3.0, {
   item_ing("iron-gear-wheel", 6),
   item_ing("er-iron-rod", 4),
   item_ing("er-shaft", 2)
-}, 1, "mechanical", 11)
+}, 1, "mechanical", 17)
 
 add_building_recipe("er-precision-lathe", false, 3.5, {
   item_ing("iron-plate", 12),
   item_ing("iron-gear-wheel", 8),
   item_ing("er-iron-rod", 4),
   item_ing("er-shaft", 2)
-}, 1, "mechanical", 12)
+}, 1, "mechanical", 18)
 
 add_building_recipe("er-research-center", true, 4.0, {
-  item_ing("wood", 10),
-  item_ing("stone", 10),
-  item_ing("iron-plate", 8),
+  item_ing("iron-plate", 10),
   item_ing("copper-plate", 4),
-  item_ing("iron-gear-wheel", 4)
-}, 1, "mechanical", 13)
+  item_ing("iron-gear-wheel", 4),
+  item_ing("er-shaft", 2)
+}, 1, "mechanical", 19)
+
+add_fallback_recipe("er-research-center-wood-fallback", "er-research-center", 5.0, {
+  item_ing("wood", 14),
+  item_ing("stone", 14)
+}, "mechanical", 19, "wood")
 
 -- Domain 3: Pneumatic (4)
 add_building_recipe("er-blower", false, 1.5, {
@@ -577,7 +614,7 @@ local universal_intermediate_recipes = {
     auto_recycle = false,
     icons = {
       { icon = "__base__/graphics/icons/iron-gear-wheel.png", icon_size = 64 },
-      { icon = "__engineering-revolution__/graphics/icons/er-mechanical-assembler.png", icon_size = 64, scale = 0.23, shift = { 8, 8 }, tint = { r = 0.76, g = 0.86, b = 0.96, a = 1.0 } }
+      { icon = "__engineering-revolution__/graphics/pilot/icons/er-mechanical-assembler.png", icon_size = 64, scale = 0.23, shift = { 8, 8 }, tint = { r = 0.76, g = 0.86, b = 0.96, a = 1.0 } }
     },
     subgroup = "er-intermediates",
     order = "00[iron-gear-wheel]-b[lathe]",
