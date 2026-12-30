@@ -15,14 +15,14 @@ This directory contains the deterministic **Blender 5.2+ Cycles (OptiX/CUDA/CPU)
 
 ## Pilot Motion-Chain Entities (`mod/graphics/pilot/`)
 
-| Entity | Footprint | Padded Frame (`scale=0.5`) | Variants | Frames | Primary Moving Mechanism |
-|---|---:|---:|---|---:|---|
-| `er-shaft` | `1×1` | `128×128` | 16 masks (`0..15`) | `16` | 4-flute keyed steel shaft + bolted brass collars + meshing 12T 90° bevel gears |
-| `er-gearbox` | `1×1` | `128×128` | `N / E / S / W` | `16` | Exposed meshing 16T brass bull gear ↔ 8T steel pinion (`2:1` speed step) |
-| `er-waterwheel` | `3×3` | `320×320` | `N / E / S / W` | `24` | 12-paddle oak & riveted-iron wheel + transfer gears + churning waterline foam |
-| `er-windmill` | `3×3` | `320×320` | `N / E / S / W` | `24` | 6-blade slatted canvas/oak wind rotor + vertical shaft + sweeping blade shadow |
-| `er-mechanical-drill` | `3×3` | `320×320` | `N / E / S / W` | `24` | 2-start helical auger screw-feeding downward + reciprocating crown carriage + rock chips |
-| `er-mechanical-assembler` | `3×3` | `320×320` | `N / E / S / W` | `24` | 3-gear overhead meshing train + eccentric crank & connecting-rod forging press ram |
+| Entity | Footprint | Padded Frame (`scale=0.5`) | Ports (`North` facing) | Variants | Frames | Primary Moving Mechanism |
+|---|---:|---:|---|---|---:|---|
+| `er-shaft` | `1×1` | `128×128` | 4-way mask (`N/E/S/W`) | 16 masks (`0..15`) | `16` | 4-flute keyed steel shaft + bolted brass collars + meshing 12T 90° bevel gears |
+| `er-gearbox` | `1×1` | `128×128` | `S` in → `N` out | `N / E / S / W` | `16` | Exposed meshing 16T brass bull gear ↔ 8T steel pinion (`2:1` speed step) |
+| `er-waterwheel` | `3×3` | `320×320` | `W / E / S` (`N` water) | `N / E / S / W` | `24` | 12-paddle oak & riveted-iron wheel + recessed sluice + waterline foam + 3-port bevel takeoff |
+| `er-windmill` | `3×3` | `320×320` | `W / E / S` (3-port) | `N / E / S / W` | `24` | Cantilevered 6-blade canvas/oak rotor clear of pylon + vertical bevel train + sweeping shadow |
+| `er-mechanical-drill` | `3×3` | `320×320` | `W / E` (`N` ore out) | `N / E / S / W` | `24` | Split W/E bevel shafts → rotary kelly ring + 2-start helical auger + open crosshead carriage |
+| `er-mechanical-assembler` | `3×3` | `320×320` | `N / E / S / W` (4-port) | `N / E / S / W` | `24` | 3-gear overhead meshing train + eccentric crank & connecting-rod forging press ram |
 
 ## Reproducing & Validating
 
@@ -31,6 +31,9 @@ From the repository root (requires Python 3.10+ with `Pillow` & `numpy`, Blender
 ```powershell
 # Full deterministic rebuild of all pilot sheets + pilot_manifest.json:
 python tools/build_sprites.py --pilot
+
+# Selective Blender re-render of specific pilot entities during CAD iteration:
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python tools/art/blender/render_pilot.py -- --targets er-windmill,er-mechanical-drill
 
 # Validate all legacy + pilot sprite sheets and QA invariants (0 seam gap, 0 drift, 0 clipping):
 python tools/build_sprites.py --validate-only

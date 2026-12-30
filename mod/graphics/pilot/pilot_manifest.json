@@ -446,9 +446,9 @@
             "frame_w": 320,
             "frame_h": 320,
             "frame_count": 24,
-            "opaque_ratio_avg": 0.1348,
-            "motion_mad_avg": 2.9789,
-            "loop_closure_mad": 3.3325,
+            "opaque_ratio_avg": 0.1354,
+            "motion_mad_avg": 2.9677,
+            "loop_closure_mad": 3.3161,
             "static_chassis_drift_px": 0.0
           }
         },
@@ -465,9 +465,9 @@
             "frame_w": 320,
             "frame_h": 320,
             "frame_count": 24,
-            "opaque_ratio_avg": 0.1665,
-            "motion_mad_avg": 3.682,
-            "loop_closure_mad": 3.8777,
+            "opaque_ratio_avg": 0.1668,
+            "motion_mad_avg": 3.6852,
+            "loop_closure_mad": 3.8799,
             "static_chassis_drift_px": 0.0
           }
         },
@@ -484,9 +484,9 @@
             "frame_w": 320,
             "frame_h": 320,
             "frame_count": 24,
-            "opaque_ratio_avg": 0.1341,
-            "motion_mad_avg": 3.3335,
-            "loop_closure_mad": 2.7449,
+            "opaque_ratio_avg": 0.1352,
+            "motion_mad_avg": 3.2229,
+            "loop_closure_mad": 2.729,
             "static_chassis_drift_px": 0.0
           }
         },
@@ -503,9 +503,9 @@
             "frame_w": 320,
             "frame_h": 320,
             "frame_count": 24,
-            "opaque_ratio_avg": 0.1578,
-            "motion_mad_avg": 3.4949,
-            "loop_closure_mad": 3.7092,
+            "opaque_ratio_avg": 0.1581,
+            "motion_mad_avg": 3.5148,
+            "loop_closure_mad": 3.7221,
             "static_chassis_drift_px": 0.0
           }
         }
@@ -534,9 +534,9 @@
             "frame_w": 320,
             "frame_h": 320,
             "frame_count": 24,
-            "opaque_ratio_avg": 0.0867,
-            "motion_mad_avg": 3.4251,
-            "loop_closure_mad": 3.6701,
+            "opaque_ratio_avg": 0.0646,
+            "motion_mad_avg": 2.0952,
+            "loop_closure_mad": 2.3352,
             "static_chassis_drift_px": 0.0
           }
         },
@@ -553,9 +553,9 @@
             "frame_w": 320,
             "frame_h": 320,
             "frame_count": 24,
-            "opaque_ratio_avg": 0.0483,
-            "motion_mad_avg": 1.6218,
-            "loop_closure_mad": 1.6001,
+            "opaque_ratio_avg": 0.0454,
+            "motion_mad_avg": 0.9512,
+            "loop_closure_mad": 0.8782,
             "static_chassis_drift_px": 0.0
           }
         },
@@ -572,9 +572,9 @@
             "frame_w": 320,
             "frame_h": 320,
             "frame_count": 24,
-            "opaque_ratio_avg": 0.0501,
-            "motion_mad_avg": 1.5708,
-            "loop_closure_mad": 1.4429,
+            "opaque_ratio_avg": 0.0607,
+            "motion_mad_avg": 1.7166,
+            "loop_closure_mad": 1.7472,
             "static_chassis_drift_px": 0.0
           }
         },
@@ -591,9 +591,9 @@
             "frame_w": 320,
             "frame_h": 320,
             "frame_count": 24,
-            "opaque_ratio_avg": 0.048,
-            "motion_mad_avg": 1.5025,
-            "loop_closure_mad": 1.4738,
+            "opaque_ratio_avg": 0.0456,
+            "motion_mad_avg": 0.9337,
+            "loop_closure_mad": 0.9095,
             "static_chassis_drift_px": 0.0
           }
         }
@@ -622,9 +622,9 @@
             "frame_w": 320,
             "frame_h": 320,
             "frame_count": 24,
-            "opaque_ratio_avg": 0.0342,
-            "motion_mad_avg": 0.6704,
-            "loop_closure_mad": 0.7773,
+            "opaque_ratio_avg": 0.0516,
+            "motion_mad_avg": 0.9601,
+            "loop_closure_mad": 1.0366,
             "static_chassis_drift_px": 0.0
           }
         },
@@ -641,9 +641,9 @@
             "frame_w": 320,
             "frame_h": 320,
             "frame_count": 24,
-            "opaque_ratio_avg": 0.02,
-            "motion_mad_avg": 0.4643,
-            "loop_closure_mad": 0.4246,
+            "opaque_ratio_avg": 0.0298,
+            "motion_mad_avg": 0.6527,
+            "loop_closure_mad": 0.682,
             "static_chassis_drift_px": 0.0
           }
         },
@@ -660,9 +660,9 @@
             "frame_w": 320,
             "frame_h": 320,
             "frame_count": 24,
-            "opaque_ratio_avg": 0.0345,
-            "motion_mad_avg": 0.6737,
-            "loop_closure_mad": 0.707,
+            "opaque_ratio_avg": 0.037,
+            "motion_mad_avg": 0.7852,
+            "loop_closure_mad": 0.815,
             "static_chassis_drift_px": 0.0
           }
         },
@@ -679,9 +679,9 @@
             "frame_w": 320,
             "frame_h": 320,
             "frame_count": 24,
-            "opaque_ratio_avg": 0.0202,
-            "motion_mad_avg": 0.4455,
-            "loop_closure_mad": 0.4388,
+            "opaque_ratio_avg": 0.03,
+            "motion_mad_avg": 0.5663,
+            "loop_closure_mad": 0.5756,
             "static_chassis_drift_px": 0.0
           }
         }

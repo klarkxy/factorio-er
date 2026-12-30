@@ -372,30 +372,30 @@ def mat_water_foam(alpha: float = 0.86) -> bpy.types.Material:
 
 
 def mat_water_stream() -> bpy.types.Material:
-    """Deep Factorio river-teal rippled water stream flowing inside the waterwheel flume."""
+    """Recessed dark wet slate-river trough water (no bright neon cyan slab)."""
     def build(mat, nodes, links):
         out = nodes.new("ShaderNodeOutputMaterial")
         bsdf = nodes.new("ShaderNodeBsdfPrincipled")
-        bsdf.inputs["Roughness"].default_value = 0.20
-        bsdf.inputs["Alpha"].default_value = 0.94
+        bsdf.inputs["Roughness"].default_value = 0.24
+        bsdf.inputs["Alpha"].default_value = 0.92
         links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
         tc = nodes.new("ShaderNodeTexCoord")
         wave = nodes.new("ShaderNodeTexWave")
         wave.wave_type = "BANDS"
         wave.bands_direction = "X"
-        wave.inputs["Scale"].default_value = 7.0
+        wave.inputs["Scale"].default_value = 8.0
         wave.inputs["Distortion"].default_value = 5.5
         links.new(tc.outputs["Object"], wave.inputs["Vector"])
 
         mix_w = nodes.new("ShaderNodeMixRGB")
-        mix_w.inputs["Color1"].default_value = srgb("#1b434d")
-        mix_w.inputs["Color2"].default_value = srgb("#366c78")
+        mix_w.inputs["Color1"].default_value = srgb("#152428")
+        mix_w.inputs["Color2"].default_value = srgb("#233b42")
         links.new(wave.outputs["Fac"], mix_w.inputs["Fac"])
         links.new(mix_w.outputs["Color"], bsdf.inputs["Base Color"])
 
         bump = nodes.new("ShaderNodeBump")
-        bump.inputs["Strength"].default_value = 0.22
+        bump.inputs["Strength"].default_value = 0.24
         bump.inputs["Distance"].default_value = 0.02
         links.new(wave.outputs["Fac"], bump.inputs["Height"])
         links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])

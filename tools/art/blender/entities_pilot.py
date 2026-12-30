@@ -349,10 +349,13 @@ def build_waterwheel(
 
     # Southern & central stone/iron foundation plinth (3x3 footprint -> [-1.5, 1.5])
     add_box(bm, (0.0, -0.20, 0.08), (2.72, 2.20, 0.16), mat_idx=2)
-    # Northern masonry water raceway / flume channel (water rushes East-West under northern paddle overhang!)
-    add_box(bm, (0.0, 1.05, 0.18), (2.86, 0.78, 0.36), mat_idx=2)
-    add_box(bm, (0.0, 1.05, 0.29), (2.82, 0.56, 0.16), mat_idx=5)  # River stream inside flume
-    add_box(bm, (0.0, 1.40, 0.42), (2.86, 0.14, 0.48), mat_idx=2)  # Outer flume retaining wall
+    # Recessed dark wet-stone/timber sluice trough on northern shoreline (no bright cyan block!)
+    add_box(bm, (0.0, 1.04, 0.10), (2.80, 0.72, 0.16), mat_idx=2)
+    add_box(bm, (0.0, 0.72, 0.24), (2.80, 0.12, 0.28), mat_idx=4)  # Inner timber sluice sill
+    add_box(bm, (0.0, 1.38, 0.28), (2.80, 0.14, 0.36), mat_idx=2)  # Outer stone sluice wall
+    add_box(bm, (-1.34, 1.05, 0.26), (0.12, 0.62, 0.32), mat_idx=0)  # Iron sluice gate W
+    add_box(bm, (1.34, 1.05, 0.26), (0.12, 0.62, 0.32), mat_idx=0)   # Iron sluice gate E
+    add_box(bm, (0.0, 1.05, 0.185), (2.56, 0.52, 0.05), mat_idx=5)   # Low recessed dark wet raceway water
 
     # Heavy cast-iron A-frame piers on West & East sides of the wheel (`x = ±0.78`)
     wheel_z = 0.92
@@ -543,7 +546,7 @@ def build_waterwheel(
 
 
 # ============================================================================
-# 4. `er-windmill` (3x3, starter wind turbine, 24 frames: 6-blade rotor + bevel shaft)
+# 4. `er-windmill` (3x3, starter wind turbine, 24 frames: W/E/S 3-port + clear front rotor)
 # ============================================================================
 
 def build_windmill(
@@ -564,40 +567,51 @@ def build_windmill(
         mat_verdigris_plate(),
     ]
 
-    hub_z = 1.34
-    # 4 corner stone & iron footings + central takeoff gearbox plinth
-    add_box(bm, (0.0, 0.0, 0.06), (2.40, 2.40, 0.12), mat_idx=2)
-    for sx in (-0.92, 0.92):
-        for sy in (-0.92, 0.92):
-            add_box(bm, (sx, sy, 0.16), (0.42, 0.42, 0.20), mat_idx=2)
-            # Tapered heavy timber/iron pylon legs rising to upper turret cap (`z = 1.16`)
-            add_cylinder(bm, (sx, sy, 0.22), (sx * 0.34, sy * 0.34, 1.16), 0.095, 0.072, segments=8, mat_idx=0)
+    hub_z = 1.24
+    # Stone/iron foundation plinth keeping central (0,0) bevel junction clear & grounded
+    add_box(bm, (0.0, 0.08, 0.06), (2.36, 2.24, 0.12), mat_idx=2)
 
-    # Mid-level & upper riveted iron X-bracing collars
-    for ring_z, span in ((0.64, 1.32), (1.08, 0.80)):
-        add_box(bm, (0.0, span * 0.5, ring_z), (span, 0.09, 0.09), mat_idx=5)
-        add_box(bm, (0.0, -span * 0.5, ring_z), (span, 0.09, 0.09), mat_idx=5)
-        add_box(bm, (span * 0.5, 0.0, ring_z), (0.09, span, 0.09), mat_idx=5)
-        add_box(bm, (-span * 0.5, 0.0, ring_z), (0.09, span, 0.09), mat_idx=5)
+    # Set pylon legs behind the front rotor plane (`sy in {-0.24, +0.86}`) so the cantilevered
+    # front rotor at `y = -0.70` spins 100% CLEAR in front of all tower legs and braces,
+    # while staying safely inside the 320x320 canvas across all 4 rotations (N/E/S/W)!
+    leg_bases = [(-0.82, -0.24), (0.82, -0.24), (-0.86, 0.86), (0.86, 0.86)]
+    leg_tops = [(-0.26, -0.10), (0.26, -0.10), (-0.28, 0.28), (0.28, 0.28)]
+    for (bx, by), (tx, ty) in zip(leg_bases, leg_tops):
+        add_box(bm, (bx, by, 0.15), (0.38, 0.38, 0.18), mat_idx=2)
+        add_cylinder(bm, (bx, by, 0.20), (tx, ty, 1.08), 0.092, 0.072, segments=8, mat_idx=0)
 
-    # Top cast-iron nacelle & brass yaw ring + rear wooden tail vane
-    add_cylinder(bm, (0.0, 0.0, 1.12), (0.0, 0.0, 1.22), 0.44, segments=24, mat_idx=1)
-    add_box(bm, (0.0, 0.05, hub_z), (0.42, 0.72, 0.26), mat_idx=0)
-    # Tail rudder vane pointing North
-    add_box(bm, (0.0, 0.64, hub_z + 0.04), (0.06, 0.56, 0.08), mat_idx=4)
-    add_box(bm, (0.0, 0.92, hub_z + 0.10), (0.05, 0.34, 0.30), mat_idx=5)
+    # Mid-level & upper riveted iron bracing collars (strictly behind `y = -0.16`!)
+    add_box(bm, (0.0, -0.16, 0.62), (1.14, 0.085, 0.085), mat_idx=5)
+    add_box(bm, (0.0, 0.58, 0.62), (1.18, 0.085, 0.085), mat_idx=5)
+    add_box(bm, (-0.56, 0.21, 0.62), (0.085, 0.82, 0.085), mat_idx=5)
+    add_box(bm, (0.56, 0.21, 0.62), (0.085, 0.82, 0.085), mat_idx=5)
 
-    # Bottom open bevel-gear takeoff cradle + W & E canonical boundary shaft flanges
-    add_box(bm, (0.0, 0.0, 0.16), (0.76, 0.66, 0.16), mat_idx=0)
-    add_boundary_flange_port(bm, 3, tile_half_span=1.5, lateral_offset=0.0, neck_depth=0.45)
-    add_boundary_flange_port(bm, 1, tile_half_span=1.5, lateral_offset=0.0, neck_depth=0.45)
-    # Connecting stationary bearing pedestals along W-E base
-    add_pillow_block_bearing(bm, (-0.82, 0.0), shaft_along_y=False)
-    add_pillow_block_bearing(bm, (0.82, 0.0), shaft_along_y=False)
+    add_box(bm, (0.0, -0.11, 0.98), (0.66, 0.08, 0.08), mat_idx=5)
+    add_box(bm, (0.0, 0.27, 0.98), (0.68, 0.08, 0.08), mat_idx=5)
+    add_box(bm, (-0.30, 0.08, 0.98), (0.08, 0.46, 0.08), mat_idx=5)
+    add_box(bm, (0.30, 0.08, 0.98), (0.08, 0.46, 0.08), mat_idx=5)
+
+    # Top brass yaw ring centered over vertical drive shaft `(0, 0, 1.08)` + cantilevered front nacelle boom (`y = -0.64..+0.24`)
+    add_cylinder(bm, (0.0, 0.0, 1.04), (0.0, 0.0, 1.14), 0.38, segments=24, mat_idx=1)
+    # Open-top cantilevered nacelle cradle so upper bevel gear & rotor axle are exposed
+    add_box(bm, (0.0, -0.20, hub_z - 0.10), (0.38, 0.86, 0.10), mat_idx=0)
+    add_cylinder(bm, (0.0, -0.56, hub_z), (0.0, -0.42, hub_z), 0.145, segments=16, mat_idx=1)  # Front rotor journal
+    # Tail rudder vane pointing North (`+Y`)
+    add_box(bm, (0.0, 0.50, hub_z), (0.06, 0.58, 0.08), mat_idx=4)
+    add_box(bm, (0.0, 0.84, hub_z + 0.06), (0.05, 0.34, 0.28), mat_idx=5)
+
+    # Bottom open bevel-gear 3-way takeoff cradle at `(0, 0)` + canonical W, E, AND S boundary shaft ports!
+    add_box(bm, (0.0, 0.0, 0.10), (0.68, 0.68, 0.10), mat_idx=0)
+    add_boundary_flange_port(bm, 3, tile_half_span=1.5, lateral_offset=0.0, neck_depth=0.35)  # West
+    add_boundary_flange_port(bm, 1, tile_half_span=1.5, lateral_offset=0.0, neck_depth=0.35)  # East
+    add_boundary_flange_port(bm, 2, tile_half_span=1.5, lateral_offset=0.0, neck_depth=0.35)  # South (master_design_spec §1.2A!)
+    add_pillow_block_bearing(bm, (-0.88, 0.0), shaft_along_y=False)
+    add_pillow_block_bearing(bm, (0.88, 0.0), shaft_along_y=False)
+    add_pillow_block_bearing(bm, (0.0, -0.88), shaft_along_y=True)
 
     make_obj("WindmillPylon", bm, mats, parent=s_root, collection=col_static)
 
-    # Animated 6-blade industrial canvas-and-timber wind rotor (large prominent sails!)
+    # Animated 6-blade industrial canvas-and-timber wind rotor cantilevered at `y = -0.70` (0 tower collision, 0 canvas clipping!)
     rbm = bmesh.new()
     rmats = [
         mat_weathered_timber(),
@@ -605,65 +619,88 @@ def build_windmill(
         mat_aged_brass(),
         mat_cast_iron("mid"),
     ]
-    add_cylinder(rbm, (0, 0, -0.20), (0, 0, 0.20), 0.19, 0.15, segments=18, mat_idx=2)
-    add_cylinder(rbm, (0, 0, -0.04), (0, 0, 0.04), 0.42, 0.42, segments=24, mat_idx=3)  # Iron spider ring
-    blade_r = 1.12
+    add_cylinder(rbm, (0, 0, -0.15), (0, 0, 0.15), 0.17, 0.135, segments=18, mat_idx=2)
+    add_cylinder(rbm, (0, 0, -0.035), (0, 0, 0.035), 0.35, 0.35, segments=24, mat_idx=3)
+    blade_r = 0.92
     for b in range(6):
         ang = 2.0 * math.pi * b / 6.0
-        rmid = 0.5 * (0.15 + blade_r)
+        rmid = 0.5 * (0.14 + blade_r)
         add_box(
             rbm,
             (rmid * math.cos(ang), rmid * math.sin(ang), 0.0),
-            (blade_r - 0.12, 0.072, 0.072),
+            (blade_r - 0.12, 0.064, 0.064),
             mat_idx=0,
             rot_euler=(0.0, 0.0, ang),
         )
-        # Wide slatted canvas sail pitched 28 deg so sails fill silhouette dramatically!
-        v_mid = 0.68
-        q_blade = Matrix.Rotation(ang, 4, "Z") @ Matrix.Rotation(math.radians(28.0), 4, "X")
+        v_mid = 0.56
+        q_blade = Matrix.Rotation(ang, 4, "Z") @ Matrix.Rotation(math.radians(26.0), 4, "X")
         add_box(
             rbm,
-            (v_mid * math.cos(ang) - 0.13 * math.sin(ang), v_mid * math.sin(ang) + 0.13 * math.cos(ang), 0.01),
-            (0.78, 0.30, 0.030),
+            (v_mid * math.cos(ang) - 0.11 * math.sin(ang), v_mid * math.sin(ang) + 0.11 * math.cos(ang), 0.01),
+            (0.62, 0.25, 0.026),
             mat_idx=1,
             rot_euler=q_blade.to_euler(),
         )
-        for rrib in (0.44, 0.68, 0.92):
+        for rrib in (0.37, 0.56, 0.75):
             add_box(
                 rbm,
-                (rrib * math.cos(ang) - 0.13 * math.sin(ang), rrib * math.sin(ang) + 0.13 * math.cos(ang), 0.024),
-                (0.038, 0.31, 0.036),
+                (rrib * math.cos(ang) - 0.11 * math.sin(ang), rrib * math.sin(ang) + 0.11 * math.cos(ang), 0.022),
+                (0.034, 0.26, 0.032),
                 mat_idx=0,
                 rot_euler=q_blade.to_euler(),
             )
 
-    # Pitch rotor slightly upward (-18 deg) so 45-deg overhead camera sees full circular sweep!
+    # 84-deg pitch (`6 deg` windward tilt): keeps top tip inside [-152 px] when rotated South and clear of legs!
+    rotor_pitch = math.radians(84.0)
     rotor_obj = make_obj(
         "WindmillRotor6B",
         rbm,
         rmats,
         parent=a_root,
         collection=col_anim,
-        location=(0.0, -0.44, hub_z),
-        rotation_euler=(math.radians(72.0), 0.0, 0.0),
+        location=(0.0, -0.70, hub_z),
+        rotation_euler=(rotor_pitch, 0.0, 0.0),
     )
 
-    # Vertical central steel drive shaft + bottom brass crown bevel gear + W-E horizontal output shaft!
-    v_shaft = build_keyed_shaft_object(
-        "WindmillVertShaft",
-        length=1.06,
+    # Horizontal nacelle shaft + upper bevel pair -> vertical central drive shaft -> bottom 3-way T-bevel takeoff (W-E + S)!
+    nacelle_shaft = build_keyed_shaft_object(
+        "WindmillNacelleShaft",
+        length=0.56,
         parent=a_root,
         collection=col_anim,
         n_flutes=4,
-        location=(0.0, 0.0, 0.74),
+        add_collars=False,
+        location=(0.0, -0.38, hub_z),
+        rotation_euler=(math.pi * 0.5, 0.0, 0.0),
+    )
+    top_bevel = build_spur_or_bevel_gear_object(
+        "WindmillTopBevel",
+        n_teeth=12,
+        pitch_radius=0.18,
+        thickness=0.08,
+        bevel_cone_ratio=0.32,
+        n_spokes=4,
+        primary_brass=True,
+        parent=a_root,
+        collection=col_anim,
+        location=(0.0, 0.0, hub_z - 0.04),
+        rotation_euler=(0.0, 0.0, 0.0),
+    )
+    v_shaft = build_keyed_shaft_object(
+        "WindmillVertShaft",
+        length=0.88,
+        parent=a_root,
+        collection=col_anim,
+        n_flutes=4,
+        location=(0.0, 0.0, 0.72),
         rotation_euler=(0.0, 0.0, 0.0),
     )
     bot_bevel = build_spur_or_bevel_gear_object(
         "WindmillBotBevel",
         n_teeth=12,
-        pitch_radius=0.20,
+        pitch_radius=0.21,
         thickness=0.09,
-        bevel_cone_ratio=0.32,
+        bevel_cone_ratio=0.34,
         n_spokes=4,
         primary_brass=True,
         parent=a_root,
@@ -671,34 +708,58 @@ def build_windmill(
         location=(0.0, 0.0, SHAFT_Z + 0.14),
         rotation_euler=(math.pi, 0.0, 0.0),
     )
+
+    # Continuous W-E pass-through shaft driven by `w_pinion` + South takeoff half-shaft driven by `s_pinion` (true 3-way T-bevel!)
     we_shaft = build_keyed_shaft_object(
-        "WindmillOutShaftWE",
-        length=2.92,
-        parent=a_root,
-        collection=col_anim,
-        n_flutes=4,
-        location=(0.0, 0.0, SHAFT_Z),
-        rotation_euler=(0.0, math.pi * 0.5, 0.0),
+        "WindmillOutWE", length=2.92, parent=a_root, collection=col_anim, n_flutes=4,
+        location=(0.0, 0.0, SHAFT_Z), rotation_euler=(0.0, math.pi * 0.5, 0.0),
+    )
+    s_shaft = build_keyed_shaft_object(
+        "WindmillOutS", length=1.18, parent=a_root, collection=col_anim, n_flutes=4,
+        location=(0.0, -0.86, SHAFT_Z), rotation_euler=(math.pi * 0.5, 0.0, 0.0),
+    )
+    w_pinion = build_spur_or_bevel_gear_object(
+        "WindmillPinW", n_teeth=12, pitch_radius=0.16, thickness=0.08, bevel_cone_ratio=0.34, n_spokes=4,
+        primary_brass=False, parent=a_root, collection=col_anim,
+        location=(-0.21, 0.0, SHAFT_Z), rotation_euler=(0.0, math.pi * 0.5, 0.0),
+    )
+    s_pinion = build_spur_or_bevel_gear_object(
+        "WindmillPinS", n_teeth=12, pitch_radius=0.16, thickness=0.08, bevel_cone_ratio=0.34, n_spokes=4,
+        primary_brass=False, parent=a_root, collection=col_anim,
+        location=(0.0, -0.21, SHAFT_Z), rotation_euler=(math.pi * 0.5, 0.0, 0.0),
     )
 
-    q_rotor = Matrix.Rotation(math.radians(72.0), 4, "X").to_quaternion()
-    q_we = Matrix.Rotation(math.pi * 0.5, 4, "Y").to_quaternion()
+    q_rotor = Matrix.Rotation(rotor_pitch, 4, "X").to_quaternion()
+    q_ns = Matrix.Rotation(math.pi * 0.5, 4, "X").to_quaternion()
+    q_we_p = Matrix.Rotation(math.pi * 0.5, 4, "Y").to_quaternion()
 
     def set_phase(u: float) -> None:
-        # 6 blades -> 60 deg (pi/3) per 24 frames; 4-flute shafts & 12T 4-spoke bevel -> 90 deg (pi/2) per 24 frames!
-        b_ang = u * (math.pi / 3.0)
-        s_ang = u * (math.pi * 0.5)
+        b_ang = u * (math.pi / 3.0)   # 6-blade rotor: 60 deg
+        s_ang = u * (math.pi * 0.5)   # 4-flute shafts & 12T 4-spoke bevels: 90 deg
+        dz_pos = Matrix.Rotation(s_ang, 4, "Z").to_quaternion()
+        dz_pos_mesh = Matrix.Rotation(s_ang + math.pi / 12.0, 4, "Z").to_quaternion()
+        dz_neg = Matrix.Rotation(-s_ang, 4, "Z").to_quaternion()
+        dz_neg_mesh = Matrix.Rotation(-s_ang + math.pi / 12.0, 4, "Z").to_quaternion()
+
         rotor_obj.rotation_euler = (q_rotor @ Matrix.Rotation(b_ang, 4, "Z").to_quaternion()).to_euler()
+        nacelle_shaft.rotation_euler = (q_ns @ dz_pos).to_euler()
+        top_bevel.rotation_euler = (0.0, 0.0, s_ang)
         v_shaft.rotation_euler = (0.0, 0.0, s_ang)
         bot_bevel.rotation_euler = (math.pi, 0.0, -s_ang)
-        we_shaft.rotation_euler = (q_we @ Matrix.Rotation(s_ang, 4, "Z").to_quaternion()).to_euler()
+
+        # W-E shaft and its keyed West bevel pinion spin together at `+s_ang`;
+        # South shaft and its keyed South bevel pinion spin together at `-s_ang` (true bevel mesh!)
+        we_shaft.rotation_euler = (q_we_p @ dz_pos).to_euler()
+        w_pinion.rotation_euler = (q_we_p @ dz_pos_mesh).to_euler()
+        s_shaft.rotation_euler = (q_ns @ dz_neg).to_euler()
+        s_pinion.rotation_euler = (q_ns @ dz_neg_mesh).to_euler()
 
     set_phase(0.0)
     return set_phase
 
 
 # ============================================================================
-# 5. `er-mechanical-drill` (3x3, 4 dirs, 24 frames: 2-start helical auger + reciprocating carriage)
+# 5. `er-mechanical-drill` (3x3, 4 dirs, 24 frames: split W/E kelly-bevel drive + open crown!)
 # ============================================================================
 
 def build_mechanical_drill(
@@ -718,43 +779,48 @@ def build_mechanical_drill(
         mat_masonry_stone(),
     ]
 
-    # Open-center octagonal/square cast-iron ground collar + 4 corner riveted verdigris footings
-    for sx in (-1.02, 1.02):
-        for sy in (-1.02, 1.02):
-            add_box(bm, (sx, sy, 0.12), (0.56, 0.56, 0.24), mat_idx=2)
-            add_cylinder(bm, (sx, sy, 0.20), (sx * 0.42, sy * 0.42, 1.52), 0.10, 0.078, segments=8, mat_idx=0)
+    # 4 corner riveted verdigris footings + derrick legs angled cleanly to a slim REAR crown bridge
+    # so the front/center reciprocating crosshead carriage & crown gear are 100% unobstructed at 45°!
+    leg_bases = [(-1.06, -1.04), (1.06, -1.04), (-1.06, 1.04), (1.06, 1.04)]
+    leg_tops = [(-0.56, 0.14), (0.56, 0.14), (-0.56, 0.42), (0.56, 0.42)]
+    for (bx, by), (tx, ty) in zip(leg_bases, leg_tops):
+        add_box(bm, (bx, by, 0.12), (0.54, 0.54, 0.24), mat_idx=2)
+        add_cylinder(bm, (bx, by, 0.20), (tx, ty, 1.56), 0.095, 0.074, segments=8, mat_idx=0)
 
-    # Ground bore guide ring (`r = 0.46`)
+    # Ground bore guide ring (`r = 0.44`) + rotary-table cradle collar
     add_cylinder(bm, (0.0, 0.0, 0.02), (0.0, 0.0, 0.16), 0.52, 0.48, segments=24, mat_idx=0)
     add_cylinder(bm, (0.0, 0.0, 0.16), (0.0, 0.0, 0.20), 0.42, segments=20, mat_idx=1)
 
-    # Twin vertical polished steel guide columns (`x = ±0.46`) + upper crown head (`z = 1.56`)
-    for sx in (-0.48, 0.48):
-        add_cylinder(bm, (sx, 0.0, 0.12), (sx, 0.0, 1.54), 0.055, segments=14, mat_idx=3)
-    add_box(bm, (0.0, 0.0, 1.56), (1.16, 0.72, 0.22), mat_idx=2)
-    add_cylinder(bm, (0.0, 0.0, 1.67), (0.0, 0.0, 1.78), 0.24, segments=18, mat_idx=1)
+    # Twin vertical polished steel guide columns (`x = ±0.52, y = 0.0`) + slim open-front rear crown arch (`y = 0.28`)!
+    for sx in (-0.52, 0.52):
+        add_cylinder(bm, (sx, 0.0, 0.12), (sx, 0.0, 1.58), 0.056, segments=14, mat_idx=3)
+        add_box(bm, (sx, 0.14, 1.58), (0.18, 0.44, 0.16), mat_idx=2)
+    # Rear cross-arch beam at `y = +0.30, z = 1.60` (behind `y = 0.0` spindle -> ZERO occlusion of carriage/crown gear!)
+    add_box(bm, (0.0, 0.30, 1.60), (1.24, 0.22, 0.18), mat_idx=2)
+    add_cylinder(bm, (0.0, 0.0, 1.58), (0.0, 0.30, 1.58), 0.085, segments=12, mat_idx=0)  # Top spindle gooseneck bearing
+    add_cylinder(bm, (0.0, 0.0, 1.52), (0.0, 0.0, 1.66), 0.15, segments=16, mat_idx=1)
 
     # Northern ore discharge chute (`+Y` edge)
     add_box(bm, (0.0, 1.02, 0.24), (0.76, 0.88, 0.22), mat_idx=2, rot_euler=(-0.18, 0.0, 0.0))
     add_box(bm, (-0.34, 1.02, 0.36), (0.08, 0.86, 0.18), mat_idx=0, rot_euler=(-0.18, 0.0, 0.0))
     add_box(bm, (0.34, 1.02, 0.36), (0.08, 0.86, 0.18), mat_idx=0, rot_euler=(-0.18, 0.0, 0.0))
 
-    # Canonical W & E through-shaft ports (`±1.5, 0`) + bearing stands
-    add_boundary_flange_port(bm, 3, tile_half_span=1.5, lateral_offset=0.0, neck_depth=0.35)
-    add_boundary_flange_port(bm, 1, tile_half_span=1.5, lateral_offset=0.0, neck_depth=0.35)
-    add_pillow_block_bearing(bm, (-0.95, 0.0), shaft_along_y=False)
-    add_pillow_block_bearing(bm, (0.95, 0.0), shaft_along_y=False)
+    # Canonical W & E shaft flanges (`±1.5, 0`) + outer & inner bearing pedestals supporting the split W/E bevel shafts!
+    add_boundary_flange_port(bm, 3, tile_half_span=1.5, lateral_offset=0.0, neck_depth=0.25)
+    add_boundary_flange_port(bm, 1, tile_half_span=1.5, lateral_offset=0.0, neck_depth=0.25)
+    add_pillow_block_bearing(bm, (-0.98, 0.0), shaft_along_y=False)
+    add_pillow_block_bearing(bm, (0.98, 0.0), shaft_along_y=False)
+    add_pillow_block_bearing(bm, (-0.54, 0.0), shaft_along_y=False)
+    add_pillow_block_bearing(bm, (0.54, 0.0), shaft_along_y=False)
 
     make_obj("DrillDerrickStatic", bm, mats, parent=s_root, collection=col_static)
 
-    # Animated 2-start Helical Steel Auger Bit (rotates 180 deg per 24 frames = exact 2-start loop!)
+    # Animated 2-start Helical Steel Auger Bit (`z = 0.02 .. 1.50`) — NO shaft piercing through it!
     abm = bmesh.new()
     amats = [mat_turned_steel(), mat_keyway_dark(), mat_aged_brass()]
-    # Central auger core shaft (`z = 0.02 .. 1.50`)
-    add_cylinder(abm, (0, 0, 0.02), (0, 0, 1.48), 0.12, segments=18, mat_idx=1)
-    # 2-start bold helical auger blades (`0 deg` and `180 deg`) so 180-deg rotation screw-feeds visibly downward!
+    add_cylinder(abm, (0, 0, 0.02), (0, 0, 1.52), 0.115, segments=18, mat_idx=1)
     helix_steps = 44
-    z_lo, z_hi = 0.05, 1.15
+    z_lo, z_hi = 0.05, 1.06
     turns = 2.5
     for start_idx in (0, 1):
         base_phi = start_idx * math.pi
@@ -762,51 +828,76 @@ def build_mechanical_drill(
             t = i / helix_steps
             z = z_lo + (z_hi - z_lo) * t
             ang = base_phi + turns * 2.0 * math.pi * t
-            r_blade = 0.31 * (0.65 + 0.35 * min(1.0, t * 4.0))
+            r_blade = 0.29 * (0.65 + 0.35 * min(1.0, t * 4.0))
             rmid = 0.5 * (0.11 + r_blade)
             add_box(
                 abm,
                 (rmid * math.cos(ang), rmid * math.sin(ang), z),
-                (r_blade - 0.08, 0.11, 0.042),
+                (r_blade - 0.08, 0.105, 0.042),
                 mat_idx=0,
                 rot_euler=(0.35, 0.0, ang),
             )
-
     auger_obj = make_obj("DrillHelicalAuger", abm, amats, parent=a_root, collection=col_anim)
 
-    # Reciprocating vertical drill carriage & upper bevel crown gear
+    # Split W & E drive half-shafts + W & E steel bevel pinions meshing into a stationary-Z brass Kelly Rotary Ring Gear!
+    w_shaft = build_keyed_shaft_object(
+        "DrillShaftW", length=1.02, parent=a_root, collection=col_anim, n_flutes=4,
+        location=(-0.96, 0.0, SHAFT_Z), rotation_euler=(0.0, math.pi * 0.5, 0.0),
+    )
+    e_shaft = build_keyed_shaft_object(
+        "DrillShaftE", length=1.02, parent=a_root, collection=col_anim, n_flutes=4,
+        location=(0.96, 0.0, SHAFT_Z), rotation_euler=(0.0, math.pi * 0.5, 0.0),
+    )
+    w_bevel = build_spur_or_bevel_gear_object(
+        "DrillPinionW", n_teeth=12, pitch_radius=0.16, thickness=0.08, bevel_cone_ratio=0.32, n_spokes=4,
+        primary_brass=False, parent=a_root, collection=col_anim,
+        location=(-0.41, 0.0, SHAFT_Z), rotation_euler=(0.0, math.pi * 0.5, 0.0),
+    )
+    e_bevel = build_spur_or_bevel_gear_object(
+        "DrillPinionE", n_teeth=12, pitch_radius=0.16, thickness=0.08, bevel_cone_ratio=0.32, n_spokes=4,
+        primary_brass=False, parent=a_root, collection=col_anim,
+        location=(0.41, 0.0, SHAFT_Z), rotation_euler=(0.0, -math.pi * 0.5, 0.0),
+    )
+    # Central brass rotary-table bevel ring gear (`z = 0.37`) driving the auger kelly!
+    kelly_ring = build_spur_or_bevel_gear_object(
+        "DrillKellyRingGear",
+        n_teeth=16,
+        pitch_radius=0.38,
+        thickness=0.095,
+        bevel_cone_ratio=0.28,
+        n_spokes=4,
+        primary_brass=True,
+        parent=a_root,
+        collection=col_anim,
+        location=(0.0, 0.0, SHAFT_Z + 0.14),
+        rotation_euler=(math.pi, 0.0, 0.0),
+    )
+
+    # Unobstructed reciprocating vertical drill crosshead carriage & upper rotating brass drive wheel!
     cbm = bmesh.new()
-    add_box(cbm, (0.0, 0.0, 0.0), (1.12, 0.44, 0.20), mat_idx=0)
-    for sx in (-0.48, 0.48):
-        add_cylinder(cbm, (sx, 0.0, -0.15), (sx, 0.0, 0.15), 0.10, segments=14, mat_idx=1)
+    add_box(cbm, (0.0, 0.0, 0.0), (1.16, 0.34, 0.18), mat_idx=0)
+    for sx in (-0.52, 0.52):
+        add_cylinder(cbm, (sx, 0.0, -0.16), (sx, 0.0, 0.16), 0.105, segments=14, mat_idx=1)
+    add_cylinder(cbm, (0.0, 0.0, -0.12), (0.0, 0.0, 0.14), 0.19, segments=16, mat_idx=1)  # Brass thrust collar
     carriage_obj = make_obj(
         "DrillFeedCarriage",
         cbm,
-        [mat_cast_iron("mid"), mat_aged_brass()],
+        [mat_verdigris_plate(), mat_aged_brass()],
         parent=a_root,
         collection=col_anim,
-        location=(0.0, 0.0, 1.12),
+        location=(0.0, 0.0, 1.22),
     )
 
     crown_gear = build_spur_or_bevel_gear_object(
         "DrillCrownGear",
         n_teeth=14,
-        pitch_radius=0.34,
+        pitch_radius=0.36,
         thickness=0.10,
         n_spokes=2,
         primary_brass=True,
         parent=a_root,
         collection=col_anim,
-        location=(0.0, 0.0, 0.96),
-    )
-    thru_we = build_keyed_shaft_object(
-        "DrillThruShaftWE",
-        length=2.92,
-        parent=a_root,
-        collection=col_anim,
-        n_flutes=4,
-        location=(0.0, 0.0, SHAFT_Z),
-        rotation_euler=(0.0, math.pi * 0.5, 0.0),
+        location=(0.0, 0.0, 1.04),
     )
 
     # Animated rock/ore chip chunks bouncing at bore collar
@@ -817,27 +908,38 @@ def build_mechanical_drill(
         kobj = make_obj(f"DrillOreChip_{k}", kbm, [mat_masonry_stone()], parent=a_root, collection=col_anim)
         chips.append((kobj, k))
 
-    q_we = Matrix.Rotation(math.pi * 0.5, 4, "Y").to_quaternion()
+    q_we_p = Matrix.Rotation(math.pi * 0.5, 4, "Y").to_quaternion()
+    q_we_n = Matrix.Rotation(-math.pi * 0.5, 4, "Y").to_quaternion()
 
     def set_phase(u: float) -> None:
-        # 2-start auger & 14T 2-spoke crown gear rotate 180 deg (pi) per 24-frame cycle!
-        # Sign chosen so helical flights visibly screw DOWNWARD into the ore bed!
+        # 2-start auger & 14T 2-spoke upper crown wheel rotate 180 deg (-pi) per 24 frames (screwing downward!)
+        # 4-flute W/E shafts, 12T 4-spoke pinions & 16T 4-spoke kelly ring rotate 90 deg (pi/2) per 24 frames!
         auger_ang = -u * math.pi
         shaft_ang = u * (math.pi * 0.5)
-        feed_z = 0.13 * math.sin(2.0 * math.pi * u)
+        feed_z = 0.18 * math.sin(2.0 * math.pi * u)
 
         auger_obj.rotation_euler = (0.0, 0.0, auger_ang)
-        auger_obj.location = (0.0, 0.0, feed_z * 0.5)
-        carriage_obj.location = (0.0, 0.0, 1.12 + feed_z)
-        crown_gear.location = (0.0, 0.0, 0.96 + feed_z)
+        auger_obj.location = (0.0, 0.0, feed_z * 0.45)
+        carriage_obj.location = (0.0, 0.0, 1.16 + feed_z)
+        crown_gear.location = (0.0, 0.0, 0.98 + feed_z)
         crown_gear.rotation_euler = (0.0, 0.0, auger_ang)
-        thru_we.rotation_euler = (q_we @ Matrix.Rotation(shaft_ang, 4, "Z").to_quaternion()).to_euler()
+
+        # W shaft (+X local Z -> +shaft_ang) meshes kelly ring (-shaft_ang -> +Z_world);
+        # E shaft & E pinion (-X local Z -> +shaft_ang = -shaft_ang around +X_world) spin rigidly together!
+        dz_pos = Matrix.Rotation(shaft_ang, 4, "Z").to_quaternion()
+        dz_neg = Matrix.Rotation(-shaft_ang, 4, "Z").to_quaternion()
+        dz_pe = Matrix.Rotation(shaft_ang + math.pi / 12.0, 4, "Z").to_quaternion()
+        w_shaft.rotation_euler = (q_we_p @ dz_pos).to_euler()
+        w_bevel.rotation_euler = (q_we_p @ dz_pos).to_euler()
+        e_shaft.rotation_euler = (q_we_p @ dz_neg).to_euler()
+        e_bevel.rotation_euler = (q_we_n @ dz_pe).to_euler()
+        kelly_ring.rotation_euler = (math.pi, 0.0, -shaft_ang)
 
         for kobj, idx in chips:
             ang = 2.0 * math.pi * (idx / 6.0) + 0.35 * math.sin(2.0 * math.pi * u + idx)
             hop = max(0.0, math.sin(2.0 * math.pi * (u + idx / 6.0)))
-            rad = 0.38 + 0.14 * hop
-            kobj.location = (rad * math.cos(ang), rad * math.sin(ang), 0.16 + 0.14 * hop)
+            rad = 0.40 + 0.14 * hop
+            kobj.location = (rad * math.cos(ang), rad * math.sin(ang), 0.18 + 0.14 * hop)
 
     set_phase(0.0)
     return set_phase

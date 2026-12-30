@@ -107,33 +107,31 @@ def render_all_shafts(adir: Path) -> None:
         )
 
 
-def run_all(shafts_only: bool = False) -> None:
+def run_all(shafts_only: bool = False, targets: set[str] | None = None) -> None:
     """Full deterministic render of all 16 `er-shaft` masks + 5 multi-directional pilot machines."""
     t0 = time.time()
     adir = RAW_OUT / "full"
     adir.mkdir(parents=True, exist_ok=True)
 
-    # 1. `er-shaft`: all 16 connection masks (0..15), 16 frames each (`2.0 x 2.0` ortho tiles -> `128x128` HR)
-    render_all_shafts(adir)
+    if shafts_only or targets is None or "er-shaft" in targets:
+        render_all_shafts(adir)
     if shafts_only:
         print(f"[BLENDER PILOT] SHAFTS COMPLETE in {time.time() - t0:.1f}s -> {adir}")
         return
 
-    # 2. `er-gearbox`: 4 directions x 16 frames (`2.0 x 2.0` ortho tiles -> `128x128` HR)
-    print("[BLENDER PILOT] Rendering er-gearbox (4 dirs x 16 frames)...")
-    for turn, dch in enumerate(DIRS):
-        render_entity_variant(
-            adir,
-            f"er-gearbox-{dch}",
-            canvas_tiles=2.0,
-            n_frames=16,
-            builder_fn=lambda cs, ca, t=turn: build_gearbox(t, cs, ca),
-            render_anim_shadow=False,
-            samples=20,
-        )
+    if targets is None or "er-gearbox" in targets:
+        print("[BLENDER PILOT] Rendering er-gearbox (4 dirs x 16 frames)...")
+        for turn, dch in enumerate(DIRS):
+            render_entity_variant(
+                adir,
+                f"er-gearbox-{dch}",
+                canvas_tiles=2.0,
+                n_frames=16,
+                builder_fn=lambda cs, ca, t=turn: build_gearbox(t, cs, ca),
+                render_anim_shadow=False,
+                samples=20,
+            )
 
-    # 3. `er-windmill`: 2 directions (`n` W-E shaft, `e` N-S shaft; symmetric 180) -> render all 4 dirs x 24 frames!
-    # Wait: let's render North + East for symmetric W/E machines or all 4 cardinal directions for full 4-way fidelity!
     specs_3x3 = [
         ("er-waterwheel", build_waterwheel, 24, True),
         ("er-windmill", build_windmill, 24, True),
@@ -141,6 +139,8 @@ def run_all(shafts_only: bool = False) -> None:
         ("er-mechanical-assembler", build_mechanical_assembler, 24, True),
     ]
     for ent_id, fn, n_frames, anim_sh in specs_3x3:
+        if targets is not None and ent_id not in targets:
+            continue
         print(f"[BLENDER PILOT] Rendering {ent_id} (4 dirs x {n_frames} frames)...")
         for turn, dch in enumerate(DIRS):
             render_entity_variant(
@@ -162,6 +162,7 @@ def main() -> None:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--calibrate", action="store_true")
     mode.add_argument("--shafts-only", action="store_true")
+    mode.add_argument("--targets", type=str, help="Comma-separated subset of entity IDs to render.")
     mode.add_argument("--all", action="store_true")
     args = parser.parse_args(argv)
 
@@ -169,6 +170,8 @@ def main() -> None:
         run_calibrate()
     elif args.shafts_only:
         run_all(shafts_only=True)
+    elif args.targets:
+        run_all(targets={x.strip() for x in args.targets.split(",") if x.strip()})
     else:
         run_all()
 

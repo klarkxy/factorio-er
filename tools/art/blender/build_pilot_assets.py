@@ -376,6 +376,7 @@ def render_factory_scene_frame(
         (0.5, 6.5, "shaft", 2, 1.0),
         (2.5, 6.5, "er-windmill", "n", 1.0),
         (4.5, 6.5, "shaft", 9, 1.0),
+        (2.5, 8.5, "shaft", 1, 1.0),
     ]
 
     # Sort North -> South (`tile_cy`, then `tile_cx`) matching Factorio render layer sorting
