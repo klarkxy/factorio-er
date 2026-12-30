@@ -60,6 +60,9 @@ ALL_ITEMS = {
   "er-electromagnetic-coil", "er-small-motor", "er-precision-frame",
   "er-glass-sheet", "er-optical-glass",
   "er-superconducting-wire", "er-high-energy-matrix",
+  -- 5 Industrial-Identity Engineering Modules (#27)
+  "er-mod-high-speed-bearing", "er-mod-carbide-tooling", "er-mod-thermal-insulation",
+  "er-mod-catalyst-bed", "er-mod-precision-metrology",
   -- Ordnance, Terrain, Transport & Field Equipment
   "er-induction-magazine", "er-pulse-rocket",
   "er-starter-suit", "er-work-suit", "er-mobility-armor", "er-engineering-exosuit",
@@ -116,7 +119,7 @@ local function audit(assert_true, tlog)
   local modules = {}
   for _, name in ipairs(loaded) do modules[name] = true end
   for _, name in ipairs({
-    "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy", "chemistry", "cryogenics",
+    "quality_hopper", "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy", "chemistry", "cryogenics",
     "electromagnetism", "optics", "highenergy", "control_elements", "endgame", "terrain", "transport",
     "milestones", "commissions", "equipment", "motion", "research", "gui"
   }) do

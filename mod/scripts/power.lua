@@ -7,6 +7,7 @@
 
 local energy = require("scripts.util.energy")
 local inspect = require("scripts.util.inspector")
+local fmods = require("scripts.util.facility_modules")
 
 local M = {}
 
@@ -60,18 +61,37 @@ function M.update_pre_mechanical(tick, dt_ticks)
   local dt_sec = math.min(2.0, elapsed_ticks / 60.0)
 
   -- 1. Generators: measure electric grid demand via target headroom buffer
-  local max_gen_elec_w = torque_mode and GEN_TORQUE_MAX_ELEC_W or GEN_LEGACY_MAX_ELEC_W
-  local max_gen_rpm = torque_mode and GEN_MAX_EQ_RPM or GEN_LEGACY_MAX_RPM
+  --    Public-facility modules scale tau_gen,max (150 N*m * m_cap) and eta_gen <= 0.92 (< 1.0, zero free energy!).
+  local base_max_elec_w = torque_mode and GEN_TORQUE_MAX_ELEC_W or GEN_LEGACY_MAX_ELEC_W
+  local base_max_rpm = torque_mode and GEN_MAX_EQ_RPM or GEN_LEGACY_MAX_RPM
 
   for unit, rec in pairs(pwr.generators) do
     local ent = rec.entity
     if ent and ent.valid then
-      local cap = ent.electric_buffer_size or 5e6
+      local fx = fmods.get_effects(ent, unit)
+      local m_cap = math.max(0.5, 1.0 + math.max(0, fx.speed or 0))
+      local eta_gen = math.min(
+        0.92,
+        energy.GENERATOR_EFFICIENCY
+          + 0.025 * (fx.by_name["er-mod-high-speed-bearing"] or 0)
+          + 0.05 * math.max(0, -(fx.consumption or 0))
+      )
+      rec.eta_gen = eta_gen
+      rec.max_tau_nm = 150.0 * m_cap
+
+      local max_gen_elec_w = base_max_elec_w * m_cap * (eta_gen / energy.GENERATOR_EFFICIENCY)
+      local max_gen_rpm = base_max_rpm * m_cap
+
+      if mechanical and mechanical.set_generator_max_tau then
+        mechanical.set_generator_max_tau(unit, rec.max_tau_nm)
+      end
+
+      local cap = ent.electric_buffer_size or 8e6
       local shaft_cap_w = max_gen_elec_w
       if torque_mode and mechanical and mechanical.get_network_info then
         local net = mechanical.get_network_info(unit)
         if net and (net.nom_root_rpm or 0) > 0 and (net.tau_avail or 0) > 0 then
-          shaft_cap_w = math.min(max_gen_elec_w, energy.mech_watts(net.nom_root_rpm, net.tau_avail) * energy.GENERATOR_EFFICIENCY)
+          shaft_cap_w = math.min(max_gen_elec_w, energy.mech_watts(net.nom_root_rpm, net.tau_avail) * eta_gen)
         end
       end
       local target_e = math.min(cap, math.max(150000.0, shaft_cap_w * dt_sec * 1.15))
@@ -82,7 +102,8 @@ function M.update_pre_mechanical(tick, dt_ticks)
         demand_w = 0
       end
 
-      local rpm_needed = math.min(max_gen_rpm, energy.gen_electric_w_to_rpm(demand_w))
+      local req_mech_w = (demand_w > 0) and (demand_w / eta_gen) or 0
+      local rpm_needed = math.min(max_gen_rpm, req_mech_w / energy.WATTS_PER_RPM)
       rec.last_demand_w = demand_w
       rec.last_rpm_needed = rpm_needed
 
@@ -171,7 +192,8 @@ function M.update_post_mechanical(tick, dt_ticks)
     if ent and ent.valid then
       local alloc_rpm = (mechanical and mechanical.get_generator_allocated_rpm)
         and mechanical.get_generator_allocated_rpm(unit) or 0
-      local prod_w = energy.gen_rpm_to_electric_w(alloc_rpm)
+      local eta_gen = math.min(0.92, rec.eta_gen or energy.GENERATOR_EFFICIENCY)
+      local prod_w = (alloc_rpm * energy.WATTS_PER_RPM) * eta_gen
       ent.power_production = prod_w / 60.0 -- Factorio electric-energy-interface uses J/tick
       rec.last_allocated_rpm = alloc_rpm
       rec.last_prod_w = prod_w
@@ -238,8 +260,21 @@ function M.on_removed(entity, unit_number)
 end
 
 -- ============================================================================
--- GUI Inspector & Selection Overlays
+-- GUI Inspector, Module Actions & Selection Overlays
 -- ============================================================================
+
+function M.on_gui_action(unit_number, action_id, player)
+  local pwr = get_power()
+  local grec = pwr.generators[unit_number]
+  if not (grec and grec.entity and grec.entity.valid) then return false end
+
+  if action_id == "install_facility_mod" then
+    return fmods.install_from_player(grec.entity, player) > 0
+  elseif action_id == "eject_facility_mods" then
+    return fmods.eject_modules(grec.entity, unit_number, player) > 0
+  end
+  return false
+end
 
 function M.get_inspector_data(unit_number, localised)
   local T = inspect.translator(localised, "er-drive")
@@ -269,16 +304,30 @@ function M.get_inspector_data(unit_number, localised)
       status_level = "warn"
       hint = T("weak-shaft", "Shaft power insufficient for full electric demand.")
     end
+    local fx = fmods.get_effects(grec.entity, unit_number)
+    local eta_pct = (grec.eta_gen or energy.GENERATOR_EFFICIENCY) * 100.0
+    local rt_pct = (grec.eta_gen or energy.GENERATOR_EFFICIENCY) * energy.MOTOR_EFFICIENCY * 100.0
+    local actions = {}
+    if fx.count < fx.max_slots then
+      actions[#actions + 1] = { id = "install_facility_mod", caption = T("install-mod", "Install Engineering Module (%s/%s)", tostring(fx.count), tostring(fx.max_slots)) }
+    end
+    if fx.count > 0 then
+      actions[#actions + 1] = { id = "eject_facility_mods", caption = T("eject-mods", "Remove Installed Modules (%s)", tostring(fx.count)) }
+    end
     return {
       title = { "entity-name.er-generator" },
       domain = "power",
       status_text = status_text,
       status_level = status_level,
+      actions = (#actions > 0) and actions or nil,
       metrics = {
         { label = T("shaft-network", "Shaft Network"), value = net and ("#" .. tostring(net.id)) or T("disconnected", "Disconnected") },
         { label = T("electric-output", "Electric Output"), value = T("demand", "%s (demand %s)", output, demand) },
         { label = T("used", "RPM Used"), value = string.format("%s / %s", energy.format_rpm(alloc_rpm), energy.format_rpm(req_rpm)) },
-        { label = T("efficiency", "Efficiency"), value = T("generator-eff", "85% (round-trip 72.25%)") }
+        { label = T("efficiency", "Efficiency"), value = (fx.count > 0)
+          and string.format("%.1f%% (max %.0f N·m, round-trip %.2f%%)", eta_pct, grec.max_tau_nm or 150.0, rt_pct)
+          or T("generator-eff", "85% (round-trip 72.25%)") },
+        { label = T("facility-modules", "Installed Modules"), value = fmods.format_summary(fx) }
       },
       bottlenecks = hint and { hint } or nil
     }

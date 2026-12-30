@@ -25,6 +25,7 @@ The **21 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 
 | # | Module | Responsibility |
 | ---: | --- | --- |
+| 0 | [quality_hopper](../../mod/scripts/quality_hopper.lua) | Mixed-quality input hoppers (`? quality` only; 0-cost no-op in Base) and proxy public-facility module cleanup |
 | 1 | [defense](../../mod/scripts/defense.lua) | Pollution, wet scrubbing, radar, clutch interlocks, steam turret readings and pulse effects |
 | 2 | [pneumatic](../../mod/scripts/pneumatic.lua) | 4-way open blower and electric fan plumes, solid occlusion and conserved windwheel coupling |
 | 3 | [thermal](../../mod/scripts/thermal.lua) | 5-tier native `HeatBuffer` cores, underground heat spans, geothermal extraction, waste-heat recovery and dissipation |
@@ -157,6 +158,36 @@ Use `bus.modules` for calls within the mod. A module supplies a record only for 
 
 Combustion boost consumes fuel. Heat recovery is limited to 35% of consumption and 350 °C. Open airflow carries zero temperature, stops at opaque solid buildings, and couples to windwheels at `<= 52.5%` (`0.75 * 0.70 < 1.0`). The heat pump rejects extracted heat plus electrical work. Block its hot outlet when checking stalls. A recipe change can alter `entity.fluids_count`. Query it before `get_fluid(i)` or `remove_fluid(i, amount)`. For crafting inventories use `defines.inventory.crafter_input` and `crafter_output`.
 
+## Mixed-quality input hoppers and public-facility modules
+
+### Mixed-quality input hopper (`? quality` only)
+
+When the optional official `quality` mod is **not** active, [`modules.lua`](../../mod/prototypes/modules.lua), [`data-updates.lua`](../../mod/data-updates.lua) and [`quality_hopper.lua`](../../mod/scripts/quality_hopper.lua) spawn **zero** hopper prototypes, bind **zero** craft events and add **zero** runtime overhead.
+
+When `quality` **is** active:
+
+1. **Co-located filtered container.** Each non-burner solid-ingredient ER crafting machine (`er-basic-smelter`, `er-central-smelter`, `er-mechanical-assembler`, `er-precision-lathe`, `er-crusher-screener`, `er-blast-furnace`, `er-casting-machine`, `er-rolling-mill`, `er-distillation-stage`, `er-optical-processor`, `er-magnetic-sorter`, `er-induction-heater`, `er-particle-target`, etc.) receives `"no-automated-item-insertion"` (burner machines such as `er-combustion-engine`, `er-firebox`, `er-combustion-chamber` and `stone/steel-furnace` remain untouched so fuel inserters work natively) and pairs with an unselectable co-located `er-quality-hopper*` (`ContainerPrototype`, `inventory_type = "with_filters_and_bar"`, `collision_mask = { layers = {} }`, excluded from `registry.lua` `tracked`, `pneumatic.lua` occlusion and `optics.lua` obstacles).
+2. **Quality-agnostic C++ insertion.** `quality_hopper.lua` allocates `3` slots per solid recipe ingredient via `hopper_inv.set_filter(slot, { name = item_name })` (`quality = nil`) and caps unused slots via `set_bar(3 * n_solid + 1)`. Auto-selecting furnaces open `5` unfiltered slots when empty and lock `3` slots to the active smeltable item while buffered. Hopper-exclusive recipe categories set `can_set_quality = false` in `data-updates.lua`, while shared categories (`crafting`, `smelting`, `chemistry`, etc.) retain `can_set_quality` for non-hopper machines and normalize to `"normal"` at runtime on hopper-managed ER machines so automated inserters and loaders feed `normal..legendary` inputs seamlessly without mixed-belt stalls.
+3. **Event-driven batch deduction & quality uplift.** Recipes craftable in hopper machines set `raise_on_crafted = true` in `data-updates.lua`, exposing dynamic numeric event IDs on `LuaRecipePrototype.on_crafted_event`. On main craft completion (`event.bonus == false`) — or on the 15-tick `update_starved` wakeup scan over starved machines only (`0` steady-state `on_tick` polling!) — `quality_hopper.lua` deducts 1 craft batch **lowest quality first**, computes `base_q = min(consumed_input_qualities)`, stages a normal-equivalent batch into `crafter_input`, and rolls probabilistic uplift from `base_q` across `LuaQualityPrototype.next` / `next_probability` / `chain_probability` using `entity.effects.quality` (reusing `last_batch_base_q` on `event.bonus == true` productivity completions).
+4. **Exact Factorio 2.1.28 engine boundaries.**
+   - **`entity.result_quality` active-craft write boundary:** In Factorio 2.1.28 C++, writing `entity.result_quality` while `entity.is_crafting() == false` is silently ignored (reads back `nil`), and forcing `crafting_progress > 0` before C++ consumes `crafter_input` would bypass ingredient consumption. `quality_hopper.lua` therefore queues `pending_quality[unit]` on batch feed and writes `ent.result_quality` on the next tick once C++ transitions `ent.is_crafting()` to `true` (`O(1)` `next(pending_quality) == nil` fast return otherwise), cleanly overriding C++'s default `"normal"` roll without double-rolling.
+   - **Manual `Ctrl+Click` fast-transfer boundary:** Because `er-quality-hopper*` has `selectable_in_game = false` so player selection and GUI clicks target the real crafting machine (`recipe_quality = "normal"`), manual `Ctrl+Click` fast-transfer directly onto the machine body follows Factorio C++'s native `"normal"` `crafter_input` slot rule, whereas all automated inserters and loaders target the footprint-matched `er-quality-hopper*` and accept mixed `normal..legendary` inputs seamlessly.
+   - **Zero-loss lifecycle hygiene:** Player mining and robot deconstruction transfer 100% of hopper items (and proxy facility modules) directly into `event.buffer`; recipe changes/clears and entity destruction return or spill 100% of hopper items with zero loss and zero duplication.
+
+### Five engineering modules and public-facility connection propagation
+
+[`modules.lua`](../../mod/prototypes/modules.lua) defines five non-consumable industrial module assemblies unlocked by `er-industrial-modules`: `er-mod-high-speed-bearing`, `er-mod-carbide-tooling`, `er-mod-thermal-insulation`, `er-mod-catalyst-bed` and `er-mod-precision-metrology` (`+3.5%` quality / `-10%` speed when `quality` is active; `+15%` speed / `-10%` consumption fallback in pure Base). Vanilla `beacon` remains hidden with `distribution_effectivity = 0` and `uses_beacon_effects = false` across all crafting prototypes.
+
+Public and upstream engineering facilities read installed modules via [`facility_modules.lua`](../../mod/scripts/util/facility_modules.lua) (`2` native module slots on `er-flywheel`, `er-large-windmill`, `er-blower`, `er-electric-fan`, `er-focusing-lens` and `er-heat-pump`; `2` persistent Left-Inspector proxy slots on `er-generator` and `er-thermal-accumulator`) and propagate gains **strictly along real physical connections** with 1st-Law energy conservation:
+
+- `er-flywheel`: scales rotational kinetic capacity $E_{\max}$ and charge/discharge torque ceilings $\tau_{\max}$ along its connected shaft network (`95%` charge/discharge efficiency `< 1.0`).
+- `er-large-windmill`: scales aerodynamic torque ceiling along its connected shaft network (`0` effect when shaft disconnected).
+- `er-blower` / `er-electric-fan`: scales open-plume initial strength $A_0$ and plume range at matching shaft torque / electric power draw (`<= 0.525 * P_in` windwheel coupling cap preserved; occluded to `0` by solid walls).
+- `er-generator`: scales $\tau_{\text{gen},\max}$ and alternator efficiency $\eta_{\text{gen}} \le 0.92 < 1.0$ (Motor $\leftrightarrow$ Generator closed-loop round-trip $\le 0.782 < 1.0$, decaying strictly to `0`).
+- `er-thermal-accumulator`: `er-mod-thermal-insulation` increases effective thermal storage (`+25%` per liner, `5.0 -> 7.5 MJ/°C`) via a strict Joule-conserving auxiliary reserve charged and discharged only through connected heat pipes (`0.000 J` free heat).
+- `er-focusing-lens`: `er-mod-precision-metrology` scales inline beam `focus_factor` up to `8.0×`, raising connected `er-optical-absorber` $T_{\max}(I)$ ceilings; breaking the beam drops downstream boost to `0`.
+- `er-heat-pump`: scales piped `-80 °C` coolant throughput (`er-mod-high-speed-bearing` / `er-mod-thermal-insulation`) while stalling cleanly when the hot rejection pipe blocks.
+
 ## Defense and field equipment
 
 [Defense](../../mod/scripts/defense.lua) uses the map's pollution and enemy settings. It accounts for working mechanical drills, assemblers and rolling mills in proportion to RPM. The chamber's extra burn is metered separately from its native emissions. A completed `er-wet-scrubbing` batch costs one stone and 100 water and removes up to two pollution from the tower's chunk. The tower pauses below two or when ordinary pollution is unavailable. Changing recipes releases the scrubber's pause.
@@ -234,6 +265,11 @@ The GUI asks `get_inspector_data(unit, true)` for localized text, checking resea
 | `get_protection_state(unit)` | Returns a plain snapshot of `u`, `stability_pct`, `stress_pct`, `state` (`nominal`/`warning`/`derated`/`tripped`/`recovering`), `tripped`, `derate_mult`, `trip_count`, `recovery_pct`, `eta_sec`, `reason_key` and `recovery_key`. |
 | `step_protection_unit(unit, opts)` | Steps the shared deterministic protection state machine on tracked entity `unit` and returns its updated snapshot. |
 | `rescan()` | Re-runs registry entity pruning and surface discovery across all active surfaces. |
+| `get_hopper_state(unit)` | Returns live mixed-quality hopper inventory contents, active slot count, bar, starved flag and `last_batch_base_q` (`nil` in Base mode). |
+| `get_hopper_count()` | Returns active paired mixed-quality hopper count (`0` in Base mode). |
+| `install_facility_module(unit, mod_name, count, quality?)` | Installs up to `count` eligible modules into a public facility's native or 2-slot proxy module holder and returns inserted count. |
+| `eject_facility_modules(unit)` | Ejects all modules from a facility's native or proxy holder (spilling safely if no player buffer is given) and returns ejected count. |
+| `get_facility_modules(unit)` | Returns aggregated module effects, slot counts and per-module breakdown for facility `unit`. |
 
 For example, a scenario can pin a newly selected device and explicitly clear the previous panel if the device has no inspector.
 

@@ -50,7 +50,7 @@ for name in pairs(gfx.TECH_PROD_SPECS or {}) do tracked[name] = true end
 for name in pairs(gfx.MECH_V2_SPECS or {}) do tracked[name] = true end
 for name in pairs(gfx.MAT_BYPROD_SPECS or {}) do tracked[name] = true end
 for name, proto in pairs(prototypes.entity) do
-  if name:sub(1, 3) == "er-" and not NON_TRACKED_TYPES[proto.type] then
+  if name:sub(1, 3) == "er-" and not name:match("^er%-quality%-hopper") and not NON_TRACKED_TYPES[proto.type] then
     tracked[name] = true
   end
 end
@@ -112,7 +112,7 @@ return function(bus, dispatch)
     end
   end
 
-  local function remove(unit)
+  local function remove(unit, event)
     local er = bus.storage.get()
     local rec = er.entities[unit]
     if not rec then return end
@@ -129,7 +129,7 @@ return function(bus, dispatch)
     end
     er.entities[unit] = nil
     protection.remove_unit(unit)
-    dispatch("on_removed", rec.entity, unit, rec.surface_index, rec.bounds)
+    dispatch("on_removed", rec.entity, unit, rec.surface_index, rec.bounds, event)
   end
 
   local function moved(event)
@@ -187,7 +187,7 @@ return function(bus, dispatch)
         bus.modules.equipment.unregister_vehicle(entity.unit_number)
       end
       if entity.unit_number and bus.storage.get().entities[entity.unit_number] then
-        remove(entity.unit_number)
+        remove(entity.unit_number, event)
       else
         notify_spatial(entity)
         dispatch("on_world_entity_changed", entity)

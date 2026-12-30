@@ -16,6 +16,7 @@
 local er_storage = require("scripts.util.storage")
 local energy = require("scripts.util.energy")
 local inspect = require("scripts.util.inspector")
+local fmods = require("scripts.util.facility_modules")
 local protection = require("scripts.util.protection")
 
 local M = {}
@@ -762,12 +763,16 @@ function M.update(tick, dt_ticks)
     end
   end
 
-  -- 2. Heat Pumps: track live status, temperatures & Issue #35 hot-rejection saturation protection envelope
+  -- 2. Heat Pumps: track live status, sub-zero insulation jacket bonus, temperatures & Issue #35 protection envelope
   for unit, rec in pairs(cryo.pumps) do
     local entity = rec.entity
     if not (entity and entity.valid) then
       cryo.pumps[unit] = nil
     else
+      local fx = fmods.get_effects(entity, unit)
+      local n_insul = fx.by_name["er-mod-thermal-insulation"] or 0
+      local insul_speed = (n_insul > 0) and (0.15 * n_insul) or 0.0
+
       local fc = entity.fluids_count or 0
       local recipe = entity.get_recipe()
       local hot_amt = 0.0
@@ -814,11 +819,17 @@ function M.update(tick, dt_ticks)
       })
 
       if p_state == "derated" and not (p_rec and p_rec.tripped) then
-        entity.local_effect = { speed = math.max(energy.MIN_SPEED_BONUS, derate_mult - 1.0) }
-        rec.had_derate = true
-      elseif rec.had_derate then
+        local total_speed = math.max(energy.MIN_SPEED_BONUS, ((1.0 + insul_speed) * derate_mult) - 1.0)
+        entity.local_effect = { speed = total_speed }
+        rec.had_local_effect = true
+      elseif insul_speed > 0 then
+        entity.local_effect = { speed = insul_speed }
+        rec.had_local_effect = true
+      elseif rec.had_local_effect or rec.had_derate or rec.had_insul_effect then
         entity.local_effect = nil
+        rec.had_local_effect = false
         rec.had_derate = false
+        rec.had_insul_effect = false
       end
 
       local is_chilling, live_cold = false, 15.0

@@ -91,6 +91,7 @@ local control_ui_test = require("__engineering-revolution__/scenarios/er-tests/c
 local perf_suite = require("__engineering-revolution__/scenarios/er-tests/perf")
 local worldgen_test = require("__engineering-revolution__/scenarios/er-tests/worldgen_test")
 local tech_prod_test = require("__engineering-revolution__/scenarios/er-tests/tech_production_test")
+local quality_mod_test = require("__engineering-revolution__/scenarios/er-tests/quality_modules_test")
 local mat_byprod_test = require("__engineering-revolution__/scenarios/er-tests/materials_byproducts_test")
 local opening_deadlock_test = require("__engineering-revolution__/scenarios/er-tests/opening_deadlock_test")
 local protection_test = require("__engineering-revolution__/scenarios/er-tests/protection_test")
@@ -854,6 +855,24 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
+  if mode == "quality_modules" then
+    local surface = game.surfaces[1]
+    if tick == 1 then
+      unlock_all_er_techs()
+      quality_mod_test.run_static_audit(assert_true, assert_near, tlog)
+      quality_mod_test.setup(surface, assert_true, assert_near, tlog)
+    elseif quality_mod_test.step(tick, surface, assert_true, assert_near, tlog) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      if state.failed then
+        for i, f in ipairs(state.failures) do
+          tlog(string.format("  FAILURE #%d: %s", i, f))
+        end
+      end
+      script.finish_test(not state.failed)
+    end
+    return
+  end
+
   if mode == "materials_byproducts" then
     local surface = game.surfaces[1]
     if tick == 1 then
@@ -965,6 +984,7 @@ script.on_event(defines.events.on_tick, function(event)
     audit.run(assert_true, tlog)
     tech_prod_test.run_static_audit(assert_true, tlog)
     mat_byprod_test.run_static_audit(assert_true, tlog)
+    quality_mod_test.run_static_audit(assert_true, assert_near, tlog)
     optics_suite.run_instant_checks(surface, assert_true, assert_near, tlog)
     build_arena(surface, 7, -100, 192, -28, 76)
     unlock_all_er_techs()
@@ -975,6 +995,7 @@ script.on_event(defines.events.on_tick, function(event)
     thermal_airflow_test.setup(surface, assert_true, tlog)
     control_ui_test.setup(surface, assert_true)
     protection_test.setup(surface, assert_true, tlog)
+    quality_mod_test.setup(surface, assert_true, assert_near, tlog)
     optics_suite.setup_hazard_rig(surface)
     armor.run(assert_true)
     opening_deadlock_test.setup(assert_true, tlog)
@@ -986,6 +1007,7 @@ script.on_event(defines.events.on_tick, function(event)
   thermal_airflow_test.step(tick, assert_true, assert_near, tlog)
   control_ui_test.step(tick, assert_true, tlog)
   protection_test.step(tick, assert_true, tlog)
+  quality_mod_test.step(tick, game.surfaces[1], assert_true, assert_near, tlog)
   if tick > 1 then
     transport_test.observe_tick(tick, assert_true, tlog)
   end
