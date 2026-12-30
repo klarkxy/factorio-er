@@ -1,0 +1,232 @@
+{
+  "base": "2.1.28",
+  "mod": "0.1.0",
+  "starting_area": 1,
+  "pollution": true,
+  "expansion": true,
+  "evolution": true,
+  "controls": {
+    "coal": {
+      "frequency": 1,
+      "size": 1,
+      "richness": 1
+    },
+    "copper-ore": {
+      "frequency": 1,
+      "size": 1,
+      "richness": 1
+    },
+    "crude-oil": {
+      "frequency": 1,
+      "size": 1,
+      "richness": 1
+    },
+    "enemy-base": {
+      "frequency": 1,
+      "size": 1,
+      "richness": 1
+    },
+    "iron-ore": {
+      "frequency": 1,
+      "size": 1,
+      "richness": 1
+    },
+    "nauvis_cliff": {
+      "frequency": 1,
+      "size": 1,
+      "richness": 1
+    },
+    "rocks": {
+      "frequency": 1,
+      "size": 1,
+      "richness": 1
+    },
+    "starting_area_moisture": {
+      "frequency": 1,
+      "size": 1,
+      "richness": 1
+    },
+    "stone": {
+      "frequency": 1,
+      "size": 1,
+      "richness": 1
+    },
+    "trees": {
+      "frequency": 1,
+      "size": 1,
+      "richness": 1
+    },
+    "uranium-ore": {
+      "frequency": 1,
+      "size": 1,
+      "richness": 1
+    },
+    "water": {
+      "frequency": 1,
+      "size": 1,
+      "richness": 1
+    }
+  },
+  "maps": [
+    {
+      "seed": 777,
+      "areas": [
+        {
+          "radius": 128,
+          "iron": 468298,
+          "copper": 183704,
+          "coal": 261068,
+          "stone": 133652,
+          "oil_wells": 0,
+          "nests": 0
+        },
+        {
+          "radius": 256,
+          "iron": 468298,
+          "copper": 1433291,
+          "coal": 261068,
+          "stone": 1138819,
+          "oil_wells": 7,
+          "nests": 8
+        },
+        {
+          "radius": 512,
+          "iron": 9016319,
+          "copper": 8111564,
+          "coal": 7154751,
+          "stone": 3071810,
+          "oil_wells": 19,
+          "nests": 60
+        }
+      ]
+    },
+    {
+      "seed": 5003,
+      "areas": [
+        {
+          "radius": 128,
+          "iron": 394090,
+          "copper": 297713,
+          "coal": 190262,
+          "stone": 115216,
+          "oil_wells": 0,
+          "nests": 0
+        },
+        {
+          "radius": 256,
+          "iron": 6663904,
+          "copper": 297713,
+          "coal": 190262,
+          "stone": 115216,
+          "oil_wells": 0,
+          "nests": 7
+        },
+        {
+          "radius": 512,
+          "iron": 12220692,
+          "copper": 8988784,
+          "coal": 9237524,
+          "stone": 5472892,
+          "oil_wells": 10,
+          "nests": 68
+        }
+      ]
+    },
+    {
+      "seed": 12345,
+      "areas": [
+        {
+          "radius": 128,
+          "iron": 226559,
+          "copper": 357564,
+          "coal": 353514,
+          "stone": 197339,
+          "oil_wells": 0,
+          "nests": 0
+        },
+        {
+          "radius": 256,
+          "iron": 226559,
+          "copper": 357564,
+          "coal": 353514,
+          "stone": 294363,
+          "oil_wells": 1,
+          "nests": 2
+        },
+        {
+          "radius": 512,
+          "iron": 4110269,
+          "copper": 6554260,
+          "coal": 8774553,
+          "stone": 3213065,
+          "oil_wells": 11,
+          "nests": 38
+        }
+      ]
+    },
+    {
+      "seed": 424242,
+      "areas": [
+        {
+          "radius": 128,
+          "iron": 395275,
+          "copper": 227437,
+          "coal": 382627,
+          "stone": 77530,
+          "oil_wells": 0,
+          "nests": 0
+        },
+        {
+          "radius": 256,
+          "iron": 395275,
+          "copper": 227437,
+          "coal": 1673771,
+          "stone": 77530,
+          "oil_wells": 0,
+          "nests": 8
+        },
+        {
+          "radius": 512,
+          "iron": 9921213,
+          "copper": 10393087,
+          "coal": 8330427,
+          "stone": 5780794,
+          "oil_wells": 7,
+          "nests": 58
+        }
+      ]
+    },
+    {
+      "seed": 20261230,
+      "areas": [
+        {
+          "radius": 128,
+          "iron": 104982,
+          "copper": 284952,
+          "coal": 335101,
+          "stone": 144360,
+          "oil_wells": 0,
+          "nests": 0
+        },
+        {
+          "radius": 256,
+          "iron": 986935,
+          "copper": 2940793,
+          "coal": 335101,
+          "stone": 144360,
+          "oil_wells": 4,
+          "nests": 7
+        },
+        {
+          "radius": 512,
+          "iron": 6142788,
+          "copper": 7715520,
+          "coal": 3662331,
+          "stone": 2481356,
+          "oil_wells": 23,
+          "nests": 55
+        }
+      ]
+    }
+  ]
+}
