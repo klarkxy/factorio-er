@@ -25,6 +25,6 @@ Only the mod folder is installed. On Windows, choose one of the following comman
 
 ## 维护文档 · Editing documentation
 
-- 首页只介绍开局和安装。Keep both home pages focused on the premise and installation.
+- 中英文首页介绍模组特色和安装方式，具体接法与数值留给手册。Describe the main features and installation in both READMEs. Keep layouts and exact figures in the guides.
 - [入门](../PLAYER_GUIDE.md)和[排障](../REFERENCE.md)按问题折叠，通关数据放在[试车页](../TRIAL.md)。Keep solutions behind individual disclosures and the final trial on its own page. Update the English counterparts alongside the Chinese pages.
 - [文档插图](../images/)与[游戏贴图](../../mod/graphics/)分开维护。The waterwheel cover is an illustration. The SVG diagrams show port connections. For in-game art, see the [sprite registry](../../mod/prototypes/sounds_and_sprites.lua).
