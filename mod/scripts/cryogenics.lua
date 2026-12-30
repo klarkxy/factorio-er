@@ -1,16 +1,17 @@
 -- Engineering Revolution: Domain 7 — Cryogenics & Thermal Exchange Runtime
 -- Handles:
 --   - er-heat-exchanger:
---       1) Multi-stage counter-flow chain detection (+40%/stage up to +120% at 4 stages)
+--       1) Directed multi-stage counter-flow series cascade detection (+40%/stage up to +120% at 4 stages)
 --       2) Real-time passive counter-flow heat transfer (Q = m * c * ΔT) when no recipe is set,
---          enabling genuine >midpoint temperature crossover across chained counter-flow stages!
+--          with shared-segment capacity reservation, zero-loss fluid refund, same-tick dedup, and
+--          genuine >midpoint temperature crossover across chained counter-flow stages!
 --   - er-heat-pump:
 --       1) Thermodynamic balance Q_hot == Q_cold + W_elec (stalls natively via full_output if hot sink blocks)
---       2) Projects 5-tile cryogenic cooling aura (-80°C) while actively running
+--       2) Projects live 5-tile cryogenic cooling aura (-80°C) ONLY while actively working on a chilling process
 --   - er-cooling-tower:
 --       1) Rejects hot coolant / steam to ambient 15°C; airflow boosts speed by +100% * A
---   - Peer API: is_entity_cooled(entity) -> bool, temp_c
--- Strictly uses Factorio 2.1 APIs: storage, get_fluid/add_fluid/remove_fluid, prototypes.fluid, local_effect.
+--   - Peer API: is_entity_cooled(entity) -> bool, temp_c (spatial-grid accelerated, live pump status)
+-- Strictly uses Factorio 2.1 APIs: storage, get_fluid/add_fluid/remove_fluid(index, amount), prototypes.fluid, local_effect.
 
 local er_storage = require("scripts.util.storage")
 local energy = require("scripts.util.energy")
@@ -20,10 +21,11 @@ local M = {}
 local bus = nil
 
 local HEAT_PUMP_AURA_RADIUS = 5.5   -- 5-tile cryo cooling aura around active heat pump
-local MAX_COUNTERFLOW_CHAIN = 4     -- up to 4 stages (+120% speed/efficiency)
-local STAGE_BONUS_PER_LINK = 0.40   -- +40% per chained stage
+local MAX_COUNTERFLOW_CHAIN = 4     -- up to 4 series stages (+120% speed/efficiency)
+local STAGE_BONUS_PER_LINK = 0.40   -- +40% per chained series stage
 local SINGLE_STAGE_NTU_EFF = 0.45   -- < 50% per single stage; 2+ chained counterflow stages achieve >midpoint crossover!
 local BASE_PASSIVE_FLOW_PER_SEC = 60.0
+local MAX_PASSIVE_DT_SEC = 2.0
 
 local FLUID_PROP_CACHE = {}
 
@@ -48,7 +50,7 @@ end
 local function get_box_links(entity, index)
   local segs = {}
   local units = {}
-  if not (entity and entity.valid) or index > (entity.fluids_count or 0) then
+  if not (entity and entity.valid) or index < 1 or index > (entity.fluids_count or 0) then
     return segs, units
   end
   if entity.has_fluid_segment(index) then
@@ -63,7 +65,7 @@ local function get_box_links(entity, index)
         if ne.unit_number then
           units[ne.unit_number] = true
         end
-        if nb.index and ne.has_fluid_segment(nb.index) then
+        if nb.index and nb.index >= 1 and nb.index <= (ne.fluids_count or 0) and ne.has_fluid_segment(nb.index) then
           segs[ne.get_fluid_segment_id(nb.index)] = true
         end
       end
@@ -79,55 +81,68 @@ local function tables_intersect(a, b)
   return false
 end
 
--- Check if two heat exchangers (u -> v) form a valid counter-flow pair:
---   1) Pipe/direct connection: u's Hot Out (box 3) -> v's Hot In (box 1) AND v's Cold Out (box 4) -> u's Cold In (box 2)
---   2) Direct side-by-side layout along flow axis (same direction: Hot Out E meets neighbor Hot In W, Cold Out W meets Cold In E)
---   3) Opposite-facing adjacent layout (anti-parallel counter-flow pair)
-local function are_counterflow_linked(su, sv)
+-- Directed counter-flow edge su -> sv (hot stream flows su -> sv, cold stream flows sv -> su):
+--   1) Fluid-segment / direct-port counter-flow link:
+--      su Hot Out (box 3) -> sv Hot In (box 1) AND sv Cold Out (box 4) -> su Cold In (box 2)
+--   2) Exact aligned rotated-port side-by-side placement:
+--      du == dv and sv sits +3 tiles along rotate_cw(du) (where su's East ports align directly onto sv's West ports)
+local function is_directed_counterflow_edge(su, sv)
+  if su.unit == sv.unit then return false end
+
+  local hot_link = tables_intersect(su.out1_segs, sv.in1_segs) or su.out1_units[sv.unit]
+  local cold_link = tables_intersect(sv.out2_segs, su.in2_segs) or sv.out2_units[su.unit]
+  if hot_link and cold_link then
+    return true
+  end
+
   local grid = bus and bus.grid
-  -- Direct fluid-segment counter-flow link (either direction)
-  if (tables_intersect(su.out1_segs, sv.in1_segs) or su.out1_units[sv.unit])
-     and (tables_intersect(sv.out2_segs, su.in2_segs) or sv.out2_units[su.unit]) then
-    return true
-  end
-  if (tables_intersect(sv.out1_segs, su.in1_segs) or sv.out1_units[su.unit])
-     and (tables_intersect(su.out2_segs, sv.in2_segs) or su.out2_units[sv.unit]) then
-    return true
-  end
-
-  -- Spatial adjacency check for 3x3 exchangers (centers 3 tiles apart along cardinal axis)
-  local dx = sv.x - su.x
-  local dy = sv.y - su.y
-  local adx = math.abs(dx)
-  local ady = math.abs(dy)
-  local touching_x = (adx >= 2.8 and adx <= 3.2 and ady <= 0.2)
-  local touching_y = (ady >= 2.8 and ady <= 3.2 and adx <= 0.2)
-
-  if not (touching_x or touching_y) then
-    return false
-  end
-
   local du = grid and grid.snap_cardinal(su.dir) or su.dir
   local dv = grid and grid.snap_cardinal(sv.dir) or sv.dir
-
-  -- Same direction chained along their West-East flow axis (North/South facing -> flow is E/W -> touching_x; East/West facing -> flow is N/S -> touching_y)
-  if du == dv then
-    local is_ns_facing = (du == defines.direction.north or du == defines.direction.south)
-    if (is_ns_facing and touching_x) or ((not is_ns_facing) and touching_y) then
-      return true
+  if du == dv and grid and grid.rotate_cw and grid.dir_vector then
+    local flow_dir = grid.rotate_cw(du) -- Hot stream flows W -> E in North-facing local frame
+    local vec = grid.dir_vector(flow_dir)
+    if vec then
+      local exp_dx = vec.x * 3.0
+      local exp_dy = vec.y * 3.0
+      local dx = sv.x - su.x
+      local dy = sv.y - su.y
+      if math.abs(dx - exp_dx) <= 0.2 and math.abs(dy - exp_dy) <= 0.2 then
+        return true
+      end
     end
-  end
-
-  -- Opposite-facing adjacent counter-flow pair (anti-parallel orientation)
-  if grid and grid.opposite(du) == dv then
-    return true
   end
 
   return false
 end
 
+-- Cycle-safe bounded longest simple directed path depth (capped at MAX_COUNTERFLOW_CHAIN)
+local function longest_directed_depth(node, edges, visited, depth)
+  if depth >= MAX_COUNTERFLOW_CHAIN then
+    return MAX_COUNTERFLOW_CHAIN
+  end
+  local best = depth
+  local outs = edges[node]
+  if outs then
+    for nxt in pairs(outs) do
+      if not visited[nxt] then
+        visited[nxt] = true
+        local d = longest_directed_depth(nxt, edges, visited, depth + 1)
+        visited[nxt] = nil
+        if d > best then
+          best = d
+          if best >= MAX_COUNTERFLOW_CHAIN then return MAX_COUNTERFLOW_CHAIN end
+        end
+      end
+    end
+  end
+  return best
+end
+
 -- Helper to read available fluid from an input box OR its directly connected pipe segment
 local function read_passive_input(entity, index)
+  if index < 1 or index > (entity.fluids_count or 0) then
+    return nil, nil, nil, nil
+  end
   local f = entity.get_fluid(index)
   if f and f.amount and f.amount > 0.05 then
     return f, "box", nil, nil
@@ -138,7 +153,7 @@ local function read_passive_input(entity, index)
     for i = 1, #nbs do
       local nb = nbs[i]
       local ne = nb and nb.entity
-      if ne and ne.valid and nb.index then
+      if ne and ne.valid and nb.index and nb.index >= 1 and nb.index <= (ne.fluids_count or 0) then
         if ne.has_fluid_segment(nb.index) then
           local sf = ne.get_fluid_segment_fluid(nb.index)
           if sf and sf.amount and sf.amount > 0.05 then
@@ -158,19 +173,36 @@ end
 
 local function consume_passive_input(entity, index, amount, src_kind, src_ent, src_idx)
   if src_kind == "box" then
+    if index < 1 or index > (entity.fluids_count or 0) then return 0 end
     local removed = entity.remove_fluid(index, amount)
     return removed and removed.amount or 0
-  elseif src_kind == "segment" and src_ent and src_ent.valid then
+  elseif src_kind == "segment" and src_ent and src_ent.valid and src_idx and src_idx <= (src_ent.fluids_count or 0) then
     local removed = src_ent.remove_fluid_segment_fluid(src_idx, amount)
     return removed and removed.amount or 0
-  elseif src_kind == "neighbor_box" and src_ent and src_ent.valid then
+  elseif src_kind == "neighbor_box" and src_ent and src_ent.valid and src_idx and src_idx <= (src_ent.fluids_count or 0) then
     local removed = src_ent.remove_fluid(src_idx, amount)
     return removed and removed.amount or 0
   end
   return 0
 end
 
+local function refund_passive_input(entity, index, fluid_table, src_kind, src_ent, src_idx)
+  if (fluid_table.amount or 0) <= 0.001 then return end
+  if src_kind == "box" then
+    if index >= 1 and index <= (entity.fluids_count or 0) then
+      entity.add_fluid(index, fluid_table)
+    end
+  elseif src_kind == "segment" and src_ent and src_ent.valid and src_idx and src_idx <= (src_ent.fluids_count or 0) then
+    src_ent.add_fluid_segment_fluid(src_idx, fluid_table)
+  elseif src_kind == "neighbor_box" and src_ent and src_ent.valid and src_idx and src_idx <= (src_ent.fluids_count or 0) then
+    src_ent.add_fluid(src_idx, fluid_table)
+  end
+end
+
 local function get_passive_out_space(entity, index, fluid_name)
+  if index < 1 or index > (entity.fluids_count or 0) then
+    return 0
+  end
   local f = entity.get_fluid(index)
   local cap = entity.get_fluid_capacity(index) or 1000
   if not f then
@@ -184,16 +216,15 @@ end
 
 local function write_passive_output(entity, index, fluid_table)
   local rem = fluid_table.amount or 0
-  if rem <= 0.01 then return 0 end
+  if rem <= 0.01 or index < 1 or index > (entity.fluids_count or 0) then return 0 end
 
-  -- If directly connected to another non-segment machine (e.g. side-by-side chained er-heat-exchanger)
-  -- or a fluid segment, push cleanly into downstream first/overflow so zero-pipe chains prime immediately!
+  -- Push directly into downstream chained er-heat-exchanger first so zero-pipe chains prime immediately
   local nbs = entity.get_fluid_box_neighbours(index)
   if nbs then
     for i = 1, #nbs do
       local nb = nbs[i]
       local ne = nb and nb.entity
-      if ne and ne.valid and nb.index then
+      if ne and ne.valid and nb.index and nb.index >= 1 and nb.index <= (ne.fluids_count or 0) then
         if ne.name == "er-heat-exchanger" then
           local pushed = ne.add_fluid(nb.index, {
             name = fluid_table.name,
@@ -217,11 +248,10 @@ local function write_passive_output(entity, index, fluid_table)
   end
 
   if rem > 0.01 and nbs then
-    -- Spill overflow cleanly into directly connected output segment if machine output box is full
     for i = 1, #nbs do
       local nb = nbs[i]
       local ne = nb and nb.entity
-      if ne and ne.valid and nb.index and ne.has_fluid_segment(nb.index) then
+      if ne and ne.valid and nb.index and nb.index >= 1 and nb.index <= (ne.fluids_count or 0) and ne.has_fluid_segment(nb.index) then
         local seg_added = ne.add_fluid_segment_fluid(nb.index, {
           name = fluid_table.name,
           amount = rem,
@@ -236,33 +266,68 @@ local function write_passive_output(entity, index, fluid_table)
   return (fluid_table.amount or 0) - math.max(0, rem)
 end
 
-local function get_downstream_out_space(entity, index, fluid_name)
-  local space = get_passive_out_space(entity, index, fluid_name)
+-- Returns (local_box_space, seg_space_by_id) so shared output segments can reserve capacity cleanly
+local function inspect_downstream_out_space(entity, index, fluid_name)
+  if index < 1 or index > (entity.fluids_count or 0) then
+    return 0, {}
+  end
+  local local_space = get_passive_out_space(entity, index, fluid_name)
+  local seg_spaces = {}
   local nbs = entity.get_fluid_box_neighbours(index)
   if nbs then
     for i = 1, #nbs do
       local nb = nbs[i]
       local ne = nb and nb.entity
-      if ne and ne.valid and nb.index then
+      if ne and ne.valid and nb.index and nb.index >= 1 and nb.index <= (ne.fluids_count or 0) then
         if ne.has_fluid_segment(nb.index) then
-          local sf = ne.get_fluid_segment_fluid(nb.index)
-          if (not sf) or sf.name == fluid_name then
-            space = space + math.max(0, (ne.get_fluid_segment_capacity(nb.index) or 0) - (sf and sf.amount or 0))
+          local sid = ne.get_fluid_segment_id(nb.index)
+          if not seg_spaces[sid] then
+            local sf = ne.get_fluid_segment_fluid(nb.index)
+            if (not sf) or sf.name == fluid_name then
+              seg_spaces[sid] = math.max(0, (ne.get_fluid_segment_capacity(nb.index) or 0) - (sf and sf.amount or 0))
+            else
+              seg_spaces[sid] = 0
+            end
           end
         elseif ne.name == "er-heat-exchanger" then
-          space = space + get_passive_out_space(ne, nb.index, fluid_name)
+          local_space = local_space + get_passive_out_space(ne, nb.index, fluid_name)
         end
       end
     end
   end
-  return space
+  return local_space, seg_spaces
 end
 
--- Real-time passive counter-flow heat transfer: strictly conserves Q = m * c * ΔT!
+local function total_out_space(local_space, seg_spaces, shared_segs)
+  local total = local_space
+  for sid, sp in pairs(seg_spaces) do
+    if shared_segs and shared_segs[sid] then
+      total = total + (sp * 0.5)
+    else
+      total = total + sp
+    end
+  end
+  return total
+end
+
+-- Real-time passive counter-flow heat transfer: strictly conserves Q = m * c * ΔT and fluid mass!
 -- Fluidbox layout:
 --   1 = Hot In (W {-1,-1}),  3 = Hot Out (E {1,-1})
 --   2 = Cold In (E {1,1}),   4 = Cold Out (W {-1,1})
-local function step_passive_heat_exchange(entity, rec, dt_sec)
+local function step_passive_heat_exchange(entity, rec, tick, dt_ticks)
+  if (entity.fluids_count or 0) < 4 then
+    rec.passive_q_watts = 0
+    return
+  end
+
+  -- Prevent duplicate passive heat/fluid transfer when force_sync() is called multiple times on the same tick
+  local elapsed_ticks = rec.last_exchange_tick and (tick - rec.last_exchange_tick) or (dt_ticks or 30)
+  if elapsed_ticks <= 0 then
+    return
+  end
+  rec.last_exchange_tick = tick
+  local dt_sec = math.min(MAX_PASSIVE_DT_SEC, elapsed_ticks / 60.0)
+
   local hot_in, h_kind, h_ent, h_idx = read_passive_input(entity, 1)
   local cold_in, c_kind, c_ent, c_idx = read_passive_input(entity, 2)
 
@@ -270,33 +335,48 @@ local function step_passive_heat_exchange(entity, rec, dt_sec)
   local max_flow = BASE_PASSIVE_FLOW_PER_SEC * dt_sec * chain_mult
 
   -- Single-stream pass-through priming: prevents startup deadlock in multi-stage counter-flow chains
-  -- when hot enters stage 1 and cold enters stage N before the streams meet in the middle.
   if hot_in and not cold_in then
-    local space_h = get_downstream_out_space(entity, 3, hot_in.name)
+    local l_h, s_h = inspect_downstream_out_space(entity, 3, hot_in.name)
+    local space_h = total_out_space(l_h, s_h, nil)
     local mh = math.min(hot_in.amount, space_h, max_flow)
     if mh > 0.05 then
       local removed = consume_passive_input(entity, 1, mh, h_kind, h_ent, h_idx)
       if removed > 0.01 then
-        write_passive_output(entity, 3, {
+        local written = write_passive_output(entity, 3, {
           name = hot_in.name,
           amount = removed,
           temperature = hot_in.temperature
         })
+        if removed - written > 0.01 then
+          refund_passive_input(entity, 1, {
+            name = hot_in.name,
+            amount = removed - written,
+            temperature = hot_in.temperature
+          }, h_kind, h_ent, h_idx)
+        end
       end
     end
     rec.passive_q_watts = 0
     return
   elseif cold_in and not hot_in then
-    local space_c = get_downstream_out_space(entity, 4, cold_in.name)
+    local l_c, s_c = inspect_downstream_out_space(entity, 4, cold_in.name)
+    local space_c = total_out_space(l_c, s_c, nil)
     local mc = math.min(cold_in.amount, space_c, max_flow)
     if mc > 0.05 then
       local removed = consume_passive_input(entity, 2, mc, c_kind, c_ent, c_idx)
       if removed > 0.01 then
-        write_passive_output(entity, 4, {
+        local written = write_passive_output(entity, 4, {
           name = cold_in.name,
           amount = removed,
           temperature = cold_in.temperature
         })
+        if removed - written > 0.01 then
+          refund_passive_input(entity, 2, {
+            name = cold_in.name,
+            amount = removed - written,
+            temperature = cold_in.temperature
+          }, c_kind, c_ent, c_idx)
+        end
       end
     end
     rec.passive_q_watts = 0
@@ -309,11 +389,21 @@ local function step_passive_heat_exchange(entity, rec, dt_sec)
   local h_props = get_fluid_props(hot_in.name)
   local c_props = get_fluid_props(cold_in.name)
 
-  local space_hot_out = get_downstream_out_space(entity, 3, hot_in.name)
-  local space_cold_out = get_downstream_out_space(entity, 4, cold_in.name)
+  local l_hot, segs_hot = inspect_downstream_out_space(entity, 3, hot_in.name)
+  local l_cold, segs_cold = inspect_downstream_out_space(entity, 4, cold_in.name)
+
+  -- Reserve shared capacity cleanly when hot and cold outputs share a fluid segment
+  local shared_segs = {}
+  for sid in pairs(segs_hot) do
+    if segs_cold[sid] ~= nil then
+      shared_segs[sid] = true
+    end
+  end
+
+  local space_hot_out = total_out_space(l_hot, segs_hot, shared_segs)
+  local space_cold_out = total_out_space(l_cold, segs_cold, shared_segs)
 
   local m = math.min(hot_in.amount, cold_in.amount, space_hot_out, space_cold_out, max_flow)
-
   if m <= 0.05 then
     rec.passive_q_watts = 0
     return
@@ -355,18 +445,33 @@ local function step_passive_heat_exchange(entity, rec, dt_sec)
   local mc = consume_passive_input(entity, 2, m, c_kind, c_ent, c_idx)
 
   if mh > 0.01 then
-    write_passive_output(entity, 3, {
+    local written_h = write_passive_output(entity, 3, {
       name = hot_in.name,
       amount = mh,
       temperature = t_hot_out
     })
+    if mh - written_h > 0.01 then
+      refund_passive_input(entity, 1, {
+        name = hot_in.name,
+        amount = mh - written_h,
+        temperature = t_hot_in
+      }, h_kind, h_ent, h_idx)
+    end
   end
+
   if mc > 0.01 then
-    write_passive_output(entity, 4, {
+    local written_c = write_passive_output(entity, 4, {
       name = cold_in.name,
       amount = mc,
       temperature = t_cold_out
     })
+    if mc - written_c > 0.01 then
+      refund_passive_input(entity, 2, {
+        name = cold_in.name,
+        amount = mc - written_c,
+        temperature = t_cold_in
+      }, c_kind, c_ent, c_idx)
+    end
   end
 
   rec.passive_q_watts = q_transferred / math.max(0.01, dt_sec)
@@ -374,6 +479,43 @@ local function step_passive_heat_exchange(entity, rec, dt_sec)
   rec.last_hot_out_t = t_hot_out
   rec.last_cold_in_t = t_cold_in
   rec.last_cold_out_t = t_cold_out
+end
+
+-- Live check whether an er-heat-pump is actively running a sub-zero chilling process.
+local function evaluate_live_heat_pump(pe)
+  if not (pe and pe.valid) then
+    return false, -80.0
+  end
+  if pe.status ~= defines.entity_status.working then
+    return false, -80.0
+  end
+
+  -- Verify recipe produces a chilled (< 0°C) fluid OR machine currently holds sub-zero fluid
+  local cold_temp = nil
+  local fc = pe.fluids_count or 0
+  for i = 1, fc do
+    local f = pe.get_fluid(i)
+    if f and f.amount and f.amount > 0 and f.temperature and f.temperature < 0 then
+      if (not cold_temp) or f.temperature < cold_temp then
+        cold_temp = f.temperature
+      end
+    end
+  end
+  if cold_temp ~= nil then
+    return true, cold_temp
+  end
+
+  local recipe = pe.get_recipe()
+  if recipe and recipe.products then
+    for i = 1, #recipe.products do
+      local prod = recipe.products[i]
+      if prod.type == "fluid" and prod.temperature and prod.temperature < 0 then
+        return true, prod.temperature
+      end
+    end
+  end
+
+  return false, 15.0
 end
 
 function M.bind(runtime_bus)
@@ -400,7 +542,8 @@ function M.on_built(entity)
       chain_size = 1,
       bonus = 0,
       had_effect = false,
-      passive_q_watts = 0
+      passive_q_watts = 0,
+      last_exchange_tick = nil
     }
   elseif entity.name == "er-heat-pump" then
     cryo.pumps[unit] = {
@@ -435,23 +578,37 @@ end
 
 function M.update(tick, dt_ticks)
   local cryo = get_cryo()
-  local dt_sec = (dt_ticks or 30) / 60.0
   local pneu = bus and bus.modules and bus.modules.pneumatic
   local milestones = bus and bus.modules and bus.modules.milestones
+  local grid = bus and bus.grid
 
-  -- 1. Heat Exchangers: counter-flow chain detection + passive heat exchange
+  -- 1. Heat Exchangers: O(N) directed counter-flow series cascade detection + passive heat exchange
   local ex_by_surface = {}
+  local in1_seg_map = {} -- [sidx][seg_id] = { unit, ... }
+
   for unit, rec in pairs(cryo.exchangers) do
     local entity = rec.entity
     if not (entity and entity.valid) then
       cryo.exchangers[unit] = nil
     else
       local sidx = entity.surface_index
-      if not ex_by_surface[sidx] then ex_by_surface[sidx] = {} end
+      if not ex_by_surface[sidx] then
+        ex_by_surface[sidx] = {}
+        in1_seg_map[sidx] = {}
+      end
       local in1_s, in1_u = get_box_links(entity, 1)
       local in2_s, in2_u = get_box_links(entity, 2)
       local out1_s, out1_u = get_box_links(entity, 3)
       local out2_s, out2_u = get_box_links(entity, 4)
+
+      for sid in pairs(in1_s) do
+        local list = in1_seg_map[sidx][sid]
+        if not list then
+          list = {}
+          in1_seg_map[sidx][sid] = list
+        end
+        list[#list + 1] = unit
+      end
 
       ex_by_surface[sidx][unit] = {
         unit = unit,
@@ -468,97 +625,118 @@ function M.update(tick, dt_ticks)
     end
   end
 
-  for _, ex_map in pairs(ex_by_surface) do
+  for sidx, ex_map in pairs(ex_by_surface) do
     local unit_list = {}
-    local adj = {}
+    local out_edges = {} -- directed u -> v (hot flows u -> v, cold flows v -> u)
+    local in_edges = {}
     for u in pairs(ex_map) do
       unit_list[#unit_list + 1] = u
-      adj[u] = {}
+      out_edges[u] = {}
+      in_edges[u] = {}
     end
     table.sort(unit_list)
 
+    local seg_in1 = in1_seg_map[sidx]
     for i = 1, #unit_list do
       local u = unit_list[i]
       local su = ex_map[u]
-      for j = i + 1, #unit_list do
-        local v = unit_list[j]
+      local candidates = {}
+
+      -- Candidate downstream exchangers via Hot Out fluid segment or direct port
+      for sid in pairs(su.out1_segs) do
+        local list = seg_in1[sid]
+        if list then
+          for k = 1, #list do
+            candidates[list[k]] = true
+          end
+        end
+      end
+      for v in pairs(su.out1_units) do
+        if ex_map[v] then candidates[v] = true end
+      end
+
+      -- Candidate side-by-side aligned exchanger via spatial grid (O(1) local rect!)
+      if grid and grid.get_units_in_rect then
+        local cx, cy = math.floor(su.x), math.floor(su.y)
+        local near = grid.get_units_in_rect(sidx, cx - 4, cy - 4, cx + 4, cy + 4)
+        for k = 1, #near do
+          local v = near[k]
+          if v ~= u and ex_map[v] then
+            candidates[v] = true
+          end
+        end
+      end
+
+      for v in pairs(candidates) do
         local sv = ex_map[v]
-        if are_counterflow_linked(su, sv) then
-          adj[u][v] = true
-          adj[v][u] = true
+        if sv and is_directed_counterflow_edge(su, sv) then
+          out_edges[u][v] = true
+          in_edges[v][u] = true
         end
       end
     end
 
-    -- BFS components for counterflow chain length
-    local visited = {}
+    -- Compute exact directed series cascade depth per exchanger (parallel branches never inflate depth!)
     for i = 1, #unit_list do
-      local start = unit_list[i]
-      if not visited[start] then
-        local comp = {}
-        local queue = { start }
-        visited[start] = true
-        local head = 1
-        while head <= #queue do
-          local cur = queue[head]
-          head = head + 1
-          comp[#comp + 1] = cur
-          for nxt in pairs(adj[cur]) do
-            if not visited[nxt] then
-              visited[nxt] = true
-              queue[#queue + 1] = nxt
-            end
-          end
+      local u = unit_list[i]
+      local su = ex_map[u]
+      local rec = su.rec
+      local entity = su.entity
+
+      local vis_in = { [u] = true }
+      local vis_out = { [u] = true }
+      local d_in = longest_directed_depth(u, in_edges, vis_in, 1)
+      local d_out = longest_directed_depth(u, out_edges, vis_out, 1)
+      local chain_size = math.min(MAX_COUNTERFLOW_CHAIN, d_in + d_out - 1)
+      local bonus = STAGE_BONUS_PER_LINK * math.max(0, chain_size - 1)
+
+      rec.chain_size = chain_size
+      rec.bonus = bonus
+
+      if bonus > 0.001 then
+        entity.local_effect = { speed = bonus }
+        rec.had_effect = true
+        if milestones and milestones.trigger then
+          milestones.trigger(entity.force, "counterflow_exchanger_chain")
         end
+      elseif rec.had_effect then
+        entity.local_effect = nil
+        rec.had_effect = false
+      end
 
-        local chain_size = math.min(MAX_COUNTERFLOW_CHAIN, #comp)
-        local bonus = STAGE_BONUS_PER_LINK * math.max(0, chain_size - 1)
-
-        for k = 1, #comp do
-          local su = ex_map[comp[k]]
-          local rec = su.rec
-          local entity = su.entity
-          rec.chain_size = chain_size
-          rec.bonus = bonus
-
-          if bonus > 0.001 then
-            entity.local_effect = { speed = bonus }
-            rec.had_effect = true
-            if milestones and milestones.trigger then
-              milestones.trigger(entity.force, "counterflow_exchanger_chain")
-            end
-          elseif rec.had_effect then
-            entity.local_effect = nil
-            rec.had_effect = false
-          end
-
-          -- Passive real-time counter-flow transfer when no crafting recipe is set
-          if entity.get_recipe() == nil then
-            step_passive_heat_exchange(entity, rec, dt_sec)
-          else
-            rec.passive_q_watts = 0
-          end
-        end
+      -- Passive real-time counter-flow transfer when no crafting recipe is set
+      if entity.get_recipe() == nil then
+        step_passive_heat_exchange(entity, rec, tick, dt_ticks)
+      else
+        rec.passive_q_watts = 0
+        rec.last_exchange_tick = tick
       end
     end
   end
 
-  -- 2. Heat Pumps: track active status & 5-tile cryogenic aura
+  -- 2. Heat Pumps: track live status & temperatures safely across dynamic fluids_count
   for unit, rec in pairs(cryo.pumps) do
     local entity = rec.entity
     if not (entity and entity.valid) then
       cryo.pumps[unit] = nil
     else
-      local working = (entity.status == defines.entity_status.working) or entity.is_crafting()
-      rec.active = working
+      local is_chilling, live_cold = evaluate_live_heat_pump(entity)
+      rec.active = is_chilling
       rec.surface_index = entity.surface_index
       rec.x = entity.position.x
       rec.y = entity.position.y
 
-      local cold_out = entity.get_fluid(3)
-      local hot_out = entity.get_fluid(4)
-      rec.cold_temp = (cold_out and cold_out.temperature) or -80.0
-      rec.hot_temp = (hot_out and hot_out.temperature) or 200.0
+      local fc = entity.fluids_count or 0
+      local min_t, max_t = nil, nil
+      for i = 1, fc do
+        local f = entity.get_fluid(i)
+        if f and f.amount and f.amount > 0 and f.temperature then
+          if (not min_t) or f.temperature < min_t then min_t = f.temperature end
+          if (not max_t) or f.temperature > max_t then max_t = f.temperature end
+        end
+      end
+      rec.cold_temp = (min_t and min_t < 0) and min_t or live_cold
+      rec.hot_temp = (max_t and max_t > 15) and max_t or 200.0
     end
   end
 
@@ -596,7 +774,7 @@ end
 -- and chemistry (er-reflux-condenser).
 -- Priority:
 --   1. Entity holds chilled er-thermal-coolant (< 0°C) in any fluidbox
---   2. Entity sits inside an active er-heat-pump 5-tile cryogenic aura (-80°C)
+--   2. Entity sits inside a LIVE actively chilling er-heat-pump 5-tile aura (-80°C)
 --   3. Entity is adjacent (within 2 tiles) to a low-temp er-cooling-fin (< 60°C)
 -- ============================================================================
 function M.is_entity_cooled(entity)
@@ -613,23 +791,29 @@ function M.is_entity_cooled(entity)
     end
   end
 
-  -- 2. Check active er-heat-pump 5-tile cryo aura on same surface
-  local cryo = get_cryo()
+  -- 2. Check nearby er-heat-pump entities via spatial grid with LIVE working & chilling check
   local sidx = entity.surface_index
   local pos = entity.position
+  local grid = bus and bus.grid
+  local er = er_storage.get()
   local best_cryo_temp = nil
 
-  for unit, rec in pairs(cryo.pumps) do
-    local pe = rec.entity
-    if pe and pe.valid and pe.surface_index == sidx then
-      local is_active = rec.active or (pe.status == defines.entity_status.working)
-      if is_active then
+  if grid and grid.get_units_in_rect then
+    local rx = math.ceil(HEAT_PUMP_AURA_RADIUS) + 2
+    local cx, cy = math.floor(pos.x), math.floor(pos.y)
+    local units = grid.get_units_in_rect(sidx, cx - rx, cy - rx, cx + rx, cy + rx)
+    for i = 1, #units do
+      local erec = er.entities[units[i]]
+      if erec and erec.name == "er-heat-pump" and erec.entity and erec.entity.valid then
+        local pe = erec.entity
         local dx = math.abs(pos.x - pe.position.x)
         local dy = math.abs(pos.y - pe.position.y)
         if dx <= HEAT_PUMP_AURA_RADIUS and dy <= HEAT_PUMP_AURA_RADIUS then
-          local t = rec.cold_temp or -80.0
-          if (not best_cryo_temp) or t < best_cryo_temp then
-            best_cryo_temp = t
+          local is_chilling, t = evaluate_live_heat_pump(pe)
+          if is_chilling then
+            if (not best_cryo_temp) or t < best_cryo_temp then
+              best_cryo_temp = t
+            end
           end
         end
       end
@@ -641,15 +825,12 @@ function M.is_entity_cooled(entity)
   end
 
   -- 3. Check adjacent er-cooling-fin at low temperature (< 60°C) via spatial grid
-  local grid = bus and bus.grid
-  local er = er_storage.get()
   if grid and grid.entity_tile_bounds and grid.get_units_in_rect then
     local x1, y1, x2, y2 = grid.entity_tile_bounds(entity)
     local units = grid.get_units_in_rect(sidx, x1 - 2, y1 - 2, x2 + 2, y2 + 2)
     local best_fin_temp = nil
     for i = 1, #units do
-      local u = units[i]
-      local erec = er.entities[u]
+      local erec = er.entities[units[i]]
       if erec and erec.name == "er-cooling-fin" and erec.entity and erec.entity.valid then
         local ft = erec.entity.temperature or 15.0
         if ft < 60.0 then
@@ -682,7 +863,7 @@ function M.get_inspector_data(unit_number)
 
     local metrics = {
       { label = "Mode", value = mode_str },
-      { label = "Counter-Flow Chain", value = string.format("%d stage(s) (+%.0f%% efficiency)", chain, bonus * 100) }
+      { label = "Counter-Flow Series", value = string.format("%d stage(s) (+%.0f%% efficiency)", chain, bonus * 100) }
     }
     if not recipe then
       metrics[#metrics + 1] = { label = "Passive Heat Transfer", value = energy.format_watts(ex.passive_q_watts or 0) }
@@ -721,11 +902,12 @@ function M.get_inspector_data(unit_number)
   local hp = cryo.pumps[unit_number]
   if hp and hp.entity and hp.entity.valid then
     local e = hp.entity
+    local is_chilling, live_cold = evaluate_live_heat_pump(e)
     local q_cold, q_hot = energy.heat_pump_balance(1e6)
     local st_text = "Idle"
     local level = "warn"
     if e.status == defines.entity_status.working then
-      st_text = "Working (5-tile Cryo Aura Active)"
+      st_text = is_chilling and "Working (5-tile Cryo Aura Active)" or "Working (Non-Chilling Recipe)"
       level = "ok"
     elseif e.status == defines.entity_status.full_output then
       st_text = "STALLED — Hot Output Blocked!"
@@ -752,7 +934,7 @@ function M.get_inspector_data(unit_number)
       status_level = level,
       metrics = {
         { label = "Thermodynamic Balance", value = string.format("Qc %s + W 1.0 MW = Qh %s", energy.format_watts(q_cold), energy.format_watts(q_hot)) },
-        { label = "Cryo Aura (5 tiles)", value = hp.active and string.format("ACTIVE (%s)", energy.format_temp(hp.cold_temp)) or "Inactive" },
+        { label = "Cryo Aura (5 tiles)", value = is_chilling and string.format("ACTIVE (%s)", energy.format_temp(live_cold)) or "Inactive" },
         { label = "Hot Reject Temp", value = energy.format_temp(hp.hot_temp) }
       },
       bottlenecks = bottlenecks

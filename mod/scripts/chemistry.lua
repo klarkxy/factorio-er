@@ -1,11 +1,12 @@
 -- Engineering Revolution: Domain 6 — Reflux Chemistry Runtime
 -- Handles:
---   - er-distillation-stage: tracks fluid-connected er-reflux-condenser & multi-stage column chains (1..4),
---     applies dynamic reflux separation bonus (productivity + speed) via local_effect,
---     and supports player-configurable reflux bias ratio (Low 25% / Balanced 50% / High 75%).
+--   - er-distillation-stage: tracks port-verified reflux-vapor connections from active er-reflux-condenser
+--     and directed output->input multi-stage series cascades (1..4), applies dynamic reflux separation bonus
+--     (productivity + speed) via local_effect, and wires cycle_reflux_bias (Low 25% / Balanced 50% / High 75%)
+--     to switch fractionation recipes when unlocked (gracefully preserving vanilla oil-processing).
 --   - er-reflux-condenser: detects chilled er-thermal-coolant (< 0°C) or cryo cooling -> 2.0x speed!
 -- Strictly uses Factorio 2.1 APIs: storage, get_fluid, get_fluid_count, get_fluid_box_neighbours,
--- has_fluid_segment / get_fluid_segment_id, local_effect.
+-- get_fluid_box_prototype, has_fluid_segment / get_fluid_segment_id, local_effect.
 
 local er_storage = require("scripts.util.storage")
 local energy = require("scripts.util.energy")
@@ -18,9 +19,15 @@ local MIN_DISTILL_TEMP = 250.0
 local MAX_STAGE_CHAIN = 4
 
 local REFLUX_MODES = {
-  low      = { ratio = 0.25, speed_mod =  0.20, label = "Low 25% (Fast Throughput)",   next_mode = "balanced" },
-  balanced = { ratio = 0.50, speed_mod =  0.00, label = "Balanced 50%",                next_mode = "high"     },
-  high     = { ratio = 0.75, speed_mod = -0.15, label = "High 75% (Max Separation)",   next_mode = "low"      }
+  low      = { ratio = 0.25, speed_mod =  0.20, recipe = "er-distill-crude-heavy-bias", label = "Low 25% (Heavy Bias / Fast)", next_mode = "balanced" },
+  balanced = { ratio = 0.50, speed_mod =  0.00, recipe = "er-distill-crude-balanced",   label = "Balanced 50%",                next_mode = "high"     },
+  high     = { ratio = 0.75, speed_mod = -0.15, recipe = "er-distill-crude-light-bias", label = "High 75% (Light Bias / Max)", next_mode = "low"      }
+}
+
+local ER_DISTILL_RECIPES = {
+  ["er-distill-crude-heavy-bias"] = "low",
+  ["er-distill-crude-balanced"]   = "balanced",
+  ["er-distill-crude-light-bias"] = "high"
 }
 
 local function get_chem()
@@ -30,7 +37,7 @@ end
 -- Collect fluid segment IDs and directly adjacent entity unit_numbers attached to a fluidbox index.
 local function collect_fluidbox_links(entity, index, seg_set, direct_units)
   if not (entity and entity.valid) then return end
-  if index > (entity.fluids_count or 0) then return end
+  if index < 1 or index > (entity.fluids_count or 0) then return end
 
   if entity.has_fluid_segment(index) then
     seg_set[entity.get_fluid_segment_id(index)] = true
@@ -45,12 +52,49 @@ local function collect_fluidbox_links(entity, index, seg_set, direct_units)
         if ne.unit_number then
           direct_units[ne.unit_number] = true
         end
-        if nb.index and ne.has_fluid_segment(nb.index) then
+        if nb.index and nb.index >= 1 and nb.index <= (ne.fluids_count or 0) and ne.has_fluid_segment(nb.index) then
           seg_set[ne.get_fluid_segment_id(nb.index)] = true
         end
       end
     end
   end
+end
+
+-- Returns true only for an output fluidbox on er-reflux-condenser that actually carries/produces er-reflux-vapor.
+local function is_reflux_vapor_output_box(entity, idx)
+  local fbp = entity.get_fluid_box_prototype(idx)
+  if fbp and fbp.production_type ~= "output" then
+    return false
+  end
+  local f = entity.get_fluid(idx)
+  if f and f.name then
+    return f.name == "er-reflux-vapor"
+  end
+  local flt = entity.get_fluid_filter(idx)
+  if flt and flt.name then
+    return flt.name == "er-reflux-vapor"
+  end
+  local recipe = entity.get_recipe()
+  if recipe and recipe.products then
+    local out_ordinal = 0
+    for i = 1, idx do
+      local p = entity.get_fluid_box_prototype(i)
+      if p and p.production_type == "output" then
+        out_ordinal = out_ordinal + 1
+      end
+    end
+    local fluid_out_idx = 0
+    for i = 1, #recipe.products do
+      local prod = recipe.products[i]
+      if prod.type == "fluid" then
+        fluid_out_idx = fluid_out_idx + 1
+        if fluid_out_idx == out_ordinal then
+          return prod.name == "er-reflux-vapor"
+        end
+      end
+    end
+  end
+  return false
 end
 
 local function has_chilled_coolant(entity)
@@ -61,14 +105,14 @@ local function has_chilled_coolant(entity)
       return true, f.temperature
     end
   end
-  -- Also check connected input pipe segments on box 2 (coolant input)
-  if count >= 2 then
-    local nbs = entity.get_fluid_box_neighbours(2)
+  -- Also check connected input pipe segments across active fluidboxes
+  for idx = 1, count do
+    local nbs = entity.get_fluid_box_neighbours(idx)
     if nbs then
       for i = 1, #nbs do
         local nb = nbs[i]
         local ne = nb and nb.entity
-        if ne and ne.valid and nb.index and ne.has_fluid_segment(nb.index) then
+        if ne and ne.valid and nb.index and nb.index >= 1 and nb.index <= (ne.fluids_count or 0) and ne.has_fluid_segment(nb.index) then
           local sf = ne.get_fluid_segment_fluid(nb.index)
           if sf and sf.name == "er-thermal-coolant" and sf.amount and sf.amount > 0 and (sf.temperature or 15) < 0 then
             return true, sf.temperature
@@ -78,6 +122,29 @@ local function has_chilled_coolant(entity)
     end
   end
   return false, nil
+end
+
+-- Cycle-safe bounded longest simple directed path length starting from `node` along `edges` (max MAX_STAGE_CHAIN).
+local function longest_directed_depth(node, edges, visited, depth)
+  if depth >= MAX_STAGE_CHAIN then
+    return MAX_STAGE_CHAIN
+  end
+  local best = depth
+  local outs = edges[node]
+  if outs then
+    for nxt in pairs(outs) do
+      if not visited[nxt] then
+        visited[nxt] = true
+        local d = longest_directed_depth(nxt, edges, visited, depth + 1)
+        visited[nxt] = nil
+        if d > best then
+          best = d
+          if best >= MAX_STAGE_CHAIN then return MAX_STAGE_CHAIN end
+        end
+      end
+    end
+  end
+  return best
 end
 
 function M.bind(runtime_bus)
@@ -149,8 +216,24 @@ function M.on_gui_action(unit_number, action_id, player)
   if not (rec and rec.entity and rec.entity.valid) then return false end
 
   if action_id == "cycle_reflux_bias" then
+    local entity = rec.entity
     local cur = REFLUX_MODES[rec.reflux_mode] or REFLUX_MODES.balanced
-    rec.reflux_mode = cur.next_mode
+    local next_mode = cur.next_mode
+    rec.reflux_mode = next_mode
+
+    -- Switch to corresponding ER fractionation recipe when unlocked (preserving non-ER vanilla oil-processing if player picked it)
+    local next_cfg = REFLUX_MODES[next_mode]
+    if next_cfg and next_cfg.recipe then
+      local cur_recipe = entity.get_recipe()
+      local should_switch = (cur_recipe == nil) or (ER_DISTILL_RECIPES[cur_recipe.name] ~= nil)
+      if should_switch then
+        local frec = entity.force and entity.force.recipes and entity.force.recipes[next_cfg.recipe]
+        if frec and frec.enabled then
+          entity.set_recipe(next_cfg.recipe)
+        end
+      end
+    end
+
     -- Re-run update immediately so inspector & machine speed reflect the toggle right away
     M.update(game.tick, 30)
     return true
@@ -162,9 +245,9 @@ function M.update(tick, dt_ticks)
   local chem = get_chem()
   local cryo = bus and bus.modules and bus.modules.cryogenics
 
-  -- Track active reflux condenser fluid segments & positions by surface
-  local active_reflux_segs = {}   -- [surface_index][seg_id] = true
-  local active_condensers = {}    -- [surface_index][unit] = { x, y }
+  -- Track port-verified active reflux-vapor output segments & condenser units by surface
+  local active_reflux_segs = {}        -- [surface_index][seg_id] = true
+  local active_reflux_condensers = {}  -- [surface_index][unit] = true
 
   -- 1. Update Reflux Condensers first
   for unit, rec in pairs(chem.condensers) do
@@ -200,20 +283,30 @@ function M.update(tick, dt_ticks)
       if working then
         local sidx = entity.surface_index
         if not active_reflux_segs[sidx] then active_reflux_segs[sidx] = {} end
-        if not active_condensers[sidx] then active_condensers[sidx] = {} end
-        active_condensers[sidx][unit] = { x = entity.position.x, y = entity.position.y }
+        if not active_reflux_condensers[sidx] then active_reflux_condensers[sidx] = {} end
 
-        -- Output #1 (index 3) is condensed er-reflux-vapor; also scan all output boxes for robustness
-        local dummy_units = {}
-        collect_fluidbox_links(entity, 3, active_reflux_segs[sidx], dummy_units)
-        collect_fluidbox_links(entity, 4, active_reflux_segs[sidx], dummy_units)
+        local fc = entity.fluids_count or 0
+        local found_reflux_out = false
+        for idx = 1, fc do
+          if is_reflux_vapor_output_box(entity, idx) then
+            found_reflux_out = true
+            local direct_targets = {}
+            collect_fluidbox_links(entity, idx, active_reflux_segs[sidx], direct_targets)
+            if next(direct_targets) ~= nil then
+              active_reflux_condensers[sidx][unit] = direct_targets
+            end
+          end
+        end
+        if found_reflux_out and not active_reflux_condensers[sidx][unit] then
+          active_reflux_condensers[sidx][unit] = {}
+        end
       end
     end
   end
 
-  -- 2. Collect valid Distillation Stages per surface & build column connectivity graph
+  -- 2. Collect valid Distillation Stages per surface, separating INPUT vs OUTPUT ports (O(N))
   local stages_by_surface = {}
-  local stage_seg_map = {} -- [surface_index][seg_id] = { unit1, unit2, ... }
+  local in_seg_to_stages = {}  -- [surface_index][seg_id] = { unit1, ... }
 
   for unit, rec in pairs(chem.stages) do
     local entity = rec.entity
@@ -223,19 +316,28 @@ function M.update(tick, dt_ticks)
       local sidx = entity.surface_index
       if not stages_by_surface[sidx] then
         stages_by_surface[sidx] = {}
-        stage_seg_map[sidx] = {}
+        in_seg_to_stages[sidx] = {}
       end
-      local segs = {}
-      local direct = {}
+
+      local in_segs = {}
+      local in_units = {}
+      local out_segs = {}
+      local out_units = {}
       local fcount = entity.fluids_count or 0
       for i = 1, fcount do
-        collect_fluidbox_links(entity, i, segs, direct)
+        local fbp = entity.get_fluid_box_prototype(i)
+        if fbp and fbp.production_type == "output" then
+          collect_fluidbox_links(entity, i, out_segs, out_units)
+        else
+          collect_fluidbox_links(entity, i, in_segs, in_units)
+        end
       end
-      for sid in pairs(segs) do
-        local list = stage_seg_map[sidx][sid]
+
+      for sid in pairs(in_segs) do
+        local list = in_seg_to_stages[sidx][sid]
         if not list then
           list = {}
-          stage_seg_map[sidx][sid] = list
+          in_seg_to_stages[sidx][sid] = list
         end
         list[#list + 1] = unit
       end
@@ -243,141 +345,165 @@ function M.update(tick, dt_ticks)
       stages_by_surface[sidx][unit] = {
         rec = rec,
         entity = entity,
-        x = entity.position.x,
-        y = entity.position.y,
-        segs = segs,
-        direct = direct
+        in_segs = in_segs,
+        in_units = in_units,
+        out_segs = out_segs,
+        out_units = out_units
       }
     end
   end
 
-  -- 3. Compute connected multi-stage columns (BFS) & apply reflux bonuses
+  -- 3. Build DIRECTED output->input series graph, compute series cascade depth & port-verified reflux
   for sidx, stage_map in pairs(stages_by_surface) do
-    local adj = {}
+    local out_edges = {} -- u -> { v = true } (u's output feeds v's input)
+    local in_edges = {}  -- v -> { u = true }
+    local undir_series = {} -- for propagating reflux along linked series column only
     local unit_list = {}
+
     for unit in pairs(stage_map) do
-      adj[unit] = {}
+      out_edges[unit] = {}
+      in_edges[unit] = {}
+      undir_series[unit] = {}
       unit_list[#unit_list + 1] = unit
     end
     table.sort(unit_list)
 
-    -- Link stages sharing a fluid segment
-    for _, list in pairs(stage_seg_map[sidx]) do
-      if #list >= 2 then
-        for i = 1, #list do
-          local u = list[i]
-          for j = i + 1, #list do
-            local v = list[j]
-            adj[u][v] = true
-            adj[v][u] = true
-          end
-        end
-      end
-    end
-
-    -- Link directly adjacent 3x3 distillation stages (side-by-side or vertically stacked column)
+    local in_map = in_seg_to_stages[sidx]
     for i = 1, #unit_list do
       local u = unit_list[i]
       local su = stage_map[u]
-      for j = i + 1, #unit_list do
-        local v = unit_list[j]
-        local sv = stage_map[v]
-        local dx = math.abs(su.x - sv.x)
-        local dy = math.abs(su.y - sv.y)
-        -- Touching 3x3 centers are 3 tiles apart along one axis and <= 1 tile offset on the other
-        if (dx <= 3.1 and dy <= 1.1) or (dy <= 3.1 and dx <= 1.1) or su.direct[v] or sv.direct[u] then
-          adj[u][v] = true
-          adj[v][u] = true
+
+      -- Output fluid segment -> downstream stage input fluid segment
+      for sid in pairs(su.out_segs) do
+        local consumers = in_map[sid]
+        if consumers then
+          for k = 1, #consumers do
+            local v = consumers[k]
+            if v ~= u then
+              out_edges[u][v] = true
+              in_edges[v][u] = true
+              undir_series[u][v] = true
+              undir_series[v][u] = true
+            end
+          end
+        end
+      end
+
+      -- Direct output-port -> input-port attachment (zero-pipe stacked distillation column!)
+      for v in pairs(su.out_units) do
+        if v ~= u and stage_map[v] and stage_map[v].in_units[u] then
+          out_edges[u][v] = true
+          in_edges[v][u] = true
+          undir_series[u][v] = true
+          undir_series[v][u] = true
         end
       end
     end
 
-    -- BFS to compute component chain_size & whether any stage in the column receives reflux
-    local visited = {}
+    -- Determine direct port-verified reflux per stage
     local ref_segs = active_reflux_segs[sidx] or {}
-    local cond_pos = active_condensers[sidx] or {}
+    local ref_conds = active_reflux_condensers[sidx] or {}
+    local stage_direct_reflux = {}
 
     for i = 1, #unit_list do
+      local u = unit_list[i]
+      local su = stage_map[u]
+      local has_ref = (su.entity.get_fluid_count("er-reflux-vapor") or 0) > 0.1
+
+      -- Check condenser reflux-vapor output segment -> this stage's input segment
+      if not has_ref then
+        for sid in pairs(su.in_segs) do
+          if ref_segs[sid] then
+            has_ref = true
+            break
+          end
+        end
+      end
+
+      -- Check direct condenser reflux-vapor output port -> this stage's input port
+      if not has_ref then
+        for cunit, targets in pairs(ref_conds) do
+          if su.in_units[cunit] and targets[u] then
+            has_ref = true
+            break
+          end
+        end
+      end
+
+      stage_direct_reflux[u] = has_ref
+    end
+
+    -- Propagate reflux strictly across connected series columns (never across unpiped/parallel stages)
+    local stage_has_reflux = {}
+    local visited_ref = {}
+    for i = 1, #unit_list do
       local start = unit_list[i]
-      if not visited[start] then
+      if not visited_ref[start] then
         local comp = {}
         local queue = { start }
-        visited[start] = true
+        visited_ref[start] = true
         local head = 1
-        local comp_has_reflux = false
-
+        local col_reflux = false
         while head <= #queue do
           local cur = queue[head]
           head = head + 1
           comp[#comp + 1] = cur
-
-          local sc = stage_map[cur]
-          -- Check direct er-reflux-vapor fluid inside stage
-          if (sc.entity.get_fluid_count("er-reflux-vapor") or 0) > 0.1 then
-            comp_has_reflux = true
+          if stage_direct_reflux[cur] then
+            col_reflux = true
           end
-          -- Check fluid segment link to active condenser
-          if not comp_has_reflux then
-            for sid in pairs(sc.segs) do
-              if ref_segs[sid] then
-                comp_has_reflux = true
-                break
-              end
-            end
-          end
-          -- Check direct adjacency to an active condenser
-          if not comp_has_reflux then
-            for cunit, cpos in pairs(cond_pos) do
-              if sc.direct[cunit] or (math.abs(sc.x - cpos.x) <= 3.5 and math.abs(sc.y - cpos.y) <= 3.5) then
-                comp_has_reflux = true
-                break
-              end
-            end
-          end
-
-          for nxt in pairs(adj[cur]) do
-            if not visited[nxt] then
-              visited[nxt] = true
+          for nxt in pairs(undir_series[cur]) do
+            if not visited_ref[nxt] then
+              visited_ref[nxt] = true
               queue[#queue + 1] = nxt
             end
           end
         end
-
-        local chain_size = math.min(MAX_STAGE_CHAIN, #comp)
-        local extra_stages = math.max(0, chain_size - 1)
-        local effective_stages = math.min(MAX_STAGE_CHAIN, extra_stages + (comp_has_reflux and 1 or 0))
-
         for k = 1, #comp do
-          local u = comp[k]
-          local sc = stage_map[u]
-          local rec = sc.rec
-          local entity = sc.entity
+          stage_has_reflux[comp[k]] = col_reflux
+        end
+      end
+    end
 
-          rec.chain_size = chain_size
-          rec.has_reflux = comp_has_reflux
-          rec.effective_stages = effective_stages
+    -- Apply directed series cascade depth & reflux bonus to each stage
+    for i = 1, #unit_list do
+      local u = unit_list[i]
+      local su = stage_map[u]
+      local rec = su.rec
+      local entity = su.entity
 
-          local mode_cfg = REFLUX_MODES[rec.reflux_mode] or REFLUX_MODES.balanced
-          if effective_stages > 0 then
-            local reflux_ratio = comp_has_reflux and mode_cfg.ratio or 0
-            local prod_bonus = math.min(0.50, 0.15 * effective_stages + 0.20 * reflux_ratio)
-            local speed_bonus = math.max(-0.50, 0.15 * effective_stages + (comp_has_reflux and mode_cfg.speed_mod or 0))
+      local vis_in = { [u] = true }
+      local vis_out = { [u] = true }
+      local d_in = longest_directed_depth(u, in_edges, vis_in, 1)
+      local d_out = longest_directed_depth(u, out_edges, vis_out, 1)
+      local chain_size = math.min(MAX_STAGE_CHAIN, d_in + d_out - 1)
 
-            rec.prod_bonus = prod_bonus
-            rec.speed_bonus = speed_bonus
-            entity.local_effect = {
-              productivity = prod_bonus,
-              speed = speed_bonus
-            }
-            rec.had_effect = true
-          else
-            rec.prod_bonus = 0
-            rec.speed_bonus = 0
-            if rec.had_effect then
-              entity.local_effect = nil
-              rec.had_effect = false
-            end
-          end
+      local has_ref = stage_has_reflux[u] or false
+      local extra_stages = math.max(0, chain_size - 1)
+      local effective_stages = math.min(MAX_STAGE_CHAIN, extra_stages + (has_ref and 1 or 0))
+
+      rec.chain_size = chain_size
+      rec.has_reflux = has_ref
+      rec.effective_stages = effective_stages
+
+      local mode_cfg = REFLUX_MODES[rec.reflux_mode] or REFLUX_MODES.balanced
+      if effective_stages > 0 then
+        local reflux_ratio = has_ref and mode_cfg.ratio or 0
+        local prod_bonus = math.min(0.50, 0.15 * effective_stages + 0.20 * reflux_ratio)
+        local speed_bonus = math.max(-0.50, 0.15 * effective_stages + (has_ref and mode_cfg.speed_mod or 0))
+
+        rec.prod_bonus = prod_bonus
+        rec.speed_bonus = speed_bonus
+        entity.local_effect = {
+          productivity = prod_bonus,
+          speed = speed_bonus
+        }
+        rec.had_effect = true
+      else
+        rec.prod_bonus = 0
+        rec.speed_bonus = 0
+        if rec.had_effect then
+          entity.local_effect = nil
+          rec.had_effect = false
         end
       end
     end
@@ -417,10 +543,10 @@ function M.get_inspector_data(unit_number)
       bottlenecks[#bottlenecks + 1] = string.format("Column temperature %.0f°C < 250°C — connect heat pipe to South heat ports", temp)
     end
     if not st.has_reflux then
-      bottlenecks[#bottlenecks + 1] = "No active Reflux Condenser connected — add a condenser returning Reflux Vapor for up to +50% separation productivity"
+      bottlenecks[#bottlenecks + 1] = "No active Reflux Condenser piped to input — connect Reflux Vapor return for up to +50% separation productivity"
     end
     if st.chain_size < 2 then
-      bottlenecks[#bottlenecks + 1] = "Tip: stack 2–4 Distillation Stages in a column to boost separation productivity & speed"
+      bottlenecks[#bottlenecks + 1] = "Tip: pipe 2–4 Distillation Stages in series (North out -> South in) for multi-stage separation bonuses"
     end
 
     return {
@@ -430,7 +556,7 @@ function M.get_inspector_data(unit_number)
       status_level = level,
       metrics = {
         { label = "Temperature", value = string.format("%s (min 250°C)", energy.format_temp(temp)) },
-        { label = "Column Stages", value = string.format("%d stage(s) (reflux: %s)", st.chain_size or 1, st.has_reflux and "Active" or "None") },
+        { label = "Series Column", value = string.format("%d stage(s) (reflux: %s)", st.chain_size or 1, st.has_reflux and "Active" or "None") },
         { label = "Reflux Bias", value = mode_cfg.label },
         { label = "Separation Bonus", value = string.format("+%.0f%% productivity, %+.0f%% speed", (st.prod_bonus or 0) * 100, (st.speed_bonus or 0) * 100) }
       },

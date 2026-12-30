@@ -165,30 +165,51 @@ function M.update(tick, dt_ticks)
   end
 
   -- 4. Rolling Mills: read mechanical RPM link (mechanical.lua owns local_effect & disabled_by_script!)
+  --    If mechanical module is absent (standalone load), stall rolling mills cleanly so they cannot craft at 0 RPM.
   for unit, rec in pairs(met.mills) do
     local entity = rec.entity
     if not (entity and entity.valid) then
       met.mills[unit] = nil
     else
       if mech and mech.get_machine_rpm then
+        if rec.stalled_no_mech then
+          entity.active = true
+          entity.disabled_by_script = false
+          entity.custom_status = nil
+          rec.stalled_no_mech = false
+        end
         rec.last_rpm = mech.get_machine_rpm(unit) or 0
       else
         rec.last_rpm = 0
+        entity.active = false
+        entity.disabled_by_script = true
+        entity.custom_status = {
+          diode = defines.entity_status_diode.red,
+          label = { "er-status.no-rpm" }
+        }
+        rec.stalled_no_mech = true
       end
     end
   end
 end
 
 -- Helper to inspect fluidbox contents cleanly via Factorio 2.1 API
-local function read_first_fluid(entity, start_idx, end_idx)
+local function read_first_fluid(entity, start_idx, end_idx, required_prod_type)
   local count = entity.fluids_count or 0
   local lo = math.max(1, start_idx or 1)
   local hi = math.min(count, end_idx or count)
   for i = lo, hi do
-    local f = entity.get_fluid(i)
-    if f and f.amount and f.amount > 0 then
-      local cap = entity.get_fluid_capacity(i) or 0
-      return f, cap, i
+    local match_type = true
+    if required_prod_type then
+      local fbp = entity.get_fluid_box_prototype(i)
+      match_type = (fbp ~= nil and fbp.production_type == required_prod_type)
+    end
+    if match_type then
+      local f = entity.get_fluid(i)
+      if f and f.amount and f.amount > 0 then
+        local cap = entity.get_fluid_capacity(i) or 0
+        return f, cap, i
+      end
     end
   end
   return nil, 0, nil
@@ -206,10 +227,7 @@ function M.get_inspector_data(unit_number)
     local airflow = bf.airflow or 0
     local boost = bf.boost or 0
     local eff_speed = e.crafting_speed or (2.0 * (1.0 + boost))
-    local out_fluid, out_cap = read_first_fluid(e, 2, 2)
-    if not out_fluid then
-      out_fluid, out_cap = read_first_fluid(e, 1, e.fluids_count)
-    end
+    local out_fluid, out_cap = read_first_fluid(e, 1, e.fluids_count, "output")
     local molten_str = out_fluid
       and string.format("%s: %.0f / %.0f (%.0f°C)", out_fluid.name, out_fluid.amount, out_cap, out_fluid.temperature or 0)
       or "Empty"
@@ -245,8 +263,9 @@ function M.get_inspector_data(unit_number)
   local pool = met.pools[unit_number]
   if pool and pool.entity and pool.entity.valid then
     local e = pool.entity
-    local f = e.get_fluid(1)
-    local cap = e.get_fluid_capacity(1) or 25000
+    local fc = e.fluids_count or 0
+    local f = fc >= 1 and e.get_fluid(1) or nil
+    local cap = (fc >= 1 and e.get_fluid_capacity(1)) or 25000
     local pct = f and (f.amount / cap * 100) or 0
     local status_str = f and string.format("Storing %s (%.1f%%)", f.name, pct) or "Empty Reservoir"
     local level = (f and pct > 98) and "warn" or "ok"

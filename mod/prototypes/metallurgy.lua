@@ -178,3 +178,22 @@ data:extend({
     graphics_set = gfx.crafting_graphics_set("er-rolling-mill", 3, 3)
   }
 })
+
+-- Guarded fallback items for standalone PR loading (no-op once prototypes/items.lua is present)
+local fallback_items = {}
+for idx, id in ipairs({ "er-blast-furnace", "er-molten-pool", "er-casting-machine", "er-rolling-mill" }) do
+  if not data.raw.item[id] then
+    fallback_items[#fallback_items + 1] = {
+      type = "item",
+      name = id,
+      icons = gfx.icons(id, "metallurgy"),
+      subgroup = "er-metallurgy",
+      order = string.format("a-%02d[%s]", idx, id),
+      place_result = id,
+      stack_size = 50
+    }
+  end
+end
+if #fallback_items > 0 then
+  data:extend(fallback_items)
+end

@@ -160,3 +160,22 @@ data:extend({
     graphics_set = gfx.crafting_graphics_set("er-reflux-condenser", 3, 3)
   }
 })
+
+-- Guarded fallback items for standalone PR loading (no-op once prototypes/items.lua is present)
+local fallback_items = {}
+for idx, id in ipairs({ "er-distillation-stage", "er-reflux-condenser" }) do
+  if not data.raw.item[id] then
+    fallback_items[#fallback_items + 1] = {
+      type = "item",
+      name = id,
+      icons = gfx.icons(id, "chemistry"),
+      subgroup = "er-chemistry",
+      order = string.format("a-%02d[%s]", idx, id),
+      place_result = id,
+      stack_size = 50
+    }
+  end
+end
+if #fallback_items > 0 then
+  data:extend(fallback_items)
+end
