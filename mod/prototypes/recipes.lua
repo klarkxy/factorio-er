@@ -252,7 +252,7 @@ add_building_recipe("er-heat-pump", false, 6.0, {
 }, 1, "cryogenics", 2)
 
 add_building_recipe("er-cooling-tower", false, 5.0, {
-  item_ing("er-precision-frame", 2),
+  item_ing("er-electric-fan", 1),
   item_ing("steel-plate", 12),
   item_ing("pipe", 10),
   item_ing("er-cooling-fin", 4)
@@ -327,7 +327,7 @@ add_building_recipe("er-magnetic-sorter", false, 6.0, {
   item_ing("er-precision-frame", 4),
   item_ing("steel-plate", 12),
   item_ing("advanced-circuit", 8),
-  item_ing("fast-transport-belt", 4)
+  item_ing("transport-belt", 8)
 }, 1, "electromagnetism", 3)
 
 add_building_recipe("er-induction-heater", false, 6.0, {
@@ -370,7 +370,7 @@ add_building_recipe("er-particle-target", false, 10.0, {
   item_ing("er-precision-frame", 12),
   item_ing("processing-unit", 15),
   item_ing("er-superconducting-wire", 10),
-  item_ing("low-density-structure", 10)
+  item_ing("steel-plate", 20)
 }, 1, "highenergy", 5)
 
 -- Domain 11: Endgame (1)
@@ -406,6 +406,21 @@ recipes[#recipes + 1] = {
 }
 
 -- ============================================================================
+-- A slow, non-handcraftable route. Early shafts can carry research all the
+-- way to commissioning, while an optical line or beamline uses fewer inputs.
+recipes[#recipes + 1] = {
+  type = "recipe", name = "er-shaft-endurance-test",
+  categories = { "er-mechanical-crafting" }, enabled = false,
+  subgroup = "er-intermediates", order = "02[shaft-test]",
+  icons = gfx.icons("er-engineering-data", "intermediates"),
+  energy_required = 18, allow_productivity = true, allow_decomposition = false,
+  ingredients = {
+    item_ing("er-precision-frame", 1), item_ing("iron-gear-wheel", 6),
+    item_ing("advanced-circuit", 3)
+  },
+  results = { { type = "item", name = "er-engineering-data", amount = 1 } }
+}
+
 -- 3. Metallurgy Engineering Process Recipes (Blast Smelting, Casting, Rolling)
 -- ============================================================================
 local metallurgy_recipes = {

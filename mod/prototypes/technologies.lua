@@ -1,5 +1,5 @@
 -- Engineering Revolution: Restructured 7-Stage Technology Tree & Infinite Engineering Research
--- Implements all 13 core ER technologies + 4 Infinite Engineering Technologies per ARCHITECTURE.md §4.1.
+-- The defense branch is optional. Its recipes and research live in prototypes/defense.lua.
 
 local gfx = require("prototypes.sounds_and_sprites")
 
@@ -26,22 +26,14 @@ local PACKS_RGB = {
   { "chemical-science-pack", 1 }
 }
 
-local PACKS_RGBP = {
+local PACKS_FIELD = {
   { "automation-science-pack", 1 },
   { "logistic-science-pack", 1 },
   { "chemical-science-pack", 1 },
-  { "production-science-pack", 1 }
+  { "er-engineering-data", 1 }
 }
 
-local PACKS_ALL5 = {
-  { "automation-science-pack", 1 },
-  { "logistic-science-pack", 1 },
-  { "chemical-science-pack", 1 },
-  { "production-science-pack", 1 },
-  { "utility-science-pack", 1 }
-}
-
-local PACKS_INFINITE = {
+local PACKS_ENGINEERING = {
   { "automation-science-pack", 1 },
   { "logistic-science-pack", 1 },
   { "chemical-science-pack", 1 },
@@ -58,7 +50,8 @@ data:extend({
     type = "technology",
     name = "er-mechanical-transmission",
     icons = gfx.tech_icons("er-tech-mechanical", "mechanical"),
-    prerequisites = {},
+    prerequisites = { "automation-science-pack" },
+    essential = true,
     effects = unlock_recipes({
       "er-shaft-corner",
       "er-shaft-junction",
@@ -68,9 +61,9 @@ data:extend({
       "er-mechanical-drill"
     }),
     unit = {
-      count = 25,
+      count = 10,
       ingredients = PACKS_RED,
-      time = 15
+      time = 10
     },
     order = "a-er-1a[mechanical-transmission]"
   },
@@ -84,9 +77,9 @@ data:extend({
       "er-cooling-fin"
     }),
     unit = {
-      count = 30,
+      count = 15,
       ingredients = PACKS_RED,
-      time = 15
+      time = 10
     },
     order = "a-er-1b[pneumatics]"
   },
@@ -94,16 +87,17 @@ data:extend({
     type = "technology",
     name = "er-thermal-engineering",
     icons = gfx.tech_icons("er-tech-thermal", "thermal"),
-    prerequisites = { "er-pneumatics" },
+    prerequisites = { "er-mechanical-transmission" },
+    essential = true,
     effects = unlock_recipes({
       "er-combustion-chamber",
       "er-heat-pipe",
       "er-central-smelter"
     }),
     unit = {
-      count = 40,
+      count = 20,
       ingredients = PACKS_RED,
-      time = 20
+      time = 15
     },
     order = "a-er-1c[thermal-engineering]"
   },
@@ -116,11 +110,8 @@ data:extend({
       "er-heat-boiler",
       "er-steam-engine"
     }),
-    unit = {
-      count = 50,
-      ingredients = PACKS_RED,
-      time = 20
-    },
+    essential = true,
+    unit = { count = 20, time = 15, ingredients = PACKS_RED },
     order = "a-er-1d[steam-power]"
   },
 
@@ -131,18 +122,18 @@ data:extend({
     type = "technology",
     name = "er-electrification",
     icons = gfx.tech_icons("er-tech-power", "power"),
-    prerequisites = { "er-steam-power", "logistic-science-pack" },
+    prerequisites = { "er-steam-power", "logistic-science-pack", "steel-processing" },
+    essential = true,
     effects = unlock_recipes({
       "er-generator",
       "er-electric-motor",
       "er-electric-fan",
-      "er-electric-heater",
-      "small-electric-pole"
+      "er-electric-heater"
     }),
     unit = {
-      count = 75,
+      count = 50,
       ingredients = PACKS_RG,
-      time = 30
+      time = 20
     },
     order = "b-er-2a[electrification]"
   },
@@ -154,7 +145,7 @@ data:extend({
     type = "technology",
     name = "er-continuous-metallurgy",
     icons = gfx.tech_icons("er-tech-metallurgy", "metallurgy"),
-    prerequisites = { "er-thermal-engineering", "er-electrification", "steel-processing" },
+    prerequisites = { "er-electrification" },
     effects = unlock_recipes({
       "er-blast-furnace",
       "er-molten-pool",
@@ -184,7 +175,7 @@ data:extend({
     type = "technology",
     name = "er-reflux-chemistry",
     icons = gfx.tech_icons("er-tech-chemistry", "chemistry"),
-    prerequisites = { "er-electrification", "oil-processing" },
+    prerequisites = { "oil-processing" },
     effects = unlock_recipes({
       "er-distillation-stage",
       "er-reflux-condenser",
@@ -204,17 +195,27 @@ data:extend({
   },
 
   -- ==========================================================================
+  -- Engineering data has a low-throughput mechanical path on the original shaft.
+  -- Optics and beam processing are optional efficiency upgrades.
+  {
+    type = "technology", name = "er-precision-engineering",
+    icons = gfx.tech_icons("er-tech-mechanical", "mechanical"),
+    prerequisites = { "chemical-science-pack" }, essential = true,
+    effects = unlock_recipes({ "er-precision-frame", "er-shaft-endurance-test", "er-make-thermal-coolant" }),
+    unit = { count = 250, time = 30, ingredients = PACKS_RGB },
+    order = "d-er-4[precision]"
+  },
+
   -- STAGE 4: ENERGY RECOVERY & CRYOGENICS
   -- ==========================================================================
   {
     type = "technology",
     name = "er-thermal-recovery",
     icons = gfx.tech_icons("er-tech-thermal", "thermal"),
-    prerequisites = { "er-continuous-metallurgy", "chemical-science-pack" },
+    prerequisites = { "er-continuous-metallurgy", "er-precision-engineering" },
     effects = unlock_recipes({
       "er-thermal-accumulator",
       "er-waste-heat-recoverer",
-      "er-precision-frame",
       "er-roll-precision-frame"
     }),
     unit = {
@@ -228,18 +229,15 @@ data:extend({
     type = "technology",
     name = "er-cryogenics",
     icons = gfx.tech_icons("er-tech-cryogenics", "cryogenics"),
-    prerequisites = { "er-thermal-recovery", "er-reflux-chemistry" },
+    prerequisites = { "er-precision-engineering", "er-industrial-ventilation" },
     effects = unlock_recipes({
       "er-heat-exchanger",
       "er-heat-pump",
-      "er-cooling-tower",
-      "er-make-thermal-coolant",
       "er-heat-pump-chill",
       "er-heat-pump-steam",
       "er-counterflow-cool",
       "er-cooling-tower-reject",
-      "er-cooling-tower-condense-steam",
-      "er-condense-reflux-cryo"
+      "er-cooling-tower-condense-steam"
     }),
     unit = {
       count = 250,
@@ -256,7 +254,7 @@ data:extend({
     type = "technology",
     name = "er-industrial-optics",
     icons = gfx.tech_icons("er-tech-optics", "optics"),
-    prerequisites = { "er-cryogenics", "production-science-pack", "laser" },
+    prerequisites = { "er-precision-engineering", "laser", "solar-energy", "er-pneumatics" },
     effects = unlock_recipes({
       "er-laser-emitter",
       "er-optical-mirror",
@@ -273,8 +271,8 @@ data:extend({
     }),
     unit = {
       count = 350,
-      ingredients = PACKS_RGBP,
-      time = 45
+      ingredients = PACKS_RGB,
+      time = 30
     },
     order = "e-er-5a[industrial-optics]"
   },
@@ -282,34 +280,60 @@ data:extend({
     type = "technology",
     name = "er-electromagnetism",
     icons = gfx.tech_icons("er-tech-em", "electromagnetism"),
-    prerequisites = { "er-cryogenics", "production-science-pack" },
+    prerequisites = { "er-precision-engineering" },
+    essential = true,
     effects = unlock_recipes({
       "er-magnet-pole",
-      "er-superconducting-coil",
       "er-magnetic-sorter",
       "er-induction-heater",
       "er-mag-sort-iron",
       "er-mag-sort-copper",
       "er-mag-superconducting-wire",
-      "er-induct-steel",
-      "er-cryo-coil-cooling"
+      "er-induct-steel"
     }),
     unit = {
-      count = 350,
-      ingredients = PACKS_RGBP,
-      time = 45
+      count = 600,
+      ingredients = PACKS_RGB,
+      time = 30
     },
     order = "e-er-5b[electromagnetism]"
   },
 
   -- ==========================================================================
+  -- Hybrid upgrades sit at the intersection of two optional branches.
+  {
+    type = "technology", name = "er-superconductivity",
+    icons = gfx.tech_icons("er-tech-em", "electromagnetism"),
+    prerequisites = { "er-cryogenics", "er-electromagnetism" },
+    effects = unlock_recipes({ "er-superconducting-coil", "er-cryo-coil-cooling" }),
+    unit = { count = 450, time = 30, ingredients = PACKS_RGB },
+    order = "e-er-5c[superconductivity]"
+  },
+  {
+    type = "technology", name = "er-cryo-reflux",
+    icons = gfx.tech_icons("er-tech-chemistry", "chemistry"),
+    prerequisites = { "er-cryogenics", "er-reflux-chemistry" },
+    effects = unlock_recipes({ "er-condense-reflux-cryo" }),
+    unit = { count = 100, time = 20, ingredients = PACKS_RGB },
+    order = "e-er-5d[cryo-reflux]"
+  },
+  {
+    type = "technology", name = "er-beam-isotopes",
+    icons = gfx.tech_icons("er-tech-highenergy", "highenergy"),
+    prerequisites = { "er-particle-acceleration", "uranium-processing", "electric-mining-drill" },
+    effects = unlock_recipes({ "er-beam-enrich-uranium" }),
+    unit = { count = 600, time = 30, ingredients = PACKS_FIELD },
+    order = "f-er-6b[isotopes]"
+  },
+
   -- STAGE 6: HIGH-ENERGY PARTICLE ACCELERATION
   -- ==========================================================================
   {
     type = "technology",
     name = "er-particle-acceleration",
     icons = gfx.tech_icons("er-tech-highenergy", "highenergy"),
-    prerequisites = { "er-industrial-optics", "er-electromagnetism", "utility-science-pack" },
+    prerequisites = { "er-electromagnetism", "processing-unit" },
+    essential = true,
     effects = unlock_recipes({
       "er-particle-injector",
       "er-accelerator-cavity",
@@ -317,14 +341,13 @@ data:extend({
       "er-beam-extractor",
       "er-particle-target",
       "er-beam-enrich-steel",
-      "er-beam-enrich-uranium",
       "er-beam-high-energy-matrix",
       "er-beam-engineering-data"
     }),
     unit = {
-      count = 500,
-      ingredients = PACKS_ALL5,
-      time = 60
+      count = 1800,
+      ingredients = PACKS_FIELD,
+      time = 30
     },
     order = "f-er-6a[particle-acceleration]"
   },
@@ -337,7 +360,7 @@ data:extend({
     name = "er-ground-joint-trial",
     icons = gfx.tech_icons("er-tech-endgame", "endgame"),
     essential = true,
-    prerequisites = { "er-particle-acceleration" },
+    prerequisites = { "er-particle-acceleration", "concrete" },
     effects = unlock_recipes({
       "er-joint-trial-hub",
       "er-joint-trial-t1-p1",
@@ -354,21 +377,21 @@ data:extend({
       "er-joint-trial-tier-3"
     }),
     unit = {
-      count = 800,
-      ingredients = PACKS_ALL5,
-      time = 60
+      count = 6000,
+      ingredients = PACKS_FIELD,
+      time = 40
     },
     order = "g-er-7a[ground-joint-trial]"
   },
 
   -- ==========================================================================
-  -- STAGE 8: INFINITE ENGINEERING TECHNOLOGIES (4)
+  -- Repeatable research belongs to the extended science tree.
   -- ==========================================================================
   {
     type = "technology",
     name = "er-infinite-mechanical-efficiency",
     icons = gfx.tech_icons("er-tech-mechanical", "mechanical"),
-    prerequisites = { "er-ground-joint-trial" },
+    prerequisites = { "er-ground-joint-trial", "production-science-pack", "utility-science-pack", "er-thermal-recovery" },
     effects = {
       { type = "laboratory-productivity", modifier = 0.10 },
       { type = "change-recipe-productivity", recipe = "er-precision-frame", change = 0.10 },
@@ -376,7 +399,7 @@ data:extend({
     },
     unit = {
       count_formula = "500*(1.5^(L-1))",
-      ingredients = PACKS_INFINITE,
+      ingredients = PACKS_ENGINEERING,
       time = 60
     },
     max_level = "infinite",
@@ -387,7 +410,7 @@ data:extend({
     type = "technology",
     name = "er-infinite-thermal-recovery",
     icons = gfx.tech_icons("er-tech-thermal", "thermal"),
-    prerequisites = { "er-ground-joint-trial" },
+    prerequisites = { "er-ground-joint-trial", "production-science-pack", "utility-science-pack", "er-continuous-metallurgy" },
     effects = {
       { type = "mining-drill-productivity-bonus", modifier = 0.05 },
       { type = "change-recipe-productivity", recipe = "er-melt-iron-ore", change = 0.10 },
@@ -396,7 +419,7 @@ data:extend({
     },
     unit = {
       count_formula = "500*(1.5^(L-1))",
-      ingredients = PACKS_INFINITE,
+      ingredients = PACKS_ENGINEERING,
       time = 60
     },
     max_level = "infinite",
@@ -407,7 +430,7 @@ data:extend({
     type = "technology",
     name = "er-infinite-optical-focus",
     icons = gfx.tech_icons("er-tech-optics", "optics"),
-    prerequisites = { "er-ground-joint-trial" },
+    prerequisites = { "er-ground-joint-trial", "production-science-pack", "utility-science-pack", "er-industrial-optics" },
     effects = {
       { type = "ammo-damage", ammo_category = "laser", modifier = 0.10 },
       { type = "change-recipe-productivity", recipe = "er-optical-precision-frame", change = 0.10 },
@@ -416,7 +439,7 @@ data:extend({
     },
     unit = {
       count_formula = "500*(1.5^(L-1))",
-      ingredients = PACKS_INFINITE,
+      ingredients = PACKS_ENGINEERING,
       time = 60
     },
     max_level = "infinite",
@@ -427,7 +450,7 @@ data:extend({
     type = "technology",
     name = "er-infinite-beam-luminosity",
     icons = gfx.tech_icons("er-tech-highenergy", "highenergy"),
-    prerequisites = { "er-ground-joint-trial" },
+    prerequisites = { "er-ground-joint-trial", "production-science-pack", "utility-science-pack" },
     effects = {
       { type = "laboratory-speed", modifier = 0.10 },
       { type = "change-recipe-productivity", recipe = "er-beam-high-energy-matrix", change = 0.10 },
@@ -435,7 +458,7 @@ data:extend({
     },
     unit = {
       count_formula = "500*(1.5^(L-1))",
-      ingredients = PACKS_INFINITE,
+      ingredients = PACKS_ENGINEERING,
       time = 60
     },
     max_level = "infinite",

@@ -1,172 +1,20 @@
--- Engineering Revolution: Master Runtime Entry Point & Event Dispatcher
--- Automatically loads all Wave 2 domain runtime modules and routes Factorio lifecycle events.
-
+-- Deterministic dispatch. Domains are bound before any world is loaded.
+local campaign = require("scripts.campaign")
 local er_storage = require("scripts.util.storage")
 local grid = require("scripts.util.grid")
 
-local function safe_require(modname)
-  local ok, res = pcall(require, modname)
-  if ok then
-    return res
-  end
-  local err = tostring(res)
-  if err:find("no file", 1, true) or err:find("not found", 1, true) or err:find("module '" .. modname .. "' not found", 1, true) then
-    return nil
-  end
-  error("Error loading runtime module " .. modname .. ": " .. err)
-end
-
--- Ordered domain modules (deterministic update order!)
 local MODULE_NAMES = {
-  "pneumatic",
-  "thermal",
-  "power",
-  "mechanical",
-  "metallurgy",
-  "chemistry",
-  "cryogenics",
-  "electromagnetism",
-  "optics",
-  "highenergy",
-  "endgame",
-  "milestones",
-  "gui"
+  "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy",
+  "chemistry", "cryogenics", "electromagnetism", "optics", "highenergy",
+  "endgame", "milestones", "research", "gui"
 }
 
-local modules = {}
-local module_list = {}
-
+local modules, module_list = {}, {}
 for _, name in ipairs(MODULE_NAMES) do
-  local mod = safe_require("scripts." .. name)
-  if mod then
-    modules[name] = mod
-    module_list[#module_list + 1] = { name = name, mod = mod }
-  end
+  local mod = require("scripts." .. name)
+  modules[name] = mod
+  module_list[#module_list + 1] = { name = name, mod = mod }
 end
-
--- Inject cross-module registry so systems can call documented peer APIs without circular require loops
-local runtime_bus = {
-  modules = modules,
-  storage = er_storage,
-  grid = grid
-}
-
-for _, entry in ipairs(module_list) do
-  if entry.mod.bind then
-    entry.mod.bind(runtime_bus)
-  end
-end
-
--- ============================================================================
--- Unified Entity Registration & Event Dispatch
--- ============================================================================
-
-local function register_entity(entity)
-  if not (entity and entity.valid and entity.unit_number) then return end
-  local er = er_storage.ensure()
-  local unit = entity.unit_number
-  local bounds = grid.register_entity(entity)
-  er.entities[unit] = {
-    entity = entity,
-    name = entity.name,
-    surface_index = entity.surface_index,
-    position = { x = entity.position.x, y = entity.position.y },
-    direction = entity.direction,
-    bounds = bounds
-  }
-  for _, entry in ipairs(module_list) do
-    if entry.mod.on_built then
-      entry.mod.on_built(entity)
-    end
-  end
-end
-
-local function unregister_entity(entity)
-  if not (entity and entity.valid and entity.unit_number) then return end
-  local er = er_storage.ensure()
-  local unit = entity.unit_number
-  local rec = er.entities[unit]
-  for _, entry in ipairs(module_list) do
-    if entry.mod.on_removed then
-      entry.mod.on_removed(entity, unit)
-    end
-  end
-  if rec then
-    grid.unregister_entity(unit, rec.surface_index, rec.bounds)
-    er.entities[unit] = nil
-  end
-end
-
-local function on_entity_rotated(event)
-  local entity = event.entity
-  if not (entity and entity.valid and entity.unit_number) then return end
-  local er = er_storage.ensure()
-  local rec = er.entities[entity.unit_number]
-  if rec then
-    grid.unregister_entity(entity.unit_number, rec.surface_index, rec.bounds)
-    rec.direction = entity.direction
-    rec.bounds = grid.register_entity(entity)
-  end
-  for _, entry in ipairs(module_list) do
-    if entry.mod.on_rotated then
-      entry.mod.on_rotated(entity, event.previous_direction)
-    end
-  end
-end
-
-local function on_built_event(event)
-  local entity = event.entity or event.destination
-  register_entity(entity)
-end
-
-local function on_removed_event(event)
-  unregister_entity(event.entity)
-end
-
--- ============================================================================
--- Lifecycle Hooks
--- ============================================================================
-
-script.on_init(function()
-  er_storage.init()
-  for _, entry in ipairs(module_list) do
-    if entry.mod.on_init then
-      entry.mod.on_init()
-    end
-  end
-end)
-
-script.on_configuration_changed(function(data)
-  er_storage.migrate()
-  for _, entry in ipairs(module_list) do
-    if entry.mod.on_configuration_changed then
-      entry.mod.on_configuration_changed(data)
-    end
-  end
-end)
-
--- Entity creation / destruction / mutation events
-script.on_event(defines.events.on_built_entity, on_built_event)
-script.on_event(defines.events.on_robot_built_entity, on_built_event)
-script.on_event(defines.events.script_raised_built, on_built_event)
-script.on_event(defines.events.script_raised_revive, on_built_event)
-script.on_event(defines.events.on_entity_cloned, on_built_event)
-
-script.on_event(defines.events.on_player_mined_entity, on_removed_event)
-script.on_event(defines.events.on_robot_mined_entity, on_removed_event)
-script.on_event(defines.events.on_entity_died, on_removed_event)
-script.on_event(defines.events.script_raised_destroy, on_removed_event)
-
-script.on_event(defines.events.on_player_rotated_entity, on_entity_rotated)
-script.on_event(defines.events.on_player_flipped_entity, on_entity_rotated)
-
-script.on_event(defines.events.on_entity_settings_pasted, function(event)
-  for _, entry in ipairs(module_list) do
-    if entry.mod.on_settings_pasted then
-      entry.mod.on_settings_pasted(event)
-    end
-  end
-end)
 
 local function dispatch(method, ...)
   for _, entry in ipairs(module_list) do
@@ -174,6 +22,24 @@ local function dispatch(method, ...)
     if fn then fn(...) end
   end
 end
+
+local runtime_bus = { modules = modules, storage = er_storage, grid = grid }
+dispatch("bind", runtime_bus)
+local rescan = require("scripts.util.registry")(runtime_bus, dispatch)
+
+script.on_init(function()
+  er_storage.init()
+  dispatch("on_init")
+  campaign.on_init()
+  rescan()
+end)
+
+script.on_configuration_changed(function(data)
+  er_storage.migrate()
+  campaign.on_configuration_changed(data)
+  dispatch("on_configuration_changed", data)
+  rescan()
+end)
 
 for _, method in ipairs({
   "on_selected_entity_changed", "on_gui_opened", "on_gui_closed", "on_gui_click",
@@ -184,47 +50,50 @@ for _, method in ipairs({
   script.on_event(defines.events[method], function(event) dispatch(method, event) end)
 end
 
--- Tick Dispatch
--- Fast cadence (every 15 ticks = 4 Hz by default; exact mechanical interval configurable)
+-- Sample the power grid before allocating shaft power. Settle slower processes
+-- after the corresponding shaft state and update the UI last.
+local function mechanical_step(tick, interval)
+  modules.pneumatic.update(tick, interval)
+  modules.power.update_pre_mechanical(tick, interval)
+  modules.mechanical.update(tick, interval)
+  modules.power.update_post_mechanical(tick, interval)
+end
+
+-- Sample every process twice per second, spread across the interval. Keep
+-- heat close to the shaft boundary. Cooling precedes magnets, optics and beamlines.
+-- A forced sync still visits the same ordered list exactly once.
+local processes = {
+  {2, modules.thermal}, {3, modules.metallurgy}, {6, modules.chemistry},
+  {9, modules.cryogenics}, {12, modules.electromagnetism}, {18, modules.optics},
+  {21, modules.highenergy}
+}
+local scheduled = {}
+for _, entry in ipairs(processes) do scheduled[entry[1]] = entry[2].update end
+
+local function process_step(tick)
+  for _, entry in ipairs(processes) do entry[2].update(tick, 30) end
+end
+
 script.on_event(defines.events.on_tick, function(event)
   local tick = event.tick
-  for _, entry in ipairs(module_list) do
-    if entry.mod.on_tick then
-      entry.mod.on_tick(tick)
-    end
-  end
-
-  local mech_interval = settings.global["er-mechanical-update-interval"].value
-  if mech_interval < 1 then mech_interval = 1 end
-
-  if tick % mech_interval == 0 then
-    if modules.pneumatic and modules.pneumatic.update then modules.pneumatic.update(tick, mech_interval) end
-    if modules.power and modules.power.update_pre_mechanical then modules.power.update_pre_mechanical(tick, mech_interval) end
-    if modules.mechanical and modules.mechanical.update then modules.mechanical.update(tick, mech_interval) end
-    if modules.power and modules.power.update_post_mechanical then modules.power.update_post_mechanical(tick, mech_interval) end
-  end
-
-  if tick % 30 == 0 then
-    if modules.thermal and modules.thermal.update then modules.thermal.update(tick, 30) end
-    if modules.metallurgy and modules.metallurgy.update then modules.metallurgy.update(tick, 30) end
-    if modules.chemistry and modules.chemistry.update then modules.chemistry.update(tick, 30) end
-    if modules.cryogenics and modules.cryogenics.update then modules.cryogenics.update(tick, 30) end
-    if modules.electromagnetism and modules.electromagnetism.update then modules.electromagnetism.update(tick, 30) end
-    if modules.optics and modules.optics.update then modules.optics.update(tick, 30) end
-    if modules.highenergy and modules.highenergy.update then modules.highenergy.update(tick, 30) end
-  end
-
+  dispatch("on_tick", tick)
+  local offset = tick % 30
+  if offset == 0 then modules.defense.update(tick) end
+  local interval = settings.global["er-mechanical-update-interval"].value
+  if tick % interval == 0 then mechanical_step(tick, interval) end
+  local update = scheduled[offset]
+  if update then update(tick, 30) end
   if tick % 60 == 0 then
-    if modules.endgame and modules.endgame.update then modules.endgame.update(tick, 60) end
-    if modules.milestones and modules.milestones.update then modules.milestones.update(tick, 60) end
-    if modules.gui and modules.gui.update then modules.gui.update(tick, 60) end
+    modules.milestones.update(tick, 60)
+    modules.gui.update(tick, 60)
   end
 end)
 
--- ============================================================================
 -- Remote Interface for Scenarios, Tests & External Inspection
 -- ============================================================================
 remote.add_interface("engineering_revolution", {
+  focus_inspector = modules.gui.focus_inspector,
+  open_guide = modules.milestones.open_guide,
   get_loaded_modules = function()
     local names = {}
     for _, entry in ipairs(module_list) do
@@ -252,17 +121,8 @@ remote.add_interface("engineering_revolution", {
   end,
   force_sync = function()
     local tick = game.tick
-    if modules.pneumatic and modules.pneumatic.update then modules.pneumatic.update(tick, 15) end
-    if modules.power and modules.power.update_pre_mechanical then modules.power.update_pre_mechanical(tick, 15) end
-    if modules.mechanical and modules.mechanical.update then modules.mechanical.update(tick, 15) end
-    if modules.power and modules.power.update_post_mechanical then modules.power.update_post_mechanical(tick, 15) end
-    if modules.thermal and modules.thermal.update then modules.thermal.update(tick, 30) end
-    if modules.metallurgy and modules.metallurgy.update then modules.metallurgy.update(tick, 30) end
-    if modules.chemistry and modules.chemistry.update then modules.chemistry.update(tick, 30) end
-    if modules.cryogenics and modules.cryogenics.update then modules.cryogenics.update(tick, 30) end
-    if modules.electromagnetism and modules.electromagnetism.update then modules.electromagnetism.update(tick, 30) end
-    if modules.optics and modules.optics.update then modules.optics.update(tick, 30) end
-    if modules.highenergy and modules.highenergy.update then modules.highenergy.update(tick, 30) end
+    mechanical_step(tick, settings.global["er-mechanical-update-interval"].value)
+    process_step(tick)
     if modules.endgame and modules.endgame.update then modules.endgame.update(tick, 60) end
   end,
   start_joint_trial = function(unit_number, tier)
