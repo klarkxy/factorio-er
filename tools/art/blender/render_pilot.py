@@ -1,0 +1,177 @@
+"""
+Blender 5.2 Headless Batch Renderer for PR-1f Mechanical Motion-Chain Pilot.
+
+Usage:
+  "C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe" --background --factory-startup --python tools/art/blender/render_pilot.py -- --calibrate
+  "C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe" --background --factory-startup --python tools/art/blender/render_pilot.py -- --all
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from pathlib import Path
+
+BLENDER_DIR = Path(__file__).resolve().parent
+if str(BLENDER_DIR) not in sys.path:
+    sys.path.insert(0, str(BLENDER_DIR))
+
+from camera_rig import configure_render_pass, render_to_path, setup_factorio_scene
+from entities_pilot import (
+    build_gearbox,
+    build_mechanical_assembler,
+    build_mechanical_drill,
+    build_shaft_mask,
+    build_waterwheel,
+    build_windmill,
+)
+
+RAW_OUT = Path(r"H:\Temp\factorio-er\blender-pilot-raw")
+DIRS = ("n", "e", "s", "w")
+
+
+def render_entity_variant(
+    out_dir: Path,
+    stem: str,
+    canvas_tiles: float,
+    n_frames: int,
+    builder_fn,
+    render_anim_shadow: bool = True,
+    samples: int = 36,
+) -> None:
+    cols = setup_factorio_scene(canvas_tiles, canvas_tiles, samples=samples)
+    set_phase = builder_fn(cols["Static"], cols["Anim"])
+
+    # 1. Static chassis base + static ground shadow (1 frame -> guaranteed 0.00 px drift!)
+    configure_render_pass("beauty", include_static=True, include_anim=False, holdout_static=False)
+    render_to_path(out_dir / f"{stem}-base.png")
+
+    configure_render_pass("shadow", include_static=True, include_anim=False)
+    render_to_path(out_dir / f"{stem}-base-shadow.png")
+
+    # 2. Multi-frame moving mechanism with `holdout_static=True` so front static bars 3D-occlude moving rotors!
+    for f in range(n_frames):
+        set_phase(f / float(n_frames))
+        configure_render_pass("beauty", include_static=False, include_anim=True, holdout_static=True)
+        render_to_path(out_dir / f"{stem}-anim-{f:02d}.png")
+        if render_anim_shadow:
+            configure_render_pass("shadow", include_static=False, include_anim=True)
+            render_to_path(out_dir / f"{stem}-anim-shadow-{f:02d}.png")
+
+
+def run_calibrate() -> None:
+    """Fast ~6-second calibration render of frame 0 & mid-frame for all 6 pilot entities."""
+    t0 = time.time()
+    cdir = RAW_OUT / "calibrate"
+    cdir.mkdir(parents=True, exist_ok=True)
+
+    for mask in (5, 10, 3, 7):
+        render_entity_variant(
+            cdir, f"er-shaft-m{mask}", canvas_tiles=2.0, n_frames=2,
+            builder_fn=lambda cs, ca, m=mask: build_shaft_mask(m, cs, ca),
+            render_anim_shadow=False, samples=32,
+        )
+
+    render_entity_variant(
+        cdir, "er-gearbox-n", canvas_tiles=2.0, n_frames=2,
+        builder_fn=lambda cs, ca: build_gearbox(0, cs, ca),
+        render_anim_shadow=False, samples=32,
+    )
+
+    for name, fn in (
+        ("er-waterwheel-n", lambda cs, ca: build_waterwheel(0, cs, ca)),
+        ("er-windmill-n", lambda cs, ca: build_windmill(0, cs, ca)),
+        ("er-mechanical-drill-n", lambda cs, ca: build_mechanical_drill(0, cs, ca)),
+        ("er-mechanical-assembler-n", lambda cs, ca: build_mechanical_assembler(0, cs, ca)),
+    ):
+        render_entity_variant(
+            cdir, name, canvas_tiles=5.0, n_frames=2,
+            builder_fn=fn, render_anim_shadow=True, samples=36,
+        )
+
+    print(f"[BLENDER CALIBRATE] Completed in {time.time() - t0:.1f}s -> {cdir}")
+
+
+def render_all_shafts(adir: Path) -> None:
+    print("[BLENDER PILOT] Rendering er-shaft (16 masks x 16 frames)...")
+    for mask in range(16):
+        render_entity_variant(
+            adir,
+            f"er-shaft-m{mask:02d}",
+            canvas_tiles=2.0,
+            n_frames=16,
+            builder_fn=lambda cs, ca, m=mask: build_shaft_mask(m, cs, ca),
+            render_anim_shadow=False,
+            samples=20,
+        )
+
+
+def run_all(shafts_only: bool = False) -> None:
+    """Full deterministic render of all 16 `er-shaft` masks + 5 multi-directional pilot machines."""
+    t0 = time.time()
+    adir = RAW_OUT / "full"
+    adir.mkdir(parents=True, exist_ok=True)
+
+    # 1. `er-shaft`: all 16 connection masks (0..15), 16 frames each (`2.0 x 2.0` ortho tiles -> `128x128` HR)
+    render_all_shafts(adir)
+    if shafts_only:
+        print(f"[BLENDER PILOT] SHAFTS COMPLETE in {time.time() - t0:.1f}s -> {adir}")
+        return
+
+    # 2. `er-gearbox`: 4 directions x 16 frames (`2.0 x 2.0` ortho tiles -> `128x128` HR)
+    print("[BLENDER PILOT] Rendering er-gearbox (4 dirs x 16 frames)...")
+    for turn, dch in enumerate(DIRS):
+        render_entity_variant(
+            adir,
+            f"er-gearbox-{dch}",
+            canvas_tiles=2.0,
+            n_frames=16,
+            builder_fn=lambda cs, ca, t=turn: build_gearbox(t, cs, ca),
+            render_anim_shadow=False,
+            samples=20,
+        )
+
+    # 3. `er-windmill`: 2 directions (`n` W-E shaft, `e` N-S shaft; symmetric 180) -> render all 4 dirs x 24 frames!
+    # Wait: let's render North + East for symmetric W/E machines or all 4 cardinal directions for full 4-way fidelity!
+    specs_3x3 = [
+        ("er-waterwheel", build_waterwheel, 24, True),
+        ("er-windmill", build_windmill, 24, True),
+        ("er-mechanical-drill", build_mechanical_drill, 24, True),
+        ("er-mechanical-assembler", build_mechanical_assembler, 24, True),
+    ]
+    for ent_id, fn, n_frames, anim_sh in specs_3x3:
+        print(f"[BLENDER PILOT] Rendering {ent_id} (4 dirs x {n_frames} frames)...")
+        for turn, dch in enumerate(DIRS):
+            render_entity_variant(
+                adir,
+                f"{ent_id}-{dch}",
+                canvas_tiles=5.0,
+                n_frames=n_frames,
+                builder_fn=lambda cs, ca, f=fn, t=turn: f(t, cs, ca),
+                render_anim_shadow=anim_sh,
+                samples=22,
+            )
+
+    print(f"[BLENDER PILOT] ALL RENDERS COMPLETE in {time.time() - t0:.1f}s -> {adir}")
+
+
+def main() -> None:
+    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--calibrate", action="store_true")
+    mode.add_argument("--shafts-only", action="store_true")
+    mode.add_argument("--all", action="store_true")
+    args = parser.parse_args(argv)
+
+    if args.calibrate:
+        run_calibrate()
+    elif args.shafts_only:
+        run_all(shafts_only=True)
+    else:
+        run_all()
+
+
+if __name__ == "__main__":
+    main()

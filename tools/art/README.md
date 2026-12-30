@@ -28,3 +28,17 @@ canvas dimensions. Its chimney stays upright.
 Check placement previews at normal zoom and compare the selected machine with
 the shaft network, fluid connections or active beam. The offline tests stub
 the engine and cannot check in-game rendering or prototype loading.
+
+## Blender 5.2 3D CAD & Real-Motion Pipeline (`#29` Pilot)
+
+Multi-frame 45° orthographic mechanical animations, moving ground shadows, and
+auto-connecting 16-mask `er-shaft` sheets are built deterministically with
+Blender 5.2+ Cycles and Python (`Pillow` + `NumPy`) — no ImageMagick required:
+
+```sh
+python tools/build_sprites.py --pilot
+python tools/build_sprites.py --validate-only
+```
+
+See [blender/README.md](blender/README.md) for camera projection math,
+`Static` holdout + `Anim` layer separation, and automated seam/drift QA.

@@ -1,0 +1,797 @@
+{
+  "pipeline": "blender-5.2-cycles-optix",
+  "factorio_version": "2.1.28",
+  "px_per_tile": 64,
+  "scale": 0.5,
+  "line_length": 8,
+  "entities": {
+    "er-shaft": {
+      "tile_w": 1,
+      "tile_h": 1,
+      "frame_size": [
+        128,
+        128
+      ],
+      "masks": {
+        "0": {
+          "base": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m00-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m00-base-shadow.png",
+          "rotor_sheet": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m00-rotor.png",
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "frame_count": 16,
+          "line_length": 8,
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.0195,
+            "motion_mad_avg": 0.314,
+            "loop_closure_mad": 0.309,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "1": {
+          "base": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m01-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m01-base-shadow.png",
+          "rotor_sheet": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m01-rotor.png",
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "frame_count": 16,
+          "line_length": 8,
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.0166,
+            "motion_mad_avg": 0.2442,
+            "loop_closure_mad": 0.2267,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "2": {
+          "base": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m02-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m02-base-shadow.png",
+          "rotor_sheet": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m02-rotor.png",
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "frame_count": 16,
+          "line_length": 8,
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.021,
+            "motion_mad_avg": 0.3377,
+            "loop_closure_mad": 0.3354,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "3": {
+          "base": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m03-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m03-base-shadow.png",
+          "rotor_sheet": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m03-rotor.png",
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "frame_count": 16,
+          "line_length": 8,
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.0485,
+            "motion_mad_avg": 0.8946,
+            "loop_closure_mad": 0.9066,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "4": {
+          "base": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m04-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m04-base-shadow.png",
+          "rotor_sheet": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m04-rotor.png",
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "frame_count": 16,
+          "line_length": 8,
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.016,
+            "motion_mad_avg": 0.2266,
+            "loop_closure_mad": 0.2131,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "5": {
+          "base": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m05-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m05-base-shadow.png",
+          "rotor_sheet": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m05-rotor.png",
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "frame_count": 16,
+          "line_length": 8,
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.0326,
+            "motion_mad_avg": 0.4523,
+            "loop_closure_mad": 0.403,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "6": {
+          "base": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m06-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m06-base-shadow.png",
+          "rotor_sheet": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m06-rotor.png",
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "frame_count": 16,
+          "line_length": 8,
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.0443,
+            "motion_mad_avg": 0.9777,
+            "loop_closure_mad": 1.0574,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "7": {
+          "base": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m07-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m07-base-shadow.png",
+          "rotor_sheet": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m07-rotor.png",
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "frame_count": 16,
+          "line_length": 8,
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.0698,
+            "motion_mad_avg": 1.3523,
+            "loop_closure_mad": 1.3963,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "8": {
+          "base": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m08-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m08-base-shadow.png",
+          "rotor_sheet": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m08-rotor.png",
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "frame_count": 16,
+          "line_length": 8,
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.021,
+            "motion_mad_avg": 0.3368,
+            "loop_closure_mad": 0.349,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "9": {
+          "base": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m09-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m09-base-shadow.png",
+          "rotor_sheet": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m09-rotor.png",
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "frame_count": 16,
+          "line_length": 8,
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.0486,
+            "motion_mad_avg": 0.8171,
+            "loop_closure_mad": 0.7899,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "10": {
+          "base": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m10-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m10-base-shadow.png",
+          "rotor_sheet": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m10-rotor.png",
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "frame_count": 16,
+          "line_length": 8,
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.042,
+            "motion_mad_avg": 0.6784,
+            "loop_closure_mad": 0.7972,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "11": {
+          "base": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m11-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m11-base-shadow.png",
+          "rotor_sheet": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m11-rotor.png",
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "frame_count": 16,
+          "line_length": 8,
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.0695,
+            "motion_mad_avg": 1.274,
+            "loop_closure_mad": 1.2576,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "12": {
+          "base": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m12-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m12-base-shadow.png",
+          "rotor_sheet": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m12-rotor.png",
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "frame_count": 16,
+          "line_length": 8,
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.0444,
+            "motion_mad_avg": 0.9122,
+            "loop_closure_mad": 0.9046,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "13": {
+          "base": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m13-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m13-base-shadow.png",
+          "rotor_sheet": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m13-rotor.png",
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "frame_count": 16,
+          "line_length": 8,
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.0699,
+            "motion_mad_avg": 1.2575,
+            "loop_closure_mad": 1.233,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "14": {
+          "base": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m14-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m14-base-shadow.png",
+          "rotor_sheet": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m14-rotor.png",
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "frame_count": 16,
+          "line_length": 8,
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.0651,
+            "motion_mad_avg": 1.3737,
+            "loop_closure_mad": 1.3956,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "15": {
+          "base": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m15-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m15-base-shadow.png",
+          "rotor_sheet": "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m15-rotor.png",
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "frame_count": 16,
+          "line_length": 8,
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.0886,
+            "motion_mad_avg": 1.6472,
+            "loop_closure_mad": 1.626,
+            "static_chassis_drift_px": 0.0
+          }
+        }
+      }
+    },
+    "er-gearbox": {
+      "tile_w": 1,
+      "tile_h": 1,
+      "frame_size": [
+        128,
+        128
+      ],
+      "frame_count": 16,
+      "line_length": 8,
+      "directions": {
+        "n": {
+          "base": "__engineering-revolution__/graphics/pilot/er-gearbox/er-gearbox-n-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-gearbox/er-gearbox-n-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-gearbox/er-gearbox-n-anim.png",
+          "anim_shadow_sheet": null,
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.0728,
+            "motion_mad_avg": 1.3201,
+            "loop_closure_mad": 1.3029,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "e": {
+          "base": "__engineering-revolution__/graphics/pilot/er-gearbox/er-gearbox-e-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-gearbox/er-gearbox-e-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-gearbox/er-gearbox-e-anim.png",
+          "anim_shadow_sheet": null,
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.0674,
+            "motion_mad_avg": 1.7974,
+            "loop_closure_mad": 1.7363,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "s": {
+          "base": "__engineering-revolution__/graphics/pilot/er-gearbox/er-gearbox-s-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-gearbox/er-gearbox-s-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-gearbox/er-gearbox-s-anim.png",
+          "anim_shadow_sheet": null,
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.0701,
+            "motion_mad_avg": 1.3306,
+            "loop_closure_mad": 1.1934,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "w": {
+          "base": "__engineering-revolution__/graphics/pilot/er-gearbox/er-gearbox-w-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-gearbox/er-gearbox-w-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-gearbox/er-gearbox-w-anim.png",
+          "anim_shadow_sheet": null,
+          "sheet_size": [
+            1024,
+            256
+          ],
+          "qa": {
+            "frame_w": 128,
+            "frame_h": 128,
+            "frame_count": 16,
+            "opaque_ratio_avg": 0.069,
+            "motion_mad_avg": 1.7575,
+            "loop_closure_mad": 2.0236,
+            "static_chassis_drift_px": 0.0
+          }
+        }
+      }
+    },
+    "er-waterwheel": {
+      "tile_w": 3,
+      "tile_h": 3,
+      "frame_size": [
+        320,
+        320
+      ],
+      "frame_count": 24,
+      "line_length": 8,
+      "directions": {
+        "n": {
+          "base": "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-n-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-n-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-n-anim.png",
+          "anim_shadow_sheet": "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-n-anim-shadow.png",
+          "sheet_size": [
+            2560,
+            960
+          ],
+          "qa": {
+            "frame_w": 320,
+            "frame_h": 320,
+            "frame_count": 24,
+            "opaque_ratio_avg": 0.1348,
+            "motion_mad_avg": 2.9789,
+            "loop_closure_mad": 3.3325,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "e": {
+          "base": "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-e-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-e-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-e-anim.png",
+          "anim_shadow_sheet": "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-e-anim-shadow.png",
+          "sheet_size": [
+            2560,
+            960
+          ],
+          "qa": {
+            "frame_w": 320,
+            "frame_h": 320,
+            "frame_count": 24,
+            "opaque_ratio_avg": 0.1665,
+            "motion_mad_avg": 3.682,
+            "loop_closure_mad": 3.8777,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "s": {
+          "base": "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-s-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-s-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-s-anim.png",
+          "anim_shadow_sheet": "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-s-anim-shadow.png",
+          "sheet_size": [
+            2560,
+            960
+          ],
+          "qa": {
+            "frame_w": 320,
+            "frame_h": 320,
+            "frame_count": 24,
+            "opaque_ratio_avg": 0.1341,
+            "motion_mad_avg": 3.3335,
+            "loop_closure_mad": 2.7449,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "w": {
+          "base": "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-w-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-w-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-w-anim.png",
+          "anim_shadow_sheet": "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-w-anim-shadow.png",
+          "sheet_size": [
+            2560,
+            960
+          ],
+          "qa": {
+            "frame_w": 320,
+            "frame_h": 320,
+            "frame_count": 24,
+            "opaque_ratio_avg": 0.1578,
+            "motion_mad_avg": 3.4949,
+            "loop_closure_mad": 3.7092,
+            "static_chassis_drift_px": 0.0
+          }
+        }
+      }
+    },
+    "er-windmill": {
+      "tile_w": 3,
+      "tile_h": 3,
+      "frame_size": [
+        320,
+        320
+      ],
+      "frame_count": 24,
+      "line_length": 8,
+      "directions": {
+        "n": {
+          "base": "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-n-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-n-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-n-anim.png",
+          "anim_shadow_sheet": "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-n-anim-shadow.png",
+          "sheet_size": [
+            2560,
+            960
+          ],
+          "qa": {
+            "frame_w": 320,
+            "frame_h": 320,
+            "frame_count": 24,
+            "opaque_ratio_avg": 0.0867,
+            "motion_mad_avg": 3.4251,
+            "loop_closure_mad": 3.6701,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "e": {
+          "base": "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-e-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-e-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-e-anim.png",
+          "anim_shadow_sheet": "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-e-anim-shadow.png",
+          "sheet_size": [
+            2560,
+            960
+          ],
+          "qa": {
+            "frame_w": 320,
+            "frame_h": 320,
+            "frame_count": 24,
+            "opaque_ratio_avg": 0.0483,
+            "motion_mad_avg": 1.6218,
+            "loop_closure_mad": 1.6001,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "s": {
+          "base": "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-s-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-s-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-s-anim.png",
+          "anim_shadow_sheet": "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-s-anim-shadow.png",
+          "sheet_size": [
+            2560,
+            960
+          ],
+          "qa": {
+            "frame_w": 320,
+            "frame_h": 320,
+            "frame_count": 24,
+            "opaque_ratio_avg": 0.0501,
+            "motion_mad_avg": 1.5708,
+            "loop_closure_mad": 1.4429,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "w": {
+          "base": "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-w-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-w-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-w-anim.png",
+          "anim_shadow_sheet": "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-w-anim-shadow.png",
+          "sheet_size": [
+            2560,
+            960
+          ],
+          "qa": {
+            "frame_w": 320,
+            "frame_h": 320,
+            "frame_count": 24,
+            "opaque_ratio_avg": 0.048,
+            "motion_mad_avg": 1.5025,
+            "loop_closure_mad": 1.4738,
+            "static_chassis_drift_px": 0.0
+          }
+        }
+      }
+    },
+    "er-mechanical-drill": {
+      "tile_w": 3,
+      "tile_h": 3,
+      "frame_size": [
+        320,
+        320
+      ],
+      "frame_count": 24,
+      "line_length": 8,
+      "directions": {
+        "n": {
+          "base": "__engineering-revolution__/graphics/pilot/er-mechanical-drill/er-mechanical-drill-n-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-mechanical-drill/er-mechanical-drill-n-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-mechanical-drill/er-mechanical-drill-n-anim.png",
+          "anim_shadow_sheet": "__engineering-revolution__/graphics/pilot/er-mechanical-drill/er-mechanical-drill-n-anim-shadow.png",
+          "sheet_size": [
+            2560,
+            960
+          ],
+          "qa": {
+            "frame_w": 320,
+            "frame_h": 320,
+            "frame_count": 24,
+            "opaque_ratio_avg": 0.0342,
+            "motion_mad_avg": 0.6704,
+            "loop_closure_mad": 0.7773,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "e": {
+          "base": "__engineering-revolution__/graphics/pilot/er-mechanical-drill/er-mechanical-drill-e-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-mechanical-drill/er-mechanical-drill-e-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-mechanical-drill/er-mechanical-drill-e-anim.png",
+          "anim_shadow_sheet": "__engineering-revolution__/graphics/pilot/er-mechanical-drill/er-mechanical-drill-e-anim-shadow.png",
+          "sheet_size": [
+            2560,
+            960
+          ],
+          "qa": {
+            "frame_w": 320,
+            "frame_h": 320,
+            "frame_count": 24,
+            "opaque_ratio_avg": 0.02,
+            "motion_mad_avg": 0.4643,
+            "loop_closure_mad": 0.4246,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "s": {
+          "base": "__engineering-revolution__/graphics/pilot/er-mechanical-drill/er-mechanical-drill-s-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-mechanical-drill/er-mechanical-drill-s-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-mechanical-drill/er-mechanical-drill-s-anim.png",
+          "anim_shadow_sheet": "__engineering-revolution__/graphics/pilot/er-mechanical-drill/er-mechanical-drill-s-anim-shadow.png",
+          "sheet_size": [
+            2560,
+            960
+          ],
+          "qa": {
+            "frame_w": 320,
+            "frame_h": 320,
+            "frame_count": 24,
+            "opaque_ratio_avg": 0.0345,
+            "motion_mad_avg": 0.6737,
+            "loop_closure_mad": 0.707,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "w": {
+          "base": "__engineering-revolution__/graphics/pilot/er-mechanical-drill/er-mechanical-drill-w-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-mechanical-drill/er-mechanical-drill-w-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-mechanical-drill/er-mechanical-drill-w-anim.png",
+          "anim_shadow_sheet": "__engineering-revolution__/graphics/pilot/er-mechanical-drill/er-mechanical-drill-w-anim-shadow.png",
+          "sheet_size": [
+            2560,
+            960
+          ],
+          "qa": {
+            "frame_w": 320,
+            "frame_h": 320,
+            "frame_count": 24,
+            "opaque_ratio_avg": 0.0202,
+            "motion_mad_avg": 0.4455,
+            "loop_closure_mad": 0.4388,
+            "static_chassis_drift_px": 0.0
+          }
+        }
+      }
+    },
+    "er-mechanical-assembler": {
+      "tile_w": 3,
+      "tile_h": 3,
+      "frame_size": [
+        320,
+        320
+      ],
+      "frame_count": 24,
+      "line_length": 8,
+      "directions": {
+        "n": {
+          "base": "__engineering-revolution__/graphics/pilot/er-mechanical-assembler/er-mechanical-assembler-n-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-mechanical-assembler/er-mechanical-assembler-n-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-mechanical-assembler/er-mechanical-assembler-n-anim.png",
+          "anim_shadow_sheet": "__engineering-revolution__/graphics/pilot/er-mechanical-assembler/er-mechanical-assembler-n-anim-shadow.png",
+          "sheet_size": [
+            2560,
+            960
+          ],
+          "qa": {
+            "frame_w": 320,
+            "frame_h": 320,
+            "frame_count": 24,
+            "opaque_ratio_avg": 0.0505,
+            "motion_mad_avg": 0.9968,
+            "loop_closure_mad": 1.0951,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "e": {
+          "base": "__engineering-revolution__/graphics/pilot/er-mechanical-assembler/er-mechanical-assembler-e-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-mechanical-assembler/er-mechanical-assembler-e-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-mechanical-assembler/er-mechanical-assembler-e-anim.png",
+          "anim_shadow_sheet": "__engineering-revolution__/graphics/pilot/er-mechanical-assembler/er-mechanical-assembler-e-anim-shadow.png",
+          "sheet_size": [
+            2560,
+            960
+          ],
+          "qa": {
+            "frame_w": 320,
+            "frame_h": 320,
+            "frame_count": 24,
+            "opaque_ratio_avg": 0.0264,
+            "motion_mad_avg": 0.5194,
+            "loop_closure_mad": 0.5156,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "s": {
+          "base": "__engineering-revolution__/graphics/pilot/er-mechanical-assembler/er-mechanical-assembler-s-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-mechanical-assembler/er-mechanical-assembler-s-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-mechanical-assembler/er-mechanical-assembler-s-anim.png",
+          "anim_shadow_sheet": "__engineering-revolution__/graphics/pilot/er-mechanical-assembler/er-mechanical-assembler-s-anim-shadow.png",
+          "sheet_size": [
+            2560,
+            960
+          ],
+          "qa": {
+            "frame_w": 320,
+            "frame_h": 320,
+            "frame_count": 24,
+            "opaque_ratio_avg": 0.0263,
+            "motion_mad_avg": 0.5868,
+            "loop_closure_mad": 0.5952,
+            "static_chassis_drift_px": 0.0
+          }
+        },
+        "w": {
+          "base": "__engineering-revolution__/graphics/pilot/er-mechanical-assembler/er-mechanical-assembler-w-base.png",
+          "base_shadow": "__engineering-revolution__/graphics/pilot/er-mechanical-assembler/er-mechanical-assembler-w-base-shadow.png",
+          "anim_sheet": "__engineering-revolution__/graphics/pilot/er-mechanical-assembler/er-mechanical-assembler-w-anim.png",
+          "anim_shadow_sheet": "__engineering-revolution__/graphics/pilot/er-mechanical-assembler/er-mechanical-assembler-w-anim-shadow.png",
+          "sheet_size": [
+            2560,
+            960
+          ],
+          "qa": {
+            "frame_w": 320,
+            "frame_h": 320,
+            "frame_count": 24,
+            "opaque_ratio_avg": 0.0262,
+            "motion_mad_avg": 0.4483,
+            "loop_closure_mad": 0.4732,
+            "static_chassis_drift_px": 0.0
+          }
+        }
+      }
+    }
+  },
+  "icons": {
+    "er-shaft": "__engineering-revolution__/graphics/pilot/icons/er-shaft.png",
+    "er-gearbox": "__engineering-revolution__/graphics/pilot/icons/er-gearbox.png",
+    "er-waterwheel": "__engineering-revolution__/graphics/pilot/icons/er-waterwheel.png",
+    "er-windmill": "__engineering-revolution__/graphics/pilot/icons/er-windmill.png",
+    "er-mechanical-drill": "__engineering-revolution__/graphics/pilot/icons/er-mechanical-drill.png",
+    "er-mechanical-assembler": "__engineering-revolution__/graphics/pilot/icons/er-mechanical-assembler.png"
+  },
+  "qa_summary": {
+    "entities_rendered": 6,
+    "animated_sheets_verified": 36,
+    "static_chassis_drift_px": 0.0,
+    "perimeter_clipping_failures": 0,
+    "ew_shaft_seam_min_alpha": 228,
+    "ns_shaft_seam_min_alpha": 255,
+    "machine_port_seam_min_alpha": 228,
+    "seam_gap_px": 0
+  }
+}

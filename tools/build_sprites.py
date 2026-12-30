@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 from collections import deque
@@ -755,18 +757,113 @@ def validate_all(manifest: dict[str, Any]) -> int:
     return checked
 
 
+PILOT_DIR = GRAPHICS_DIR / "pilot"
+PILOT_MANIFEST_PATH = PILOT_DIR / "pilot_manifest.json"
+DEFAULT_BLENDER_BIN = Path(r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe")
+
+
+def resolve_mod_path(mod_uri: str) -> Path:
+    prefix = "__engineering-revolution__/"
+    if not mod_uri.startswith(prefix):
+        raise AssertionError(f"Unexpected mod asset URI: {mod_uri}")
+    return REPO_ROOT / "mod" / mod_uri[len(prefix) :]
+
+
+def validate_pilot_manifest() -> int:
+    """Validate all Blender 5.2 real-motion pilot sheets, shadows, icons, and QA invariants."""
+    if not PILOT_MANIFEST_PATH.exists():
+        return 0
+    pilot = json.loads(PILOT_MANIFEST_PATH.read_text(encoding="utf-8"))
+    qa_sum = pilot.get("qa_summary") or {}
+    if qa_sum.get("seam_gap_px") != 0:
+        raise AssertionError(f"Pilot seam QA failed: {qa_sum}")
+    if qa_sum.get("static_chassis_drift_px") != 0.0:
+        raise AssertionError(f"Pilot chassis drift QA failed: {qa_sum}")
+    if qa_sum.get("perimeter_clipping_failures") != 0:
+        raise AssertionError(f"Pilot perimeter clipping QA failed: {qa_sum}")
+
+    checked = 0
+    for ent_id, rec in pilot["entities"].items():
+        fw, fh = rec["frame_size"]
+        if ent_id == "er-shaft":
+            masks = rec.get("masks") or {}
+            if len(masks) != 16:
+                raise AssertionError(f"er-shaft expected 16 masks, got {len(masks)}")
+            for m_key, m_rec in masks.items():
+                validate_png(resolve_mod_path(m_rec["base"]), fw, fh, min_opaque_ratio=0.015, max_center_offset_ratio=0.36)
+                validate_png(resolve_mod_path(m_rec["base_shadow"]), fw, fh, min_opaque_ratio=0.008, max_center_offset_ratio=0.44)
+                sw, sh = m_rec["sheet_size"]
+                validate_png(resolve_mod_path(m_rec["rotor_sheet"]), sw, sh, min_opaque_ratio=0.004, max_center_offset_ratio=0.45)
+                checked += 3
+        else:
+            dirs = rec.get("directions") or {}
+            if set(dirs.keys()) != set("nesw"):
+                raise AssertionError(f"{ent_id}: expected nesw directions, got {list(dirs.keys())}")
+            for d_key, d_rec in dirs.items():
+                validate_png(resolve_mod_path(d_rec["base"]), fw, fh, min_opaque_ratio=0.06, max_center_offset_ratio=0.35)
+                validate_png(resolve_mod_path(d_rec["base_shadow"]), fw, fh, min_opaque_ratio=0.04, max_center_offset_ratio=0.44)
+                sw, sh = d_rec["sheet_size"]
+                validate_png(resolve_mod_path(d_rec["anim_sheet"]), sw, sh, min_opaque_ratio=0.01, max_center_offset_ratio=0.45)
+                checked += 3
+                if d_rec.get("anim_shadow_sheet"):
+                    validate_png(resolve_mod_path(d_rec["anim_shadow_sheet"]), sw, sh, min_opaque_ratio=0.004, max_center_offset_ratio=0.48)
+                    checked += 1
+
+    for icon_id, icon_uri in (pilot.get("icons") or {}).items():
+        validate_png(resolve_mod_path(icon_uri), 64, 64, min_opaque_ratio=0.08)
+        checked += 1
+
+    print(f"[PASS] Validated {checked} Blender 5.2 real-motion pilot PNGs via pilot_manifest.json")
+    return checked
+
+
+def build_blender_pilot() -> None:
+    blender_bin = os.environ.get("BLENDER_BIN") or shutil.which("blender") or str(DEFAULT_BLENDER_BIN)
+    if not Path(blender_bin).exists() and shutil.which(blender_bin) is None:
+        raise FileNotFoundError(f"Blender 5.2+ not found at {blender_bin} (set BLENDER_BIN)")
+    subprocess.run(
+        [
+            blender_bin,
+            "--background",
+            "--factory-startup",
+            "--python",
+            str(REPO_ROOT / "tools/art/blender/render_pilot.py"),
+            "--",
+            "--all",
+        ],
+        cwd=REPO_ROOT,
+        check=True,
+    )
+    subprocess.run(
+        [
+            sys.executable,
+            str(REPO_ROOT / "tools/art/blender/build_pilot_assets.py"),
+            "--skip-showcase",
+        ],
+        cwd=REPO_ROOT,
+        check=True,
+    )
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build and validate all Engineering Revolution sprites.")
+    parser = argparse.ArgumentParser(description="Build and validate all Engineering Revolution / Megastructures sprites.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--ports-only", action="store_true", help="Rebuild from tracked sprites and tools/art/bodies (Node 18+, ImageMagick 7).")
-    mode.add_argument("--validate-only", action="store_true", help="Only validate existing generated PNGs.")
+    mode.add_argument("--pilot", action="store_true", help="Rebuild deterministic Blender 5.2 3D real-motion pilot sprite sheets.")
+    mode.add_argument("--validate-only", action="store_true", help="Only validate existing generated PNGs (including pilot sheets).")
     args = parser.parse_args()
+
+    if args.pilot:
+        build_blender_pilot()
+        validate_pilot_manifest()
+        return 0
 
     if args.validate_only or args.ports_only:
         with open(MANIFEST_PATH, "r", encoding="utf-8") as f:
             manifest = json.load(f)
         if args.validate_only:
             validate_all(manifest)
+            validate_pilot_manifest()
             return 0
     else:
         manifest = build_all()
