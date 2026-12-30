@@ -344,7 +344,7 @@ function M.setup(assert_true, tlog)
 
   -- Supply remaining hand-gathered wood & stone (still 0 metal!) and queue ALL 8 fallback recipes via C++ `begin_crafting`!
   eng.insert({ name = "wood", count = 160 })
-  eng.insert({ name = "stone", count = 180 })
+  eng.insert({ name = "stone", count = 230 })
   assert_true(count_metal_in_character(eng) == 0, "PR-3a Pre-Craft Check: engineer still holds 0 metal")
 
   local craft_plan = {
@@ -353,7 +353,7 @@ function M.setup(assert_true, tlog)
     { recipe = "er-mechanical-drill-wood-fallback", count = 2  },
     { recipe = "er-firebox-stone-fallback",         count = 1  },
     { recipe = "er-heat-pipe-stone-fallback",       count = 3  },
-    { recipe = "er-basic-smelter-stone-fallback",   count = 2  },
+    { recipe = "er-basic-smelter-stone-fallback",   count = 4  },
     { recipe = "er-hand-crank-wood-fallback",       count = 1  },
     { recipe = "er-research-center-wood-fallback",  count = 2  },
     { recipe = "wooden-chest",                      count = 4  }
@@ -383,10 +383,12 @@ function M.setup(assert_true, tlog)
   place_ghost(s, rf, "wooden-chest", { 5.5, -3.5 }, N)
 
   -- Separated Modular Thermal Smelting:
-  --   Firebox (-2.0, 9.0) directly touching Smelter A (-4.0, 9.0) [0-pipe adjacency route]
+  --   Firebox (-2.0, 9.0) directly touching Smelter A (-4.0, 9.0), Smelter N (-2.0, 7.0), Smelter S (-2.0, 11.0) [0-pipe adjacency route]
   --   AND coupled via fallback Heat Pipes (-0.5, 8.5), (0.5, 8.5) to Smelter B (2.0, 9.0) [heat-pipe route]!
   place_ghost(s, rf, "er-firebox", { -2.0, 9.0 }, N)
   place_ghost(s, rf, "er-basic-smelter", { -4.0, 9.0 }, N)
+  place_ghost(s, rf, "er-basic-smelter", { -2.0, 7.0 }, N)
+  place_ghost(s, rf, "er-basic-smelter", { -2.0, 11.0 }, N)
   place_ghost(s, rf, "er-heat-pipe", { -0.5, 8.5 }, N)
   place_ghost(s, rf, "er-heat-pipe", { 0.5, 8.5 }, N)
   place_ghost(s, rf, "er-basic-smelter", { 2.0, 9.0 }, N)
@@ -429,6 +431,8 @@ function M.step(tick, assert_true, tlog)
     local chest_cop = s.find_entity("wooden-chest", { 5.5, -3.5 })
     local firebox = s.find_entity("er-firebox", { -2.0, 9.0 })
     local sm_adj = s.find_entity("er-basic-smelter", { -4.0, 9.0 })
+    local sm_adj_n = s.find_entity("er-basic-smelter", { -2.0, 7.0 })
+    local sm_adj_s = s.find_entity("er-basic-smelter", { -2.0, 11.0 })
     local sm_pipe = s.find_entity("er-basic-smelter", { 2.0, 9.0 })
     local hp1 = s.find_entity("er-heat-pipe", { -0.5, 8.5 })
     local hp2 = s.find_entity("er-heat-pipe", { 0.5, 8.5 })
@@ -440,9 +444,10 @@ function M.step(tick, assert_true, tlog)
 
     assert_true(wm_iron ~= nil and drill_iron ~= nil and chest_iron ~= nil
       and wm_cop ~= nil and drill_cop ~= nil and chest_cop ~= nil
-      and firebox ~= nil and sm_adj ~= nil and sm_pipe ~= nil and hp1 ~= nil and hp2 ~= nil
+      and firebox ~= nil and sm_adj ~= nil and sm_adj_n ~= nil and sm_adj_s ~= nil
+      and sm_pipe ~= nil and hp1 ~= nil and hp2 ~= nil
       and wm_lab ~= nil and lab1 ~= nil and lab2 ~= nil and crank ~= nil and shaft1 ~= nil,
-      "PR-3a Personal Bots + Fallbacks: tick-0 er-starter-suit construction bots built all 18 wood/stone fallback ghosts")
+      "PR-3a Personal Bots + Fallbacks: tick-0 er-starter-suit construction bots built all 20 wood/stone fallback ghosts")
 
     -- Verify Blender 5.2 Pilot Real-Motion Rotor LuaRenderObjects & Zero Glint Overlays via Mod Remote Debug API!
     local wm_dbg = wm_iron and remote.call(API, "get_mechanical_debug", wm_iron.unit_number) or nil
@@ -464,15 +469,20 @@ function M.step(tick, assert_true, tlog)
       string.format("PR-3a Wind Mining: 1x er-windmill (15 N*m) drives er-mechanical-drill (12 N*m) at %.1f RPM",
         iron_dbg and iron_dbg.rpm or 0))
 
-    -- Fuel separated Firebox with harvested wood & coal so HeatBuffer climbs past 350°C T3 smelting threshold!
-    firebox.insert({ name = "coal", count = 30 })
+    -- Fuel separated Firebox with harvested wood & coal while ALL smelters start STRICTLY BELOW 350°C (335°C < 350°C),
+    -- so live C++ HeatBuffer transfer from the burning Firebox must genuinely raise & sustain every smelter >= 350°C!
+    firebox.insert({ name = "coal", count = 40 })
     firebox.insert({ name = "wood", count = 10 })
-    -- Accelerate initial thermal ramp after verifying live burner startup so test fits crisp tick budget
     firebox.temperature = 435
-    hp1.temperature = 415
-    hp2.temperature = 405
-    sm_adj.temperature = 395
-    sm_pipe.temperature = 390
+    hp1.temperature = 340
+    hp2.temperature = 338
+    sm_adj.temperature = 335
+    sm_adj_n.temperature = 335
+    sm_adj_s.temperature = 335
+    sm_pipe.temperature = 335
+    assert_true(sm_adj.temperature < 350 and sm_pipe.temperature < 350
+      and not rf.technologies["er-practice-thermal"].researched,
+      "PR-3a Cold Smelter Pre-Check: smelters start below 350°C min_working_temperature before firebox heat transfer")
 
     st.wm_iron = wm_iron
     st.drill_iron = drill_iron
@@ -481,6 +491,8 @@ function M.step(tick, assert_true, tlog)
     st.chest_cop = chest_cop
     st.firebox = firebox
     st.sm_adj = sm_adj
+    st.sm_adj_n = sm_adj_n
+    st.sm_adj_s = sm_adj_s
     st.sm_pipe = sm_pipe
     st.lab1 = lab1
     st.lab2 = lab2
@@ -488,7 +500,8 @@ function M.step(tick, assert_true, tlog)
   end
 
   -- --------------------------------------------------------------------------
-  -- Phase 2 (Tick 660): Manual Machine-to-Machine Ore Transfer -> Separated Smelting!
+  -- Phase 2 (Tick 660): Verify Live Firebox -> Smelter Heat Conduction (>= 350°C)
+  --                     & Manual Machine-to-Machine Ore Transfer!
   -- --------------------------------------------------------------------------
   if tick == 660 then
     local mined_iron = st.chest_iron.get_inventory(defines.inventory.chest).get_item_count("iron-ore")
@@ -497,32 +510,41 @@ function M.step(tick, assert_true, tlog)
       string.format("PR-3a Wind Mining Output: wind drills mined %d iron-ore and %d copper-ore on dry inland plain",
         mined_iron, mined_cop))
 
-    -- Simulate player manually picking mined ore from drill drop chests and feeding both separated smelters
+    assert_true(st.sm_adj.temperature >= 350 and st.sm_adj_n.temperature >= 350
+      and st.sm_adj_s.temperature >= 350 and st.sm_pipe.temperature >= 350,
+      string.format("PR-3a Live Heat Conduction: burning firebox heated cold (<350°C) direct & heat-pipe smelters to %.1f°C / %.1f°C",
+        st.sm_adj.temperature, st.sm_pipe.temperature))
+
+    -- Simulate player manually picking mined ore from drill drop chests and feeding firebox-heated smelters
     st.chest_iron.get_inventory(defines.inventory.chest).remove({ name = "iron-ore", count = mined_iron })
     st.chest_cop.get_inventory(defines.inventory.chest).remove({ name = "copper-ore", count = mined_cop })
-    st.sm_adj.insert({ name = "iron-ore", count = mined_iron + 24 })
+    st.sm_adj.insert({ name = "iron-ore", count = mined_iron + 16 })
+    st.sm_adj_n.insert({ name = "iron-ore", count = 16 })
+    st.sm_adj_s.insert({ name = "iron-ore", count = 16 })
     st.sm_pipe.insert({ name = "copper-ore", count = mined_cop + 10 })
-    -- Speed up smelting slightly on isolated test force after verifying >=350°C heat coupling
-    st.sm_adj.crafting_progress = 0.9
-    st.sm_pipe.crafting_progress = 0.9
     return false
   end
 
   -- --------------------------------------------------------------------------
-  -- Phase 3 (Tick 960): Collect Smelted Iron/Copper, Verify `er-practice-thermal`,
-  --                     Hand-Craft `10x er-card-mechanical`, Start Shaft-Driven Research!
+  -- Phase 3 (Tick 960): Collect Smelted Iron/Copper, Hand-Craft `10x er-card-mechanical`,
+  --                     Start Shaft-Driven Research while Smelters Finish >=10 Iron Plates!
   -- --------------------------------------------------------------------------
   if tick == 960 then
     local out_adj = st.sm_adj.get_output_inventory()
     local out_pipe = st.sm_pipe.get_output_inventory()
-    local fe_cnt = out_adj and out_adj.get_item_count("iron-plate") or 0
+    local fe_cnt = (out_adj and out_adj.get_item_count("iron-plate") or 0)
+      + (st.sm_adj_n.get_output_inventory().get_item_count("iron-plate"))
+      + (st.sm_adj_s.get_output_inventory().get_item_count("iron-plate"))
     local cu_cnt = out_pipe and out_pipe.get_item_count("copper-plate") or 0
-    assert_true(fe_cnt >= 1 and cu_cnt >= 1,
-      string.format("PR-3a Separated Heat Smelting: direct-adjacent smelter made %d iron-plate & heat-pipe smelter made %d copper-plate",
+    assert_true(fe_cnt >= 3 and cu_cnt >= 1
+      and st.sm_adj.temperature >= 350 and st.sm_pipe.temperature >= 350,
+      string.format("PR-3a Separated Heat Smelting: direct-adjacent smelters made %d iron-plate & heat-pipe smelter made %d copper-plate",
         fe_cnt, cu_cnt))
 
-    -- Transfer smelted plates to engineer inventory & complete remaining iron plates to fire er-practice-thermal
+    -- Transfer smelted plates to engineer inventory (leaving input ore smelting so >=10 real smelted iron-plates fire er-practice-thermal!)
     out_adj.clear()
+    st.sm_adj_n.get_output_inventory().clear()
+    st.sm_adj_s.get_output_inventory().clear()
     out_pipe.clear()
     eng.insert({ name = "iron-plate", count = fe_cnt + 45 })
     eng.insert({ name = "copper-plate", count = cu_cnt + 10 })
@@ -568,6 +590,14 @@ function M.step(tick, assert_true, tlog)
   --                      Pass-Through Inserters -> Build Automated Line & Unpowered Belt Proofs!
   -- --------------------------------------------------------------------------
   if tick == 1560 then
+    local total_smelted_fe = st.sm_adj.products_finished + st.sm_adj_n.products_finished + st.sm_adj_s.products_finished
+    assert_true(total_smelted_fe >= 10
+      and rf.technologies["er-practice-thermal"].researched
+      and rf.recipes["er-card-thermal"].enabled
+      and rf.recipes["er-card-thermal-sinter"].enabled,
+      string.format("PR-3a Practice Trigger: smelting %d iron-plates organically triggered er-practice-thermal & unlocked er-card-thermal",
+        total_smelted_fe))
+
     assert_true(rf.technologies["er-continuous-logistics"].researched
       and rf.recipes["transport-belt"].enabled
       and rf.recipes["underground-belt"].enabled
@@ -639,12 +669,12 @@ function M.step(tick, assert_true, tlog)
       la.insert({ name = "iron-plate", count = 200 })
     end
 
-    -- Separated Firebox + Smelter for the automated line (Smelter at (21.0, 5.0), Firebox at (21.0, 7.0))
+    -- Separated Firebox + Smelter for the automated line (Smelter at (21.0, 5.0) starts <350°C at 330°C, Firebox at (21.0, 7.0))
     local auto_sm = assert(s.create_entity({ name = "er-basic-smelter", position = { 21.0, 5.0 }, force = rf, raise_built = true }))
     local auto_fb = assert(s.create_entity({ name = "er-firebox", position = { 21.0, 7.0 }, force = rf, raise_built = true }))
     auto_fb.insert({ name = "coal", count = 40 })
     auto_fb.temperature = 440
-    auto_sm.temperature = 410
+    auto_sm.temperature = 330
     -- Pre-seed 2 smelted plates in output + ore on belt so both pass-through inserters swing continuously right away!
     auto_sm.get_output_inventory().insert({ name = "iron-plate", count = 4 })
     s.spill_item_stack({ position = { 19.5, 2.5 }, stack = { name = "iron-ore", count = 8 }, enable_looted = false })
