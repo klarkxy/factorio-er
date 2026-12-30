@@ -85,6 +85,11 @@ local function make_decider_gate(name, tile_w, tile_h, max_hp)
     p.corpse = "small-remnants"
     p.input_connection_points = scale_wire_points(p.input_connection_points, 0.58)
     p.output_connection_points = scale_wire_points(p.output_connection_points, 0.58)
+  elseif tile_w == 1 and tile_h == 2 then
+    p.collision_box = { { -0.35, -0.85 }, { 0.35, 0.85 } }
+    p.selection_box = { { -0.5, -1.0 }, { 0.5, 1.0 } }
+    p.input_connection_bounding_box = { { -0.5, 0.0 }, { 0.5, 1.0 } }
+    p.output_connection_bounding_box = { { -0.5, -1.0 }, { 0.5, 0.0 } }
   end
   return p
 end
@@ -112,6 +117,11 @@ local function make_arithmetic_gate(name, tile_w, tile_h, max_hp)
     p.corpse = "small-remnants"
     p.input_connection_points = scale_wire_points(p.input_connection_points, 0.58)
     p.output_connection_points = scale_wire_points(p.output_connection_points, 0.58)
+  elseif tile_w == 1 and tile_h == 2 then
+    p.collision_box = { { -0.35, -0.85 }, { 0.35, 0.85 } }
+    p.selection_box = { { -0.5, -1.0 }, { 0.5, 1.0 } }
+    p.input_connection_bounding_box = { { -0.5, 0.0 }, { 0.5, 1.0 } }
+    p.output_connection_bounding_box = { { -0.5, -1.0 }, { 0.5, 0.0 } }
   end
   return p
 end

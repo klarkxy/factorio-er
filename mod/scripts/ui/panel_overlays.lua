@@ -140,19 +140,30 @@ function M.sync(player, ps, entity, modules, order)
   trim(objects, n)
 end
 
+local function resolve_place_entity_name(item_proto, fallback_name)
+  local pr = item_proto and item_proto.place_result
+  if type(pr) == "string" then return pr end
+  if pr and type(pr.name) == "string" then return pr.name end
+  if type(fallback_name) == "string" and prototypes.entity[fallback_name] then
+    return fallback_name
+  end
+  return nil
+end
+
 local function get_held_entity_name(player)
   if not (player and player.valid) then return nil end
   local st = player.cursor_stack
   if st and st.valid_for_read then
-    local pr = st.prototype and st.prototype.place_result
-    if pr and pr.name then return pr.name end
+    local ename = resolve_place_entity_name(st.prototype, st.name)
+    if ename then return ename end
   end
   local gh = player.cursor_ghost
   if gh then
     local gproto = gh.name
+    local gname = type(gproto) == "string" and gproto or (gproto and gproto.name)
     local item_p = (type(gproto) == "string" and prototypes.item[gproto]) or gproto
-    local pr = item_p and item_p.place_result
-    if pr and pr.name then return pr.name end
+    local ename = resolve_place_entity_name(item_p, gname)
+    if ename then return ename end
   end
   return nil
 end

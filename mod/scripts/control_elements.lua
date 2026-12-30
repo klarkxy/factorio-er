@@ -374,23 +374,35 @@ local function sample_physics_readings(sensor_ent, target, probe_tx, probe_ty)
       local sub = (er.mechanical.subshafts and node.sub_id and er.mechanical.subshafts[node.sub_id]) or nil
       local rho = (sub and sub.rho) or 1.0
 
+      local RATED_CONSUMER_TORQUE_NM = {
+        ["er-mechanical-drill"]     = 12.0,
+        ["er-mechanical-assembler"] = 15.0,
+        ["er-research-center"]      = 15.0,
+        ["er-blower"]               = energy.BLOWER_RATED_TORQUE_NM,
+        ["er-crusher-screener"]     = 25.0,
+        ["er-precision-lathe"]      = 30.0,
+        ["er-scrap-recycler"]       = 35.0,
+        ["er-rolling-mill"]         = 45.0
+      }
+
       if node.role == "consumer" then
         local mrpm = (mech and mech.get_machine_rpm and mech.get_machine_rpm(u)) or 0
         rpm = mrpm
         local ms = er.mechanical.machine_state and er.mechanical.machine_state[u]
+        local rated_tau = node.tau or RATED_CONSUMER_TORQUE_NM[name] or 15.0
         if name == "er-blower" then
           rpm = (sub and sub.rpm) or node.sub_rpm or 0
-          torque = (rpm > 0.05) and energy.BLOWER_RATED_TORQUE_NM or 0
+          torque = (rpm > 0.05) and rated_tau or 0
         elseif name == "er-rolling-mill" then
-          torque = (mrpm > 0.05) and 45.0 or 0
-        elseif name == "er-generator" then
-          rpm = (sub and sub.rpm) or node.sub_rpm or 0
-          torque = node.gen_allocated_tau or 0
-          if torque <= 0 and (node.gen_allocated_rpm or 0) > 0 and rpm > 0.1 then
-            torque = (node.gen_allocated_rpm * energy.WATTS_PER_RPM) / (energy.KAPPA * rpm)
-          end
+          torque = ((ms and ms.active) or mrpm > 0.05) and rated_tau or 0
         else
-          torque = (ms and ms.active) and ((name == "er-mechanical-drill" and 12.0) or 15.0) or 0
+          torque = (ms and ms.active) and rated_tau or 0
+        end
+      elseif node.role == "generator" then
+        rpm = (sub and sub.rpm) or node.sub_rpm or 0
+        torque = node.gen_allocated_tau or 0
+        if torque <= 0 and (node.gen_allocated_rpm or 0) > 0 and rpm > 0.1 then
+          torque = (node.gen_allocated_rpm * energy.WATTS_PER_RPM) / (energy.KAPPA * rpm)
         end
       elseif node.role == "inserter" then
         rpm = (sub and sub.rpm) or node.sub_rpm or 0
@@ -670,32 +682,80 @@ local function update_gauge(rec)
   local use_wire = (ch == "wire") or (wire_node ~= nil and (adj_target == nil or wire_node.name == "er-sensor-bridge"))
   if use_wire and wire_sigs then
     source_ent = wire_node
-    local wanted = rec.signal or "signal-R"
-    if ch == "rpm" then wanted = "signal-R"; unit_str = "RPM"
-    elseif ch == "torque" then wanted = "signal-T"; unit_str = "N·m"
-    elseif ch == "temp" then wanted = "signal-C"; unit_str = "°C"
-    elseif ch == "airflow" then wanted = "signal-A"; unit_str = "%"
-    elseif ch == "beam" then wanted = "signal-W"; unit_str = "kW"
-    elseif ch == "stress" then wanted = "signal-S"; unit_str = "%"
-    end
-    local found_v, found_s = find_signal_value(wire_sigs, wanted)
-    if found_s then
-      val = found_v
-      unit_str = (unit_str ~= "" and unit_str) or wanted
-    elseif ch == "auto" or ch == "wire" then
-      -- Pick highest-magnitude signal on the telemetry wire
-      local best_abs = -1
-      for i = 1, #wire_sigs do
-        local e = wire_sigs[i]
-        if math.abs(e.count or 0) > best_abs then
-          best_abs = math.abs(e.count or 0)
-          val = e.count or 0
-          unit_str = e.signal and e.signal.name or ""
+    if ch == "auto" then
+      -- Auto-detect active physics telemetry signal on the wire and adopt its matching scale!
+      local AUTO_WIRE_CHANNELS = {
+        { sig = "signal-W", lo = 0,  hi = 3000, unit = "kW"  },
+        { sig = "signal-C", lo = 15, hi = 850,  unit = "°C"  },
+        { sig = "signal-A", lo = 0,  hi = 150,  unit = "%"   },
+        { sig = "signal-R", lo = 0,  hi = 180,  unit = "RPM" },
+        { sig = "signal-T", lo = 0,  hi = 180,  unit = "N·m" },
+        { sig = "signal-S", lo = 0,  hi = 100,  unit = "%"   }
+      }
+      local matched = nil
+      for i = 1, #AUTO_WIRE_CHANNELS do
+        local spec = AUTO_WIRE_CHANNELS[i]
+        local fv, fs = find_signal_value(wire_sigs, spec.sig)
+        if fs and fv ~= 0 then
+          matched = spec
+          val = fv
+          break
         end
       end
-    end
-    if ch == "auto" and not rec.custom_scale then
-      lo, hi = 0, 180
+      if not matched then
+        for i = 1, #AUTO_WIRE_CHANNELS do
+          local spec = AUTO_WIRE_CHANNELS[i]
+          local fv, fs = find_signal_value(wire_sigs, spec.sig)
+          if fs then
+            matched = spec
+            val = fv
+            break
+          end
+        end
+      end
+      if matched then
+        unit_str = matched.unit
+        if not rec.custom_scale then
+          lo, hi = matched.lo, matched.hi
+        end
+      else
+        local best_abs = -1
+        for i = 1, #wire_sigs do
+          local e = wire_sigs[i]
+          if math.abs(e.count or 0) > best_abs then
+            best_abs = math.abs(e.count or 0)
+            val = e.count or 0
+            unit_str = e.signal and e.signal.name or ""
+          end
+        end
+        if not rec.custom_scale then
+          lo, hi = 0, 180
+        end
+      end
+    else
+      local wanted = rec.signal or "signal-R"
+      if ch == "rpm" then wanted = "signal-R"; unit_str = "RPM"
+      elseif ch == "torque" then wanted = "signal-T"; unit_str = "N·m"
+      elseif ch == "temp" then wanted = "signal-C"; unit_str = "°C"
+      elseif ch == "airflow" then wanted = "signal-A"; unit_str = "%"
+      elseif ch == "beam" then wanted = "signal-W"; unit_str = "kW"
+      elseif ch == "stress" then wanted = "signal-S"; unit_str = "%"
+      end
+      local found_v, found_s = find_signal_value(wire_sigs, wanted)
+      if found_s then
+        val = found_v
+        unit_str = (unit_str ~= "" and unit_str) or wanted
+      elseif ch == "wire" then
+        local best_abs = -1
+        for i = 1, #wire_sigs do
+          local e = wire_sigs[i]
+          if math.abs(e.count or 0) > best_abs then
+            best_abs = math.abs(e.count or 0)
+            val = e.count or 0
+            unit_str = e.signal and e.signal.name or ""
+          end
+        end
+      end
     end
   else
     source_ent = adj_target
@@ -1043,25 +1103,30 @@ local function update_sequencer(rec, tick)
 
   local stages = math.max(2, math.min(8, rec.stages or 4))
   local stage_ticks = math.max(0, rec.stage_ticks or 180)
+  local req_hs = (rec.require_handshake == true) or (stage_ticks == 0)
   local ext = read_constant_external_signals(ent, rec)
   local reset_v = find_signal_value(ext, "signal-R")
   local hs_sig = rec.handshake_signal or "signal-H"
   local hs_ok = find_signal_value(ext, hs_sig) > 0
-  local hs_rising = (not rec.prev_hs) and hs_ok
-  rec.prev_hs = hs_ok
   rec.last_hs = hs_ok
+  if not hs_ok then
+    rec.prev_hs = false
+  end
 
   if reset_v > 0 then
     rec.stage = 1
     rec.elapsed_ticks = 0
     rec.in_reset = true
+    rec.prev_hs = hs_ok
   else
     rec.in_reset = false
     if not rec.paused then
+      local hs_rising = (not rec.prev_hs) and hs_ok
+      rec.prev_hs = hs_ok
       rec.elapsed_ticks = (rec.elapsed_ticks or 0) + dt
       local timer_done = (stage_ticks == 0) or (rec.elapsed_ticks >= stage_ticks)
       local can_advance = false
-      if rec.require_handshake then
+      if req_hs then
         if stage_ticks == 0 then
           can_advance = hs_rising
         else
@@ -1485,6 +1550,9 @@ function M.apply_controls(er, entity, prefs)
     end
     if type(prefs.stage_ticks) == "number" then s.stage_ticks = math.max(0, math.min(216000, math.floor(prefs.stage_ticks))) end
     if type(prefs.require_handshake) == "boolean" then s.require_handshake = prefs.require_handshake end
+    if s.stage_ticks == 0 and not s.require_handshake then
+      s.require_handshake = true
+    end
     if type(prefs.handshake_signal) == "string" and prefs.handshake_signal ~= "" then s.handshake_signal = prefs.handshake_signal end
     if type(prefs.paused) == "boolean" then s.paused = prefs.paused end
     s.last_out_hash = nil
@@ -1609,8 +1677,14 @@ function M.on_gui_action(unit_number, action_id)
       if (seq.stage or 1) > seq.stages then seq.stage = 1 end
     elseif action_id == "cycle_stage_time" then
       seq.stage_ticks = next_in_cycle(SEQ_TIME_PRESETS, seq.stage_ticks or 180)
+      if seq.stage_ticks == 0 then
+        seq.require_handshake = true
+      end
     elseif action_id == "toggle_handshake" then
       seq.require_handshake = not (seq.require_handshake == true)
+      if not seq.require_handshake and (seq.stage_ticks or 0) == 0 then
+        seq.stage_ticks = 60
+      end
     elseif action_id == "step_now" then
       seq.stage = ((seq.stage or 1) % (seq.stages or 4)) + 1
       seq.elapsed_ticks = 0

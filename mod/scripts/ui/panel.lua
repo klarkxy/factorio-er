@@ -433,12 +433,29 @@ local function update_production_block(prod_sec, entity, width)
   if burner then
     local fuel_str = summarize_inventory(burner.inventory, 3)
     local cur_burn = burner.currently_burning
-    if cur_burn and cur_burn.name then
-      local bproto = cur_burn.name
-      local fval = (bproto.fuel_value and bproto.fuel_value > 0) and bproto.fuel_value or 1
-      local pct = math.max(0, math.min(100, ((burner.remaining_burning_fuel or 0) / fval) * 100.0))
-      local b_tag = string.format("[img=item/%s] %.0f%%", bproto.name, pct)
-      lines[#lines + 1] = { "er-panel.buffer-fuel", fuel_str and (b_tag .. "  " .. fuel_str) or b_tag }
+    if cur_burn then
+      local bproto, bname = nil, nil
+      if type(cur_burn) == "string" then
+        bname = cur_burn
+        bproto = prototypes.item[bname]
+      elseif type(cur_burn) == "table" or type(cur_burn) == "userdata" then
+        local inner = cur_burn.name
+        if type(inner) == "string" then
+          bname = inner
+          bproto = cur_burn.fuel_value and cur_burn or prototypes.item[bname]
+        elseif inner and type(inner.name) == "string" then
+          bproto = inner
+          bname = inner.name
+        end
+      end
+      if bname then
+        local fval = (bproto and bproto.fuel_value and bproto.fuel_value > 0) and bproto.fuel_value or 1
+        local pct = math.max(0, math.min(100, ((burner.remaining_burning_fuel or 0) / fval) * 100.0))
+        local b_tag = string.format("[img=item/%s] %.0f%%", bname, pct)
+        lines[#lines + 1] = { "er-panel.buffer-fuel", fuel_str and (b_tag .. "  " .. fuel_str) or b_tag }
+      elseif fuel_str then
+        lines[#lines + 1] = { "er-panel.buffer-fuel", fuel_str }
+      end
     elseif fuel_str then
       lines[#lines + 1] = { "er-panel.buffer-fuel", fuel_str }
     end

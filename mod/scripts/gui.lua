@@ -47,26 +47,33 @@ local function query_inspector_data(unit_number)
 end
 
 local function restore_native_tooltip(player, ps)
-  if player and player.valid and player.game_view_settings then
-    local baseline = (ps and ps.saved_native_tooltip ~= nil) and ps.saved_native_tooltip or true
-    if player.game_view_settings.show_entity_tooltip ~= baseline then
-      player.game_view_settings.show_entity_tooltip = baseline
+  if not ps then return end
+  if ps.tooltip_suppressed or ps.saved_native_tooltip ~= nil then
+    if player and player.valid and player.game_view_settings and ps.saved_native_tooltip ~= nil then
+      if player.game_view_settings.show_entity_tooltip ~= ps.saved_native_tooltip then
+        player.game_view_settings.show_entity_tooltip = ps.saved_native_tooltip
+      end
     end
-  end
-  if ps then
     ps.tooltip_suppressed = false
+    ps.saved_native_tooltip = nil
   end
 end
 
 local function sync_native_tooltip(player, ps)
-  if not (player and player.valid and player.game_view_settings) then return end
+  if not (player and player.valid and player.game_view_settings and ps) then return end
   if mode(player) == "off" then
     restore_native_tooltip(player, ps)
     return
   end
   local sel = player.selected
-  local inspectable = available(player, sel) and (query_inspector_data(sel.unit_number) ~= nil)
-  if inspectable then
+  local sel_unit = (available(player, sel) and query_inspector_data(sel.unit_number) ~= nil)
+    and sel.unit_number or nil
+  -- Only suppress the native right-hand tooltip when the left panel is actively
+  -- inspecting (or mid-hover-dwell acquiring) `player.selected` itself. If the
+  -- panel is pinned/opened on entity A or closed in `open` mode while hovering
+  -- entity B, restore B's native tooltip so B is never left blank!
+  local tracking_sel = sel_unit ~= nil and (ps.active_unit == sel_unit or ps.pending_unit == sel_unit)
+  if tracking_sel then
     if ps.saved_native_tooltip == nil then
       ps.saved_native_tooltip = (player.game_view_settings.show_entity_tooltip ~= false)
     end
@@ -121,6 +128,7 @@ local function hide(player, ps)
   panel.remove(player)
   cancel_pending(ps)
   ps.active_entity, ps.active_unit, ps.pinned_unit, ps.opened_unit, ps.picking = nil, nil, nil, nil, nil
+  sync_native_tooltip(player, ps)
 end
 
 local function render(player, ps, info, owner)
@@ -151,6 +159,7 @@ local function focus(player, ps, entity, source)
   ps.dismissed_unit, ps.picking = nil, nil
   cancel_pending(ps)
   render(player, ps, info, owner)
+  sync_native_tooltip(player, ps)
   return true
 end
 
@@ -166,10 +175,7 @@ local function refresh(player, ps)
   hide(player, ps)
 end
 
-local function follow_selection(player, ps)
-  sync_native_tooltip(player, ps)
-  overlays.sync_cursor(player, ps, bus)
-
+local function follow_selection_inner(player, ps)
   if not ps.picking then
     if ps.pinned_unit or ps.opened_unit then return end
     if mode(player) ~= "hover" then
@@ -201,10 +207,18 @@ local function follow_selection(player, ps)
   end
 end
 
-local function inspect_current(player, ps)
-  sync_native_tooltip(player, ps)
+local function follow_selection(player, ps)
   overlays.sync_cursor(player, ps, bus)
-  if mode(player) == "off" then return end
+  follow_selection_inner(player, ps)
+  sync_native_tooltip(player, ps)
+end
+
+local function inspect_current(player, ps)
+  overlays.sync_cursor(player, ps, bus)
+  if mode(player) == "off" then
+    restore_native_tooltip(player, ps)
+    return
+  end
   if player.opened_gui_type == defines.gui_type.entity then
     local entity = player.opened
     if available(player, entity) and entity.unit_number ~= ps.dismissed_unit
@@ -292,26 +306,23 @@ end
 function M.on_removed(_entity, unit_number)
   if not unit_number then return end
   for index, ps in pairs(states()) do
-    -- The entity may still be valid until the removal event returns. Do not
-    -- resolve player.selected or the registry again from inside this hook.
+    -- The entity may still be valid until the removal event returns. Only reset
+    -- or resync players who were actually inspecting or pending on `unit_number`.
     if ps.active_unit == unit_number then
-      local saved = ps.saved_native_tooltip
       reset(index)
-      if saved ~= nil then
-        local player = game.get_player(index)
-        if player and player.valid then
-          state_for(player).saved_native_tooltip = saved
-        end
-      end
     else
-      if ps.pending_unit == unit_number then
+      local was_pending = (ps.pending_unit == unit_number)
+      if was_pending then
         ps.pending_unit, ps.pending_tick = nil, nil
-      elseif ps.dismissed_unit == unit_number then
+      end
+      if ps.dismissed_unit == unit_number then
         ps.dismissed_unit = nil
       end
-      local player = game.get_player(index)
-      if player and player.valid and ps.tooltip_suppressed then
-        restore_native_tooltip(player, ps)
+      if was_pending then
+        local player = game.get_player(index)
+        if player and player.valid then
+          restore_native_tooltip(player, ps)
+        end
       end
     end
   end
@@ -452,14 +463,17 @@ function M.get_player_ui_state(index)
   if player and player.valid and ps then
     overlays.sync_cursor(player, ps, bus)
   end
+  local show_tt = nil
+  if player and player.valid and player.game_view_settings then
+    show_tt = player.game_view_settings.show_entity_tooltip
+  end
   return {
     has_state = ps ~= nil,
     active_unit = ps and ps.active_unit or nil,
     pinned_unit = ps and ps.pinned_unit or nil,
     saved_native_tooltip = ps and ps.saved_native_tooltip,
     tooltip_suppressed = ps and ps.tooltip_suppressed == true or false,
-    show_entity_tooltip = (player and player.valid and player.game_view_settings)
-      and player.game_view_settings.show_entity_tooltip or nil,
+    show_entity_tooltip = show_tt,
     selection_overlay_count = (ps and ps.overlays and #ps.overlays) or 0,
     cursor_overlay_count = (ps and ps.cursor_overlays and #ps.cursor_overlays) or 0
   }

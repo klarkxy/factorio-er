@@ -58,7 +58,7 @@ end
 
 local function collect_gui_strings(el, out)
   out = out or {}
-  if not (el and el.valid and el.visible) then return out end
+  if not (el and el.valid) then return out end
   if el.caption ~= nil then
     out[#out + 1] = serpent.line(el.caption)
   end
@@ -356,7 +356,33 @@ function M.step(tick, assert_true, tlog)
     remote.call("engineering_revolution", "set_player_inspector_mode", p.index, "off")
     assert_true(p.game_view_settings.show_entity_tooltip == true and p.gui.left.er_inspector_frame == nil,
       "Tooltip Lifecycle: er-inspector-mode='off' immediately restores native right tooltip & closes left panel")
+    p.selected = nil
     remote.call("engineering_revolution", "set_player_inspector_mode", p.index, "hover")
+
+    -- Pinned entity A vs hovering entity B: native tooltip must be restored on B while panel stays pinned to A!
+    p.selected = c.sb_therm -- er-sensor-bridge has actions -> auto-pins immediately when active_unit is nil!
+    assert_true(p.game_view_settings.show_entity_tooltip == false,
+      "Tooltip Lifecycle: selecting auto-pinned sensor-bridge suppresses tooltip on that entity")
+    p.selected = rigs.diag.running
+    assert_true(p.game_view_settings.show_entity_tooltip == true,
+      "Tooltip Lifecycle: hovering a different entity B while panel is pinned to A restores native tooltip on B")
+    remote.call("engineering_revolution", "focus_inspector", p.index, nil)
+
+    -- Respect player baseline show_entity_tooltip == false (never clobber user preference to true!)
+    p.selected = nil
+    p.game_view_settings.show_entity_tooltip = false
+    p.selected = rigs.vanilla.ore
+    assert_true(p.game_view_settings.show_entity_tooltip == false,
+      "Tooltip Lifecycle: player with native tooltips disabled keeps false on vanilla entities")
+    p.selected = rigs.diag.running
+    local uis_false = remote.call("engineering_revolution", "get_player_ui_state", p.index)
+    assert_true(uis_false.show_entity_tooltip == false and uis_false.saved_native_tooltip == false,
+      "Tooltip Lifecycle: get_player_ui_state preserves boolean false for show_entity_tooltip & saved_native_tooltip")
+    p.selected = rigs.vanilla.chest
+    assert_true(p.game_view_settings.show_entity_tooltip == false,
+      "Tooltip Lifecycle: leaving ER entity restores player's false baseline instead of forcing true")
+    p.selected = nil
+    p.game_view_settings.show_entity_tooltip = true
 
     -- Verify labeled header controls (NO cryptic icon-only sprite-buttons!) & < 100% health bar
     rigs.diag.running.health = rigs.diag.running.max_health * 0.60
@@ -378,6 +404,7 @@ function M.step(tick, assert_true, tlog)
     rigs.diag.running.health = rigs.diag.running.max_health
 
     -- Verify On-Demand Cursor Network Overlays when holding er-shaft vs empty cursor
+    local prior_pos = { x = p.position.x, y = p.position.y }
     if not p.character and p.controller_type ~= defines.controllers.god then
       p.set_controller({ type = defines.controllers.god })
     end
@@ -390,6 +417,7 @@ function M.step(tick, assert_true, tlog)
     local uis_empty = remote.call("engineering_revolution", "get_player_ui_state", p.index)
     assert_true((uis_empty.cursor_overlay_count or 0) == 0,
       "On-Demand Overlays: clearing cursor immediately removes network highlights (0 default-zoom clutter)")
+    p.teleport(prior_pos)
 
     -- (b) Verify ALL 6 Left-Panel Diagnostic States + No-Recipe Deduplication + Zero 1e-04 / -99.99%
     local cases = {
