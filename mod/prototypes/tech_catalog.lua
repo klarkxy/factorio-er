@@ -383,7 +383,7 @@ local NODES = {
   {
     name = "er-oni-automation",
     rank = 7, is_core = false,
-    icon_art = "er-tech-power", domain = "power",
+    icon_art = "er-tech-control", domain = "control",
     prerequisites = { "er-practice-control" },
     cards = "MC", count = 50, time = 15,
     bonus_effects = {
@@ -400,7 +400,7 @@ local NODES = {
   {
     name = "er-sequence-control",
     rank = 8, is_core = false,
-    icon_art = "er-tech-power", domain = "power",
+    icon_art = "er-tech-control", domain = "control",
     prerequisites = { "er-oni-automation", "er-practice-electrical" },
     cards = "MEC", count = 90, time = 20,
     recipes = {

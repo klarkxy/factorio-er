@@ -6,7 +6,8 @@ local grid = require("scripts.util.grid")
 local MODULE_NAMES = {
   "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy",
   "chemistry", "cryogenics", "electromagnetism", "optics", "highenergy",
-  "endgame", "terrain", "transport", "milestones", "commissions", "equipment", "research", "motion", "gui"
+  "control_elements", "endgame", "terrain", "transport", "milestones",
+  "commissions", "equipment", "research", "motion", "gui"
 }
 
 local modules, module_list = {}, {}
@@ -92,14 +93,22 @@ end
 -- A forced sync still visits the same ordered list exactly once.
 local processes = {
   {2, modules.thermal}, {3, modules.metallurgy}, {6, modules.chemistry},
-  {9, modules.cryogenics}, {12, modules.electromagnetism}, {18, modules.optics},
-  {21, modules.highenergy}, {25, modules.motion}, {27, modules.transport}
+  {9, modules.cryogenics}, {12, modules.electromagnetism}, {15, modules.control_elements},
+  {18, modules.optics}, {21, modules.highenergy}, {25, modules.motion},
+  {27, modules.transport}, {29, modules.control_elements}
 }
 local scheduled = {}
 for _, entry in ipairs(processes) do scheduled[entry[1]] = entry[2].update end
 
 local function process_step(tick)
-  for _, entry in ipairs(processes) do entry[2].update(tick, 30) end
+  local seen = {}
+  for _, entry in ipairs(processes) do
+    local m = entry[2]
+    if not seen[m] then
+      seen[m] = true
+      m.update(tick, 30)
+    end
+  end
 end
 
 script.on_event(defines.events.on_tick, function(event)
@@ -254,6 +263,33 @@ remote.add_interface("engineering_revolution", {
   end,
   set_airport_config = function(unit_number, cfg)
     return modules.transport.set_airport_config(unit_number, cfg)
+  end,
+  sync_control_elements = function()
+    modules.control_elements.update(game.tick, 15)
+    return true
+  end,
+  get_control_element_state = function(unit_number)
+    return modules.control_elements.get_state(unit_number)
+  end,
+  set_control_element_config = function(unit_number, cfg)
+    return modules.control_elements.set_config(unit_number, cfg)
+  end,
+  control_element_action = function(unit_number, action_id)
+    return modules.control_elements.on_gui_action(unit_number, action_id)
+  end,
+  get_player_ui_state = function(player_index)
+    if modules.gui and modules.gui.get_player_ui_state then
+      return modules.gui.get_player_ui_state(player_index)
+    end
+    return nil
+  end,
+  set_player_inspector_mode = function(player_index, mode)
+    local p = game.get_player(player_index)
+    if p and p.valid then
+      p.mod_settings["er-inspector-mode"] = { value = mode }
+      return true
+    end
+    return false
   end,
   rescan = function()
     rescan()

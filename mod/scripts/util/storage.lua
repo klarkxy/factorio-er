@@ -129,6 +129,17 @@ function M.ensure(default_version)
   if he.next_ring_id == nil then he.next_ring_id = 1 end
   if he.dirty == nil then he.dirty = true end
 
+  -- ONI-Style Control & Instrumentation domain (#30)
+  local ce = ensure_table(er, "control_elements")
+  ensure_table(ce, "sensors")
+  ensure_table(ce, "gauges")
+  ensure_table(ce, "gates")
+  ensure_table(ce, "sequencers")
+
+  -- Protective Failure & Recovery telemetry domain (#30 / #35)
+  local prot = ensure_table(er, "protection")
+  ensure_table(prot, "states")
+
   -- Endgame Joint-Run domain
   local eg = ensure_table(er, "endgame")
   ensure_table(eg, "hubs")
