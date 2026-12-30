@@ -77,6 +77,7 @@ function M.ensure(default_version)
   ensure_table(met, "pools")
   ensure_table(met, "casters")
   ensure_table(met, "mills")
+  ensure_table(met, "sinks")
 
   -- Power domain
   local pwr = ensure_table(er, "power")

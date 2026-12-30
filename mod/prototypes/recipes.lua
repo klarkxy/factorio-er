@@ -162,6 +162,29 @@ add_building_recipe("er-geothermal-well", false, 6.0, {
   item_ing("iron-gear-wheel", 12)
 }, 1, "thermal", 7)
 
+add_building_recipe("er-solid-incinerator", true, 2.0, {
+  item_ing("stone-brick", 8),
+  item_ing("iron-plate", 4)
+}, 1, "thermal", 8)
+
+recipes[#recipes + 1] = {
+  type = "recipe",
+  name = "er-solid-incinerator-fallback",
+  enabled = true,
+  energy_required = 3.5,
+  allow_decomposition = false,
+  auto_recycle = false,
+  ingredients = {
+    item_ing("stone", 14),
+    item_ing("coal", 2)
+  },
+  results = {
+    { type = "item", name = "er-solid-incinerator", amount = 1 }
+  },
+  subgroup = "er-thermal",
+  order = "a-bldg-08b[er-solid-incinerator-fallback]"
+}
+
 -- Domain 2: Mechanical, Shared Process & Research (19 active entities; er-shaft-corner/junction/splitter retired!)
 add_building_recipe("er-hand-crank", true, 1.5, {
   item_ing("iron-plate", 3),
@@ -370,7 +393,14 @@ add_building_recipe("er-rolling-mill", false, 4.0, {
   item_ing("pipe", 4)
 }, 1, "metallurgy", 4)
 
--- Domain 6: Chemistry (2)
+add_building_recipe("er-scrap-recycler", false, 4.5, {
+  item_ing("steel-plate", 16),
+  item_ing("iron-gear-wheel", 12),
+  item_ing("er-bearing", 4),
+  item_ing("er-shaft", 4)
+}, 1, "metallurgy", 5)
+
+-- Domain 6: Chemistry & Flare Disposal (3)
 add_building_recipe("er-distillation-stage", false, 5.0, {
   item_ing("steel-plate", 15),
   item_ing("er-heat-pipe", 4),
@@ -385,7 +415,13 @@ add_building_recipe("er-reflux-condenser", false, 4.0, {
   item_ing("er-glass-sheet", 4)
 }, 1, "chemistry", 2)
 
--- Domain 7: Cryogenics (3)
+add_building_recipe("er-flare-stack", false, 2.5, {
+  item_ing("steel-plate", 6),
+  item_ing("pipe", 8),
+  item_ing("iron-gear-wheel", 2)
+}, 1, "chemistry", 3)
+
+-- Domain 7: Cryogenics & Thermal Evaporation (4)
 add_building_recipe("er-heat-exchanger", false, 4.0, {
   item_ing("copper-plate", 20),
   item_ing("iron-plate", 12),
@@ -406,6 +442,13 @@ add_building_recipe("er-cooling-tower", false, 5.0, {
   item_ing("pipe", 10),
   item_ing("er-cooling-fin", 4)
 }, 1, "cryogenics", 3)
+
+add_building_recipe("er-effluent-evaporator", false, 4.0, {
+  item_ing("steel-plate", 8),
+  item_ing("stone-brick", 10),
+  item_ing("er-heat-pipe", 4),
+  item_ing("pipe", 6)
+}, 1, "cryogenics", 4)
 
 -- Domain 8: Optics (8)
 add_building_recipe("er-laser-emitter", false, 8.0, {
@@ -2264,6 +2307,1609 @@ endgame_recipes[#endgame_recipes + 1] = make_joint_trial_recipe(1, 1)
 endgame_recipes[#endgame_recipes + 1] = make_joint_trial_recipe(2, 2)
 endgame_recipes[#endgame_recipes + 1] = make_joint_trial_recipe(3, 4)
 
+-- ============================================================================
+-- 10. PR-2c (#26): Unconditional Byproduct Disposal, Composite Ore Separation,
+--     Optional Recycling & Fixed-Recipe Specialty Alloys
+-- ============================================================================
+local function disposal_icons(base_layers, sink_id, sink_domain)
+  local layers = table.deepcopy(base_layers)
+  local badge = gfx.icons(sink_id, sink_domain)[1]
+  badge.scale = 0.24
+  badge.shift = { 8, 8 }
+  layers[#layers + 1] = badge
+  return layers
+end
+
+local function base_item_icon(name)
+  local proto = data.raw.item[name] or data.raw.fluid[name]
+  if proto and proto.icons then
+    return table.deepcopy(proto.icons)
+  elseif proto and proto.icon then
+    return { { icon = proto.icon, icon_size = proto.icon_size or 64 } }
+  end
+  return gfx.icons(name, "intermediates")
+end
+
+local function make_solid_disposal(rname, item_name, amount, order_idx)
+  return {
+    type = "recipe",
+    name = rname,
+    categories = { "er-solid-disposal" },
+    enabled = true,
+    energy_required = 1.0,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    hide_from_player_crafting = true,
+    icons = disposal_icons(base_item_icon(item_name), "er-solid-incinerator", "thermal"),
+    subgroup = "er-byproducts",
+    order = string.format("x-disp-solid-%02d[%s]", order_idx, item_name),
+    ingredients = { item_ing(item_name, amount) },
+    results = {}
+  }
+end
+
+local function make_gas_disposal(rname, fluid_name, amount, order_idx, clean_vent)
+  return {
+    type = "recipe",
+    name = rname,
+    categories = { "er-gas-disposal" },
+    enabled = false,
+    energy_required = 1.0,
+    emissions_multiplier = clean_vent and 0 or 1,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    hide_from_player_crafting = true,
+    icons = disposal_icons(base_item_icon(fluid_name), "er-flare-stack", "chemistry"),
+    subgroup = "er-byproducts",
+    order = string.format("y-disp-gas-%02d[%s]", order_idx, fluid_name),
+    ingredients = { { type = "fluid", name = fluid_name, amount = amount } },
+    results = {}
+  }
+end
+
+local function make_liquid_disposal(rname, fluid_name, amount, order_idx, clean_evap)
+  return {
+    type = "recipe",
+    name = rname,
+    categories = { "er-liquid-disposal" },
+    enabled = false,
+    energy_required = 1.2,
+    emissions_multiplier = clean_evap and 0 or 1,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    hide_from_player_crafting = true,
+    icons = disposal_icons(base_item_icon(fluid_name), "er-effluent-evaporator", "cryogenics"),
+    subgroup = "er-byproducts",
+    order = string.format("z-disp-liq-%02d[%s]", order_idx, fluid_name),
+    ingredients = { { type = "fluid", name = fluid_name, amount = amount } },
+    results = {}
+  }
+end
+
+local disposal_recipes = {
+  -- Solid Incinerator (`enabled = true` at Tick 0 -> Rank 0 <= all solid byproduct producers!)
+  make_solid_disposal("er-dispose-slag",      "er-slag",             4, 1),
+  make_solid_disposal("er-dispose-tailings",  "er-mineral-tailings", 4, 2),
+  make_solid_disposal("er-dispose-ash",       "er-ash",              4, 3),
+  make_solid_disposal("er-dispose-bio-waste", "er-bio-waste",        4, 4),
+  make_solid_disposal("er-dispose-stone",     "stone",               4, 5),
+  make_solid_disposal("er-dispose-coal",      "coal",                4, 6),
+  make_solid_disposal("er-dispose-wood",      "wood",                4, 7),
+
+  -- Gas Flare Stack (unlocked at Rank 5 `er-fluid-handling` <= all gas byproduct producers!)
+  make_gas_disposal("er-flare-coal-gas",      "er-coal-gas",     50, 1, false),
+  make_gas_disposal("er-flare-petroleum-gas", "petroleum-gas",   50, 2, false),
+  make_gas_disposal("er-flare-natural-gas",   "er-natural-gas",  50, 3, false),
+  make_gas_disposal("er-flare-reflux-vapor",  "er-reflux-vapor", 50, 4, false),
+  make_gas_disposal("er-vent-steam",          "steam",           80, 5, true),
+
+  -- Thermal Effluent Evaporator (unlocked at Rank 5 `er-fluid-handling` <= all liquid byproduct producers!)
+  make_liquid_disposal("er-evaporate-wastewater",    "er-wastewater",          50, 1, false),
+  make_liquid_disposal("er-evaporate-acid-effluent", "er-acid-effluent",       50, 2, false),
+  make_liquid_disposal("er-evaporate-heavy-oil",     "heavy-oil",              40, 3, false),
+  make_liquid_disposal("er-evaporate-light-oil",     "light-oil",              40, 4, false),
+  make_liquid_disposal("er-evaporate-brine",         "er-subterranean-brine",  60, 5, false),
+  make_liquid_disposal("er-evaporate-water",         "water",                  80, 6, true)
+}
+
+-- All 8 Composite Deposit Separation Chains + Non-Core Independent Mineral Beneficiation (#25, #26)
+local composite_and_mineral_recipes = {
+  -- 1. Polymetal Sulfide (`er-polymetal-sulfide`)
+  {
+    type = "recipe",
+    name = "er-crush-polymetal-sulfide",
+    categories = { "er-crushing-screening" },
+    enabled = false,
+    energy_required = 3.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("er-polymetal-sulfide"),
+    subgroup = "er-composite-resources",
+    order = "c-comp-01a[polymetal-crush]",
+    ingredients = { item_ing("er-polymetal-sulfide", 4) },
+    results = {
+      { type = "item", name = "copper-ore", amount = 2 },
+      { type = "item", name = "er-zinc-ore", amount = 1 },
+      { type = "item", name = "er-lead-ore", amount = 1 },
+      { type = "item", name = "er-slag", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-sort-polymetal-sulfide",
+    categories = { "er-magnetic-sorting" },
+    enabled = false,
+    energy_required = 3.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("er-polymetal-sulfide"), "er-magnetic-sorter", "electromagnetism"),
+    subgroup = "er-composite-resources",
+    order = "c-comp-01b[polymetal-sort]",
+    ingredients = { item_ing("er-polymetal-sulfide", 4) },
+    results = {
+      { type = "item", name = "copper-ore", amount = 3 },
+      { type = "item", name = "er-zinc-ore", amount = 1 },
+      { type = "item", name = "er-lead-ore", amount = 1 },
+      { type = "item", name = "er-gold-ore", amount = 1, independent_probability = 0.5 },
+      { type = "item", name = "er-slag", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+
+  -- 2. Ferro-Manganese Nodule (`er-ferro-manganese-nodule`)
+  {
+    type = "recipe",
+    name = "er-crush-ferro-manganese",
+    categories = { "er-crushing-screening" },
+    enabled = false,
+    energy_required = 3.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("er-ferro-manganese-nodule"),
+    subgroup = "er-composite-resources",
+    order = "c-comp-02a[ferro-manganese-crush]",
+    ingredients = { item_ing("er-ferro-manganese-nodule", 4) },
+    results = {
+      { type = "item", name = "iron-ore", amount = 3 },
+      { type = "item", name = "er-nickel-ore", amount = 1 },
+      { type = "item", name = "er-mineral-tailings", amount = 2, ignored_by_productivity = 2 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-sort-ferro-manganese",
+    categories = { "er-magnetic-sorting" },
+    enabled = false,
+    energy_required = 3.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("er-ferro-manganese-nodule"), "er-magnetic-sorter", "electromagnetism"),
+    subgroup = "er-composite-resources",
+    order = "c-comp-02b[ferro-manganese-sort]",
+    ingredients = { item_ing("er-ferro-manganese-nodule", 4) },
+    results = {
+      { type = "item", name = "iron-ore", amount = 4 },
+      { type = "item", name = "er-catalyst-pellet", amount = 1 },
+      { type = "item", name = "er-mineral-tailings", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+
+  -- 3. Cupro-Nickel Matte Ore (`er-cupro-nickel-matte-ore`)
+  {
+    type = "recipe",
+    name = "er-crush-cupro-nickel",
+    categories = { "er-crushing-screening" },
+    enabled = false,
+    energy_required = 3.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("er-cupro-nickel-matte-ore"),
+    subgroup = "er-composite-resources",
+    order = "c-comp-03a[cupro-nickel-crush]",
+    ingredients = { item_ing("er-cupro-nickel-matte-ore", 4) },
+    results = {
+      { type = "item", name = "er-nickel-ore", amount = 2 },
+      { type = "item", name = "copper-ore", amount = 2 },
+      { type = "item", name = "er-slag", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-sort-cupro-nickel",
+    categories = { "er-magnetic-sorting" },
+    enabled = false,
+    energy_required = 3.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("er-cupro-nickel-matte-ore"), "er-magnetic-sorter", "electromagnetism"),
+    subgroup = "er-composite-resources",
+    order = "c-comp-03b[cupro-nickel-sort]",
+    ingredients = { item_ing("er-cupro-nickel-matte-ore", 4) },
+    results = {
+      { type = "item", name = "er-nickel-ore", amount = 3 },
+      { type = "item", name = "copper-ore", amount = 2 },
+      { type = "item", name = "er-catalyst-pellet", amount = 1 },
+      { type = "item", name = "er-slag", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+
+  -- 4. Titanomagnetite Ore (`er-titanomagnetite-ore`)
+  {
+    type = "recipe",
+    name = "er-crush-titanomagnetite",
+    categories = { "er-crushing-screening" },
+    enabled = false,
+    energy_required = 3.2,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("er-titanomagnetite-ore"),
+    subgroup = "er-composite-resources",
+    order = "c-comp-04a[titanomagnetite-crush]",
+    ingredients = { item_ing("er-titanomagnetite-ore", 4) },
+    results = {
+      { type = "item", name = "iron-ore", amount = 2 },
+      { type = "item", name = "er-titanium-ore", amount = 1 },
+      { type = "item", name = "er-mineral-tailings", amount = 2, ignored_by_productivity = 2 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-sort-titanomagnetite",
+    categories = { "er-magnetic-sorting" },
+    enabled = false,
+    energy_required = 3.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("er-titanomagnetite-ore"), "er-magnetic-sorter", "electromagnetism"),
+    subgroup = "er-composite-resources",
+    order = "c-comp-04b[titanomagnetite-sort]",
+    ingredients = { item_ing("er-titanomagnetite-ore", 4) },
+    results = {
+      { type = "item", name = "iron-ore", amount = 3 },
+      { type = "item", name = "er-titanium-ore", amount = 2 },
+      { type = "item", name = "er-slag", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+
+  -- 5. Rare-Earth Bastnasite (`er-rare-earth-bastnasite`)
+  {
+    type = "recipe",
+    name = "er-leach-rare-earth-bastnasite",
+    categories = { "chemistry" },
+    enabled = false,
+    energy_required = 4.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("er-rare-earth-bastnasite"),
+    subgroup = "er-composite-resources",
+    order = "c-comp-05[rare-earth-leach]",
+    ingredients = {
+      item_ing("er-rare-earth-bastnasite", 4),
+      { type = "fluid", name = "sulfuric-acid", amount = 20 }
+    },
+    results = {
+      { type = "item", name = "er-rare-earth-oxide", amount = 2 },
+      { type = "item", name = "er-thorium-ore", amount = 1, independent_probability = 0.5 },
+      { type = "fluid", name = "er-acid-effluent", amount = 25, ignored_by_productivity = 25 }
+    }
+  },
+
+  -- 6. Pegmatite Lithium-Crystal (`er-pegmatite-lithium-crystal`)
+  {
+    type = "recipe",
+    name = "er-crush-pegmatite-crystal",
+    categories = { "er-crushing-screening" },
+    enabled = false,
+    energy_required = 3.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("er-pegmatite-lithium-crystal"),
+    subgroup = "er-composite-resources",
+    order = "c-comp-06a[pegmatite-crush]",
+    ingredients = { item_ing("er-pegmatite-lithium-crystal", 4) },
+    results = {
+      { type = "item", name = "er-raw-crystal", amount = 2 },
+      { type = "item", name = "er-quartz-sand", amount = 2 },
+      { type = "item", name = "er-slag", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-leach-pegmatite-lithium",
+    categories = { "chemistry" },
+    enabled = false,
+    energy_required = 4.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("battery"), "er-distillation-stage", "chemistry"),
+    subgroup = "er-composite-resources",
+    order = "c-comp-06b[pegmatite-lithium-battery]",
+    ingredients = {
+      item_ing("er-pegmatite-lithium-crystal", 3),
+      item_ing("copper-plate", 1),
+      { type = "fluid", name = "sulfuric-acid", amount = 15 }
+    },
+    results = {
+      { type = "item", name = "battery", amount = 2 },
+      { type = "item", name = "er-raw-crystal", amount = 1 },
+      { type = "fluid", name = "er-wastewater", amount = 20, ignored_by_productivity = 20 }
+    }
+  },
+
+  -- 7. Phosphorite-Evaporite (`er-phosphorite-evaporite`)
+  {
+    type = "recipe",
+    name = "er-wash-phosphorite-evaporite",
+    categories = { "chemistry" },
+    enabled = false,
+    energy_required = 3.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("er-phosphorite-evaporite"),
+    subgroup = "er-composite-resources",
+    order = "c-comp-07[phosphorite-wash]",
+    ingredients = {
+      item_ing("er-phosphorite-evaporite", 4),
+      { type = "fluid", name = "water", amount = 40 }
+    },
+    results = {
+      { type = "item", name = "sulfur", amount = 2 },
+      { type = "item", name = "er-limestone", amount = 1 },
+      { type = "item", name = "er-bio-waste", amount = 1, ignored_by_productivity = 1 },
+      { type = "fluid", name = "er-wastewater", amount = 30, ignored_by_productivity = 30 }
+    }
+  },
+
+  -- 8. Oil Sand (`er-oil-sand`)
+  {
+    type = "recipe",
+    name = "er-wash-oil-sand",
+    categories = { "er-distillation", "chemistry" },
+    enabled = false,
+    energy_required = 4.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("er-oil-sand"),
+    subgroup = "er-composite-resources",
+    order = "c-comp-08[oil-sand-wash]",
+    ingredients = {
+      item_ing("er-oil-sand", 4),
+      { type = "fluid", name = "steam", amount = 40 }
+    },
+    results = {
+      { type = "fluid", name = "heavy-oil", amount = 45 },
+      { type = "fluid", name = "er-wastewater", amount = 25, ignored_by_productivity = 25 },
+      { type = "item", name = "er-quartz-sand", amount = 2 }
+    }
+  },
+
+  -- Independent Mineral Beneficiation & Multi-Route Process Extensions
+  {
+    type = "recipe",
+    name = "er-coal-coking-gas",
+    categories = { "chemistry", "er-distillation" },
+    enabled = false,
+    energy_required = 4.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-coal-gas", "fluids"),
+    subgroup = "er-chemistry",
+    order = "b-distill-07[coal-coking]",
+    ingredients = {
+      item_ing("coal", 6),
+      { type = "fluid", name = "water", amount = 30 }
+    },
+    results = {
+      { type = "fluid", name = "er-coal-gas", amount = 45 },
+      { type = "item", name = "solid-fuel", amount = 1 },
+      { type = "item", name = "er-ash", amount = 2, ignored_by_productivity = 2 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-refine-sulfur-deposit",
+    categories = { "er-crushing-screening" },
+    enabled = false,
+    energy_required = 2.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("er-sulfur-deposit"),
+    subgroup = "er-raw-resources",
+    order = "d-ind-01[sulfur-deposit]",
+    ingredients = { item_ing("er-sulfur-deposit", 2) },
+    results = {
+      { type = "item", name = "sulfur", amount = 3 },
+      { type = "item", name = "er-mineral-tailings", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-reform-natural-gas",
+    categories = { "er-distillation", "chemistry" },
+    enabled = false,
+    energy_required = 3.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("er-natural-gas"),
+    subgroup = "er-chemistry",
+    order = "b-distill-08[natural-gas]",
+    ingredients = {
+      { type = "fluid", name = "er-natural-gas", amount = 50 },
+      { type = "fluid", name = "steam", amount = 20 }
+    },
+    results = {
+      { type = "fluid", name = "petroleum-gas", amount = 60 },
+      { type = "fluid", name = "er-wastewater", amount = 15, ignored_by_productivity = 15 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-extract-mineral-brine",
+    categories = { "chemistry" },
+    enabled = false,
+    energy_required = 3.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("er-subterranean-brine"),
+    subgroup = "er-chemistry",
+    order = "b-distill-09[mineral-brine]",
+    ingredients = {
+      { type = "fluid", name = "er-subterranean-brine", amount = 60 }
+    },
+    results = {
+      { type = "item", name = "sulfur", amount = 1 },
+      { type = "item", name = "er-limestone", amount = 1 },
+      { type = "fluid", name = "er-wastewater", amount = 30, ignored_by_productivity = 30 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-flux-blast-iron",
+    categories = { "er-blast-smelting" },
+    enabled = false,
+    energy_required = 4.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-molten-iron", "fluids"),
+    subgroup = "er-metallurgy",
+    order = "b-melt-01b[iron-flux]",
+    ingredients = {
+      item_ing("iron-ore", 4),
+      item_ing("er-limestone", 1)
+    },
+    results = {
+      { type = "fluid", name = "er-molten-iron", amount = 70, temperature = 1500 },
+      { type = "item", name = "er-slag", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-fluorite-flux-steel",
+    categories = { "er-blast-smelting" },
+    enabled = false,
+    energy_required = 4.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-molten-steel", "fluids"),
+    subgroup = "er-metallurgy",
+    order = "b-melt-03b[steel-fluorite-flux]",
+    ingredients = {
+      { type = "fluid", name = "er-molten-iron", amount = 40 },
+      item_ing("er-fluorite-ore", 1)
+    },
+    results = {
+      { type = "fluid", name = "er-molten-steel", amount = 16, temperature = 1600 },
+      { type = "item", name = "er-slag", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-lead-ammo",
+    categories = { "crafting", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 1.0,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("firearm-magazine"),
+    subgroup = "er-intermediates",
+    order = "09a[lead-ammo]",
+    ingredients = {
+      item_ing("iron-plate", 2),
+      item_ing("er-lead-ore", 2)
+    },
+    results = { { type = "item", name = "firearm-magazine", amount = 2 } }
+  },
+  {
+    type = "recipe",
+    name = "er-lead-acid-battery",
+    categories = { "chemistry" },
+    enabled = false,
+    energy_required = 3.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("battery"),
+    subgroup = "er-chemistry",
+    order = "d-chem-04[lead-acid-battery]",
+    ingredients = {
+      item_ing("er-lead-ore", 2),
+      item_ing("copper-plate", 1),
+      { type = "fluid", name = "sulfuric-acid", amount = 15 }
+    },
+    results = {
+      { type = "item", name = "battery", amount = 2 },
+      { type = "fluid", name = "er-acid-effluent", amount = 10, ignored_by_productivity = 10 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-graphite-battery",
+    categories = { "chemistry" },
+    enabled = false,
+    energy_required = 3.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("battery"),
+    subgroup = "er-chemistry",
+    order = "d-chem-05[graphite-battery]",
+    ingredients = {
+      item_ing("er-graphite-ore", 2),
+      item_ing("iron-plate", 1),
+      { type = "fluid", name = "sulfuric-acid", amount = 15 }
+    },
+    results = { { type = "item", name = "battery", amount = 2 } }
+  },
+  {
+    type = "recipe",
+    name = "er-gold-processing-unit",
+    categories = { "chemistry" },
+    enabled = false,
+    energy_required = 8.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("processing-unit"),
+    subgroup = "er-intermediates",
+    order = "10b[gold-processing-unit]",
+    ingredients = {
+      item_ing("electronic-circuit", 14),
+      item_ing("advanced-circuit", 2),
+      item_ing("er-gold-ore", 1),
+      { type = "fluid", name = "sulfuric-acid", amount = 10 }
+    },
+    results = {
+      { type = "item", name = "processing-unit", amount = 2 },
+      { type = "fluid", name = "er-acid-effluent", amount = 10, ignored_by_productivity = 10 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-thorium-fuel-cell",
+    categories = { "crafting", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 10.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("uranium-fuel-cell"),
+    subgroup = "er-highenergy",
+    order = "c-nuclear-01[thorium-fuel-cell]",
+    ingredients = {
+      item_ing("er-thorium-ore", 5),
+      item_ing("uranium-238", 5),
+      item_ing("iron-plate", 5)
+    },
+    results = {
+      { type = "item", name = "uranium-fuel-cell", amount = 5 },
+      { type = "item", name = "er-slag", amount = 2, ignored_by_productivity = 2 }
+    }
+  }
+}
+
+-- Optional Byproduct Recycling & Mechanical Scrap Reclamation (#26 — strictly conserved, <100% loop gain)
+local recycling_recipes = {
+  {
+    type = "recipe",
+    name = "er-recycle-slag-concrete",
+    categories = { "crafting-with-fluid", "er-mechanical-crafting", "chemistry" },
+    enabled = false,
+    energy_required = 5.0,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("concrete"),
+    subgroup = "er-byproducts",
+    order = "r-rec-01[slag-concrete]",
+    ingredients = {
+      item_ing("er-slag", 4),
+      item_ing("er-limestone", 2),
+      { type = "fluid", name = "water", amount = 50 }
+    },
+    results = { { type = "item", name = "concrete", amount = 10 } }
+  },
+  {
+    type = "recipe",
+    name = "er-recycle-slag-landfill",
+    categories = { "crafting", "er-mechanical-crafting", "er-crushing-screening" },
+    enabled = false,
+    energy_required = 2.0,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("landfill"),
+    subgroup = "er-byproducts",
+    order = "r-rec-02[slag-landfill]",
+    ingredients = {
+      item_ing("er-slag", 10),
+      item_ing("stone", 10)
+    },
+    results = { { type = "item", name = "landfill", amount = 1 } }
+  },
+  {
+    type = "recipe",
+    name = "er-recycle-tailings-iron",
+    categories = { "er-magnetic-sorting" },
+    enabled = false,
+    energy_required = 3.0,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("er-mineral-tailings"),
+    subgroup = "er-byproducts",
+    order = "r-rec-03[tailings-iron]",
+    ingredients = { item_ing("er-mineral-tailings", 4) },
+    results = {
+      { type = "item", name = "iron-ore", amount = 1 },
+      { type = "item", name = "stone", amount = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-recycle-ash-brick",
+    categories = { "er-mechanical-crafting", "chemistry" },
+    enabled = false,
+    energy_required = 2.5,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("stone-brick"),
+    subgroup = "er-byproducts",
+    order = "r-rec-04[ash-brick]",
+    ingredients = {
+      item_ing("er-ash", 4),
+      item_ing("stone", 2)
+    },
+    results = { { type = "item", name = "stone-brick", amount = 2 } }
+  },
+  {
+    type = "recipe",
+    name = "er-compost-bio-waste",
+    categories = { "chemistry" },
+    enabled = false,
+    energy_required = 3.0,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = base_item_icon("solid-fuel"),
+    subgroup = "er-byproducts",
+    order = "r-rec-05[bio-waste-fuel]",
+    ingredients = {
+      item_ing("er-bio-waste", 2),
+      item_ing("er-peat-lignite", 2)
+    },
+    results = {
+      { type = "item", name = "solid-fuel", amount = 2 },
+      { type = "item", name = "er-ash", amount = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-treat-wastewater",
+    categories = { "chemistry" },
+    enabled = false,
+    energy_required = 2.5,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-wastewater", "fluids"),
+    subgroup = "er-byproducts",
+    order = "r-rec-06[treat-wastewater]",
+    ingredients = {
+      { type = "fluid", name = "er-wastewater", amount = 50 },
+      item_ing("coal", 1)
+    },
+    results = {
+      { type = "fluid", name = "water", amount = 40 },
+      { type = "item", name = "er-ash", amount = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-neutralize-acid-effluent",
+    categories = { "chemistry" },
+    enabled = false,
+    energy_required = 3.0,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-acid-effluent", "fluids"),
+    subgroup = "er-byproducts",
+    order = "r-rec-07[neutralize-acid-effluent]",
+    ingredients = {
+      { type = "fluid", name = "er-acid-effluent", amount = 40 },
+      item_ing("er-limestone", 2)
+    },
+    results = {
+      { type = "item", name = "sulfur", amount = 1 },
+      { type = "fluid", name = "water", amount = 30 }
+    }
+  },
+
+  -- Mechanical Scrap Recycler (`er-scrap-recycler` @ 35 N*m W/E shaft)
+  {
+    type = "recipe",
+    name = "er-shred-iron-gear",
+    categories = { "er-scrap-recycling" },
+    enabled = false,
+    energy_required = 1.5,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    hide_from_player_crafting = true,
+    icons = disposal_icons(base_item_icon("iron-gear-wheel"), "er-scrap-recycler", "metallurgy"),
+    subgroup = "er-byproducts",
+    order = "s-shred-01[iron-gear]",
+    ingredients = { item_ing("iron-gear-wheel", 4) },
+    results = {
+      { type = "item", name = "iron-plate", amount = 5 },
+      { type = "item", name = "er-slag", amount = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-shred-pipe",
+    categories = { "er-scrap-recycling" },
+    enabled = false,
+    energy_required = 1.5,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    hide_from_player_crafting = true,
+    icons = disposal_icons(base_item_icon("pipe"), "er-scrap-recycler", "metallurgy"),
+    subgroup = "er-byproducts",
+    order = "s-shred-02[pipe]",
+    ingredients = { item_ing("pipe", 4) },
+    results = {
+      { type = "item", name = "iron-plate", amount = 2 },
+      { type = "item", name = "er-slag", amount = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-shred-belt",
+    categories = { "er-scrap-recycling" },
+    enabled = false,
+    energy_required = 1.8,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    hide_from_player_crafting = true,
+    icons = disposal_icons(base_item_icon("transport-belt"), "er-scrap-recycler", "metallurgy"),
+    subgroup = "er-byproducts",
+    order = "s-shred-03[belt]",
+    ingredients = { item_ing("transport-belt", 4) },
+    results = {
+      { type = "item", name = "iron-plate", amount = 3 },
+      { type = "item", name = "er-iron-rod", amount = 1 },
+      { type = "item", name = "er-slag", amount = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-shred-circuit",
+    categories = { "er-scrap-recycling" },
+    enabled = false,
+    energy_required = 2.0,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    hide_from_player_crafting = true,
+    icons = disposal_icons(base_item_icon("electronic-circuit"), "er-scrap-recycler", "metallurgy"),
+    subgroup = "er-byproducts",
+    order = "s-shred-04[circuit]",
+    ingredients = { item_ing("electronic-circuit", 4) },
+    results = {
+      { type = "item", name = "iron-plate", amount = 2 },
+      { type = "item", name = "copper-cable", amount = 6 },
+      { type = "item", name = "er-slag", amount = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-shred-barrel",
+    categories = { "er-scrap-recycling" },
+    enabled = false,
+    energy_required = 2.0,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    hide_from_player_crafting = true,
+    icons = disposal_icons(base_item_icon("barrel"), "er-scrap-recycler", "metallurgy"),
+    subgroup = "er-byproducts",
+    order = "s-shred-05[barrel]",
+    ingredients = { item_ing("barrel", 2) },
+    results = {
+      { type = "item", name = "steel-plate", amount = 1 },
+      { type = "item", name = "er-slag", amount = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-shred-precision-frame",
+    categories = { "er-scrap-recycling" },
+    enabled = false,
+    energy_required = 3.0,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    hide_from_player_crafting = true,
+    icons = disposal_icons(gfx.icons("er-precision-frame", "intermediates"), "er-scrap-recycler", "metallurgy"),
+    subgroup = "er-byproducts",
+    order = "s-shred-06[precision-frame]",
+    ingredients = { item_ing("er-precision-frame", 2) },
+    results = {
+      { type = "item", name = "steel-plate", amount = 4 },
+      { type = "item", name = "copper-plate", amount = 2 },
+      { type = "item", name = "er-slag", amount = 1 }
+    }
+  }
+}
+
+-- Fixed-Recipe Optional Specialty Alloys & Higher-Yield Multi-Route Downstream Recipes (#26)
+local specialty_alloy_recipes = {
+  -- 1. Bronze Plate (`er-bronze-plate`) -> 2x Gear & 2x Bearing yield
+  {
+    type = "recipe",
+    name = "er-bronze-plate",
+    categories = { "er-mechanical-crafting", "advanced-crafting", "er-blast-smelting" },
+    enabled = false,
+    energy_required = 3.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-bronze-plate", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "01[er-bronze-plate]-a[make]",
+    ingredients = {
+      item_ing("copper-plate", 2),
+      item_ing("er-tin-ore", 1)
+    },
+    results = {
+      { type = "item", name = "er-bronze-plate", amount = 3 },
+      { type = "item", name = "er-slag", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-bronze-gear",
+    categories = { "er-precision-machining", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 0.8,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("iron-gear-wheel"), "er-bronze-plate", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "01[er-bronze-plate]-b[gear]",
+    ingredients = { item_ing("er-bronze-plate", 1) },
+    results = { { type = "item", name = "iron-gear-wheel", amount = 2 } }
+  },
+  {
+    type = "recipe",
+    name = "er-bronze-bearing",
+    categories = { "er-precision-machining", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 1.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(gfx.icons("er-bearing", "intermediates"), "er-bronze-plate", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "01[er-bronze-plate]-c[bearing]",
+    ingredients = {
+      item_ing("er-steel-ball", 2),
+      item_ing("er-bronze-plate", 1)
+    },
+    results = { { type = "item", name = "er-bearing", amount = 2 } }
+  },
+
+  -- 2. Brass Plate (`er-brass-plate`) -> 2x Pipe & 2x AP Magazine yield
+  {
+    type = "recipe",
+    name = "er-brass-plate",
+    categories = { "er-mechanical-crafting", "advanced-crafting", "er-blast-smelting" },
+    enabled = false,
+    energy_required = 3.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-brass-plate", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "02[er-brass-plate]-a[make]",
+    ingredients = {
+      item_ing("copper-plate", 2),
+      item_ing("er-zinc-ore", 1)
+    },
+    results = {
+      { type = "item", name = "er-brass-plate", amount = 3 },
+      { type = "item", name = "er-slag", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-brass-pipe",
+    categories = { "er-mechanical-crafting", "er-precision-machining" },
+    enabled = false,
+    energy_required = 0.8,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("pipe"), "er-brass-plate", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "02[er-brass-plate]-b[pipe]",
+    ingredients = { item_ing("er-brass-plate", 1) },
+    results = { { type = "item", name = "pipe", amount = 2 } }
+  },
+  {
+    type = "recipe",
+    name = "er-brass-magazine",
+    categories = { "er-mechanical-crafting", "er-precision-machining" },
+    enabled = false,
+    energy_required = 2.5,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("piercing-rounds-magazine"), "er-brass-plate", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "02[er-brass-plate]-c[ammo]",
+    ingredients = {
+      item_ing("er-brass-plate", 2),
+      item_ing("iron-plate", 1),
+      item_ing("firearm-magazine", 1)
+    },
+    results = { { type = "item", name = "piercing-rounds-magazine", amount = 2 } }
+  },
+
+  -- 3. Invar & Stainless Plate (`er-invar-stainless-plate`) -> 2x Heat Pipe & 2x Heat Exchanger yield
+  {
+    type = "recipe",
+    name = "er-invar-stainless-plate",
+    categories = { "er-blast-smelting", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 4.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-invar-stainless-plate", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "03[er-invar-stainless-plate]-a[make]",
+    ingredients = {
+      item_ing("steel-plate", 2),
+      item_ing("er-nickel-ore", 1),
+      item_ing("er-chromium-ore", 1)
+    },
+    results = {
+      { type = "item", name = "er-invar-stainless-plate", amount = 3 },
+      { type = "item", name = "er-slag", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-invar-heat-pipe",
+    categories = { "er-mechanical-crafting", "er-precision-machining" },
+    enabled = false,
+    energy_required = 0.8,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(gfx.icons("er-heat-pipe", "thermal"), "er-invar-stainless-plate", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "03[er-invar-stainless-plate]-b[heat-pipe]",
+    ingredients = {
+      item_ing("er-invar-stainless-plate", 1),
+      item_ing("copper-plate", 2)
+    },
+    results = { { type = "item", name = "er-heat-pipe", amount = 2 } }
+  },
+  {
+    type = "recipe",
+    name = "er-invar-heat-exchanger",
+    categories = { "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 5.0,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(gfx.icons("er-heat-exchanger", "cryogenics"), "er-invar-stainless-plate", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "03[er-invar-stainless-plate]-c[exchanger]",
+    ingredients = {
+      item_ing("er-invar-stainless-plate", 6),
+      item_ing("copper-plate", 12),
+      item_ing("pipe", 10),
+      item_ing("er-heat-pipe", 4)
+    },
+    results = { { type = "item", name = "er-heat-exchanger", amount = 2 } }
+  },
+
+  -- 4. Aluminum Plate (`er-aluminum-plate`) -> 2x Cable & 2x Low-Density Structure yield
+  {
+    type = "recipe",
+    name = "er-aluminum-plate",
+    categories = { "chemistry" },
+    enabled = false,
+    energy_required = 3.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-aluminum-plate", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "04[er-aluminum-plate]-a[bauxite]",
+    ingredients = {
+      item_ing("er-bauxite-ore", 3),
+      item_ing("coal", 1),
+      { type = "fluid", name = "water", amount = 20 }
+    },
+    results = {
+      { type = "item", name = "er-aluminum-plate", amount = 2 },
+      { type = "item", name = "er-mineral-tailings", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-bauxite-graphite-aluminum",
+    categories = { "chemistry" },
+    enabled = false,
+    energy_required = 3.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-aluminum-plate", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "04[er-aluminum-plate]-b[graphite]",
+    ingredients = {
+      item_ing("er-bauxite-ore", 3),
+      item_ing("er-graphite-ore", 1),
+      { type = "fluid", name = "water", amount = 20 }
+    },
+    results = {
+      { type = "item", name = "er-aluminum-plate", amount = 3 },
+      { type = "item", name = "er-mineral-tailings", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-aluminum-cable",
+    categories = { "er-mechanical-crafting", "er-precision-machining" },
+    enabled = false,
+    energy_required = 0.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("copper-cable"), "er-aluminum-plate", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "04[er-aluminum-plate]-c[cable]",
+    ingredients = { item_ing("er-aluminum-plate", 1) },
+    results = { { type = "item", name = "copper-cable", amount = 4 } }
+  },
+  {
+    type = "recipe",
+    name = "er-aluminum-lds",
+    categories = { "er-mechanical-crafting", "advanced-crafting" },
+    enabled = false,
+    energy_required = 15.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("low-density-structure"), "er-aluminum-plate", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "04[er-aluminum-plate]-d[lds]",
+    ingredients = {
+      item_ing("steel-plate", 2),
+      item_ing("er-aluminum-plate", 8),
+      item_ing("plastic-bar", 4)
+    },
+    results = { { type = "item", name = "low-density-structure", amount = 2 } }
+  },
+
+  -- 5. Titanium Alloy (`er-titanium-alloy`) -> 3x Precision Frame & 3x LDS yield
+  {
+    type = "recipe",
+    name = "er-titanium-alloy",
+    categories = { "er-induction-smelting" },
+    enabled = false,
+    energy_required = 5.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-titanium-alloy", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "05[er-titanium-alloy]-a[induction]",
+    ingredients = { item_ing("er-titanium-ore", 3) },
+    results = {
+      { type = "item", name = "er-titanium-alloy", amount = 2 },
+      { type = "item", name = "er-slag", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-blast-titanium-alloy",
+    categories = { "er-blast-smelting" },
+    enabled = false,
+    energy_required = 5.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-titanium-alloy", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "05[er-titanium-alloy]-b[blast]",
+    ingredients = {
+      item_ing("er-titanium-ore", 3),
+      item_ing("steel-plate", 1)
+    },
+    results = {
+      { type = "item", name = "er-titanium-alloy", amount = 2 },
+      { type = "item", name = "er-slag", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-titanium-precision-frame",
+    categories = { "er-precision-machining" },
+    enabled = false,
+    energy_required = 5.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(gfx.icons("er-precision-frame", "intermediates"), "er-titanium-alloy", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "05[er-titanium-alloy]-c[frame]",
+    ingredients = {
+      item_ing("er-titanium-alloy", 3),
+      item_ing("er-bearing", 2),
+      item_ing("copper-plate", 2)
+    },
+    results = { { type = "item", name = "er-precision-frame", amount = 3 } }
+  },
+  {
+    type = "recipe",
+    name = "er-titanium-lds",
+    categories = { "er-precision-machining", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 15.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("low-density-structure"), "er-titanium-alloy", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "05[er-titanium-alloy]-d[lds]",
+    ingredients = {
+      item_ing("er-titanium-alloy", 4),
+      item_ing("copper-plate", 6),
+      item_ing("plastic-bar", 4)
+    },
+    results = { { type = "item", name = "low-density-structure", amount = 3 } }
+  },
+
+  -- 6. Tungsten Carbide (`er-tungsten-carbide`) -> 3x AP Ammo & 3x Lathe Gear yield
+  {
+    type = "recipe",
+    name = "er-tungsten-carbide",
+    categories = { "er-blast-smelting", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 5.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-tungsten-carbide", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "06[er-tungsten-carbide]-a[blast]",
+    ingredients = {
+      item_ing("er-tungsten-ore", 2),
+      item_ing("er-graphite-ore", 1)
+    },
+    results = {
+      { type = "item", name = "er-tungsten-carbide", amount = 2 },
+      { type = "item", name = "er-slag", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-induct-tungsten-carbide",
+    categories = { "er-induction-smelting" },
+    enabled = false,
+    energy_required = 5.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-tungsten-carbide", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "06[er-tungsten-carbide]-b[induction]",
+    ingredients = { item_ing("er-tungsten-ore", 3) },
+    results = {
+      { type = "item", name = "er-tungsten-carbide", amount = 2 },
+      { type = "item", name = "er-slag", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-carbide-ap-ammo",
+    categories = { "er-precision-machining", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 2.5,
+    allow_productivity = false,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("piercing-rounds-magazine"), "er-tungsten-carbide", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "06[er-tungsten-carbide]-c[ammo]",
+    ingredients = {
+      item_ing("er-tungsten-carbide", 1),
+      item_ing("copper-plate", 2),
+      item_ing("firearm-magazine", 1)
+    },
+    results = { { type = "item", name = "piercing-rounds-magazine", amount = 3 } }
+  },
+  {
+    type = "recipe",
+    name = "er-carbide-lathe-gear",
+    categories = { "er-precision-machining" },
+    enabled = false,
+    energy_required = 1.2,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("iron-gear-wheel"), "er-tungsten-carbide", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "06[er-tungsten-carbide]-d[gear]",
+    ingredients = {
+      item_ing("er-tungsten-carbide", 1),
+      item_ing("iron-plate", 2)
+    },
+    results = { { type = "item", name = "iron-gear-wheel", amount = 6 } }
+  },
+
+  -- 7. Nickel Superalloy Plate (`er-superalloy-plate`) -> 3x Precision Frame & 3x Engine Unit yield
+  {
+    type = "recipe",
+    name = "er-superalloy-plate",
+    categories = { "er-blast-smelting", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 5.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-superalloy-plate", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "07[er-superalloy-plate]-a[blast]",
+    ingredients = {
+      item_ing("er-nickel-ore", 2),
+      item_ing("er-chromium-ore", 1),
+      item_ing("steel-plate", 1)
+    },
+    results = {
+      { type = "item", name = "er-superalloy-plate", amount = 2 },
+      { type = "item", name = "er-slag", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-induct-superalloy",
+    categories = { "er-induction-smelting" },
+    enabled = false,
+    energy_required = 5.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-superalloy-plate", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "07[er-superalloy-plate]-b[induction]",
+    ingredients = { item_ing("er-nickel-ore", 3) },
+    results = {
+      { type = "item", name = "er-superalloy-plate", amount = 2 },
+      { type = "item", name = "er-slag", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-superalloy-frame",
+    categories = { "er-precision-machining" },
+    enabled = false,
+    energy_required = 5.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(gfx.icons("er-precision-frame", "intermediates"), "er-superalloy-plate", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "07[er-superalloy-plate]-c[frame]",
+    ingredients = {
+      item_ing("er-superalloy-plate", 2),
+      item_ing("copper-plate", 1),
+      item_ing("er-iron-rod", 2)
+    },
+    results = { { type = "item", name = "er-precision-frame", amount = 3 } }
+  },
+  {
+    type = "recipe",
+    name = "er-superalloy-engine",
+    categories = { "er-precision-machining", "er-mechanical-crafting" },
+    enabled = false,
+    energy_required = 8.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("engine-unit"), "er-superalloy-plate", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "07[er-superalloy-plate]-d[engine]",
+    ingredients = {
+      item_ing("er-superalloy-plate", 1),
+      item_ing("iron-gear-wheel", 1),
+      item_ing("pipe", 2)
+    },
+    results = { { type = "item", name = "engine-unit", amount = 3 } }
+  },
+
+  -- 8. Monocrystal Silicon Wafer (`er-monocrystal-wafer`) -> 3x Processing Unit & 3x Control Card yield
+  {
+    type = "recipe",
+    name = "er-monocrystal-wafer",
+    categories = { "er-optical-processing" },
+    enabled = false,
+    energy_required = 5.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-monocrystal-wafer", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "08[er-monocrystal-wafer]-a[gold]",
+    ingredients = {
+      item_ing("er-quartz-sand", 3),
+      item_ing("er-gold-ore", 1)
+    },
+    results = {
+      { type = "item", name = "er-monocrystal-wafer", amount = 2 },
+      { type = "item", name = "er-slag", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-monocrystal-wafer-copper",
+    categories = { "er-optical-processing" },
+    enabled = false,
+    energy_required = 5.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-monocrystal-wafer", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "08[er-monocrystal-wafer]-b[copper]",
+    ingredients = {
+      item_ing("er-quartz-sand", 4),
+      item_ing("copper-plate", 2)
+    },
+    results = {
+      { type = "item", name = "er-monocrystal-wafer", amount = 2 },
+      { type = "item", name = "er-slag", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-wafer-processing-unit",
+    categories = { "er-optical-processing" },
+    enabled = false,
+    energy_required = 6.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("processing-unit"), "er-monocrystal-wafer", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "08[er-monocrystal-wafer]-c[cpu]",
+    ingredients = {
+      item_ing("er-monocrystal-wafer", 1),
+      item_ing("electronic-circuit", 6),
+      item_ing("advanced-circuit", 1)
+    },
+    results = { { type = "item", name = "processing-unit", amount = 3 } }
+  },
+  {
+    type = "recipe",
+    name = "er-wafer-control-card",
+    categories = { "er-optical-processing", "er-precision-machining" },
+    enabled = false,
+    energy_required = 8.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(gfx.icons("er-card-control", "intermediates"), "er-monocrystal-wafer", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "08[er-monocrystal-wafer]-d[card]",
+    ingredients = {
+      item_ing("er-monocrystal-wafer", 1),
+      item_ing("er-bearing", 1)
+    },
+    results = { { type = "item", name = "er-card-control", amount = 6 } }
+  },
+
+  -- 9. Rare-Earth Oxide (`er-rare-earth-oxide`) -> 2x Superconducting Wire & 3x Small Motor yield
+  {
+    type = "recipe",
+    name = "er-rare-earth-supercond-wire",
+    categories = { "er-magnetic-sorting" },
+    enabled = false,
+    energy_required = 4.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(gfx.icons("er-superconducting-wire", "intermediates"), "er-rare-earth-oxide", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "09[er-rare-earth-oxide]-a[wire]",
+    ingredients = {
+      item_ing("er-rare-earth-oxide", 1),
+      item_ing("copper-cable", 4),
+      item_ing("er-electromagnetic-coil", 1)
+    },
+    results = { { type = "item", name = "er-superconducting-wire", amount = 4 } }
+  },
+  {
+    type = "recipe",
+    name = "er-rare-earth-motor",
+    categories = { "er-precision-machining" },
+    enabled = false,
+    energy_required = 3.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(gfx.icons("er-small-motor", "intermediates"), "er-rare-earth-oxide", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "09[er-rare-earth-oxide]-b[motor]",
+    ingredients = {
+      item_ing("er-rare-earth-oxide", 1),
+      item_ing("er-electromagnetic-coil", 1),
+      item_ing("er-bearing", 1)
+    },
+    results = { { type = "item", name = "er-small-motor", amount = 3 } }
+  },
+
+  -- 10. Raw Optical Crystal (`er-raw-crystal`) -> 2x Optical Glass yield
+  {
+    type = "recipe",
+    name = "er-crystal-optical-glass",
+    categories = { "er-precision-machining" },
+    enabled = false,
+    energy_required = 4.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(gfx.icons("er-optical-glass", "intermediates"), "er-raw-crystal", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "10[er-raw-crystal]-a[fluorite]",
+    ingredients = {
+      item_ing("er-raw-crystal", 1),
+      item_ing("er-fluorite-ore", 1)
+    },
+    results = { { type = "item", name = "er-optical-glass", amount = 2 } }
+  },
+  {
+    type = "recipe",
+    name = "er-crystal-optical-glass-quartz",
+    categories = { "er-precision-machining" },
+    enabled = false,
+    energy_required = 4.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(gfx.icons("er-optical-glass", "intermediates"), "er-raw-crystal", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "10[er-raw-crystal]-b[quartz]",
+    ingredients = {
+      item_ing("er-raw-crystal", 2),
+      item_ing("er-quartz-sand", 1)
+    },
+    results = { { type = "item", name = "er-optical-glass", amount = 2 } }
+  },
+
+  -- 11. Supported Catalyst Pellet (`er-catalyst-pellet`) -> 2x Plastic & 2x Rocket Fuel yield
+  {
+    type = "recipe",
+    name = "er-catalyst-pellet",
+    categories = { "chemistry" },
+    enabled = false,
+    energy_required = 3.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = gfx.icons("er-catalyst-pellet", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "11[er-catalyst-pellet]-a[make]",
+    ingredients = {
+      item_ing("er-nickel-ore", 1),
+      item_ing("er-limestone", 1),
+      { type = "fluid", name = "sulfuric-acid", amount = 10 }
+    },
+    results = {
+      { type = "item", name = "er-catalyst-pellet", amount = 3 },
+      { type = "fluid", name = "er-acid-effluent", amount = 10, ignored_by_productivity = 10 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-catalytic-plastic-high",
+    categories = { "chemistry" },
+    enabled = false,
+    energy_required = 1.5,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("plastic-bar"), "er-catalyst-pellet", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "11[er-catalyst-pellet]-b[plastic]",
+    ingredients = {
+      item_ing("er-catalyst-pellet", 1),
+      item_ing("coal", 1),
+      { type = "fluid", name = "petroleum-gas", amount = 20 }
+    },
+    results = {
+      { type = "item", name = "plastic-bar", amount = 4 },
+      { type = "item", name = "er-ash", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-catalytic-rocket-fuel",
+    categories = { "chemistry" },
+    enabled = false,
+    energy_required = 12.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("rocket-fuel"), "er-catalyst-pellet", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "11[er-catalyst-pellet]-c[rocket-fuel]",
+    ingredients = {
+      item_ing("er-catalyst-pellet", 1),
+      item_ing("solid-fuel", 8),
+      { type = "fluid", name = "light-oil", amount = 10 }
+    },
+    results = {
+      { type = "item", name = "rocket-fuel", amount = 2 },
+      { type = "item", name = "er-ash", amount = 1, ignored_by_productivity = 1 }
+    }
+  }
+}
+
 for _, list in ipairs({
   universal_intermediate_recipes,
   science_card_recipes,
@@ -2273,7 +3919,11 @@ for _, list in ipairs({
   optics_recipes,
   em_recipes,
   highenergy_recipes,
-  endgame_recipes
+  endgame_recipes,
+  disposal_recipes,
+  composite_and_mineral_recipes,
+  recycling_recipes,
+  specialty_alloy_recipes
 }) do
   for i = 1, #list do
     recipes[#recipes + 1] = list[i]

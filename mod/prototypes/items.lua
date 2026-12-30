@@ -81,6 +81,16 @@ items[#items + 1] = {
   stack_size = 50
 }
 
+items[#items + 1] = {
+  type = "item",
+  name = "er-solid-incinerator",
+  icons = gfx.icons("er-solid-incinerator", "thermal"),
+  subgroup = "er-thermal",
+  order = "08[er-solid-incinerator]",
+  place_result = "er-solid-incinerator",
+  stack_size = 50
+}
+
 -- Domain 2: Mechanical, Shared Process & Research (19 active + 3 deprecated legacy migration aliases)
 add_entity_group("mechanical", "er-mechanical", {
   "er-hand-crank",
@@ -145,25 +155,28 @@ add_entity_group("power", "er-power", {
   "er-electric-heater"
 })
 
--- Domain 5: Metallurgy (4)
+-- Domain 5: Metallurgy & Scrap Reclamation (5)
 add_entity_group("metallurgy", "er-metallurgy", {
   "er-blast-furnace",
   "er-molten-pool",
   "er-casting-machine",
-  "er-rolling-mill"
+  "er-rolling-mill",
+  "er-scrap-recycler"
 })
 
--- Domain 6: Chemistry (2)
+-- Domain 6: Chemistry & Flare Disposal (3)
 add_entity_group("chemistry", "er-chemistry", {
   "er-distillation-stage",
-  "er-reflux-condenser"
+  "er-reflux-condenser",
+  "er-flare-stack"
 })
 
--- Domain 7: Cryogenics (3)
+-- Domain 7: Cryogenics & Thermal Evaporation (4)
 add_entity_group("cryogenics", "er-cryogenics", {
   "er-heat-exchanger",
   "er-heat-pump",
-  "er-cooling-tower"
+  "er-cooling-tower",
+  "er-effluent-evaporator"
 })
 
 -- Domain 8: Optics (11)
@@ -225,6 +238,55 @@ for _, spec in ipairs(UNIVERSAL_INTERMEDIATES) do
     name = spec.name,
     icons = gfx.icons(spec.name, "intermediates"),
     subgroup = "er-intermediates",
+    order = spec.order,
+    stack_size = spec.stack_size
+  }
+end
+
+-- ============================================================================
+-- Fixed-Recipe Optional Specialty Alloys & Materials (#26 — 100% optional outside [CORE])
+-- ============================================================================
+local SPECIALTY_MATERIALS = {
+  { name = "er-bronze-plate",          stack_size = 100, order = "01[er-bronze-plate]" },
+  { name = "er-brass-plate",           stack_size = 100, order = "02[er-brass-plate]" },
+  { name = "er-invar-stainless-plate", stack_size = 100, order = "03[er-invar-stainless-plate]" },
+  { name = "er-aluminum-plate",        stack_size = 100, order = "04[er-aluminum-plate]" },
+  { name = "er-titanium-alloy",        stack_size = 100, order = "05[er-titanium-alloy]" },
+  { name = "er-tungsten-carbide",      stack_size = 100, order = "06[er-tungsten-carbide]" },
+  { name = "er-superalloy-plate",      stack_size = 100, order = "07[er-superalloy-plate]" },
+  { name = "er-monocrystal-wafer",     stack_size = 100, order = "08[er-monocrystal-wafer]" },
+  { name = "er-rare-earth-oxide",      stack_size = 100, order = "09[er-rare-earth-oxide]" },
+  { name = "er-raw-crystal",           stack_size = 100, order = "10[er-raw-crystal]" },
+  { name = "er-catalyst-pellet",       stack_size = 100, order = "11[er-catalyst-pellet]" }
+}
+
+for _, spec in ipairs(SPECIALTY_MATERIALS) do
+  items[#items + 1] = {
+    type = "item",
+    name = spec.name,
+    icons = gfx.icons(spec.name, "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = spec.order,
+    stack_size = spec.stack_size
+  }
+end
+
+-- ============================================================================
+-- Solid Industrial Byproducts (#26 — always paired with Rank-0 disposal & optional recycling)
+-- ============================================================================
+local SOLID_BYPRODUCTS = {
+  { name = "er-slag",             stack_size = 200, order = "01[er-slag]" },
+  { name = "er-mineral-tailings", stack_size = 200, order = "02[er-mineral-tailings]" },
+  { name = "er-ash",              stack_size = 200, order = "03[er-ash]" },
+  { name = "er-bio-waste",        stack_size = 200, order = "04[er-bio-waste]" }
+}
+
+for _, spec in ipairs(SOLID_BYPRODUCTS) do
+  items[#items + 1] = {
+    type = "item",
+    name = spec.name,
+    icons = gfx.icons(spec.name, "intermediates"),
+    subgroup = "er-byproducts",
     order = spec.order,
     stack_size = spec.stack_size
   }

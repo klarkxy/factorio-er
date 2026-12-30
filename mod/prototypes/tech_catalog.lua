@@ -118,7 +118,13 @@ local NODES = {
       "er-crusher-screener",
       "er-crush-stone-quartz",
       "er-crush-iron-ore",
-      "er-crush-copper-ore"
+      "er-crush-copper-ore",
+      "er-crush-polymetal-sulfide",
+      "er-crush-ferro-manganese",
+      "er-crush-cupro-nickel",
+      "er-crush-titanomagnetite",
+      "er-crush-pegmatite-crystal",
+      "er-refine-sulfur-deposit"
     }
   },
   {
@@ -147,7 +153,8 @@ local NODES = {
       "stone-wall",
       "gate",
       "piercing-rounds-magazine",
-      "grenade"
+      "grenade",
+      "er-lead-ammo"
     }
   },
 
@@ -180,7 +187,11 @@ local NODES = {
       "er-lathe-steel-ball-high",
       "er-lathe-precision-frame",
       "er-bronze-plate",
-      "er-brass-plate"
+      "er-bronze-gear",
+      "er-bronze-bearing",
+      "er-brass-plate",
+      "er-brass-pipe",
+      "er-brass-magazine"
     }
   },
   {
@@ -224,6 +235,12 @@ local NODES = {
       "storage-tank", "pump", "barrel",
       "er-heat-exchanger", "er-counterflow-cool",
       "er-flare-stack", "er-effluent-evaporator",
+      "er-flare-coal-gas", "er-flare-petroleum-gas", "er-flare-natural-gas",
+      "er-flare-reflux-vapor", "er-vent-steam",
+      "er-evaporate-wastewater", "er-evaporate-acid-effluent",
+      "er-evaporate-heavy-oil", "er-evaporate-light-oil",
+      "er-evaporate-brine", "er-evaporate-water",
+      "er-recycle-slag-concrete", "er-recycle-slag-landfill", "er-recycle-ash-brick",
       "concrete", "hazard-concrete", "refined-concrete", "refined-hazard-concrete"
     }
   },
@@ -263,7 +280,11 @@ local NODES = {
       "er-cast-copper-plate", "er-cast-copper-cable", "er-cast-steel-plate",
       "er-roll-steel-plate", "er-roll-rail", "er-roll-precision-frame",
       "er-roll-iron-rod", "er-roll-steel-ball", "er-blast-glass-sheet",
-      "er-card-thermal-high", "er-card-material-rolling"
+      "er-card-thermal-high", "er-card-material-rolling",
+      "er-flux-blast-iron", "er-fluorite-flux-steel",
+      "er-invar-stainless-plate", "er-invar-heat-pipe", "er-invar-heat-exchanger",
+      "er-shred-iron-gear", "er-shred-pipe", "er-shred-belt",
+      "er-shred-circuit", "er-shred-barrel", "er-shred-precision-frame"
     }
   },
 
@@ -285,7 +306,10 @@ local NODES = {
       "basic-oil-processing", "advanced-oil-processing",
       "heavy-oil-cracking", "light-oil-cracking",
       "solid-fuel-from-heavy-oil", "solid-fuel-from-light-oil", "solid-fuel-from-petroleum-gas",
-      "sulfur", "er-oil-gas-sulfur", "er-coal-gas-sulfur"
+      "sulfur", "er-oil-gas-sulfur", "er-coal-gas-sulfur",
+      "er-wash-oil-sand", "er-wash-phosphorite-evaporite",
+      "er-coal-coking-gas", "er-reform-natural-gas", "er-extract-mineral-brine",
+      "er-treat-wastewater"
     }
   },
   {
@@ -309,7 +333,9 @@ local NODES = {
       "sulfuric-acid", "plastic-bar", "er-coal-gas-plastic",
       "lubricant", "er-lathe-lubricated-bearing",
       "explosives", "cliff-explosives", "er-rock-embankment",
-      "er-canal-excavator-charge-explosive", "landfill"
+      "er-canal-excavator-charge-explosive", "landfill",
+      "er-leach-rare-earth-bastnasite", "er-catalyst-pellet",
+      "er-neutralize-acid-effluent"
     }
   },
   {
@@ -356,8 +382,13 @@ local NODES = {
     cards = "AHE", count = 80, time = 20,
     recipes = {
       "er-electrolyzer", "battery", "er-aluminum-plate",
+      "er-bauxite-graphite-aluminum", "er-aluminum-cable",
       "er-magnet-pole", "er-magnetic-sorter",
-      "er-mag-sort-iron", "er-mag-sort-copper"
+      "er-mag-sort-iron", "er-mag-sort-copper",
+      "er-sort-polymetal-sulfide", "er-sort-ferro-manganese",
+      "er-sort-cupro-nickel", "er-sort-titanomagnetite",
+      "er-leach-pegmatite-lithium", "er-lead-acid-battery", "er-graphite-battery",
+      "er-recycle-tailings-iron", "er-rare-earth-motor"
     }
   },
   {
@@ -367,7 +398,8 @@ local NODES = {
     prerequisites = { "er-catalytic-chemistry", "er-electric-distribution", "er-electrochemistry" },
     cards = "AHE", count = 100, time = 25,
     recipes = {
-      "advanced-circuit", "processing-unit", "electric-engine-unit", "er-high-pressure-turbine"
+      "advanced-circuit", "processing-unit", "electric-engine-unit", "er-high-pressure-turbine",
+      "er-gold-processing-unit"
     }
   },
   {
@@ -415,6 +447,7 @@ local NODES = {
     cards = "MT", count = 40, time = 15,
     recipes = {
       "er-optical-glass", "er-lathe-optical-glass",
+      "er-crystal-optical-glass", "er-crystal-optical-glass-quartz",
       "er-solar-heliostat", "er-optical-mirror", "er-optical-absorber"
     }
   },
@@ -567,7 +600,7 @@ local NODES = {
     prerequisites = { "er-practice-material", "er-catalytic-chemistry", "er-precision-machining" },
     cards = "MAH", count = 160, time = 30,
     recipes = {
-      "low-density-structure", "er-rocket-assembly-bay", "er-rocket-stage"
+      "low-density-structure", "er-aluminum-lds", "er-rocket-assembly-bay", "er-rocket-stage"
     }
   },
   {
@@ -577,7 +610,7 @@ local NODES = {
     prerequisites = { "er-aerospace-structures", "er-fluid-handling" },
     cards = "MTFH", count = 180, time = 30,
     recipes = {
-      "rocket-fuel", "er-propellant-umbilical"
+      "rocket-fuel", "er-catalytic-rocket-fuel", "er-propellant-umbilical"
     }
   },
   {
@@ -618,7 +651,7 @@ local NODES = {
     prerequisites = { "er-practice-chemical", "er-fluid-handling" },
     cards = "TFH", count = 120, time = 25,
     recipes = {
-      "er-bioreactor", "er-algae-photobioreactor"
+      "er-bioreactor", "er-algae-photobioreactor", "er-compost-bio-waste"
     }
   },
   {
@@ -629,7 +662,12 @@ local NODES = {
     cards = "ATE", count = 200, time = 30,
     recipes = {
       "er-induction-heater", "er-induct-steel", "er-card-material-induction",
-      "er-titanium-alloy", "er-tungsten-carbide", "er-superalloy-plate"
+      "er-titanium-alloy", "er-blast-titanium-alloy",
+      "er-titanium-precision-frame", "er-titanium-lds",
+      "er-tungsten-carbide", "er-induct-tungsten-carbide",
+      "er-carbide-ap-ammo", "er-carbide-lathe-gear",
+      "er-superalloy-plate", "er-induct-superalloy",
+      "er-superalloy-frame", "er-superalloy-engine"
     }
   },
   {
@@ -639,7 +677,7 @@ local NODES = {
     prerequisites = { "er-catalytic-chemistry" },
     cards = "THF", count = 180, time = 30,
     recipes = {
-      "er-polymerizer", "er-card-chemical-catalytic"
+      "er-polymerizer", "er-card-chemical-catalytic", "er-catalytic-plastic-high"
     }
   },
   {
@@ -649,7 +687,7 @@ local NODES = {
     prerequisites = { "er-industrial-electronics", "er-fluid-handling" },
     cards = "ATFE", count = 220, time = 30,
     recipes = {
-      "centrifuge", "uranium-processing", "uranium-fuel-cell",
+      "centrifuge", "uranium-processing", "uranium-fuel-cell", "er-thorium-fuel-cell",
       "nuclear-fuel-reprocessing", "kovarex-enrichment-process", "nuclear-fuel",
       "heat-exchanger", "er-fission-reactor"
     }
@@ -661,7 +699,8 @@ local NODES = {
     prerequisites = { "er-cryogenic-engineering", "er-electrochemistry", "er-industrial-electronics" },
     cards = "AFE", count = 260, time = 30,
     recipes = {
-      "er-mag-superconducting-wire", "er-superconducting-coil", "er-cryo-coil-cooling",
+      "er-mag-superconducting-wire", "er-rare-earth-supercond-wire",
+      "er-superconducting-coil", "er-cryo-coil-cooling",
       "er-lathe-superconducting-motor", "er-card-electrical-supercond"
     }
   },
@@ -674,7 +713,8 @@ local NODES = {
     recipes = {
       "er-optical-advanced-circuit", "er-optical-processing-unit",
       "er-card-control-integrated", "er-card-optical-focused",
-      "er-monocrystal-wafer"
+      "er-monocrystal-wafer", "er-monocrystal-wafer-copper",
+      "er-wafer-processing-unit", "er-wafer-control-card"
     }
   },
   {

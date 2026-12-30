@@ -6,10 +6,10 @@ The [prototype audit](../../mod/scenarios/er-tests/audit.lua) defines the invent
 
 | Class | Count | Scope |
 | --- | ---: | --- |
-| Placeable ER entities | 73 | 65 active industrial, shared-process, 8-way optics & research buildings including `er-crusher-screener`, `er-precision-lathe`, `er-research-center` and the trial hub (retired `er-air-duct`, `er-shaft-corner`, `er-shaft-junction`, `er-power-splitter` hidden for migration safety), 6 macro-transport stations and vehicles, plus the steam turret and engineered rock embankment |
-| ER inventory items | 139 | 73 active placement items, 8 flat discipline science cards (+1 hidden legacy `er-engineering-data`), 10 non-mineral universal intermediates, 24 solid raw and composite resource items (including `er-quartz-sand`), 1 terrain excavation capsule, 1 water-rail planner (`er-shipping-lane`), 1 aviation fuel, 2 ammunition items, 4 suits and 14 equipment items |
-| Fluids | 9 | Three melts, coolant, reflux vapor, coal gas (`er-coal-gas`), natural gas, mineral brine, plus hidden virtual `er-mech-drive` |
-| Authored recipes | 190+ | Active multi-route industrial, card, terrain, transport & equipment recipes (+ hidden deprecated migration stubs), excluding generated `-recycling` and `-barrel` suffixes |
+| Placeable ER entities | 77 | 69 active industrial, shared-process, 8-way optics, unconditional byproduct-disposal (`er-solid-incinerator`, `er-flare-stack`, `er-effluent-evaporator`), scrap-shredding (`er-scrap-recycler`) & research buildings including `er-crusher-screener`, `er-precision-lathe`, `er-research-center` and the trial hub (retired `er-air-duct`, `er-shaft-corner`, `er-shaft-junction`, `er-power-splitter` hidden for migration safety), 6 macro-transport stations and vehicles, plus the steam turret and engineered rock embankment |
+| ER inventory items | 158 | 77 active placement items, 8 flat discipline science cards (+1 hidden legacy `er-engineering-data`), 10 non-mineral universal intermediates, 11 fixed-recipe optional specialty alloys & materials, 4 solid byproducts (`er-slag`, `er-mineral-tailings`, `er-ash`, `er-bio-waste`), 24 solid raw and composite resource items (including `er-quartz-sand`), 1 terrain excavation capsule, 1 water-rail planner (`er-shipping-lane`), 1 aviation fuel, 2 ammunition items, 4 suits and 14 equipment items |
+| Fluids | 11 | Three melts, coolant, reflux vapor, coal gas (`er-coal-gas`), natural gas, mineral brine, industrial wastewater (`er-wastewater`), acid leach effluent (`er-acid-effluent`), plus hidden virtual `er-mech-drive` |
+| Authored recipes | 270+ | Active multi-route industrial, composite-mineral, byproduct-disposal, closed-loop recycling, specialty-alloy, card, terrain, transport & equipment recipes (+ hidden deprecated migration stubs), excluding generated `-recycling` and `-barrel` suffixes |
 | Active ER technologies | 73 | 59 canonical cross-disciplinary DAG nodes in [tech_catalog.lua](../../mod/prototypes/tech_catalog.lua) & [technologies.lua](../../mod/prototypes/technologies.lua) (including `er-maritime-shipping` & `er-aviation-logistics`), 3 ordnance nodes in [defense.lua](../../mod/prototypes/defense.lua), 11 field & vehicle gear nodes in [armor.lua](../../mod/prototypes/armor.lua) (+16 hidden zero-edge v0.1.0 migration stubs) |
 
 ## Entities
@@ -32,6 +32,7 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 | `er-thermal-accumulator` | 工业蓄热体 | 3×3 | `heat-pipe` |
 | `er-waste-heat-recoverer` | 余热回收器 | 2×2 | `heat-interface` |
 | `er-geothermal-well` | 地热取热井 | 3×3 | `mining-drill` |
+| `er-solid-incinerator` | 固体废料焚烧窑 | 2×2 | `assembling-machine` |
 
 ### Mechanical
 
@@ -83,6 +84,7 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 | `er-molten-pool` | 保温熔池 | 3×3 | `storage-tank` |
 | `er-casting-machine` | 连续铸造机 | 3×3 | `assembling-machine` |
 | `er-rolling-mill` | 机械热轧机 | 3×3 | `assembling-machine` |
+| `er-scrap-recycler` | 轴驱废件破碎回收机 | 3×3 | `assembling-machine` |
 
 ### Power
 
@@ -102,6 +104,7 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 | --- | --- | --- | --- |
 | `er-distillation-stage` | 精馏分离级 | 3×3 | `assembling-machine` |
 | `er-reflux-condenser` | 塔顶回流冷凝器 | 3×3 | `assembling-machine` |
+| `er-flare-stack` | 工业火炬放空塔 | 2×2 | `assembling-machine` |
 
 ### Cryogenics
 
@@ -112,6 +115,7 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 | `er-heat-exchanger` | 逆流换热器 | 3×3 | `assembling-machine` |
 | `er-heat-pump` | 工业热泵 | 3×3 | `assembling-machine` |
 | `er-cooling-tower` | 鼓风冷却塔 | 3×3 | `assembling-machine` |
+| `er-effluent-evaporator` | 余热废液蒸发池 | 3×3 | `assembling-machine` |
 
 ### Optics
 
@@ -237,7 +241,11 @@ All **34 natural resources** on Nauvis are finite and depletable (`infinite = fa
 | `er-coal-gas` | 工业煤气 | `fluid` |
 | `er-natural-gas` | 天然气 | `fluid` |
 | `er-subterranean-brine` | 地下矿物卤水 | `fluid` |
+| `er-wastewater` | 工业废水 | `fluid` |
+| `er-acid-effluent` | 酸性浸出废液 | `fluid` |
 | `er-mech-drive` *(hidden virtual)* | 机械耦合介质（内部隐藏） | `fluid` |
+
+In addition to the universal intermediates above, [items.lua](../../mod/prototypes/items.lua) registers **4 solid industrial byproducts** in `er-byproducts` (`er-slag`, `er-mineral-tailings`, `er-ash`, `er-bio-waste`) — every byproduct is paired with an unconditional disposal recipe unlocked at `tech_rank(disposal) <= tech_rank(producer)` plus optional closed-loop recycling — and **11 fixed-recipe optional specialty alloys & materials** in `er-specialty-materials` (`er-bronze-plate`, `er-brass-plate`, `er-invar-stainless-plate`, `er-aluminum-plate`, `er-titanium-alloy`, `er-tungsten-carbide`, `er-superalloy-plate`, `er-monocrystal-wafer`, `er-rare-earth-oxide`, `er-raw-crystal`, `er-catalyst-pellet`) that provide `2×`–`3×` yield routes into identical universal items while remaining 100% optional outside `[CORE]`.
 
 In addition to the table above, [items.lua](../../mod/prototypes/items.lua) generates **24 solid resource items** from [`resource_defs.lua`](../../mod/prototypes/resource_defs.lua): 16 independent ores in subgroup `er-raw-resources` (`er-tin-ore`, `er-lead-ore`, `er-zinc-ore`, `er-bauxite-ore`, `er-nickel-ore`, `er-titanium-ore`, `er-tungsten-ore`, `er-chromium-ore`, `er-gold-ore`, `er-thorium-ore`, `er-quartz-sand`, `er-limestone`, `er-graphite-ore`, `er-sulfur-deposit`, `er-fluorite-ore`, `er-peat-lignite`) and 8 composite ores in subgroup `er-composite-resources` (`er-polymetal-sulfide`, `er-ferro-manganese-nodule`, `er-cupro-nickel-matte-ore`, `er-titanomagnetite-ore`, `er-rare-earth-bastnasite`, `er-pegmatite-lithium-crystal`, `er-phosphorite-evaporite`, `er-oil-sand`).
 

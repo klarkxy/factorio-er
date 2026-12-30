@@ -90,6 +90,7 @@ local thermal_airflow_test = require("__engineering-revolution__/scenarios/er-te
 local perf_suite = require("__engineering-revolution__/scenarios/er-tests/perf")
 local worldgen_test = require("__engineering-revolution__/scenarios/er-tests/worldgen_test")
 local tech_prod_test = require("__engineering-revolution__/scenarios/er-tests/tech_production_test")
+local mat_byprod_test = require("__engineering-revolution__/scenarios/er-tests/materials_byproducts_test")
 
 -- Arena Builder (flat grass + long shoreline water strip at y in [-25, -20])
 -- ============================================================================
@@ -831,6 +832,25 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
+  if mode == "materials_byproducts" then
+    local surface = game.surfaces[1]
+    if tick == 1 then
+      audit.run(assert_true, tlog)
+      mat_byprod_test.run_static_audit(assert_true, tlog)
+      unlock_all_er_techs()
+      mat_byprod_test.setup_live_rigs(surface, assert_true)
+    elseif mat_byprod_test.on_tick(tick, surface, assert_true, tlog) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      if state.failed then
+        for i, f in ipairs(state.failures) do
+          tlog(string.format("  FAILURE #%d: %s", i, f))
+        end
+      end
+      script.finish_test(not state.failed)
+    end
+    return
+  end
+
   if mode == "trial" then trial_test.tick(tick) return end
   if mode == "optics" then
     if optics_suite.tick_standalone(tick, assert_true, assert_near, tlog) then
@@ -888,10 +908,12 @@ script.on_event(defines.events.on_tick, function(event)
     build_arena(surface, 7, -100, 192, -28, 76)
     audit.run(assert_true, tlog)
     tech_prod_test.run_static_audit(assert_true, tlog)
+    mat_byprod_test.run_static_audit(assert_true, tlog)
     optics_suite.run_instant_checks(surface, assert_true, assert_near, tlog)
     build_arena(surface, 7, -100, 192, -28, 76)
     unlock_all_er_techs()
     tech_prod_test.setup_live_rigs(surface, assert_true)
+    mat_byprod_test.setup_live_rigs(surface, assert_true)
     setup_all_rigs(surface)
     mech_v2_test.setup(surface, assert_true, assert_near)
     thermal_airflow_test.setup(surface, assert_true, tlog)
@@ -909,6 +931,7 @@ script.on_event(defines.events.on_tick, function(event)
     optics_suite.check_hazard_tick(tick, assert_true, assert_near)
   end
   tech_prod_test.on_tick(tick, game.surfaces[1], assert_true, tlog)
+  mat_byprod_test.on_tick(tick, game.surfaces[1], assert_true, tlog)
 
   -- Tick 120 (2s): Initial steady-state checks across Playtests 1, 3, Optics, EM, HE Linear & Uncooled Ring, Cryo Heat Pump Active, GUI Inspector
   if tick == 120 then
