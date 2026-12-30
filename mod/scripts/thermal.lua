@@ -151,9 +151,17 @@ function M.update(tick, dt_ticks)
   local thermal = er.thermal
   local grid = bus.grid
   local milestones = bus.modules.milestones
-  local dt_sec = math.max(1, dt_ticks or 30) / 60.0
 
-  -- 1. Stone / Steel Furnace Airflow Boost (speed +0.6*A, consumption +0.6*A)
+  local elapsed_ticks
+  if thermal.last_sim_tick ~= nil then
+    elapsed_ticks = math.max(0, tick - thermal.last_sim_tick)
+  else
+    elapsed_ticks = math.max(0, dt_ticks or 30)
+  end
+  thermal.last_sim_tick = tick
+  local dt_sec = elapsed_ticks / 60.0
+
+  -- 1. Stone / Steel Furnace Airflow Boost (speed +0.6*A, consumption +0.6*A) — idempotent
   for unit, rec in pairs(thermal.stone_furnaces) do
     local ent = rec.entity
     if ent and ent.valid then
@@ -174,6 +182,11 @@ function M.update(tick, dt_ticks)
     else
       thermal.stone_furnaces[unit] = nil
     end
+  end
+
+  if dt_sec <= 0 then
+    -- Same-tick force_sync: do not double-burn fuel, double-cool, or double-recover waste heat
+    return
   end
 
   -- 2. Combustion Chamber Strictly Energy-Conserving Airflow Boost
@@ -227,8 +240,13 @@ function M.update(tick, dt_ticks)
     end
   end
 
-  -- 4. Waste Heat Recoverer (<= 35% of adjacent working furnaces within 2 tiles, capped at 450C)
+  -- 4. Waste Heat Recoverer (<= 35% of ACTUAL energy consumed by adjacent furnaces during interval, capped at 450C)
+  if type(thermal.furnace_work) ~= "table" then
+    thermal.furnace_work = {}
+  end
+  local furnace_work = thermal.furnace_work
   local claimed_furnaces = {}
+  local seen_furnaces = {}
   local rec_units = {}
   for unit in pairs(thermal.recoverers) do
     rec_units[#rec_units + 1] = unit
@@ -259,13 +277,33 @@ function M.update(tick, dt_ticks)
           local f_ent = erec and erec.entity
           local base_w = erec and RECOVERABLE_FURNACE_BASE_W[erec.name]
           if base_w and f_ent and f_ent.valid then
-            local working = (f_ent.status == defines.entity_status.working) or (f_ent.is_crafting and f_ent.is_crafting())
-            if working then
-              claimed_furnaces[nu] = true
+            claimed_furnaces[nu] = true
+            seen_furnaces[nu] = true
+
+            local prods = f_ent.products_finished or 0
+            local prog = f_ent.crafting_progress or 0
+            local total_crafts = prods + prog
+            local recipe = f_ent.get_recipe and f_ent.get_recipe() or nil
+            local rname = recipe and recipe.name or nil
+            local r_energy = (recipe and recipe.energy) or 3.2
+
+            local prev = furnace_work[nu]
+            local active_sec = 0
+            if prev and prev.recipe == rname and total_crafts >= prev.total_crafts then
+              local delta_crafts = total_crafts - prev.total_crafts
+              if delta_crafts > 0 then
+                local craft_speed = math.max(0.01, f_ent.crafting_speed or 1.0)
+                local craft_time_s = r_energy / craft_speed
+                active_sec = math.min(dt_sec, delta_crafts * craft_time_s)
+              end
+            end
+            furnace_work[nu] = { total_crafts = total_crafts, recipe = rname }
+
+            if active_sec > 0 then
               active_sources = active_sources + 1
               local c_bonus = f_ent.consumption_bonus or 0
               local actual_w = base_w * math.max(0.2, 1.0 + c_bonus)
-              total_recovered_j = total_recovered_j + (actual_w * energy.WASTE_HEAT_RECOVERY_CAP * dt_sec)
+              total_recovered_j = total_recovered_j + (actual_w * energy.WASTE_HEAT_RECOVERY_CAP * active_sec)
             end
           end
         end
@@ -281,6 +319,13 @@ function M.update(tick, dt_ticks)
       end
     else
       thermal.recoverers[unit] = nil
+    end
+  end
+
+  -- Prune stale furnace_work entries no longer adjacent to any recoverer
+  for nu in pairs(furnace_work) do
+    if not seen_furnaces[nu] then
+      furnace_work[nu] = nil
     end
   end
 

@@ -50,7 +50,7 @@ data:extend({
     working_sound = gfx.working_sound("power")
   },
 
-  -- 3. ER Electric Heater (2x2 native electric reactor -> heat buffer, 4MW, scale_energy_usage)
+  -- 3. ER Electric Heater (2x2 native electric reactor -> heat buffer, 3.8MW heat / 4.0MW total = 95% eff)
   {
     type = "reactor",
     name = "er-electric-heater",
@@ -60,12 +60,13 @@ data:extend({
     max_health = 300,
     collision_box = { { -0.8, -0.8 }, { 0.8, 0.8 } },
     selection_box = { { -1.0, -1.0 }, { 1.0, 1.0 } },
-    consumption = "4MW",
+    consumption = "3.8MW",
     neighbour_bonus = 0,
     scale_energy_usage = true,
     energy_source = {
       type = "electric",
-      usage_priority = "secondary-input"
+      usage_priority = "secondary-input",
+      drain = "200kW"
     },
     heat_buffer = {
       max_temperature = 1000,
@@ -88,3 +89,24 @@ data:extend({
     working_sound = gfx.working_sound("power")
   }
 })
+
+-- Standalone fallback items (no-op when prototypes/items.lua loads first)
+for i, id in ipairs({
+  "er-generator",
+  "er-electric-motor",
+  "er-electric-heater"
+}) do
+  if not data.raw.item[id] then
+    data:extend({
+      {
+        type = "item",
+        name = id,
+        icons = gfx.icons(id, "power"),
+        subgroup = "er-power",
+        order = string.format("d%02d[%s]", i, id),
+        place_result = id,
+        stack_size = 50
+      }
+    })
+  end
+end

@@ -126,10 +126,26 @@ local function get_mech()
   return bus.storage.get().mechanical
 end
 
+local function is_clutch_circuit_blocked(entity)
+  if not (entity and entity.valid) then return false end
+  if entity.disabled_by_control_behavior then return true end
+  if entity.status == defines.entity_status.disabled_by_control_behavior then return true end
+  local cb = entity.get_control_behavior()
+  if cb then
+    if cb.circuit_enable_disable and cb.circuit_condition and not cb.circuit_condition.fulfilled then
+      return true
+    end
+    if cb.connect_to_logistic_network and cb.logistic_condition and not cb.logistic_condition.fulfilled then
+      return true
+    end
+  end
+  return false
+end
+
 local function is_clutch_engaged(entity, node)
   if not (entity and entity.valid) then return false end
   if node.manual_engaged == false then return false end
-  if entity.disabled_by_control_behavior then return false end
+  if is_clutch_circuit_blocked(entity) then return false end
   return true
 end
 
@@ -199,49 +215,79 @@ local function check_consumer_ready(entity, kind)
       if entity.is_crafting() then
         return true, "Working"
       end
-    else
-      if entity.is_crafting() then
-        return true, "Resuming"
-      end
     end
+
+    local already_crafting = entity.is_crafting()
 
     -- Detailed inventory + fluid readiness check for cold-start & transient ticks
     local input_inv = entity.get_inventory(defines.inventory.crafter_input)
     local output_inv = entity.get_inventory(defines.inventory.crafter_output)
 
-    local ingredients = recipe.ingredients
-    if ingredients then
-      for i = 1, #ingredients do
-        local ing = ingredients[i]
-        if ing.type == "item" then
-          if (not input_inv) or input_inv.get_item_count(ing.name) < ing.amount then
-            return false, "Missing ingredients"
-          end
-        elseif ing.type == "fluid" then
-          if entity.get_fluid_count(ing.name) < ing.amount then
-            return false, "Missing fluid"
+    -- Only check ingredients if not already mid-craft (in-progress craft already consumed inputs)
+    if not already_crafting then
+      local ingredients = recipe.ingredients
+      if ingredients then
+        for i = 1, #ingredients do
+          local ing = ingredients[i]
+          if ing.type == "item" then
+            if (not input_inv) or input_inv.get_item_count(ing.name) < ing.amount then
+              return false, "Missing ingredients"
+            end
+          elseif ing.type == "fluid" then
+            if entity.get_fluid_count(ing.name) < ing.amount then
+              return false, "Missing fluid"
+            end
           end
         end
       end
     end
 
+    -- ALWAYS check output space (even if frozen mid-craft!) so full output yields RPM
     local products = recipe.products
-    if products and output_inv and not output_inv.is_empty() then
+    if products then
+      local fc = entity.fluids_count or 0
       for i = 1, #products do
         local prod = products[i]
         if prod.type == "item" then
-          if not output_inv.can_insert({ name = prod.name, count = 1 }) then
+          local need_cnt = math.max(1, math.floor(prod.amount or prod.amount_min or 1))
+          if output_inv and not output_inv.is_empty() and not output_inv.can_insert({ name = prod.name, count = need_cnt }) then
             return false, "Output full"
+          end
+        elseif prod.type == "fluid" and fc > 0 then
+          local prod_amt = math.max(0.01, prod.amount or prod.amount_min or 1)
+          for fi = 1, fc do
+            local proto = entity.get_fluid_box_prototype and entity.get_fluid_box_prototype(fi)
+            if (not proto) or proto.production_type == "output" or proto.production_type == "input-output" then
+              local f = entity.get_fluid(fi)
+              if f and f.name == prod.name then
+                local cap = entity.get_fluid_capacity(fi) or 0
+                if cap > 0 and (cap - f.amount) < prod_amt then
+                  return false, "Fluid output full"
+                end
+              end
+            end
           end
         end
       end
     end
 
-    return true, "Ready"
+    return true, already_crafting and "Resuming" or "Ready"
   end
 
   if kind == "drill" then
     local target = entity.mining_target
+    if not (target and target.valid) then
+      -- Freshly placed or script-disabled drills may have mining_target == nil until enabled;
+      -- inspect actual resource tiles under the drill radius!
+      local pos = entity.position
+      local r = (entity.prototype and entity.prototype.mining_drill_radius) or 2.49
+      local res = entity.surface.find_entities_filtered({
+        type = "resource",
+        area = { { pos.x - r, pos.y - r }, { pos.x + r, pos.y + r } },
+        limit = 1
+      })
+      target = res[1]
+    end
     if not (target and target.valid) then
       return false, "No minable resources"
     end
@@ -488,7 +534,7 @@ end
 -- ============================================================================
 
 local function eval_steam_engine(entity, node, dt_sec, has_demand)
-  if not (entity and entity.valid) then return 0, 0 end
+  if not (entity and entity.valid) or (entity.fluids_count or 0) < 1 then return 0, 0 end
   local fluid = entity.get_fluid(1)
   if not (fluid and fluid.name == "steam" and fluid.amount > 0.001) then
     node.last_rpm_out = 0
@@ -518,6 +564,11 @@ local function eval_steam_engine(entity, node, dt_sec, has_demand)
     return 0, potential_rpm
   end
 
+  if dt_sec <= 0 then
+    -- Same-tick topology/UI refresh: preserve instantaneous rate without double-consuming steam
+    return math.min(node.last_rpm_out or 0, potential_rpm), potential_rpm
+  end
+
   local removed_fluid = entity.remove_fluid(1, avail_consume)
   local removed = (type(removed_fluid) == "table" and removed_fluid.amount) or (type(removed_fluid) == "number" and removed_fluid) or 0
   if removed <= 0 then
@@ -543,7 +594,15 @@ end
 function M.update(tick, dt_ticks)
   local mech = get_mech()
   local nodes = mech.nodes
-  local dt_sec = math.max(1, dt_ticks or 15) / 60.0
+  local elapsed_ticks
+  if mech.last_sim_tick ~= nil then
+    elapsed_ticks = math.max(0, tick - mech.last_sim_tick)
+  else
+    elapsed_ticks = math.max(0, dt_ticks or 15)
+  end
+  mech.last_sim_tick = tick
+  local sim_dt_sec = elapsed_ticks / 60.0
+  local steam_eval_dt = (sim_dt_sec > 0) and sim_dt_sec or (math.max(1, dt_ticks or 15) / 60.0)
 
   -- 1. Check clutch dynamic state changes (circuit network or manual toggle)
   for unit, node in pairs(nodes) do
@@ -637,20 +696,63 @@ function M.update(tick, dt_ticks)
     net.transfer_out_rpm = 0
   end
 
-  -- Check if any downstream protected branch via splitter needs power
-  local has_downstream_demand = {}
+  -- Propagate reachable downstream demand upstream across arbitrarily chained splitters (cycle-safe)
+  local local_demand = {}
+  local reachable_demand = {}
   for _, nid in ipairs(net_ids) do
     local net = networks[nid]
-    local downstream = false
-    for i = 1, #net.splitters_out do
-      local tnet = networks[net.splitters_out[i].target_net_id]
-      if tnet and (tnet.ready_count > 0 or tnet.total_gen_demand > 0 or tnet.flywheel_needs_charge) then
-        downstream = true
-        break
+    local ld = (net.ready_count > 0) or (net.total_gen_demand > 0) or net.flywheel_needs_charge
+    local_demand[nid] = ld
+    reachable_demand[nid] = ld
+    net.has_downstream_demand = false
+  end
+
+  local changed = true
+  local iter = 0
+  while changed and iter < #net_ids do
+    changed = false
+    iter = iter + 1
+    for _, nid in ipairs(net_ids) do
+      local net = networks[nid]
+      if #net.splitters_out > 0 then
+        for i = 1, #net.splitters_out do
+          local tid = net.splitters_out[i].target_net_id
+          if reachable_demand[tid] then
+            if not net.has_downstream_demand then
+              net.has_downstream_demand = true
+              changed = true
+            end
+            if not reachable_demand[nid] then
+              reachable_demand[nid] = true
+              changed = true
+            end
+            break
+          end
+        end
       end
     end
-    has_downstream_demand[nid] = downstream
-    net.has_downstream_demand = downstream
+  end
+
+  local rpm_cap = energy.get_rpm_cap()
+  local per_machine_base = (rpm_cap and rpm_cap > 0) and math.min(energy.BASE_RPM, rpm_cap) or energy.BASE_RPM
+
+  -- Cycle-safe helper to compute priority RPM target across a downstream splitter subtree
+  local function subtree_priority_target(start_nid, visited)
+    if visited[start_nid] then return 0 end
+    visited[start_nid] = true
+    local n = networks[start_nid]
+    if not n then return 0 end
+    local target = n.ready_count * per_machine_base + n.total_gen_demand
+    if target <= 0 and n.flywheel_needs_charge then
+      target = FLYWHEEL_MAX_CHARGE_RPM
+    end
+    for i = 1, #n.splitters_out do
+      local tid = n.splitters_out[i].target_net_id
+      if reachable_demand[tid] then
+        target = target + subtree_priority_target(tid, visited)
+      end
+    end
+    return target
   end
 
   -- Phase B: Evaluate raw sources (waterwheel, electric motor, steam engine)
@@ -658,7 +760,7 @@ function M.update(tick, dt_ticks)
     local net = networks[nid]
     local raw_rpm = 0
     local pot_steam = 0
-    local any_demand = (net.ready_count > 0) or (net.total_gen_demand > 0) or net.flywheel_needs_charge or (has_downstream_demand[nid] == true)
+    local any_demand = reachable_demand[nid] == true
 
     for i = 1, #net.sources do
       local u = net.sources[i]
@@ -674,7 +776,13 @@ function M.update(tick, dt_ticks)
           node.last_rpm_out = mrpm
           raw_rpm = raw_rpm + mrpm
         elseif spec.kind == "steam" then
-          local srpm, spot = eval_steam_engine(ent, node, dt_sec, any_demand)
+          local srpm, spot
+          if sim_dt_sec > 0 then
+            srpm, spot = eval_steam_engine(ent, node, steam_eval_dt, any_demand)
+          else
+            -- Same-tick refresh: keep instantaneous rate without double-burning steam
+            srpm, spot = eval_steam_engine(ent, node, 0, any_demand)
+          end
           raw_rpm = raw_rpm + srpm
           pot_steam = pot_steam + spot
         end
@@ -685,61 +793,128 @@ function M.update(tick, dt_ticks)
     net.potential_steam_rpm = pot_steam
   end
 
-  -- Phase C: Power Splitter transfers between bus networks and protected output branches
-  -- Strictly RPM-conserving: transfer_out <= raw_supply_rpm
+  -- Phase C: Power Splitter transfers in topological dependency order
+  -- Single shared rem_supply[nid] conservation budget for BOTH forward & reverse transfers:
+  -- sum(rem_supply) == sum(raw_supply_rpm) ALWAYS (strictly 100% RPM-conserving)!
+  local rem_supply = {}
+  local indeg = {}
   for _, nid in ipairs(net_ids) do
+    rem_supply[nid] = networks[nid].raw_supply_rpm
+    indeg[nid] = 0
+  end
+  for _, nid in ipairs(net_ids) do
+    local links = networks[nid].splitters_out
+    for i = 1, #links do
+      local tid = links[i].target_net_id
+      if indeg[tid] ~= nil then
+        indeg[tid] = indeg[tid] + 1
+      end
+    end
+  end
+
+  local topo_order = {}
+  local in_topo = {}
+  local tq = {}
+  for _, nid in ipairs(net_ids) do
+    if indeg[nid] == 0 then
+      tq[#tq + 1] = nid
+    end
+  end
+  local tq_head = 1
+  while tq_head <= #tq do
+    local cur = tq[tq_head]
+    tq_head = tq_head + 1
+    topo_order[#topo_order + 1] = cur
+    in_topo[cur] = true
+    local links = networks[cur].splitters_out
+    for i = 1, #links do
+      local tid = links[i].target_net_id
+      if indeg[tid] ~= nil then
+        indeg[tid] = indeg[tid] - 1
+        if indeg[tid] == 0 then
+          tq[#tq + 1] = tid
+        end
+      end
+    end
+  end
+  -- Append any remaining cycle nodes in deterministic sorted order
+  for _, nid in ipairs(net_ids) do
+    if not in_topo[nid] then
+      topo_order[#topo_order + 1] = nid
+    end
+  end
+
+  for _, nid in ipairs(topo_order) do
     local net = networks[nid]
     local links = net.splitters_out
     if #links > 0 then
-      local bus_pool = net.raw_supply_rpm
-      local bus_need_active = (net.ready_count > 0 or net.total_gen_demand > 0)
-      local remaining_bus = bus_pool
+      local bus_need_local = local_demand[nid] == true
 
+      -- Count active outgoing branches so an idle intermediate bus splits cleanly across multiple child branches
+      local active_out_count = 0
+      for i = 1, #links do
+        if reachable_demand[links[i].target_net_id] then
+          active_out_count = active_out_count + 1
+        end
+      end
+
+      local active_out_remaining = active_out_count
       for i = 1, #links do
         local link = links[i]
+        local tid = link.target_net_id
         local snode = nodes[link.splitter_unit]
-        local tnet = networks[link.target_net_id]
+        local tnet = networks[tid]
         if snode and tnet then
-          local prot_active = (tnet.ready_count > 0 or tnet.total_gen_demand > 0 or tnet.flywheel_needs_charge)
+          local prot_active = reachable_demand[tid] == true
           local mode = snode.splitter_mode or "50/50"
+          local cur_bus_avail = rem_supply[nid] or 0
+          local cur_prot_avail = rem_supply[tid] or 0
           local transfer = 0
 
-          if remaining_bus > 0 and prot_active then
+          if cur_bus_avail > 0 and prot_active then
+            local other_demand = bus_need_local or (active_out_remaining > 1)
             if mode == "priority_north" then
-              if bus_need_active then
-                local prot_target = tnet.ready_count * energy.BASE_RPM + tnet.total_gen_demand
-                if prot_target <= 0 and tnet.flywheel_needs_charge then
-                  prot_target = FLYWHEEL_MAX_CHARGE_RPM
-                end
-                transfer = math.min(remaining_bus, prot_target)
+              if other_demand then
+                local prot_target = subtree_priority_target(tid, { [nid] = true })
+                transfer = math.min(cur_bus_avail, prot_target)
               else
-                transfer = remaining_bus
+                transfer = cur_bus_avail
               end
             else
               local ratio = SPLITTER_RATIOS[mode] or 0.50
-              if bus_need_active then
-                transfer = remaining_bus * ratio
+              if other_demand then
+                transfer = cur_bus_avail * ratio
               else
-                transfer = remaining_bus
+                transfer = cur_bus_avail
               end
             end
-          elseif remaining_bus == 0 and tnet.raw_supply_rpm > 0 and bus_need_active then
-            -- Reverse pass-through if source was placed on the North branch
+
+            transfer = math.min(transfer, cur_bus_avail)
+            if transfer > 0 then
+              rem_supply[nid] = cur_bus_avail - transfer
+              rem_supply[tid] = cur_prot_avail + transfer
+              net.transfer_out_rpm = net.transfer_out_rpm + transfer
+              tnet.transfer_in_rpm = tnet.transfer_in_rpm + transfer
+              snode.last_transfer_rpm = transfer
+            else
+              snode.last_transfer_rpm = 0
+            end
+            active_out_remaining = math.max(0, active_out_remaining - 1)
+          elseif cur_bus_avail <= 0 and cur_prot_avail > 0 and bus_need_local then
+            -- Reverse pass-through if source was placed on the protected branch;
+            -- strictly deducts from the SAME shared rem_supply[tid] budget!
             local rev_ratio = 1.0 - (SPLITTER_RATIOS[mode] or 0.50)
-            local rev = prot_active and (tnet.raw_supply_rpm * rev_ratio) or tnet.raw_supply_rpm
-            rev = math.min(rev, math.max(0, tnet.raw_supply_rpm - tnet.transfer_out_rpm))
+            local rev = prot_active and (cur_prot_avail * rev_ratio) or cur_prot_avail
+            rev = math.min(rev, cur_prot_avail)
             if rev > 0 then
+              rem_supply[tid] = cur_prot_avail - rev
+              rem_supply[nid] = cur_bus_avail + rev
               tnet.transfer_out_rpm = tnet.transfer_out_rpm + rev
               net.transfer_in_rpm = net.transfer_in_rpm + rev
+              snode.last_transfer_rpm = -rev
+            else
+              snode.last_transfer_rpm = 0
             end
-          end
-
-          if transfer > 0 then
-            transfer = math.min(transfer, remaining_bus)
-            remaining_bus = remaining_bus - transfer
-            net.transfer_out_rpm = net.transfer_out_rpm + transfer
-            tnet.transfer_in_rpm = tnet.transfer_in_rpm + transfer
-            snode.last_transfer_rpm = transfer
           else
             snode.last_transfer_rpm = 0
           end
@@ -749,22 +924,21 @@ function M.update(tick, dt_ticks)
   end
 
   -- Phase D: Flywheel charge/discharge, generator allocation, consumer RPM sharing & application
-  local rpm_cap = energy.get_rpm_cap()
   local milestones = bus.modules.milestones
 
   for _, nid in ipairs(net_ids) do
     local net = networks[nid]
-    local supply = math.max(0, net.raw_supply_rpm + net.transfer_in_rpm - net.transfer_out_rpm)
+    local supply = math.max(0, rem_supply[nid] or 0)
     local rlist = ready_lists[nid]
     local active_count = #rlist
     local gen_demand = net.total_gen_demand
 
-    -- Flywheel smoothing (strictly RPM*s conserved!)
+    -- Flywheel smoothing (strictly RPM*s conserved, respects er-rpm-cap & sim_dt_sec > 0!)
     local fw_delta = 0
-    if #net.flywheels > 0 then
-      local baseline_need = active_count * energy.BASE_RPM + gen_demand
+    if #net.flywheels > 0 and sim_dt_sec > 0 then
+      local baseline_need = active_count * per_machine_base + gen_demand
       if supply > baseline_need then
-        -- Charge flywheels from surplus above 1.0x baseline (or full supply when idle)
+        -- Charge flywheels from surplus above capped 1.0x baseline (or full supply when idle)
         local surplus = supply - baseline_need
         local total_charged_rpm = 0
         for i = 1, #net.flywheels do
@@ -774,8 +948,8 @@ function M.update(tick, dt_ticks)
             local stored = fnode.stored_rpm_s or 0
             local room_s = math.max(0, FLYWHEEL_CAPACITY - stored)
             if room_s > 0.001 then
-              local max_rate = math.min(FLYWHEEL_MAX_CHARGE_RPM, room_s / dt_sec, surplus)
-              fnode.stored_rpm_s = math.min(FLYWHEEL_CAPACITY, stored + max_rate * dt_sec)
+              local max_rate = math.min(FLYWHEEL_MAX_CHARGE_RPM, room_s / sim_dt_sec, surplus)
+              fnode.stored_rpm_s = math.min(FLYWHEEL_CAPACITY, stored + max_rate * sim_dt_sec)
               fnode.last_delta_rpm = -max_rate -- negative = absorbing RPM from shaft
               surplus = surplus - max_rate
               total_charged_rpm = total_charged_rpm + max_rate
@@ -796,8 +970,8 @@ function M.update(tick, dt_ticks)
           if fnode and fnode.entity and fnode.entity.valid then
             local stored = fnode.stored_rpm_s or 0
             if stored > 0.001 then
-              local max_rate = math.min(FLYWHEEL_MAX_DISCHARGE_RPM, stored / dt_sec, deficit)
-              fnode.stored_rpm_s = math.max(0, stored - max_rate * dt_sec)
+              local max_rate = math.min(FLYWHEEL_MAX_DISCHARGE_RPM, stored / sim_dt_sec, deficit)
+              fnode.stored_rpm_s = math.max(0, stored - max_rate * sim_dt_sec)
               fnode.last_delta_rpm = max_rate -- positive = supplying RPM to shaft
               deficit = deficit - max_rate
               total_discharged_rpm = total_discharged_rpm + max_rate
@@ -883,8 +1057,8 @@ function M.update(tick, dt_ticks)
             ent.custom_status = nil
             ent.local_effect = { speed = bonus }
           end
-        elseif supply <= 0 then
-          -- Truly 0 RPM on this shaft network -> hard stall (inserters still load!)
+        elseif supply <= 0 or (is_ready and share_rpm <= 0) then
+          -- 0 RPM allocated on this shaft network -> hard stall (inserters still load!)
           mstate.rpm = 0
           mstate.active = false
           if is_crafter_or_drill then
@@ -897,7 +1071,7 @@ function M.update(tick, dt_ticks)
           end
         else
           -- Live shaft has RPM, but this machine is starved/full/no-recipe/circuit-disabled:
-          -- yield 100% of its RPM share to siblings while preserving native Factorio status!
+          -- yield 100% of its RPM share while preserving native Factorio status (speed floored at 0.0001x)!
           mstate.rpm = 0
           mstate.active = false
           if is_crafter_or_drill then
@@ -933,7 +1107,15 @@ function M.on_init()
 end
 
 function M.on_configuration_changed()
-  local mech = get_mech()
+  local er = bus.storage.get()
+  local mech = er.mechanical
+  -- Backfill any existing tracked entities matching ENTITY_SPECS that predate a module upgrade
+  for unit, erec in pairs(er.entities) do
+    local ent = erec and erec.entity
+    if ent and ent.valid and ENTITY_SPECS[ent.name] and not mech.nodes[unit] then
+      M.on_built(ent)
+    end
+  end
   mech.dirty = true
 end
 
@@ -1060,7 +1242,7 @@ function M.on_gui_action(unit_number, action_id, player)
   if action_id == "toggle_clutch" and node.name == "er-clutch" then
     node.manual_engaged = not (node.manual_engaged ~= false)
     mech.dirty = true
-    M.update(game.tick, 15)
+    M.update(game.tick, 0)
     return true
   elseif action_id == "cycle_splitter_mode" and node.name == "er-power-splitter" then
     local cur = node.splitter_mode or "50/50"
@@ -1176,11 +1358,12 @@ function M.get_inspector_data(unit_number)
     end
 
   elseif node.kind == "clutch" then
+    local circuit_blocked = is_clutch_circuit_blocked(ent)
     local engaged = is_clutch_engaged(ent, node)
     status_text = engaged and "Engaged (Conducting)" or "Disengaged (Split)"
     status_level = engaged and "ok" or "warn"
     metrics[#metrics + 1] = { label = "Manual State", value = (node.manual_engaged ~= false) and "Engaged" or "Disengaged" }
-    metrics[#metrics + 1] = { label = "Circuit Signal", value = ent.disabled_by_control_behavior and "Blocked" or "Allow" }
+    metrics[#metrics + 1] = { label = "Circuit Signal", value = circuit_blocked and "Blocked" or "Allow" }
     actions = {
       { id = "toggle_clutch", caption = (node.manual_engaged ~= false) and "Disengage Clutch" or "Engage Clutch" }
     }

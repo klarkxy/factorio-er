@@ -228,3 +228,31 @@ data:extend({
     working_sound = gfx.working_sound("mechanical")
   }
 })
+
+-- Standalone fallback items (no-op when prototypes/items.lua loads first)
+for i, id in ipairs({
+  "er-waterwheel",
+  "er-mechanical-assembler",
+  "er-mechanical-drill",
+  "er-steam-engine",
+  "er-shaft",
+  "er-shaft-corner",
+  "er-shaft-junction",
+  "er-clutch",
+  "er-power-splitter",
+  "er-flywheel"
+}) do
+  if not data.raw.item[id] then
+    data:extend({
+      {
+        type = "item",
+        name = id,
+        icons = gfx.icons(id, "mechanical"),
+        subgroup = "er-mechanical",
+        order = string.format("b%02d[%s]", i, id),
+        place_result = id,
+        stack_size = 50
+      }
+    })
+  end
+end

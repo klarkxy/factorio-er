@@ -52,7 +52,8 @@ local function get_outlet_origins(entity)
 end
 
 -- Build fast lookup of valid ducts by [surface_index][tile_key] -> duct_record
-local function build_duct_index(ducts)
+-- When read_only is true (selection overlay preview), never mutates pneu.ducts or last_strength!
+local function build_duct_index(ducts, read_only)
   local grid = bus.grid
   local index = {}
   for unit, rec in pairs(ducts) do
@@ -72,8 +73,10 @@ local function build_duct_index(ducts)
         tx = tx,
         ty = ty
       }
-      rec.last_strength = 0
-    else
+      if not read_only then
+        rec.last_strength = 0
+      end
+    elseif not read_only then
       ducts[unit] = nil
     end
   end
@@ -82,7 +85,7 @@ end
 
 -- Trace a single airflow ray from (start_tx, start_ty) in direction `dir` for `range` tiles,
 -- entering and chaining cleanly through any `er-air-duct` tiles encountered.
-local function trace_airflow_ray(sidx, start_tx, start_ty, dir, range, strength, duct_smap, out_tiles, visited_ducts)
+local function trace_airflow_ray(sidx, start_tx, start_ty, dir, range, strength, duct_smap, out_tiles, visited_ducts, read_only)
   local grid = bus.grid
   local tx, ty = start_tx, start_ty
   local cur_dir = dir
@@ -102,7 +105,7 @@ local function trace_airflow_ray(sidx, start_tx, start_ty, dir, range, strength,
   local steps_left = range
   local in_duct = false
 
-  while steps_left > 0 and cur_str > 0.01 do
+  while steps_left > 0 and cur_str > 1e-6 do
     tx, ty = grid.step_tile(tx, ty, cur_dir, 1)
     local tk = grid.tile_key(tx, ty)
     local duct = duct_smap and duct_smap[tk] or nil
@@ -117,11 +120,13 @@ local function trace_airflow_ray(sidx, start_tx, start_ty, dir, range, strength,
         in_duct = true
         steps_left = DUCT_MAX_CHAIN - duct_steps + 1
         emit_tile(tx, ty, cur_str, cur_dir, true)
-        -- Update duct telemetry if live map provided
-        local pneu = get_pneu()
-        local drec = pneu.ducts[duct.unit]
-        if drec and cur_str > (drec.last_strength or 0) then
-          drec.last_strength = cur_str
+        -- Update duct telemetry only during live simulation step
+        if not read_only then
+          local pneu = get_pneu()
+          local drec = pneu.ducts[duct.unit]
+          if drec and cur_str > (drec.last_strength or 0) then
+            drec.last_strength = cur_str
+          end
         end
       else
         -- Blocked by reverse/visited/maxed duct
@@ -139,14 +144,14 @@ local function trace_airflow_ray(sidx, start_tx, start_ty, dir, range, strength,
   end
 end
 
-local function compute_emitter_tiles(entity, strength, range, duct_smap)
+local function compute_emitter_tiles(entity, strength, range, duct_smap, read_only)
   local origins, dir = get_outlet_origins(entity)
   local sidx = entity.surface_index
   local tiles = {}
-  local visited_ducts = {}
   for i = 1, #origins do
     local o = origins[i]
-    trace_airflow_ray(sidx, o.x, o.y, dir, range, strength, duct_smap, tiles, visited_ducts)
+    local visited_ducts = {}
+    trace_airflow_ray(sidx, o.x, o.y, dir, range, strength, duct_smap, tiles, visited_ducts, read_only)
   end
   return tiles
 end
@@ -392,7 +397,10 @@ function M.get_inspector_data(unit_number)
 
   local drec = pneu.ducts[unit_number]
   if drec and drec.entity and drec.entity.valid then
-    local str = drec.last_strength or 0
+    local ent = drec.entity
+    local tx, ty = bus.grid.pos_to_tile(ent.position)
+    local merged_str = M.get_airflow_at(ent.surface_index, tx, ty)
+    local str = (merged_str > 0) and merged_str or (drec.last_strength or 0)
     return {
       title = { "entity-name.er-air-duct" },
       domain = "pneumatic",
@@ -410,7 +418,10 @@ function M.get_inspector_data(unit_number)
     local ent = frec.entity
     local temp = ent.temperature or 15
     local air = M.get_entity_airflow(ent)
-    local diss_w = (temp > 60) and (400000 * (1.0 + 2.5 * air)) or 0
+    local diss_w = frec.last_dissipation_w
+    if diss_w == nil then
+      diss_w = (temp > 60) and (400000 * (1.0 + 2.5 * air)) or 0
+    end
     return {
       title = { "entity-name.er-cooling-fin" },
       domain = "pneumatic",
@@ -436,7 +447,7 @@ function M.get_selection_overlay(entity)
 
   local pneu = get_pneu()
   local grid = bus.grid
-  local duct_index = build_duct_index(pneu.ducts)
+  local duct_index = build_duct_index(pneu.ducts, true)
   local sidx = entity.surface_index
   local tiles = {}
 
@@ -445,12 +456,12 @@ function M.get_selection_overlay(entity)
     local live_str = rec and rec.last_strength or 0
     local preview_str = (live_str > 0) and live_str or ((name == "er-electric-fan") and FAN_STRENGTH or 1.0)
     local range = (name == "er-electric-fan") and FAN_RANGE or BLOWER_RANGE
-    tiles = compute_emitter_tiles(entity, preview_str, range, duct_index[sidx])
+    tiles = compute_emitter_tiles(entity, preview_str, range, duct_index[sidx], true)
   else
     local tx, ty = grid.pos_to_tile(entity.position)
     local dir = grid.snap_cardinal(entity.direction)
     local visited = { [grid.tile_key(tx, ty)] = true }
-    trace_airflow_ray(sidx, tx, ty, dir, DUCT_EXIT_JET_RANGE, 1.0, duct_index[sidx], tiles, visited)
+    trace_airflow_ray(sidx, tx, ty, dir, DUCT_EXIT_JET_RANGE, 1.0, duct_index[sidx], tiles, visited, true)
   end
 
   local primitives = {}

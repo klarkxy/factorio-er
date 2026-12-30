@@ -127,3 +127,25 @@ data:extend({
 
   er_cooling_fin
 })
+
+-- Standalone fallback items (no-op when prototypes/items.lua loads first)
+for i, id in ipairs({
+  "er-blower",
+  "er-electric-fan",
+  "er-air-duct",
+  "er-cooling-fin"
+}) do
+  if not data.raw.item[id] then
+    data:extend({
+      {
+        type = "item",
+        name = id,
+        icons = gfx.icons(id, "pneumatic"),
+        subgroup = "er-pneumatic",
+        order = string.format("c%02d[%s]", i, id),
+        place_result = id,
+        stack_size = 50
+      }
+    })
+  end
+end

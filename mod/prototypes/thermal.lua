@@ -276,3 +276,27 @@ data:extend({
   er_heat_boiler,
   er_waste_heat_recoverer
 })
+
+-- Standalone fallback items (no-op when prototypes/items.lua loads first)
+for i, id in ipairs({
+  "er-combustion-chamber",
+  "er-heat-pipe",
+  "er-central-smelter",
+  "er-heat-boiler",
+  "er-thermal-accumulator",
+  "er-waste-heat-recoverer"
+}) do
+  if not data.raw.item[id] then
+    data:extend({
+      {
+        type = "item",
+        name = id,
+        icons = gfx.icons(id, "thermal"),
+        subgroup = "er-thermal",
+        order = string.format("a%02d[%s]", i, id),
+        place_result = id,
+        stack_size = 50
+      }
+    })
+  end
+end

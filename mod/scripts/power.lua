@@ -33,7 +33,18 @@ end
 function M.update_pre_mechanical(tick, dt_ticks)
   local pwr = get_power()
   local mechanical = bus.modules.mechanical
-  local dt_sec = math.max(1, dt_ticks or 15) / 60.0
+  local elapsed_ticks
+  if pwr.last_pre_tick ~= nil then
+    elapsed_ticks = math.max(0, tick - pwr.last_pre_tick)
+  else
+    elapsed_ticks = math.max(0, dt_ticks or 15)
+  end
+  if elapsed_ticks <= 0 then
+    -- Same-tick force_sync: do not double-drain motor energy buffer or divide by zero
+    return
+  end
+  pwr.last_pre_tick = tick
+  local dt_sec = math.min(2.0, elapsed_ticks / 60.0)
 
   -- 1. Generators: measure electric grid demand via target headroom buffer
   for unit, rec in pairs(pwr.generators) do
@@ -68,14 +79,12 @@ function M.update_pre_mechanical(tick, dt_ticks)
       -- Always keep native power_usage = 0 so we meter exact electric energy directly from buffer!
       ent.power_usage = 0
 
-      local wants_run = true
-      if ent.disabled_by_control_behavior then
-        wants_run = false
-      elseif mechanical and mechanical.get_network_info then
+      local wants_run = false
+      if not ent.disabled_by_control_behavior and mechanical and mechanical.get_network_info then
         local net = mechanical.get_network_info(unit)
         if net then
           -- Draw electricity ONLY when connected shaft network has ready consumers,
-          -- active generator demand, or uncharged flywheels (or connected splitter downstream)
+          -- active generator demand, uncharged flywheels, or active downstream splitter demand
           wants_run = (net.ready_count > 0)
             or (net.total_gen_demand > 0)
             or net.flywheel_needs_charge
@@ -285,7 +294,7 @@ function M.get_inspector_data(unit_number)
       status_level = temp >= 150 and "ok" or "warn",
       metrics = {
         { label = "Temperature", value = energy.format_temp(temp) },
-        { label = "Rated Output", value = "4.00 MW Electric -> Heat" }
+        { label = "Rated Output", value = "3.80 MW Heat / 4.00 MW Elec (95% eff)" }
       }
     }
   end
