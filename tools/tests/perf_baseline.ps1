@@ -3,6 +3,7 @@ param(
   [string]$Preset = "Base",
   [int]$BenchmarkTicks = 1000,
   [int]$BenchmarkRuns = 2,
+  [switch]$ParseOnly,
   [string]$WorkTag = "perf",
   [string]$WslDistro = "Ubuntu"
 )
@@ -160,13 +161,17 @@ done
 $($benchCommands -join "`n")
 "@ -replace "`r`n", "`n"
 
-[System.IO.File]::WriteAllText($WslScript, $bash, $utf8NoBom)
+if (-not $ParseOnly) {
+  [System.IO.File]::WriteAllText($WslScript, $bash, $utf8NoBom)
 
-Write-Host "[perf_baseline] Building 7 deterministic saves & running 9 native --benchmark passes (preset=$Preset, runs=$BenchmarkRuns)..."
-& wsl -d $WslDistro -- bash $WslScriptLinux
-if ($LASTEXITCODE -ne 0) {
-  Get-Content -LiteralPath $BuildLogWin -ErrorAction SilentlyContinue | Select-Object -Last 40 | ForEach-Object { Write-Host $_ }
-  throw "[perf_baseline] Headless benchmark execution failed (exit=$LASTEXITCODE)"
+  Write-Host "[perf_baseline] Building 7 deterministic saves & running 9 native --benchmark passes (preset=$Preset, runs=$BenchmarkRuns)..."
+  & wsl -d $WslDistro -- bash $WslScriptLinux
+  if ($LASTEXITCODE -ne 0) {
+    Get-Content -LiteralPath $BuildLogWin -ErrorAction SilentlyContinue | Select-Object -Last 40 | ForEach-Object { Write-Host $_ }
+    throw "[perf_baseline] Headless benchmark execution failed (exit=$LASTEXITCODE)"
+  }
+} else {
+  Write-Host "[perf_baseline] Re-parsing existing benchmark logs in $BenchDirWin (expected runs=$BenchmarkRuns)..."
 }
 
 $versionLine = (Get-Content -LiteralPath $BuildLogWin | Where-Object { $_ -match "Factorio 2\." } | Select-Object -First 1)
@@ -184,17 +189,17 @@ foreach ($c in $cases) {
   $totalMs = @()
 
   foreach ($line in $text) {
-    if ($line -match "Performed\s+(\d+)\s+updates\s+in\s+([0-9.]+)\s+ms") {
+    if ($line -match "Performed\s+(\d+)\s+updates\s+in\s+(-?[0-9.]+)\s+ms") {
       $totalMs += [double]$Matches[2]
     }
-    if ($line -match "avg:\s*([0-9.]+)\s*ms,\s*min:\s*([0-9.]+)\s*ms,\s*max:\s*([0-9.]+)\s*ms") {
+    if ($line -match "avg:\s*(-?[0-9.]+)\s*ms,\s*min:\s*(-?[0-9.]+)\s*ms,\s*max:\s*(-?[0-9.]+)\s*ms") {
       $runAvg += [double]$Matches[1]
       $runMin += [double]$Matches[2]
       $runMax += [double]$Matches[3]
     }
   }
-  if ($runAvg.Count -eq 0) {
-    throw "[perf_baseline] Failed to parse --benchmark timings from $caseLog"
+  if ($runAvg.Count -ne $BenchmarkRuns -or $totalMs.Count -ne $BenchmarkRuns) {
+    throw "[perf_baseline] Expected $BenchmarkRuns parsed benchmark runs in $caseLog (got avg=$($runAvg.Count), total=$($totalMs.Count))"
   }
 
   $meanAvg   = [Math]::Round(($runAvg | Measure-Object -Average).Average, 4)
