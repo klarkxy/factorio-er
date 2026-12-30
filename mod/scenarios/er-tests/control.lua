@@ -874,6 +874,7 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
+  armor.step(tick)
   thermal_airflow_test.step(tick, assert_true, assert_near, tlog)
   if tick > 1 then
     transport_test.observe_tick(tick, assert_true, tlog)
@@ -1025,6 +1026,7 @@ script.on_event(defines.events.on_tick, function(event)
     local he = state.rigs.he
     assert_true(not he.tgt1.disabled_by_script, "HE Superconducting Ring: >=150 MeV unlocks high-energy matrix crafting!")
     he.speed_single_target = he.tgt1.crafting_speed
+    armor.verify_live(assert_true)
 
     -- Add a 2nd Extractor + 2nd Target on the bottom straight (going WEST at y=68.5) to test multi-target current sharing!
     local surface = game.surfaces[1]

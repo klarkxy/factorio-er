@@ -32,10 +32,15 @@ data:extend({
   }
 })
 
--- Forward-compatible shared 8x6 vehicle engineering equipment grid (#32 / #33)
+-- Shared 8x6 vehicle engineering equipment grid (#32 / #33)
 if not (data.raw["equipment-category"] and data.raw["equipment-category"]["er-engineering-grid"]) then
   data:extend({
     { type = "equipment-category", name = "er-engineering-grid" }
+  })
+end
+if not (data.raw["equipment-category"] and data.raw["equipment-category"]["er-vehicle-grid"]) then
+  data:extend({
+    { type = "equipment-category", name = "er-vehicle-grid" }
   })
 end
 
@@ -46,7 +51,7 @@ if not (data.raw["equipment-grid"] and data.raw["equipment-grid"]["er-transport-
       name = "er-transport-equipment-grid",
       width = 8,
       height = 6,
-      equipment_categories = { "armor", "er-engineering-grid" }
+      equipment_categories = { "er-engineering-grid", "er-vehicle-grid" }
     }
   })
 end

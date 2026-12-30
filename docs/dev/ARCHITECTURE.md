@@ -20,7 +20,7 @@ The data stage requires every domain. It loads categories and graphics, then ite
 
 ## Runtime lifecycle
 
-The **19 modules** below follow `MODULE_NAMES` order. The dispatcher requires all of them before it calls `bind(bus)`. The bus contains `modules` by name, [`storage`](../../mod/scripts/util/storage.lua) and [`grid`](../../mod/scripts/util/grid.lua). Module references are rebuilt when the code loads. Persistent world state lives in `storage.er`.
+The **20 modules** below follow `MODULE_NAMES` order. The dispatcher requires all of them before it calls `bind(bus)`. The bus contains `modules` by name, `module_list`, [`storage`](../../mod/scripts/util/storage.lua) and [`grid`](../../mod/scripts/util/grid.lua). Module references are rebuilt when the code loads. Persistent world state lives in `storage.er`.
 
 | # | Module | Responsibility |
 | ---: | --- | --- |
@@ -40,11 +40,12 @@ The **19 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | 14 | [transport](../../mod/scripts/transport.lua) | Waterway shipping shoreline guards, generic ports and landing-pad airports, free-flight aircraft state machine and unified schedule/interrupt controller |
 | 15 | [milestones](../../mod/scripts/milestones.lua) | Freeplay starter kit, first occurrences and handbook |
 | 16 | [commissions](../../mod/scripts/commissions.lua) | Optional force jobs, production checks, records and player gauges |
-| 17 | [research](../../mod/scripts/research.lua) | On-demand laboratory card statistics |
-| 18 | [motion](../../mod/scripts/motion.lua) | Working indicators driven by sampled machine state |
-| 19 | [gui](../../mod/scripts/gui.lua) | Inspector selection, pinning, action dispatch and overlays |
+| 17 | [equipment](../../mod/scripts/equipment.lua) | Freeplay starter suit + personal bot loadout, 1 Hz portable radar survey and conserved field auto-repair/fault alerts across personal armors and mobile vehicles |
+| 18 | [research](../../mod/scripts/research.lua) | On-demand laboratory card statistics |
+| 19 | [motion](../../mod/scripts/motion.lua) | Working indicators driven by sampled machine state |
+| 20 | [gui](../../mod/scripts/gui.lua) | Inspector selection, pinning, action dispatch and overlays |
 
-[Campaign setup](../../mod/scripts/campaign.lua), the registry, UI helpers and scenario scripts are outside this list. Field equipment uses Factorio's native equipment grid. There is no armor tick loop.
+[Campaign setup](../../mod/scripts/campaign.lua), the registry, UI helpers and scenario scripts are outside this list. Most field equipment runs directly inside Factorio's native C++ equipment grid (`er-engineering-grid` / `er-vehicle-grid`), while `equipment.lua` executes once per 60 ticks only over active carriers equipped with `er-portable-radar-scanner` or `er-auto-repair-monitor`.
 
 1. **New game.** Create storage, run module `on_init` hooks, run campaign setup, then rescan existing entities.
 2. **Configuration change.** Migrate storage, run campaign migration and setup, dispatch `on_configuration_changed(data)`, then rescan. The campaign has a targeted legacy research migration. Check its source-version guard before adding mappings. Modules such as defense, commissions and motion initialize their own records.
@@ -80,7 +81,7 @@ The **19 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 2. When `tick % 30 == 0`, run `defense.update(tick)` for scrub batches. Every 60 ticks the same call also handles shaft emissions, radar sweeps and interlocks.
 3. When `tick % interval == 0`, run pneumatic → power pre-pass → mechanical → power post-pass. The runtime-global `er-mechanical-update-interval` defaults to 15 ticks and accepts 1–60. Airflow reads the preceding shaft allocation. Motor supply and generator demand enter the new allocation before the generator receives its share.
 4. Look up `scheduled[tick % 30]`. If present, call that one process with `(tick, 30)`. Each process runs twice per game second at its own offset.
-5. When `tick % 60 == 0`, run milestones and handbook → commissions → GUI. Research statistics are read on demand.
+5. When `tick % 60 == 0`, run milestones and handbook → commissions → equipment → GUI. Research statistics are read on demand.
 
 | `tick % 30` | Scheduled module | What to observe |
 | ---: | --- | --- |
@@ -170,7 +171,7 @@ The [hub](../../mod/prototypes/endgame.lua) is a 5×5 assembling machine. [Endga
 
 The GUI asks `get_inspector_data(unit, true)` for localized text, checking research and defense first. Remote inspection calls `get_inspector_data(unit)` in module order. Preserve the English labels and machine-readable values used by scenarios. A record includes `title`, `domain`, `status_level` (`ok`, `warn` or `error`), `status_text`, `metrics` with label/value pairs and optional `bottlenecks` and `actions`. A title may be a LocalisedString. A domain returns `nil` for unhandled units.
 
-[control.lua](../../mod/control.lua) registers twenty-two methods on `engineering_revolution`.
+[control.lua](../../mod/control.lua) registers twenty-four methods on `engineering_revolution`.
 
 | Method | Contract |
 | --- | --- |
@@ -181,6 +182,8 @@ The GUI asks `get_inspector_data(unit, true)` for localized text, checking resea
 | `open_guide(player_index, page_id)` | Opens the handbook for a valid player. A missing or unknown page resolves to `home`. Returns a boolean. |
 | `force_sync()` | Runs the mechanical step at the configured interval, all eight processes once in table order regardless of offset, then `endgame.update` at the current tick. It can change state. It skips the separate defense pass, milestones, commissions and GUI refresh. Endgame aliases `update` to `on_tick` and rejects duplicate samples. |
 | `start_joint_trial(unit, tier_or_opts)` | Defaults to tier 1 and returns success plus a message. A table may specify `tier` and the test override `duration_override` or `phase_duration` in seconds per phase. Invalid tiers and a second start on a running hub are rejected. |
+| `equip_starter_loadout(target)` | Equips `er-starter-suit` (`6×4` grid with `4×` solar panels, pre-charged `20 MJ` battery and `er-starter-roboport`) plus `10` construction robots and `10` repair packs on a player or character when the armor slot is empty. |
+| `get_equipment_carrier_state(target)` | Returns `scanner` (charted radius and surveyed resource totals) and `monitor` (repaired HP and fault count) state for a player or grid-equipped vehicle carrier. |
 | `set_mechanical_control(unit, opts)` | Updates `manual_engaged`, `gear_ratio_mode` (`torque_2_1` / `speed_1_2`) or `crank_until_tick` on tracked mechanical node `unit` and marks topology dirty. |
 | `get_mechanical_debug(unit)` | Returns a plain snapshot table of node, sub-shaft, network and pass-through inserter-segment telemetry for tracked mechanical node `unit`. |
 | `get_airflow_at(surface_index, tx, ty)` | Returns `(strength, direction)` of open-space airflow on tile `(tx, ty)`. |
