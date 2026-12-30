@@ -282,8 +282,16 @@ local function return_or_spill_stack(stack_spec, target_inv, surface, position, 
       force = force,
       allow_belts = false
     })
+    rem = 0
   end
-  return (stack_spec.count or 1)
+  return (stack_spec.count or 1) - rem
+end
+
+local function bounds_center(b)
+  if b and b.x1 and b.x2 and b.y1 and b.y2 then
+    return { x = (b.x1 + b.x2 + 1) * 0.5, y = (b.y1 + b.y2 + 1) * 0.5 }
+  end
+  return nil
 end
 
 -- Eject all modules from a facility (proxy or native) into player/buffer/ground with 0 loss & 0 duplication
@@ -298,15 +306,26 @@ function M.eject_modules(entity, unit_number, target_inv_or_player, surface_over
     end
   end
 
-  local surf = surface_override or (entity and entity.valid and entity.surface) or nil
-  local pos = pos_override or (entity and entity.valid and entity.position) or nil
-  local force = (entity and entity.valid and entity.force) or nil
+  local erec = (unit and storage and storage.er and storage.er.entities) and storage.er.entities[unit] or nil
+  local surf = surface_override
+    or (entity and entity.valid and entity.surface)
+    or (erec and erec.surface_index and game and game.surfaces[erec.surface_index])
+    or (game and game.surfaces[1])
+    or nil
+  local pos = pos_override
+    or (entity and entity.valid and entity.position)
+    or (erec and erec.position)
+    or (erec and bounds_center(erec.bounds))
+    or nil
+  local force = (entity and entity.valid and entity.force)
+    or (game and game.forces and game.forces["player"])
+    or nil
   local total_ejected = 0
 
   if unit then
     local pmap = get_proxy_map()
     local list = pmap[unit]
-    if list then
+    if list and ((target_inv and target_inv.valid) or (surf and surf.valid and pos)) then
       pmap[unit] = nil
       for i = 1, #list do
         total_ejected = total_ejected + return_or_spill_stack(

@@ -127,6 +127,10 @@ function M.run_static_audit(assert_true, assert_near, tlog)
       and prototypes.recipe["electronic-circuit"].on_crafted_event ~= nil
       and prototypes.recipe["steel-plate"].on_crafted_event ~= nil,
       "Quality mode: raise_on_crafted allocated dynamic on_crafted_event IDs on ER & shared recipes")
+    assert_true(prototypes.recipe["electronic-circuit"].can_set_quality ~= false
+      and prototypes.recipe["steel-plate"].can_set_quality ~= false
+      and prototypes.recipe["er-roll-steel-plate"].can_set_quality == false,
+      "Quality mode: shared crafting/smelting recipes preserve can_set_quality while exclusive hopper recipes lock it")
   else
     assert_near(metro_fx.speed or 0, 0.15, 1e-4, "Pure Base mode: er-mod-precision-metrology fallback speed = +15%")
     assert_near(metro_fx.consumption or 0, -0.10, 1e-4, "Pure Base mode: er-mod-precision-metrology fallback consumption = -10%")
@@ -335,6 +339,43 @@ function M.setup(surface, assert_true, assert_near, tlog)
       local d_orphans = surface.find_entities_filtered({ name = "er-quality-hopper", position = dpos, radius = 0.5 })
       assert_true(sp_u == 4 and sp_e == 5 and #d_orphans == 0,
         string.format("Hopper Destruction Hygiene: spilled exact 4 unc + 5 epic items & 0 orphan hoppers (sp=%d,%d)", sp_u, sp_e))
+
+      -- 4) Shared-Category Quality Selection Preservation on Non-Hopper Machines + Normalization on Hopper Machines!
+      local van_asm = place(surface, { name = "assembling-machine-2", position = { -6.5, 8.5 }, direction = N }, assert_true)
+      van_asm.set_recipe("electronic-circuit", "uncommon")
+      local vr, vq = van_asm.get_recipe()
+      assert_true(vr ~= nil and vr.name == "electronic-circuit" and vq ~= nil and vq.name == "uncommon",
+        "Shared Recipe Quality Compatibility: non-hopper assembling-machine-2 can select uncommon electronic-circuit")
+      van_asm.destroy({ raise_destroy = true })
+
+      local hop_asm = place(surface, { name = "er-mechanical-assembler", position = { -6.5, 8.5 }, direction = N }, assert_true)
+      hop_asm.set_recipe("electronic-circuit", "uncommon")
+      remote.call(API, "get_hopper_state", hop_asm.unit_number)
+      local hr, hq = hop_asm.get_recipe()
+      assert_true(hr ~= nil and hr.name == "electronic-circuit" and hq ~= nil and hq.name == "normal",
+        "Hopper Recipe Normalization: er-mechanical-assembler normalizes shared recipe selection to normal for mixed-quality feeding")
+      hop_asm.destroy({ raise_destroy = true })
+
+      -- 5) Proxy-Module Destruction Spill Hygiene (invalid entity fallback via registry bounds!)
+      local die_tacc = place(surface, { name = "er-thermal-accumulator", position = { -6.5, 8.5 } }, assert_true)
+      local dt_pos = die_tacc.position
+      assert_true(remote.call(API, "install_facility_module", die_tacc.unit_number, "er-mod-thermal-insulation", 2) == 2,
+        "Installed 2 thermal liners into test er-thermal-accumulator")
+      die_tacc.destroy({ raise_destroy = true })
+      remote.call(API, "rescan")
+      local mod_spills = surface.find_entities_filtered({
+        type = "item-entity",
+        area = { { dt_pos.x - 4, dt_pos.y - 4 }, { dt_pos.x + 4, dt_pos.y + 4 } }
+      })
+      local spilled_liners = 0
+      for _, gi in ipairs(mod_spills) do
+        if gi.stack and gi.stack.valid_for_read and gi.stack.name == "er-mod-thermal-insulation" then
+          spilled_liners = spilled_liners + gi.stack.count
+        end
+        gi.destroy()
+      end
+      assert_true(spilled_liners == 2,
+        string.format("Proxy Module Destruction Hygiene: destroying er-thermal-accumulator spilled exact 2 thermal liners via bounds fallback (sp=%d)", spilled_liners))
     end
 
     -- Live Rig Q1: Deterministic `base_output_quality == min(consumed_input_qualities)` (0 quality modules!)
@@ -723,14 +764,8 @@ function M.step(tick, surface, assert_true, assert_near, tlog)
     return false
   end
 
-  -- Tick 510: Disconnect modded flywheel clutch & block modded heat-pump hot pipe!
-  if tick == 510 then
-    assert_true(p.fw_a_mod.crafting_speed > p.fw_a_base.crafting_speed * 1.10,
-      string.format("Public Facility (Flywheel Coast): modded flywheel sustains higher connected coast speed (%.3fx vs %.3fx)",
-        p.fw_a_mod.crafting_speed, p.fw_a_base.crafting_speed))
-    remote.call(API, "set_mechanical_control", p.fw_cl_mod.unit_number, { manual_engaged = false })
-
-    -- Verify Heat Pump throughput boost before blocking hot outlet
+  if tick == 390 then
+    -- Verify Heat Pump throughput boost before cutting hot outlet pipe
     assert_true(p.hp_mod.products_finished > p.hp_base.products_finished,
       string.format("Public Facility (Heat Pump): 2 bearings boost piped -80°C coolant cycles (%d > %d)",
         p.hp_mod.products_finished, p.hp_base.products_finished))
@@ -738,13 +773,28 @@ function M.step(tick, surface, assert_true, assert_near, tlog)
     assert_true(far_coil_info ~= nil and tostring(far_coil_info.status_text):find("10.0 T", 1, true) == nil,
       "Public Facility (Heat Pump): modules do NOT expand cryo aura to unconnected coil")
     p.hp_mod_hot.set_infinity_pipe_filter({ name = "er-thermal-coolant", percentage = 1.0, temperature = 200, mode = "at-least" })
-    p.hp_cycles_at_block = p.hp_mod.products_finished
+    p.hp_mod.set_fluid(p.hp_mod.fluids_count, { name = "er-thermal-coolant", amount = 1000, temperature = 200 })
     return false
   end
 
-  -- Tick 660: Final assertions for Disconnection Zeroing, Conservation Loops, Thermal Retention, Proxy Module Return & Live Mixed-Quality Hoppers!
-  if tick == 660 then
-    tlog("=== PR-2d (#27) TICK 660: Final Hopper, Uplift, Active Filtering & Public-Facility Disconnection Checks ===")
+  -- Tick 510: Disconnect modded flywheel clutch!
+  if tick == 510 then
+    assert_true(p.fw_a_mod.crafting_speed > p.fw_a_base.crafting_speed * 1.10,
+      string.format("Public Facility (Flywheel Coast): modded flywheel sustains higher connected coast speed (%.3fx vs %.3fx)",
+        p.fw_a_mod.crafting_speed, p.fw_a_base.crafting_speed))
+    remote.call(API, "set_mechanical_control", p.fw_cl_mod.unit_number, { manual_engaged = false })
+    return false
+  end
+
+  if tick == 565 then
+    p.hp_cycles_post_full = p.hp_mod.products_finished
+    p.hp_base_post_full = p.hp_base.products_finished
+    return false
+  end
+
+  -- Tick 720: Final assertions for Disconnection Zeroing, Conservation Loops, Thermal Retention, Proxy Module Return & Live Mixed-Quality Hoppers!
+  if tick == 720 then
+    tlog("=== PR-2d (#27) TICK 720: Final Hopper, Uplift, Active Filtering & Public-Facility Disconnection Checks ===")
 
     -- 1) Disconnected public-facility gains vanish completely (0 aura!)
     assert_true(p.fw_a_mod.disabled_by_script == true,
@@ -756,9 +806,11 @@ function M.step(tick, surface, assert_true, assert_near, tlog)
     assert_true(w_closed == 0,
       "Disconnection Check (Focusing Lens): closing inline shutter drops downstream beam to 0 W")
     local hp_stalled = (p.hp_mod.status == defines.entity_status.full_output)
-      or (p.hp_mod.products_finished <= (p.hp_cycles_at_block or 0) + 2)
+      and (p.hp_mod.products_finished == (p.hp_cycles_post_full or -1))
+      and (p.hp_base.products_finished > (p.hp_base_post_full or 0))
     assert_true(hp_stalled,
-      "Conservation Check (Heat Pump): modded heat pump stalls cleanly when hot sink pipe blocks")
+      string.format("Conservation Check (Heat Pump): blocked modded heat pump hits full_output with 0 post-full cycles (%d -> %d, status=%s) while unblocked control advances (%d -> %d)",
+        p.hp_cycles_post_full or -1, p.hp_mod.products_finished, tostring(p.hp_mod.status), p.hp_base_post_full or -1, p.hp_base.products_finished))
 
     -- 2) Closed Motor <-> Modded Generator (90% eff) loop strictly decays (< 1.0 round-trip, zero free energy!)
     assert_true(p.loop_asm.disabled_by_script == true or p.loop_asm.crafting_speed < 0.15,

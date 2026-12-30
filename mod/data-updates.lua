@@ -182,7 +182,13 @@ if mods["quality"] then
     "er-rocket-assembly-bay"
   }
 
+  local hopper_eligible_set = {}
+  for _, mname in ipairs(HOPPER_ELIGIBLE_MACHINES) do
+    hopper_eligible_set[mname] = true
+  end
+
   local hopper_categories = {}
+  local non_hopper_categories = {}
   local IGNORED_CYCLE_CATEGORIES = {
     ["er-combustion-drive"] = true,
     ["er-passive-facility-drive"] = true,
@@ -213,35 +219,59 @@ if mods["quality"] then
     end
   end
 
-  -- Configure recipes craftable in hopper machines (plus active `er-*` recipes) with:
-  --   `can_set_quality = false` (quality comes organically from inputs + metrology uplift, never per-recipe locking!)
-  --   `raise_on_crafted = true` (allocates `LuaRecipePrototype.on_crafted_event` for 0-polling batch feeding!)
-  for rname, rec in pairs(data.raw.recipe or {}) do
-    if not rname:match("%-recycling$") then
-      local rec_cat = rec.category
-      if not rec_cat and not rec.categories then
-        rec_cat = "crafting"
-      end
-      local matches = (rname:sub(1, 3) == "er-")
-      if rec_cat and hopper_categories[rec_cat] then
-        matches = true
-      end
-      if rec.categories then
-        for i = 1, #rec.categories do
-          if hopper_categories[rec.categories[i]] then
-            matches = true
-            break
+  -- Record crafting categories also served by non-hopper machines (vanilla assemblers, electric-furnace,
+  -- chemical-plant, character hand-crafting, burner disposal, etc.) so shared categories NEVER lose
+  -- `can_set_quality` on non-hopper machines!
+  for _, bucket_name in ipairs({ "assembling-machine", "furnace", "character" }) do
+    local bucket = data.raw[bucket_name]
+    if bucket then
+      for ename, proto in pairs(bucket) do
+        if not hopper_eligible_set[ename] then
+          for _, cat in ipairs(proto.crafting_categories or {}) do
+            non_hopper_categories[cat] = true
           end
         end
       end
-      if IGNORED_CYCLE_CATEGORIES[rec_cat or ""] then
-        matches = false
-      elseif rec.categories and #rec.categories == 1 and IGNORED_CYCLE_CATEGORIES[rec.categories[1]] then
-        matches = false
+    end
+  end
+
+  -- Configure hopper-reachable recipes:
+  --   `raise_on_crafted = true` on all hopper-reachable recipes (so `on_crafted_event` drives 0-polling batch feeding).
+  --   `can_set_quality = false` ONLY on recipes whose crafting categories are exclusively served by
+  --   `HOPPER_ELIGIBLE_MACHINES` (shared `crafting`, `smelting`, `chemistry`, etc. stay selectable on non-hopper machines,
+  --   while hopper-managed ER machines normalize any non-normal recipe selection at runtime).
+  for rname, rec in pairs(data.raw.recipe or {}) do
+    if not rname:match("%-recycling$") then
+      local cats = {}
+      if rec.categories and #rec.categories > 0 then
+        for i = 1, #rec.categories do
+          cats[#cats + 1] = rec.categories[i]
+        end
+      else
+        cats[1] = rec.category or "crafting"
       end
-      if matches then
-        rec.can_set_quality = false
+
+      local in_hopper = false
+      local in_non_hopper = false
+      local all_ignored = true
+      for i = 1, #cats do
+        local c = cats[i]
+        if not IGNORED_CYCLE_CATEGORIES[c] then
+          all_ignored = false
+          if hopper_categories[c] then
+            in_hopper = true
+          end
+          if non_hopper_categories[c] then
+            in_non_hopper = true
+          end
+        end
+      end
+
+      if not all_ignored and (in_hopper or rname:sub(1, 3) == "er-") then
         rec.raise_on_crafted = true
+        if in_hopper and not in_non_hopper then
+          rec.can_set_quality = false
+        end
       end
     end
   end

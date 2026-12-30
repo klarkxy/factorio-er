@@ -321,8 +321,12 @@ remote.add_interface("engineering_revolution", {
   end,
   eject_facility_modules = function(unit_number)
     local rec = er_storage.get().entities[unit_number]
-    if not rec then return 0 end
-    return fmods.eject_modules(rec.entity, unit_number, nil)
+    local surf = rec and rec.surface_index and game.surfaces[rec.surface_index] or nil
+    local b = rec and rec.bounds or nil
+    local pos = (rec and rec.position)
+      or (b and b.x1 and { x = (b.x1 + b.x2 + 1) * 0.5, y = (b.y1 + b.y2 + 1) * 0.5 })
+      or nil
+    return fmods.eject_modules(rec and rec.entity or nil, unit_number, nil, surf, pos)
   end,
   get_facility_modules = function(unit_number)
     local rec = er_storage.get().entities[unit_number]

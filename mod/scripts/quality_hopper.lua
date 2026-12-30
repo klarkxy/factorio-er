@@ -327,17 +327,48 @@ local function sync_assembler_filters(rec, target_inv)
   local hinv = hopper.get_inventory(defines.inventory.chest)
   if not hinv then return end
 
-  local recipe = ent.get_recipe()
+  local recipe, recipe_quality = ent.get_recipe()
+  local refunded_stacks = nil
+  -- Shared crafting categories keep `can_set_quality = true` for non-hopper vanilla machines;
+  -- on hopper-managed ER machines, normalize any non-normal recipe selection back to `"normal"`
+  -- so normal-equivalent batch feeding works seamlessly while refunding any held items cleanly!
+  if recipe and recipe_quality and recipe_quality.name ~= "normal" then
+    local refunded = ent.set_recipe(recipe.name, "normal")
+    recipe = ent.get_recipe()
+    if type(refunded) == "table" then
+      refunded_stacks = {}
+      for k, v in pairs(refunded) do
+        if type(v) == "table" and v.name and (v.count or 0) > 0 then
+          refunded_stacks[#refunded_stacks + 1] = {
+            name = v.name,
+            count = v.count,
+            quality = (type(v.quality) == "table" and v.quality.name) or v.quality or "normal"
+          }
+        elseif type(k) == "string" and type(v) == "number" and v > 0 then
+          refunded_stacks[#refunded_stacks + 1] = { name = k, count = v, quality = "normal" }
+        end
+      end
+    end
+  end
   local rname = recipe and recipe.name or nil
 
-  if rec.recipe_name == rname and rec.filters_ready then
+  if rec.recipe_name == rname and rec.filters_ready and not refunded_stacks then
     compact_hopper_stacks(hinv, (rec.active_slots or 0))
     sync_hopper_backpressure(rec)
     return
   end
 
+  if ent.unit_number then
+    get_qh().pending_quality[ent.unit_number] = nil
+  end
+
   -- Extract all existing items from hopper before re-filtering slots
   local saved = {}
+  if refunded_stacks then
+    for i = 1, #refunded_stacks do
+      saved[#saved + 1] = refunded_stacks[i]
+    end
+  end
   for slot = 1, #hinv do
     local st = hinv[slot]
     if st and st.valid_for_read then
@@ -760,10 +791,52 @@ function M.on_init()
   get_qh()
 end
 
+local function bounds_center(b)
+  if b and b.x1 and b.x2 and b.y1 and b.y2 then
+    return { x = (b.x1 + b.x2 + 1) * 0.5, y = (b.y1 + b.y2 + 1) * 0.5 }
+  end
+  return nil
+end
+
+local function destroy_and_evacuate_hopper(rec, target_buf, surf_fallback, pos_fallback, force_fallback)
+  local hopper = rec and rec.hopper
+  if not (hopper and hopper.valid) then return end
+  local hsurf = surf_fallback or hopper.surface
+  local hpos = pos_fallback or hopper.position
+  local hforce = force_fallback or hopper.force
+  local hinv = hopper.get_inventory(defines.inventory.chest)
+  if hinv and not hinv.is_empty() then
+    for slot = 1, #hinv do
+      local st = hinv[slot]
+      if st and st.valid_for_read then
+        local spec = {
+          name = st.name,
+          count = st.count,
+          quality = (st.quality and st.quality.name) or "normal"
+        }
+        st.clear()
+        evacuate_stack(spec, target_buf, hsurf, hpos, hforce)
+      end
+    end
+    hinv.clear()
+  end
+  hopper.destroy()
+end
+
 function M.on_configuration_changed()
   local er = bus.storage.get()
   if not HAS_QUALITY_MOD then
-    -- If `quality` mod was disabled on an existing save, clean up any stale table references safely
+    -- If `quality` mod was disabled on an existing save, evacuate & destroy any lingering hoppers first
+    local old_qh = er.quality_hoppers
+    if type(old_qh) == "table" and type(old_qh.by_machine) == "table" then
+      for _, rec in pairs(old_qh.by_machine) do
+        local ent = rec and rec.entity
+        local surf = (ent and ent.valid and ent.surface) or nil
+        local pos = (ent and ent.valid and ent.position) or nil
+        local force = (ent and ent.valid and ent.force) or nil
+        destroy_and_evacuate_hopper(rec, nil, surf, pos, force)
+      end
+    end
     er.quality_hoppers = { by_machine = {}, starved = {}, pending_quality = {} }
     return
   end
@@ -774,23 +847,7 @@ function M.on_configuration_changed()
   -- Prune stale records whose parent machine no longer exists
   for unit, rec in pairs(qh.by_machine) do
     if not (rec and rec.entity and rec.entity.valid) then
-      if rec and rec.hopper and rec.hopper.valid then
-        local hinv = rec.hopper.get_inventory(defines.inventory.chest)
-        if hinv and not hinv.is_empty() then
-          for slot = 1, #hinv do
-            local st = hinv[slot]
-            if st and st.valid_for_read then
-              evacuate_stack({
-                name = st.name,
-                count = st.count,
-                quality = (st.quality and st.quality.name) or "normal"
-              }, nil, rec.hopper.surface, rec.hopper.position, rec.hopper.force)
-            end
-          end
-          hinv.clear()
-        end
-        rec.hopper.destroy()
-      end
+      destroy_and_evacuate_hopper(rec, nil, nil, nil, nil)
       qh.by_machine[unit] = nil
       qh.starved[unit] = nil
       qh.pending_quality[unit] = nil
@@ -812,11 +869,13 @@ function M.on_built(entity)
   end
 end
 
-function M.on_removed(entity, unit_number, surface_index, _bounds, event)
+function M.on_removed(entity, unit_number, surface_index, bounds, event)
   local target_buf = (event and event.buffer and event.buffer.valid) and event.buffer or nil
   local surf = (entity and entity.valid and entity.surface)
     or (surface_index and game and game.surfaces[surface_index]) or nil
-  local pos = (entity and entity.valid and entity.position) or nil
+  local pos = (entity and entity.valid and entity.position)
+    or bounds_center(bounds) or nil
+  local force = (entity and entity.valid and entity.force) or nil
 
   -- 1. Return/spill any 2-slot proxy modules on `er-generator` or `er-thermal-accumulator`
   if unit_number then
@@ -826,39 +885,18 @@ function M.on_removed(entity, unit_number, surface_index, _bounds, event)
     end
   end
 
-  if not HAS_QUALITY_MOD or not unit_number then return end
-  local qh = get_qh()
-  local rec = qh.by_machine[unit_number]
+  if not unit_number then return end
+  local er = bus.storage.get()
+  local qh = er.quality_hoppers
+  local rec = qh and qh.by_machine and qh.by_machine[unit_number]
   if not rec then return end
 
   -- Clear registry state FIRST so duplicate removal events can never duplicate items
   qh.by_machine[unit_number] = nil
-  qh.starved[unit_number] = nil
-  qh.pending_quality[unit_number] = nil
+  if qh.starved then qh.starved[unit_number] = nil end
+  if qh.pending_quality then qh.pending_quality[unit_number] = nil end
 
-  local hopper = rec.hopper
-  if hopper and hopper.valid then
-    local hsurf = surf or hopper.surface
-    local hpos = pos or hopper.position
-    local hforce = (entity and entity.valid and entity.force) or hopper.force
-    local hinv = hopper.get_inventory(defines.inventory.chest)
-    if hinv and not hinv.is_empty() then
-      for slot = 1, #hinv do
-        local st = hinv[slot]
-        if st and st.valid_for_read then
-          local spec = {
-            name = st.name,
-            count = st.count,
-            quality = (st.quality and st.quality.name) or "normal"
-          }
-          st.clear()
-          evacuate_stack(spec, target_buf, hsurf, hpos, hforce)
-        end
-      end
-      hinv.clear()
-    end
-    hopper.destroy()
-  end
+  destroy_and_evacuate_hopper(rec, target_buf, surf, pos, force)
 end
 
 function M.on_rotated(entity)
@@ -928,25 +966,31 @@ function M.update_starved(tick)
   if not HAS_QUALITY_MOD then return end
   local qh = get_qh()
 
-  -- 1. Check recipe changes on assembling machines (returns incompatible items immediately)
+  -- 1. Check recipe changes & manually emptied `crafter_input` buffers across all tracked hopper machines
   for unit, rec in pairs(qh.by_machine) do
     local ent = rec.entity
     if ent and ent.valid then
       if ent.type == "assembling-machine" then
-        local cur_r = ent.get_recipe()
+        local cur_r, cur_rq = ent.get_recipe()
         local cur_rname = cur_r and cur_r.name or nil
-        if cur_rname ~= rec.recipe_name then
+        if cur_rname ~= rec.recipe_name or (cur_r and cur_rq and cur_rq.name ~= "normal") then
           sync_assembler_filters(rec, nil)
           qh.starved[unit] = true
         end
-      elseif not ent.is_crafting() and not qh.starved[unit] then
+      end
+      if not ent.is_crafting() then
         local cinv = ent.get_inventory(defines.inventory.crafter_input)
         if cinv and cinv.is_empty() then
-          qh.starved[unit] = true
+          qh.pending_quality[unit] = nil
+          if not qh.starved[unit] then
+            qh.starved[unit] = true
+          end
         end
       end
     else
-      M.on_removed(nil, unit, nil, nil, nil)
+      local hpos = (rec.hopper and rec.hopper.valid and rec.hopper.position) or nil
+      local hsurf = (rec.hopper and rec.hopper.valid and rec.hopper.surface.index) or nil
+      M.on_removed(nil, unit, hsurf, hpos and { x1 = math.floor(hpos.x), x2 = math.floor(hpos.x), y1 = math.floor(hpos.y), y2 = math.floor(hpos.y) } or nil, nil)
     end
   end
 
@@ -987,8 +1031,8 @@ function M.enrich_inspector_info(unit_number, info, localised)
 
   local T = inspect.translator(localised, "er-drive")
   if rec.entity and rec.entity.valid and rec.entity.type == "assembling-machine" then
-    local cur_r = rec.entity.get_recipe()
-    if (cur_r and cur_r.name or nil) ~= rec.recipe_name then
+    local cur_r, cur_rq = rec.entity.get_recipe()
+    if (cur_r and cur_r.name or nil) ~= rec.recipe_name or (cur_r and cur_rq and cur_rq.name ~= "normal") then
       sync_assembler_filters(rec, nil)
     end
   end
@@ -1026,8 +1070,8 @@ function M.get_hopper_state(unit_number)
   local rec = qh.by_machine[unit_number]
   if not rec then return nil end
   if rec.entity and rec.entity.valid and rec.entity.type == "assembling-machine" then
-    local cur_r = rec.entity.get_recipe()
-    if (cur_r and cur_r.name or nil) ~= rec.recipe_name then
+    local cur_r, cur_rq = rec.entity.get_recipe()
+    if (cur_r and cur_r.name or nil) ~= rec.recipe_name or (cur_r and cur_rq and cur_rq.name ~= "normal") then
       sync_assembler_filters(rec, nil)
     end
   end

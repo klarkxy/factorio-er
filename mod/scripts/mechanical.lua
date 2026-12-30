@@ -1434,9 +1434,8 @@ function M.update(tick, dt_ticks)
           fn.max_dis_nm = FLYWHEEL_MAX_DIS_NM * m_rate
           fw_cap_j = fw_cap_j + max_j
           fw_max_dis_sum_nm = fw_max_dis_sum_nm + fn.max_dis_nm
-          if (fn.stored_joules or 0) > max_j then
-            fn.stored_joules = max_j
-          end
+          -- 1st-Law kinetic energy conservation: if bearings are removed while charged above new `max_j`,
+          -- do NOT destroy stored Joules — block further charging (`sj >= max_j`) and let excess discharge!
           if sim_dt_sec > 0 then
             fn.last_delta_rpm = 0
             fn.last_delta_w = 0
@@ -2631,7 +2630,7 @@ function M.get_inspector_data(unit_number, localised)
   elseif node.kind == "flywheel" then
     local sj = node.stored_joules or 0
     local max_j = node.max_joules or FLYWHEEL_MAX_JOULES
-    local pct = (sj / math.max(1.0, max_j)) * 100.0
+    local pct = math.min(160.0, (sj / math.max(1.0, max_j)) * 100.0)
     local dw = node.last_delta_w or 0
     metrics[#metrics + 1] = {
       label = T("stored-energy", "Stored Kinetic Energy"),

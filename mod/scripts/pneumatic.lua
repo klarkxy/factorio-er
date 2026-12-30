@@ -841,7 +841,8 @@ function M.get_inspector_data(unit_number, localised)
     local strength = string.format("%.2f", str)
     metrics[#metrics + 1] = { label = T("strength", "Airflow Strength"),
       value = blower and T("blower-max", "%s (max 2.00)", strength) or strength }
-    local size = "2 × " .. tostring(blower and BLOWER_RANGE or FAN_RANGE)
+    local reach = (brec and brec.range) or (blower and BLOWER_RANGE or FAN_RANGE)
+    local size = "2 × " .. tostring(reach)
     metrics[#metrics + 1] = { label = T("cone", "Airflow Reach"),
       value = T("cone-size", "%s open corridor %s", size, localised and dir or "") }
     return {
@@ -910,7 +911,7 @@ function M.get_selection_overlay(entity)
   local rec = pneu.blowers[entity.unit_number]
   local live_str = rec and rec.last_strength or 0
   local preview_str = (live_str > 0) and live_str or ((name == "er-electric-fan") and FAN_BASE_STRENGTH or 1.0)
-  local range = (name == "er-electric-fan") and FAN_RANGE or BLOWER_RANGE
+  local range = (rec and rec.range) or ((name == "er-electric-fan") and FAN_RANGE or BLOWER_RANGE)
   local origins, dir = get_outlet_origins(entity)
   local occ = (rec and rec.cached_dir == dir and rec.corridor_occ)
     or build_corridor_occlusion(entity, origins, dir, range, false)
