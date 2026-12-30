@@ -86,6 +86,7 @@ local trial_test = require("__engineering-revolution__/scenarios/er-tests/trial"
 local startup_test = require("__engineering-revolution__/scenarios/er-tests/startup")
 local defense_test = require("__engineering-revolution__/scenarios/er-tests/defense")
 local armor = require("__engineering-revolution__/scenarios/er-tests/armor")
+local perf_suite = require("__engineering-revolution__/scenarios/er-tests/perf")
 local worldgen_test = require("__engineering-revolution__/scenarios/er-tests/worldgen_test")
 
 -- Arena Builder (flat grass + long shoreline water strip at y in [-25, -20])
@@ -725,6 +726,63 @@ local function setup_stress_factory(surface, target_count)
 end
 
 -- ============================================================================
+-- Deterministic Performance Baseline Verification (--test-arg perf_baseline)
+-- Exercises all 5 benchmark builders & dynamic step functions deterministically.
+-- For native C++ `--benchmark` timings across saved .zip fixtures, run:
+--   pwsh -File .\tools\tests\perf_baseline.ps1
+-- ============================================================================
+local function run_perf_baseline_smoke(tick)
+  local surface = game.surfaces[1]
+  if tick == 1 then
+    local sum0 = perf_suite.setup_empty(surface)
+    assert_true(sum0.entity_count == 0, "perf_baseline empty arena has 0 tracked ER entities")
+  elseif tick == 10 then
+    local sum_idle, placed = perf_suite.setup_idle_factory(surface, 1000)
+    assert_true(placed >= 950 and sum_idle.entity_count >= 950,
+      string.format("perf_baseline idle factory tracks ~1000 entities (placed=%d, tracked=%d)", placed, sum_idle.entity_count))
+  elseif tick == 60 then
+    local sum_100 = perf_suite.setup_active_factory(surface, 100, false)
+    assert_true(sum_100.entity_count >= 95 and sum_100.mech_networks >= 4,
+      string.format("perf_baseline steady-100 active (tracked=%d, mech_nets=%d)", sum_100.entity_count, sum_100.mech_networks))
+  elseif tick == 120 then
+    local sum_1000 = perf_suite.setup_active_factory(surface, 1000, true)
+    storage.perf_link_specs = perf_suite.collect_reconnect_links(surface)
+    storage.perf_burst_entities = {}
+    storage.perf_links_severed = false
+    assert_true(sum_1000.entity_count >= 980 and #storage.perf_link_specs == 39,
+      string.format("perf_baseline steady-1000 active (tracked=%d, links=%d)", sum_1000.entity_count, #storage.perf_link_specs))
+  elseif tick == 200 then
+    local before = remote.call("engineering_revolution", "get_storage_summary").entity_count
+    perf_suite.burst_step(200)
+    local peak = remote.call("engineering_revolution", "get_storage_summary").entity_count
+    assert_true(peak == before + 210, string.format("perf_baseline burst build added 210 ER entities (%d -> %d)", before, peak))
+    storage.perf_base_count = before
+  elseif tick == 300 then
+    perf_suite.burst_step(300)
+    local after = remote.call("engineering_revolution", "get_storage_summary").entity_count
+    assert_true(after == storage.perf_base_count, string.format("perf_baseline burst teardown restored count (%d)", after))
+  elseif tick == 400 then
+    local link_n = #storage.perf_link_specs
+    perf_suite.reconnect_step(400)
+    local severed = remote.call("engineering_revolution", "get_storage_summary").entity_count
+    assert_true(severed == storage.perf_base_count - link_n,
+      string.format("perf_baseline disconnect severed %d trunk links (%d)", link_n, severed))
+  elseif tick == 500 then
+    perf_suite.reconnect_step(500)
+    local restored = remote.call("engineering_revolution", "get_storage_summary").entity_count
+    assert_true(restored == storage.perf_base_count,
+      string.format("perf_baseline reconnect restored all trunk links (%d)", restored))
+  elseif tick == 900 then
+    perf_suite.topup_step(900)
+    local final_sum = remote.call("engineering_revolution", "get_storage_summary")
+    assert_true(final_sum.entity_count == storage.perf_base_count and final_sum.mech_networks >= 28,
+      string.format("perf_baseline sustained top-up healthy (tracked=%d, mech_nets=%d)", final_sum.entity_count, final_sum.mech_networks))
+    tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+    script.finish_test(not state.failed)
+  end
+end
+
+-- ============================================================================
 -- Tick-Driven Deterministic Verification Timeline
 -- ============================================================================
 script.on_event(defines.events.on_script_path_request_finished, function(event)
@@ -747,6 +805,11 @@ script.on_event(defines.events.on_tick, function(event)
       end
       script.finish_test(not state.failed)
     end
+    return
+  end
+
+  if mode == "perf_baseline" then
+    run_perf_baseline_smoke(tick)
     return
   end
 
