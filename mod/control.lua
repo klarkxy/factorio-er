@@ -199,6 +199,12 @@ script.on_event(defines.events.on_gui_value_changed, function(event)
   end
 end)
 
+script.on_event(defines.events.on_player_removed, function(event)
+  if modules.gui and modules.gui.on_player_removed then
+    modules.gui.on_player_removed(event)
+  end
+end)
+
 -- Tick Dispatch
 -- Fast cadence (every 15 ticks = 4 Hz by default; exact mechanical interval configurable)
 script.on_event(defines.events.on_tick, function(event)

@@ -41,75 +41,89 @@ fi
   exit $LASTEXITCODE
 }
 
+function Escape-BashSingleQuoted([string]$s) {
+  return "'" + ($s -replace "'", "'\''") + "'"
+}
+
 $optBool    = if ($EnableOptionalMods) { "true" } else { "false" }
 $unusedFlag = if ($SkipUnusedCheck) { "" } else { "--check-unused-prototype-data" }
 $heavyFlag  = if ($Heavy) { "--benchmark-consistency" } else { "" }
 $mode       = if ($Benchmark) { "benchmark" } else { "test-scenario" }
-$testArgEsc = $TestArg.Replace("'", "'\''")
-$scenarioEsc = $Scenario.Replace("'", "'\''")
-$wslModEsc  = $WslModSrc.Replace("'", "'\''")
 
-$bashScript = @"
-#!/usr/bin/env bash
-set -euo pipefail
-BIN="\$HOME/.cache/factorio-headless-2.1.28/factorio/bin/x64/factorio"
-if [ ! -x "\$BIN" ]; then
-  echo "[run_tests] ERROR: WSL2 Factorio 2.1.28 headless binary missing at \$BIN" >&2
+$preamble = @(
+  "#!/usr/bin/env bash"
+  "set -euo pipefail"
+  "OPT_BOOL=$(Escape-BashSingleQuoted $optBool)"
+  "UNUSED_FLAG=$(Escape-BashSingleQuoted $unusedFlag)"
+  "HEAVY_FLAG=$(Escape-BashSingleQuoted $heavyFlag)"
+  "MODE=$(Escape-BashSingleQuoted $mode)"
+  "SCENARIO=$(Escape-BashSingleQuoted $Scenario)"
+  "TEST_ARG=$(Escape-BashSingleQuoted $TestArg)"
+  "TEST_TICKS=$(Escape-BashSingleQuoted "$TestTicks")"
+  "BENCH_TICKS=$(Escape-BashSingleQuoted "$BenchmarkTicks")"
+  "WSL_MOD_SRC=$(Escape-BashSingleQuoted $WslModSrc)"
+) -join "`n"
+
+$body = @'
+
+BIN="$HOME/.cache/factorio-headless-2.1.28/factorio/bin/x64/factorio"
+if [ ! -x "$BIN" ]; then
+  echo "[run_tests] ERROR: WSL2 Factorio 2.1.28 headless binary missing at $BIN" >&2
   exit 2
 fi
 
 RUN_DIR="/tmp/factorio-er-run"
-MODS_DIR="\$RUN_DIR/mods"
-DATA_DIR="\$RUN_DIR/data"
-CFG="\$RUN_DIR/config.ini"
+MODS_DIR="$RUN_DIR/mods"
+DATA_DIR="$RUN_DIR/data"
+CFG="$RUN_DIR/config.ini"
 LOG_WIN="/mnt/h/Temp/factorio-er/logs/test-run.log"
 
-mkdir -p "\$MODS_DIR" "\$DATA_DIR" "\$(dirname "\$LOG_WIN")"
-ln -sfn '$wslModEsc' "\$MODS_DIR/engineering-revolution"
+mkdir -p "$MODS_DIR" "$DATA_DIR" "$(dirname "$LOG_WIN")"
+ln -sfn "$WSL_MOD_SRC" "$MODS_DIR/engineering-revolution"
 
-cat > "\$MODS_DIR/mod-list.json" <<'JSON'
+cat > "$MODS_DIR/mod-list.json" <<JSON
 {
   "mods": [
     { "name": "base", "enabled": true },
-    { "name": "elevated-rails", "enabled": $optBool },
-    { "name": "quality", "enabled": $optBool },
-    { "name": "space-age", "enabled": $optBool },
+    { "name": "elevated-rails", "enabled": $OPT_BOOL },
+    { "name": "quality", "enabled": $OPT_BOOL },
+    { "name": "space-age", "enabled": $OPT_BOOL },
     { "name": "engineering-revolution", "enabled": true }
   ]
 }
 JSON
 
-cat > "\$CFG" <<INI
+cat > "$CFG" <<INI
 [path]
 read-data=__PATH__executable__/../../data
-write-data=\$DATA_DIR
+write-data=$DATA_DIR
 INI
 
 set +e
-if [ "$mode" = "benchmark" ]; then
-  SAVE="\$RUN_DIR/bench-save.zip"
-  rm -f "\$SAVE"
+if [ "$MODE" = "benchmark" ]; then
+  SAVE="$RUN_DIR/bench-save.zip"
+  rm -f "$SAVE"
   CREATE_ARGS=()
-  if [ -n "$unusedFlag" ]; then CREATE_ARGS+=("$unusedFlag"); fi
-  "\$BIN" -c "\$CFG" --mod-directory "\$MODS_DIR" "\${CREATE_ARGS[@]}" --create "\$SAVE" > "\$LOG_WIN" 2>&1
-  RC=\$?
-  if [ \$RC -eq 0 ]; then
-    BENCH_ARGS=("--benchmark" "\$SAVE" "--benchmark-ticks" "$BenchmarkTicks")
-    if [ -n "$heavyFlag" ]; then BENCH_ARGS+=("$heavyFlag"); fi
-    "\$BIN" -c "\$CFG" --mod-directory "\$MODS_DIR" "\${BENCH_ARGS[@]}" >> "\$LOG_WIN" 2>&1
-    RC=\$?
+  if [ -n "$UNUSED_FLAG" ]; then CREATE_ARGS+=("$UNUSED_FLAG"); fi
+  "$BIN" -c "$CFG" --mod-directory "$MODS_DIR" "${CREATE_ARGS[@]}" --create "$SAVE" > "$LOG_WIN" 2>&1
+  RC=$?
+  if [ $RC -eq 0 ]; then
+    BENCH_ARGS=("--benchmark" "$SAVE" "--benchmark-ticks" "$BENCH_TICKS")
+    if [ -n "$HEAVY_FLAG" ]; then BENCH_ARGS+=("$HEAVY_FLAG"); fi
+    "$BIN" -c "$CFG" --mod-directory "$MODS_DIR" "${BENCH_ARGS[@]}" >> "$LOG_WIN" 2>&1
+    RC=$?
   fi
 else
   EXTRA_ARGS=()
-  if [ -n "$unusedFlag" ]; then EXTRA_ARGS+=("$unusedFlag"); fi
-  if [ -n '$testArgEsc' ]; then EXTRA_ARGS+=("--test-arg" '$testArgEsc'); fi
-  "\$BIN" -c "\$CFG" --mod-directory "\$MODS_DIR" --test-scenario '$scenarioEsc' --test-ticks "$TestTicks" "\${EXTRA_ARGS[@]}" > "\$LOG_WIN" 2>&1
-  RC=\$?
+  if [ -n "$UNUSED_FLAG" ]; then EXTRA_ARGS+=("$UNUSED_FLAG"); fi
+  if [ -n "$TEST_ARG" ]; then EXTRA_ARGS+=("--test-arg" "$TEST_ARG"); fi
+  "$BIN" -c "$CFG" --mod-directory "$MODS_DIR" --test-scenario "$SCENARIO" --test-ticks "$TEST_TICKS" "${EXTRA_ARGS[@]}" > "$LOG_WIN" 2>&1
+  RC=$?
 fi
-exit \$RC
-"@ -replace "`r`n", "`n"
+exit $RC
+'@ -replace "`r`n", "`n"
 
-[System.IO.File]::WriteAllText($WslScript, $bashScript, $utf8NoBom)
+[System.IO.File]::WriteAllText($WslScript, $preamble + $body, $utf8NoBom)
 
 Write-Host "[run_tests] Executing silent WSL2 Factorio 2.1.28 headless ($mode): $Scenario"
 Write-Host "[run_tests] Log: $LogFile"
