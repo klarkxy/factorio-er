@@ -1331,10 +1331,24 @@ end
 
 function M.on_configuration_changed()
   local tr = tr_store()
+  for uid, p in pairs(tr.ports) do
+    if not (p.entity and p.entity.valid) then tr.ports[uid] = nil end
+  end
+  for uid, s in pairs(tr.ships) do
+    if not (s.entity and s.entity.valid) then tr.ships[uid] = nil end
+  end
   for uid, ap in pairs(tr.airports) do
     if not (ap.entity and ap.entity.valid) then
       tr.airports[uid] = nil
     else
+      if not (ap.tower_render and ap.tower_render.valid) then
+        ap.tower_render = rendering.draw_animation{
+          animation = "er-airport-radar-spin",
+          target = { entity = ap.entity, offset = { -1.85, -2.55 } },
+          surface = ap.entity.surface,
+          render_layer = "higher-object-under"
+        }
+      end
       sync_airport_combinator_outputs(ap)
     end
   end
@@ -1344,6 +1358,16 @@ function M.on_configuration_changed()
       tr.active_flights[uid] = nil
     elseif ac.state ~= "PARKED" then
       tr.active_flights[uid] = ac
+    else
+      tr.active_flights[uid] = nil
+    end
+  end
+  local entities = bus and bus.storage and bus.storage.get().entities
+  if entities then
+    for _, rec in pairs(entities) do
+      if rec and rec.entity and rec.entity.valid then
+        M.on_built(rec.entity)
+      end
     end
   end
 end

@@ -454,6 +454,12 @@ function M.setup(surface, assert_true, tlog)
     assert_true(player.gui.relative["er_airport_config_frame"] ~= nil,
       "Transport GUI: opening er-airport attaches relative airport configuration panel")
     player.opened = nil
+    assert_true(remote.call("engineering_revolution", "focus_inspector", player.index, port_supply.unit_number) == true
+      and remote.call("engineering_revolution", "focus_inspector", player.index, ship_e.unit_number) == true
+      and remote.call("engineering_revolution", "focus_inspector", player.index, air_dropoff.unit_number) == true
+      and remote.call("engineering_revolution", "focus_inspector", player.index, aircraft.unit_number) == true,
+      "Transport GUI: focus_inspector resolves er-port, er-cargo-ship, er-airport, and er-cargo-aircraft via gui.lua")
+    remote.call("engineering_revolution", "focus_inspector", player.index, nil)
     player.teleport(saved_pos)
   end
 

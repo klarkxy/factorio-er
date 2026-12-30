@@ -6,7 +6,7 @@ local grid = require("scripts.util.grid")
 local MODULE_NAMES = {
   "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy",
   "chemistry", "cryogenics", "electromagnetism", "optics", "highenergy",
-  "endgame", "transport", "milestones", "commissions", "research", "motion", "gui"
+  "endgame", "terrain", "transport", "milestones", "commissions", "research", "motion", "gui"
 }
 
 local modules, module_list = {}, {}
@@ -56,6 +56,12 @@ for _, method in ipairs({
   "on_script_trigger_effect", "on_forces_merged"
 }) do
   script.on_event(defines.events[method], function(event) dispatch(method, event) end)
+end
+
+if prototypes.custom_input["er-use-cliff-explosives"] then
+  script.on_event("er-use-cliff-explosives", function(event)
+    modules.terrain.on_use_cliff_explosives(event)
+  end)
 end
 
 -- Sample the power grid before allocating shaft power. Settle slower processes
@@ -142,6 +148,27 @@ remote.add_interface("engineering_revolution", {
       return modules.endgame.start_trial(unit_number, tier or 1)
     end
     return false
+  end,
+  get_airflow_at = function(surface_index, tx, ty)
+    return modules.pneumatic.get_airflow_at(surface_index, tx, ty)
+  end,
+  get_airflow_at_entity = function(entity)
+    return modules.pneumatic.get_airflow_at_entity(entity)
+  end,
+  get_wind_coupling_boost = function(entity)
+    return modules.pneumatic.get_wind_coupling_boost(entity)
+  end,
+  simulate_wind_coupling = function(emitter, receivers)
+    return modules.pneumatic.simulate_wind_coupling(emitter, receivers)
+  end,
+  get_temp_tier = function(temp_c)
+    return modules.thermal.get_temp_tier(temp_c)
+  end,
+  excavate_canal = function(surface, position, opts)
+    return modules.terrain.excavate_tile(surface, position, opts)
+  end,
+  blast_terrain = function(surface, position, opts)
+    return modules.terrain.blast_at(surface, position, opts)
   end,
   get_aircraft_schedule = function(unit_number)
     return modules.transport.get_aircraft_schedule(unit_number)

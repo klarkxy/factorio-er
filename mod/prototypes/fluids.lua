@@ -71,5 +71,52 @@ data:extend({
     base_color = { r = 0.90, g = 0.85, b = 0.45 },
     flow_color = { r = 0.98, g = 0.95, b = 0.70 },
     auto_barrel = false
+  },
+  {
+    type = "fluid",
+    name = "er-natural-gas",
+    subgroup = "er-fluids",
+    order = "f[er-natural-gas]",
+    icons = {
+      {
+        icon = "__base__/graphics/icons/fluid/petroleum-gas.png",
+        icon_size = 64,
+        tint = { r = 0.96, g = 0.88, b = 0.42, a = 1.0 }
+      }
+    },
+    default_temperature = 15,
+    max_temperature = 500,
+    gas_temperature = 15,
+    heat_capacity = "1kJ",
+    fuel_value = "1.2MJ",
+    base_color = { r = 0.88, g = 0.80, b = 0.30 },
+    flow_color = { r = 0.98, g = 0.94, b = 0.58 },
+    auto_barrel = false
+  },
+  {
+    type = "fluid",
+    name = "er-subterranean-brine",
+    subgroup = "er-fluids",
+    order = "g[er-subterranean-brine]",
+    icons = {
+      {
+        icon = "__base__/graphics/icons/fluid/water.png",
+        icon_size = 64,
+        tint = { r = 0.52, g = 0.92, b = 0.82, a = 1.0 }
+      },
+      {
+        icon = "__base__/graphics/icons/stone.png",
+        icon_size = 64,
+        scale = 0.26,
+        shift = { 8, 8 },
+        tint = { r = 0.88, g = 0.98, b = 0.95, a = 0.95 }
+      }
+    },
+    default_temperature = 15,
+    max_temperature = 200,
+    heat_capacity = "2kJ",
+    base_color = { r = 0.36, g = 0.78, b = 0.70 },
+    flow_color = { r = 0.68, g = 0.96, b = 0.90 },
+    auto_barrel = false
   }
 })
