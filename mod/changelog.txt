@@ -1,0 +1,8 @@
+---------------------------------------------------------------------------------------------------
+Version: 0.1.0
+Date: 2026-12-30
+  Major Features:
+    - Build a ground-based factory from shaft power to particle acceleration and full-factory commissioning.
+    - Supply labs with tech cards and read production and consumption per minute.
+    - Manage industrial pollution, defend with steam and pulse weapons, and fit personal equipment.
+    - Explore the handbook, optional contracts and interactive sandbox.

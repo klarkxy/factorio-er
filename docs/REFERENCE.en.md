@@ -2,90 +2,144 @@
 
 [Player guide](PLAYER_GUIDE.en.md) / Troubleshooting · [简体中文](REFERENCE.md)
 
-These questions name later machines. Open just the symptom you need. Port directions assume north-facing machines.
+Hover over the machine and read its status and **What to check** in the inspector. Expand the symptom you need below. Some entries cover late-game equipment. Port directions assume north-facing machines unless noted. Figures use default settings.
+
+## First machines and research
+
+<details>
+<summary>The waterwheel turns but the assembler beside it won’t run</summary>
+
+Check the assembler’s allocated RPM and the shaft ports on the ground. With water to the west, face both the wheel and assemblers west. Place them in a north–south column with three tiles between centers. Selecting a solid recipe preserves orientation. Across gaps, point straight shafts north–south too. [See both shoreline layouts](PLAYER_GUIDE.en.md#quick-start-with-water-to-the-west).
+
+Press Alt. A red bar on an assembler points to the drive or clutch. An amber dash means you should check the recipe, input, output space and circuit conditions. A starved assembler can still pass power along.
+
+</details>
+
+<details>
+<summary>Labs have cards but research stalls, or consumption exceeds production</summary>
+
+Select a technology and check that this lab receives every required card. Basic labs run without electricity. Make 5 iron gears to unlock red cards. Mechanical transmission costs 10 red cards. After central heating, spend 20 red cards on steam power.
+
+**Made / used** covers your whole team on **this surface over the last minute**. High consumption can draw down stock or use imports. If production is sufficient, check splitters and inserters on the way to this lab.
+
+For engineering data cards, research Precision engineering and select **Mechanical card production** in a Mechanical Assembler. Each batch takes one precision frame, six gears and three advanced circuits. Optical processors and particle targets can also make cards. [Plan delivery rates per minute](BALANCE.en.md).
+
+</details>
+
+<details>
+<summary>How do I check settings after placing a blueprint?</summary>
+
+Check which machine the inspector has pinned. To change targets, click the target button and hover briefly over the new machine.
+
+Blueprints and settings pasted between matching machines carry the manual clutch switch and interlock mode, splitter ratio, reflux bias and radar alert switch. Circuit conditions and pollution at the new site can change the result. Blueprints leave fuel, flywheel energy and trial progress behind.
+
+</details>
 
 ## Power and heat
 
 <details>
 <summary>Four more assemblers made no difference to output</summary>
 
-Check available RPM. One wheel gives two busy assemblers 60 RPM each, or six assemblers 20 RPM each. With identical recipes and enough ingredients the two rows have the same combined speed.
+A waterwheel gives two busy assemblers 60 RPM each or six assemblers 20 RPM each. With identical recipes and enough ingredients, the combined speed is the same. Connect another source to raise total throughput.
 
-Add a source to raise total throughput. To prioritise one line temporarily, use `Disengage Clutch` on another branch. Use `Engage Clutch` to reconnect it and check any circuit conditions.
-
-If both lines must run, try a Mechanical Power Splitter. The **forward** port feeds its protected branch. Click `Cycle Split Mode` to change the ratio. When both sides need power, the first number in 50/50, 25/75 or 75/25 is the branch percentage. `Priority Output` serves that branch first.
+To free up RPM for the main line, choose **Disengage clutch** on a branch. If both lines have to run, use the power splitter’s forward **green port** for the protected branch. Use **Change split** to cycle ratios. When both sides need power, the first number in 50/50, 25/75 or 75/25 is the branch share. **Branch priority** serves it first.
 
 </details>
 
 <details>
 <summary>The blower runs but the stone furnace barely speeds up</summary>
 
-Look for airflow over the furnace. A Mechanical Blower covers a 2×6 strip ahead of it. Airflow Ducts can bend the stream and extend it up to 16 tiles. Longer runs weaken the flow.
+Check that airflow crosses the furnace. A mechanical blower covers a 2×6 strip ahead of it. Ducts can turn the flow. Each path takes up to 16 duct sections and loses 4% of the flow per section.
 
-At airflow strength 1 the stone furnace gains 60% speed and burns fuel 60% faster. Clear the output belt and watch the coal supply. A Combustion Chamber also needs extra fuel to rise from its base 4 MW to its 12 MW maximum under forced draft.
+At airflow strength 1 the furnace gains 60% speed and burns fuel 60% faster. Clear the output and check the coal belt. A chamber boosted from its base 4 MW to its 12 MW maximum also burns more fuel and produces more pollution.
 
 </details>
 
 <details>
 <summary>Coal is back but the steam engines can’t carry the load</summary>
 
-Work upstream. A Heat-Pipe Steam Boiler needs water and at least 165°C at its south heat port. Steam leaves to the north. At full output it can supply two Mechanical Steam Engines. Each takes 60 units of 165°C steam per second to deliver 306 RPM.
+Follow the steam pipe upstream. Water enters either side of the boiler. Its south heat port needs 165°C. Steam leaves to the north. At full output it supplies 120 steam per second, enough for two mechanical steam engines drawing 60 each and delivering 306 RPM apiece. Check any branches to the perimeter too.
 
-If the pipe starts to heat and then cools, check for a Central Thermal Smelter on the same network. It can start taking heat at 150°C. Reduce smelting demand briefly and watch the temperature. The chamber can burn without a blower. If the fuel or air supply depends on the stalled shaft, try driving that branch from the waterwheel.
+If the boiler warms up then cools, a smelter on the same network may be taking heat as early as 150°C. Reduce that load. If coal delivery or draft depends on the stalled shaft, try a separate waterwheel for that branch.
 
-An Inertial Flywheel (3,600 RPM·s) or Thermal Accumulator (5 MJ/°C) can smooth short interruptions. A Waste Heat Recoverer beside a working furnace recovers up to 35% of consumed heat, capped at 450°C.
+A flywheel (3,600 RPM·s) or thermal accumulator (5 MJ/°C) can bridge short interruptions. Place a waste heat recoverer within two tiles of a working furnace. It recovers up to 35% of actual heat use, capped at 450°C. Each furnace feeds only one recoverer.
 
 </details>
 
 <details>
 <summary>Local production slows only when the remote mine starts</summary>
 
-A Shaft-Driven Generator takes RPM on demand. An idle grid takes none. When the remote Industrial Electric Motor starts, the generator begins to draw power. Each conversion is 85% efficient, leaving 72.25% after both. Direct drives save those conversions nearby. A motor can deliver up to 360 RPM at a distant site.
+A shaft-driven generator draws RPM on demand. An idle grid takes none. When the remote motor starts work, the generator takes a share. Each conversion is 85% efficient, leaving 72.25% after both. Drive nearby machines directly and run power lines to distant sites. A motor can deliver up to 360 RPM.
+
+</details>
+
+## Pollution, interlocks and defense
+
+<details>
+<summary>The clutch is set to engaged but the branch stays offline</summary>
+
+First check the circuit condition, then the interlock. **Air quality** disconnects at 15 pollution in the clutch’s chunk and reconnects at 5 or below. **Raid reserve** listens to powered friendly radars within 64 tiles and holds for 12 seconds after the last contact. Muting chat alerts leaves the interlock active.
+
+Keep radar power, fuel delivery and air cleaning upstream. Working mechanical drills and other machines produce dust. Power a cooling tower, supply water and stone, and select **Wet scrubbing**. It cleans only its own chunk and pauses below 2 pollution.
+
+</details>
+
+<details>
+<summary>Steam jets miss enemies close to the wall</summary>
+
+Aim the nozzle outward and supply steam at either rear port. Gun turrets can cover the four-tile blind spot. If the same pipe supplies engines, add a tank near the wall. Existing gun turrets accept induction magazines. Use a rocket launcher for arc pulse rockets. [See steam, ammunition and interlock layouts](DEFENSE.en.md).
+
+</details>
+
+<details>
+<summary>The suit feels slow, especially when robots return</summary>
+
+Open the armor grid and check power to the servo boots and coal in the backpack heat engine’s fuel slot. Robot charging and shield recovery draw from the same supply. A flywheel cell smooths short peaks. If charge keeps falling, add generation or reduce the load. [See armor loadouts](ARMOR.en.md).
 
 </details>
 
 ## Fluids and cooling
 
 <details>
-<summary>Why is the casting machine waiting with metal still in the pipe?</summary>
+<summary>Why is the caster waiting with metal still in the pipe?</summary>
 
-Check the batch size. At 450°C or higher a Continuous Blast Furnace melts four iron ore into 50 units of Molten Iron. A Continuous Casting Machine needs 20 units for two plates. After four plates you have 10 units left. Two furnace batches make exactly ten plates.
+At 450°C a blast furnace melts four iron ore into 50 units of molten iron. A caster needs 20 units for two plates. After four plates, the remaining 10 units fall short of another batch. Two furnace batches make exactly ten plates.
 
-Share an Insulated Molten Pool between lines or cast gears directly from Molten Iron. A Mechanical Hot Rolling Mill also needs a shaft. It turns 20 units of Molten Steel into three steel plates.
+Share an insulated pool between casting lines or cast gears directly from molten iron. A hot rolling mill also needs a shaft. It turns 20 units of molten steel into three steel plates.
 
 </details>
 
 <details>
-<summary>The column is running but the inspector shows no reflux</summary>
+<summary>The column runs but the inspector shows no reflux</summary>
 
-Check the Overhead Reflux Condenser first. A Fractionating Distillation Stage needs at least 250°C. Feed enters from the west. The middle south port takes Overhead Reflux Vapor or water, depending on the recipe. Boiler steam cannot replace reflux vapor.
+Check that the overhead condenser is working. The distillation stage needs 250°C heat and feed from the west. The fluid at the middle south port depends on the recipe. Light bias calls for reflux vapor. Ordinary boiler steam cannot replace it. Drain byproduct steam from the condenser too.
 
-Read the stage count and reflux state under `Series Column`. Each stage must feed a compatible input downstream. Up to four stages count, with a maximum productivity bonus of 50% under reflux. For crude oil, use `Cycle Reflux Bias` to favour heavy products (25%), balance the cut (50%) or favour light products (75%).
+Read reflux status under **Stages**. Feed a compatible fraction into each downstream stage. Up to four stages count. Use **Cycle reflux** on crude distillation to favor heavy products (25%), balance the cut (50%) or favor light products (75%). Active reflux can raise productivity by up to 50%.
 
 </details>
 
 <details>
 <summary>Which way do the four heat exchanger ports go?</summary>
 
-Place two Counter-Flow Heat Exchangers facing north, touching side by side. Hot fluid travels left to right on the upper row. Cold fluid travels right to left on the lower row. Each end has one inlet and one outlet. Leave the recipe unset.
+Place two north-facing exchangers side by side, touching. Run the hot stream left to right along the top, and the cold stream right to left below. Leave the recipe empty for passive exchange.
 
 ![Hot fluid enters at 300°C from the upper left. Cold fluid enters at 0°C from the lower right.](images/counterflow.svg)
 
-Make sure both outlets can drain. Check the stage count under `Counter-Flow Series`. With these inlets, several stages can heat the cold flow above the 150°C midpoint. Up to four stages count towards the bonus.
+Keep both outlets clear and check the stage count under **Counterflow**. Up to four stages count. With the inlets shown, the cold outlet can exceed the 150°C midpoint.
 
 </details>
 
 <details>
-<summary>The heat pump says output full but there is room on the cold side</summary>
+<summary>The heat pump reports a full output with room on the cold side</summary>
 
-Check the other outlet. Both recipes take Thermal Transfer Coolant at 15°C and deliver cold coolant at −80°C. The hot side depends on the recipe.
+Check the hot outlet. Both recipes use 15°C coolant and produce 20 units of −80°C coolant on the cold side.
 
-| Input per batch | Cold output | Hot output |
-| --- | --- | --- |
-| 40 coolant | 20 coolant | 20 coolant at 200°C |
-| 20 coolant and 160 water | 20 coolant | 160 steam at 165°C |
+| Input per batch | Hot output to drain |
+| --- | --- |
+| 40 coolant | 20 coolant at 200°C |
+| 20 coolant and 160 water | 160 steam at 165°C |
 
-Route hot coolant to an Induced-Draft Cooling Tower or steam to a consumer. Keep the pipes separate and check the temperature again at the inlet. A stalled pump also stops cooling nearby machines.
+Send hot coolant to a cooling tower or steam to a consumer. Separate the streams and check the return temperature. A stalled pump also stops cooling nearby machines.
 
 </details>
 
@@ -94,32 +148,46 @@ Route hot coolant to an Induced-Draft Cooling Tower or steam to a consumer. Keep
 <details>
 <summary>The laser reaches the processor but it won’t start</summary>
 
-A Laser Optical Processor needs at least 500 kW. Two equal splits leave only 350 kW on a branch of a 1.4 MW beam. A Precision Focusing Lens can give 25% productivity but cannot restore the missing power.
+Check received power. The processor needs at least 500 kW. Two equal splits leave just 350 kW on one branch of a 1.4 MW beam. Remove splitters first. A focus of 2× grants 25% productivity, but a lens cannot replace lost power.
 
-Check the last span. Normal range is 48 tiles and focused range is 16. A mirror retains 98% of incident power and a combiner retains 96%. Cooling the emitter raises electrical demand from 2 MW to 4 MW and beam power to 2.8 MW. For heat or electricity, use an Optical Thermal Absorber (90%) or Optical Photovoltaic Receiver (65%).
+Normal range is 48 tiles. The focused beam reaches only 16. A mirror retains 98% of incident power and a combiner retains 96%. Cooling the emitter raises beam power to 2.8 MW and electrical demand from 2 MW to 4 MW.
 
 </details>
 
 <details>
 <summary>The sorter stalls or the coil stays cold without producing a field</summary>
 
-Check field strength at the machine. A High-Gradient Magnetic Sorter and an Electromagnetic Induction Furnace each need at least 2 T. An Electromagnetic Field Pole supplies 3 T across 11×11 tiles, enough to make the first superconducting wire.
+Check field strength at the sorter. Both sorters and induction furnaces need at least 2 T. An ordinary magnetic pole supplies 3 T across 11×11 tiles, enough to make your first superconducting wire.
 
-Power the Cryogenic Superconducting Coil and keep its cooling recipe running with coolant below 0°C, or place it within reach of an actively chilling heat pump. Check for a blocked return. Cold fluid can remain in a stopped loop. An active coil supplies 10 T across 15×15 tiles. Sorters gain 30% productivity at 8 T or above.
+Power the coil and circulate subzero coolant, or cool the powered coil with a nearby working heat pump. Check the return outlet for stagnant fluid. An active coil supplies 10 T across 15×15 tiles. Sorters gain 30% productivity at 8 T or above.
 
 </details>
 
 <details>
-<summary>The target has a beam but too little energy. How do I close a ring?</summary>
+<summary>The target is short of energy. When do I need a ring?</summary>
 
-Test a straight line first. A Particle Beam Injector supplies 10 MeV. Each powered RF Accelerator Cavity adds 25 MeV. One cavity gives 35 MeV for 30 MeV recipes. Six in a line clear the 150 MeV requirement for High-Energy Material Matrices.
+Try a straight line first. An injector supplies 10 MeV and each powered RF cavity adds 25 MeV. One cavity reaches 35 MeV for 30 MeV recipes. Six reach 160 MeV, enough for the 150 MeV high-energy matrix recipe.
 
-To reuse the cavities, close a loop. Arrows in the corners show bend exits. IN is the injector, RF marks each cavity and EXT is the north-facing Beamline Extractor. Put the target outside the loop. The two cavities add 50 MeV per lap. The game counts up to eight additional laps and applies the bending limit.
+Close a ring to reuse cavities. The corner arrows show bend exit directions. IN is the injector, RF marks the cavities and EXT is the north-facing extractor. The target sits outside the ring.
 
-![Clockwise loop with injector, cavity and northward extraction along the top and a westbound cavity on the bottom](images/ring.svg)
+![Clockwise ring with injector, cavity and northward extraction along the top and a westbound cavity on the bottom](images/ring.svg)
 
-Stuck at 100 MeV? Check the **superconducting** field at every corner. Stacking regular poles won’t help. All four bends need at least 8 T of superconducting field to raise the ring limit to 500 MeV. If energy is sufficient but processing slows, check how many targets share the current.
+Stuck at 100 MeV? Check the **superconducting field** at every bend. Each corner needs 8 T to raise the ring limit to 500 MeV. Stacking ordinary poles won’t help. If energy is sufficient but processing slows, check how many targets share the beam.
 
 </details>
 
-[Final trial requirements by phase (full spoilers)](TRIAL.en.md)
+## Tenders and trials
+
+<details>
+<summary>Both quotas are full. Why hasn’t the next batch started?</summary>
+
+Read the outstanding equipment check. Each batch needs a fresh reading from your team on the signing surface. Moving old stock adds no production. Precision bids also cap overproduction, including goods made by other workshops. Use the wrench to reopen [Engineering tenders](PROJECTS.en.md) and check the targets.
+
+</details>
+
+<details>
+<summary>A supplied trial stalls, or a higher tier finishes without a victory</summary>
+
+Read the current shortages in the inspector. Check power, item quality and both fluid ports. The first phase uses no fluids. Supply steam and room-temperature coolant before the second phase. A chemical plant can make the coolant. Choose tier 1 to win. Tiers 2 and 3 are extra challenges. [Check supplies by phase](TRIAL.en.md).
+
+</details>

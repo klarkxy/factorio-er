@@ -1,12 +1,20 @@
 # Prototype index
 
-[Developer docs](README.md) / [Architecture](ARCHITECTURE.md) / Prototypes
+[Developer docs](README.md) · [Architecture](ARCHITECTURE.md) · [Entity IDs](#entities) · [Items and fluids](#items-and-fluids) · [Science cards](#science-cards) · [Recipes](#recipes) · [Research](#research)
 
-[Entity registry](#entities) · [Items and fluids](#items-and-fluids) · [Research](#research)
+The [prototype audit](../../mod/scenarios/er-tests/audit.lua) defines the inventory below. Count each ID once **within its prototype class**. A building, its item and its construction recipe usually share an ID.
+
+| Class | Count | Scope |
+| --- | ---: | --- |
+| Placeable ER entities | 51 | 50 industrial buildings including the trial hub, plus the steam turret |
+| ER inventory items | 66 | 51 placement items, 3 intermediates, 1 research tool, 2 ammunition items, 3 suits and 6 equipment items |
+| Fluids | 5 | Three melts, coolant and reflux vapor |
+| Authored recipes | 117 | ER IDs excluding generated `-recycling` and `-barrel` suffixes |
+| ER technologies | 34 | 21 in [technologies.lua](../../mod/prototypes/technologies.lua), 5 in [defense.lua](../../mod/prototypes/defense.lua), 8 in [armor.lua](../../mod/prototypes/armor.lua) |
 
 ## Entities
 
-Look up an in-game name or Lua ID below. Each section links to both the prototype and the simulation. Dimensions come from the [sprite registry](../../mod/prototypes/sounds_and_sprites.lua) in tiles. Use the prototype for collision boxes and native ports. For shaft sockets see the [mechanical port rules](ARCHITECTURE.md#shaft-ports).
+The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_and_sprites.lua). Check the linked prototype for collision boxes and native fluid and heat ports. The separate [shaft port table](ARCHITECTURE.md#shaft-ports) describes mechanical connections. [Working indicators](ARCHITECTURE.md#working-indicators) attach to existing entities.
 
 ### Thermal
 
@@ -101,7 +109,7 @@ Look up an in-game name or Lua ID below. Each section links to both the prototyp
 | `er-beam-combiner` | 合束镜 | 1×1 | `simple-entity-with-owner` |
 | `er-focusing-lens` | 聚焦透镜 | 1×1 | `simple-entity-with-owner` |
 | `er-optical-absorber` | 光热吸收器 | 2×2 | `heat-interface` |
-| `er-optical-pv` | 光优受能电池 | 2×2 | `electric-energy-interface` |
+| `er-optical-pv` | 光伏受能电池 | 2×2 | `electric-energy-interface` |
 | `er-optical-processor` | 激光精密加工台 | 3×3 | `assembling-machine` |
 
 ### Electromagnetism
@@ -135,47 +143,186 @@ Look up an in-game name or Lua ID below. Each section links to both the prototyp
 | --- | --- | --- | --- |
 | `er-joint-trial-hub` | 地面联合运行科研中心 | 5×5 | `assembling-machine` |
 
+### Defense
+
+[Prototypes](../../mod/prototypes/defense.lua) · [Runtime](../../mod/scripts/defense.lua) · [Range](../../mod/scripts/defense_lab.lua)
+
+| ID | 中文 | Tiles | Type |
+| --- | --- | --- | --- |
+| `er-steam-turret` | 蒸汽喷射塔 | 2×3 facing north, inherited from `flamethrower-turret` | `fluid-turret` |
+
+The turret fires `er-steam-jet` using the `er-steam` ammo category. Its 4–19 tile attack consumes 1.8 steam per shot at a six-tick cooldown. The `er-condensation` sticker applies a 0.6 movement multiplier for 75 ticks. The pulse rocket uses `er-pulse-projectile` and `er-pulse-drag`. The `er-pulse-ring` script effect draws the impact. These helpers are outside the placement count.
+
+### Existing buildings with ER behavior
+
+| Existing ID | Changes |
+| --- | --- |
+| `stone-furnace`, `steel-furnace` | [Local speed and fuel effects](../../mod/prototypes/vanilla_overhaul.lua) respond to [airflow](../../mod/scripts/thermal.lua). |
+| `lab`, `biolab` when present | The [research inspector](../../mod/scripts/research.lua) shows card flow by force and surface. Only the base `lab` receives a void energy source. |
+| `radar` | [Defense](../../mod/scripts/defense.lua) supplies contact detection, optional alerts and the clutch raid interlock. |
+
 ## Items and fluids
 
-[Items](../../mod/prototypes/items.lua) include placeable buildings. These are the additional products and [fluids](../../mod/prototypes/fluids.lua) to look for in [recipes](../../mod/prototypes/recipes.lua).
+[Industrial placement items and intermediates](../../mod/prototypes/items.lua) · [Fluids](../../mod/prototypes/fluids.lua) · [Turret and ammo](../../mod/prototypes/defense.lua)
 
 | ID | 中文 | Type |
 | --- | --- | --- |
 | `er-precision-frame` | 精密结构框架 | `item` |
 | `er-superconducting-wire` | 低温超导线材 | `item` |
 | `er-high-energy-matrix` | 高能材料基质 | `item` |
-| `er-engineering-data` | 工程实验数据 | `tool` |
+| `er-engineering-data` | 工程数据卡 | `tool` |
+| `er-induction-magazine` | 电磁脉冲弹匣 | `ammo` |
+| `er-pulse-rocket` | 电弧脉冲火箭弹 | `ammo` |
 | `er-molten-iron` | 熔融铁水 | `fluid` |
 | `er-molten-copper` | 熔融铜水 | `fluid` |
 | `er-molten-steel` | 熔融钢水 | `fluid` |
 | `er-thermal-coolant` | 宽温区热媒载冷剂 | `fluid` |
 | `er-reflux-vapor` | 塔顶回流蒸汽 | `fluid` |
 
+### Armor and grid equipment
+
+[Definitions](../../mod/prototypes/armor.lua) · [Grid tests](../../mod/scenarios/er-tests/armor.lua) · [Loadouts](../ARMOR.en.md)
+
+Suits have independent recipes. The six equipment items each point to an equipment prototype with the same ID and return that item on removal. Factorio owns the grid, fuel, charge and robots. The figures below use normal quality.
+
+| ID | 中文 | Prototype | Grid and effect |
+| --- | --- | --- | --- |
+| `er-work-suit` | 传动工装 | `armor` | 5×5, +5 inventory slots |
+| `er-mobility-armor` | 机动工程装甲 | `armor` | 6×8, +20 slots |
+| `er-engineering-exosuit` | 重载工程外骨骼 | `armor` | 10×10, +50 slots |
+| `er-thermal-pack` | 背负式热机 | `generator-equipment` | 2×2, 120 kW, chemical fuel |
+| `er-flywheel-cell` | 微型储能飞轮 | `battery-equipment` | 1×1, 3 MJ, 600 kW in and out |
+| `er-servo-boots` | 伺服助力靴 | `movement-bonus-equipment` | 1×2, +7% movement, 50 kW |
+| `er-field-roboport` | 野外施工机库 | `roboport-equipment` | 2×2, radius 24, six robots and two chargers |
+| `er-flux-shield` | 脉冲磁盾 | `energy-shield-equipment` | 2×2, 80 shield points, 25 kJ per point |
+| `er-solar-concentrator` | 聚光发电阵列 | `solar-panel-equipment` | 2×2, 200 kW peak |
+
+## Science cards
+
+[Cards](../../mod/prototypes/cards.lua) changes the icons and localized names of existing packs and their matching recipe and technology prototypes when present. It preserves their IDs, recipe costs, durability, quality, spoilage and production statistics. Use the original IDs in scripts and blueprints. The engineering card is the `tool` named `er-engineering-data`, with durability 1 and the inventory hint `E`.
+
+| Key used in the tables | Prototype ID |
+| --- | --- |
+| R · automation | `automation-science-pack` |
+| G · logistic | `logistic-science-pack` |
+| B · chemical | `chemical-science-pack` |
+| E · engineering data | `er-engineering-data` |
+| M · military | `military-science-pack` |
+| P · production | `production-science-pack` |
+| Y · utility | `utility-science-pack` |
+
+The card art also covers `space-science-pack` and, where installed, `metallurgic-science-pack`, `agricultural-science-pack`, `electromagnetic-science-pack`, `cryogenic-science-pack` and `promethium-science-pack`. [Lab overrides](../../mod/prototypes/vanilla_overhaul.lua) append E once to each existing lab input list. The research center (`lab`) studies technologies. The joint trial hub (`er-joint-trial-hub`) consumes cards during the final phase of a trial.
+
+## Recipes
+
+[recipes.lua](../../mod/prototypes/recipes.lua) supplies 103 recipes, including the 50 industrial buildings. [Defense](../../mod/prototypes/defense.lua) adds five and [armor](../../mod/prototypes/armor.lua) adds nine. The four initially enabled ER recipes are `er-waterwheel`, `er-mechanical-assembler`, `er-shaft` and `er-blower`.
+
+### Three ways to make engineering data
+
+Each icon carries a machine badge. Times are base recipe seconds, before machine speed and productivity.
+
+| Recipe | Machine | Inputs | Cards / seconds |
+| --- | --- | --- | --- |
+| `er-shaft-endurance-test` | `er-mechanical-assembler` | 1 precision frame, 6 gears, 3 advanced circuits | 1 / 18 |
+| `er-optical-engineering-data` | `er-optical-processor` | 1 precision frame, 3 advanced circuits, 6 copper cables | 1 / 10 |
+| `er-beam-engineering-data` | `er-particle-target` | 1 high-energy matrix, 1 processing unit, 2 advanced circuits | 4 / 8 |
+
+The shaft recipe starts the data supply before particle research. The word `endurance` in its ID refers to card production. Joint trials have three tiers and no endurance mode.
+
+### Process recipe lookup
+
+Construction, suits, grid items and ammo use their item IDs. The following groups cover the remaining processes alongside the three card recipes above.
+
+| Process | IDs |
+| --- | --- |
+| Standard frame and coolant | `er-precision-frame`, `er-make-thermal-coolant`. A chemical plant accepts the coolant recipe, so the ground route can skip cryogenics. |
+| Melting | `er-melt-iron-ore`, `er-melt-copper-ore`, `er-melt-steel` |
+| Casting | `er-cast-iron-plate`, `er-cast-iron-gear`, `er-cast-pipe`, `er-cast-iron-stick`, `er-cast-copper-plate`, `er-cast-copper-cable`, `er-cast-steel-plate` |
+| Rolling | `er-roll-steel-plate`, `er-roll-rail`, `er-roll-precision-frame`, `er-roll-piercing-rounds`. The last produces vanilla `piercing-rounds-magazine`. |
+| Distillation | `er-distill-crude-balanced`, `er-distill-crude-light-bias`, `er-distill-crude-heavy-bias`, `er-distill-heavy-cut`, `er-distill-light-cut` |
+| Reflux | `er-condense-reflux-vapor`, `er-condense-reflux-cryo` |
+| Cooling and scrubbing | `er-heat-pump-chill`, `er-heat-pump-steam`, `er-counterflow-cool`, `er-cooling-tower-reject`, `er-cooling-tower-condense-steam`, `er-cryo-coil-cooling`, `er-wet-scrubbing` |
+| Optics | `er-optical-precision-frame`, `er-optical-advanced-circuit`, `er-optical-processing-unit` |
+| Electromagnetism | `er-mag-sort-iron`, `er-mag-sort-copper`, `er-mag-superconducting-wire`, `er-induct-steel` |
+| Particle processing | `er-beam-enrich-steel`, `er-beam-enrich-uranium`, `er-beam-high-energy-matrix` |
+| Joint trial | Nine `er-joint-trial-t{tier}-p{phase}` recipes and three combined `er-joint-trial-tier-{tier}` recipes. Both indices run from 1 to 3. Only the matching phase recipe is valid during [active settlement](ARCHITECTURE.md#joint-trials). |
+
 ## Research
 
-These are the direct prerequisites declared in [technologies.lua](../../mod/prototypes/technologies.lua). Check [vanilla_overhaul.lua](../../mod/prototypes/vanilla_overhaul.lua) for changes to vanilla research. Each pack tier includes the previous tiers. The order is automation, logistic, chemical, production and utility.
+Use [technologies.lua](../../mod/prototypes/technologies.lua) for ER industry, [vanilla_overhaul.lua](../../mod/prototypes/vanilla_overhaul.lua) for changed base edges, and the separate [defense](../../mod/prototypes/defense.lua) and [armor](../../mod/prototypes/armor.lua) definitions for their branches. Read `50 × 20 s · RG` as 50 units, each taking 20 base seconds and one red plus one green card. Letters list **all** required cards. Counts assume the standard research multiplier.
 
-| Technology | Units · pack tier | Direct prerequisites |
+### Ground route
+
+Following direct prerequisites back from `er-ground-joint-trial` gives **22 nodes** including the destination, 8 ER technologies and 14 base technologies. Three nodes use triggers. The [progression check](../../mod/scenarios/er-tests/progression.lua) also follows recipes, ingredients and compatible machines. The table is one valid order for the stock route. Independent branches can run in parallel.
+
+| Technology | Cost or trigger | Direct prerequisites |
 | --- | --- | --- |
-| `er-mechanical-transmission` | 25 · 1 | — |
-| `er-pneumatics` | 30 · 1 | `er-mechanical-transmission` |
-| `er-thermal-engineering` | 40 · 1 | `er-pneumatics` |
-| `er-steam-power` | 50 · 1 | `er-thermal-engineering` |
-| `er-electrification` | 75 · 2 | `er-steam-power`, `logistic-science-pack` |
-| `er-continuous-metallurgy` | 120 · 2 | `er-thermal-engineering`, `er-electrification`, `steel-processing` |
-| `er-reflux-chemistry` | 150 · 2 | `er-electrification`, `oil-processing` |
-| `er-thermal-recovery` | 200 · 3 | `er-continuous-metallurgy`, `chemical-science-pack` |
-| `er-cryogenics` | 250 · 3 | `er-thermal-recovery`, `er-reflux-chemistry` |
-| `er-industrial-optics` | 350 · 4 | `er-cryogenics`, `production-science-pack`, `laser` |
-| `er-electromagnetism` | 350 · 4 | `er-cryogenics`, `production-science-pack` |
-| `er-particle-acceleration` | 500 · 5 | `er-industrial-optics`, `er-electromagnetism`, `utility-science-pack` |
-| `er-ground-joint-trial` | 800 · 5 | `er-particle-acceleration` |
+| `automation-science-pack` | Craft 5 `iron-gear-wheel` | — |
+| `electronics` | Craft 5 `electronic-circuit` | — |
+| `er-mechanical-transmission` | 10 × 10 s · R | `automation-science-pack` |
+| `er-thermal-engineering` | 20 × 15 s · R | `er-mechanical-transmission` |
+| `er-steam-power` | 20 × 15 s · R | `er-thermal-engineering` |
+| `logistic-science-pack` | 35 × 5 s · R | `er-mechanical-transmission`, `electronics` |
+| `steel-processing` | 50 × 5 s · R | `er-thermal-engineering` |
+| `er-electrification` | 50 × 20 s · RG | `er-steam-power`, `logistic-science-pack`, `steel-processing` |
+| `engine` | 100 × 15 s · RG | `er-electrification` |
+| `fluid-handling` | 50 × 15 s · RG | `engine` |
+| `concrete` | 250 × 30 s · RG | `fluid-handling` |
+| `oil-gathering` | 100 × 30 s · RG | `fluid-handling` |
+| `oil-processing` | Extract `crude-oil` | `oil-gathering` |
+| `plastics` | 200 × 30 s · RG | `oil-processing` |
+| `advanced-circuit` | 200 × 15 s · RG | `plastics` |
+| `sulfur-processing` | 150 × 30 s · RG | `oil-processing` |
+| `chemical-science-pack` | 75 × 10 s · RG | `advanced-circuit`, `sulfur-processing` |
+| `er-precision-engineering` | 250 × 30 s · RGB | `chemical-science-pack` |
+| `er-electromagnetism` | 600 × 30 s · RGB | `er-precision-engineering` |
+| `processing-unit` | 300 × 30 s · RGB | `chemical-science-pack` |
+| `er-particle-acceleration` | 1,800 × 30 s · RGBE | `er-electromagnetism`, `processing-unit` |
+| `er-ground-joint-trial` | 6,000 × 40 s · RGBE | `er-particle-acceleration`, `concrete` |
 
-All four repeatable technologies require `er-ground-joint-trial`. They consume all five packs plus `er-engineering-data`. Each level costs `500 × 1.5^(L − 1)` units and adds 10 percentage points of productivity to the listed recipes.
+The [base recipe and research snapshot](../../tools/balance/baseline.json) gives 10,260 R, 10,125 G, 8,950 B and 7,800 E before research productivity. Reserve another 60 E for a tier 1 trial. The ER steam technology costs **20 red cards**. The separate vanilla `steam-power` costs 45 RG units at 20 seconds after electrification.
 
-| Technology | Recipes |
-| --- | --- |
-| `er-infinite-mechanical-efficiency` | `er-precision-frame`, `er-roll-precision-frame` |
-| `er-infinite-thermal-recovery` | `er-melt-iron-ore`, `er-melt-copper-ore`, `er-melt-steel` |
-| `er-infinite-optical-focus` | `er-optical-precision-frame`, `er-optical-advanced-circuit`, `er-optical-processing-unit` |
-| `er-infinite-beam-luminosity` | `er-beam-high-energy-matrix`, `er-beam-engineering-data` |
+### Optional industry
+
+| Technology | Cost | Direct prerequisites |
+| --- | --- | --- |
+| `er-pneumatics` | 15 × 10 s · R | `er-mechanical-transmission` |
+| `er-industrial-ventilation` | 40 × 15 s · RG | `er-electrification`, `er-pneumatics` |
+| `er-continuous-metallurgy` | 120 × 30 s · RG | `er-electrification` |
+| `er-reflux-chemistry` | 150 × 30 s · RG | `oil-processing` |
+| `er-thermal-recovery` | 200 × 30 s · RGB | `er-continuous-metallurgy`, `er-precision-engineering` |
+| `er-cryogenics` | 250 × 30 s · RGB | `er-precision-engineering`, `er-industrial-ventilation` |
+| `er-industrial-optics` | 350 × 30 s · RGB | `er-precision-engineering`, `laser`, `solar-energy`, `er-pneumatics` |
+| `er-superconductivity` | 450 × 30 s · RGB | `er-cryogenics`, `er-electromagnetism` |
+| `er-cryo-reflux` | 100 × 20 s · RGB | `er-cryogenics`, `er-reflux-chemistry` |
+| `er-beam-isotopes` | 600 × 30 s · RGBE | `er-particle-acceleration`, `uranium-processing`, `electric-mining-drill` |
+
+`er-industrial-ventilation` unlocks the tower and wet scrubbing. Cryogenics adds heat rejection and condensation. Electromagnetism already unlocks wire production. The coil and its cooling recipe need superconductivity. A straight beamline can supply the trial without a ring.
+
+### Arsenal and field equipment
+
+| Technology | Cost or trigger | Direct prerequisites | Unlock or effect |
+| --- | --- | --- | --- |
+| `er-steam-defense` | 25 × 15 s · R | `er-steam-power`, `gun-turret` | `er-steam-turret` |
+| `er-ammunition-rolling` | 80 × 20 s · RG | `er-continuous-metallurgy`, `military-2` | `er-roll-piercing-rounds` |
+| `er-induction-ammunition` | 300 × 25 s · RGBM | `er-electromagnetism`, `military-3` | `er-induction-magazine` |
+| `er-pulse-rocketry` | 600 × 30 s · RGBME | `er-particle-acceleration`, `rocketry` | `er-pulse-rocket` |
+| `er-work-suit` | 60 × 15 s · RG | `er-electrification` | Suit, thermal pack, flywheel cell and servo boots |
+| `er-mobility-armor` | 180 × 30 s · RGB | `er-work-suit`, `er-precision-engineering`, `battery` | Mobility armor |
+| `er-field-roboport` | 150 × 20 s · RGB | `er-mobility-armor`, `construction-robotics` | Field roboport |
+| `er-flux-shield` | 300 × 30 s · RGBE | `er-mobility-armor`, `er-superconductivity` | Flux shield |
+| `er-solar-concentrator` | 250 × 30 s · RGBE | `er-mobility-armor`, `er-industrial-optics` | Solar concentrator |
+| `er-engineering-exosuit` | 900 × 45 s · RGBYE | `er-mobility-armor`, `er-particle-acceleration`, `utility-science-pack` | Engineering exosuit |
+| `er-field-commissioning` | Craft 1 `er-engineering-exosuit` | `er-engineering-exosuit` | Force gains +2 build and reach distance |
+| `er-field-engineering-1` | `1000 × 3^(L−1)` units, 45 s · RGBPYE | `er-field-commissioning`, `er-field-roboport`, `er-flux-shield`, `er-solar-concentrator`, `er-ground-joint-trial`, `production-science-pack` | Levels 1–3, each +1 build and reach distance and +20% handcrafting speed |
+
+### Infinite research
+
+All four technologies require `er-ground-joint-trial`, `production-science-pack` and `utility-science-pack` plus the direct prerequisite in the table. Researching the hub technology satisfies the trial prerequisite. Each level costs `500 × 1.5^(L−1)` units of RGBPYE, 60 seconds per unit. Each listed recipe gains 10 percentage points of productivity per level.
+
+| Technology | Additional prerequisite | Force effect per level | Recipes |
+| --- | --- | --- | --- |
+| `er-infinite-mechanical-efficiency` | `er-thermal-recovery` | +10% laboratory productivity | `er-precision-frame`, `er-roll-precision-frame` |
+| `er-infinite-thermal-recovery` | `er-continuous-metallurgy` | +5% mining drill productivity | `er-melt-iron-ore`, `er-melt-copper-ore`, `er-melt-steel` |
+| `er-infinite-optical-focus` | `er-industrial-optics` | +10% laser ammo damage | `er-optical-precision-frame`, `er-optical-advanced-circuit`, `er-optical-processing-unit` |
+| `er-infinite-beam-luminosity` | — | +10% laboratory speed | `er-beam-high-energy-matrix`, `er-beam-engineering-data` |
