@@ -25,8 +25,8 @@ local COMBINER_EFFICIENCY    = 0.96      -- 7-way prism convergence: 0.96 * sum(
 local LENS_EFFICIENCY        = 0.95
 local UNDERGROUND_EFFICIENCY = 0.94
 local MAX_UNDERGROUND_SPAN   = 6         -- up to 6 tiles gap (1..7 tile center distance)
-local MAX_HOPS               = 32
-local MAX_COMBINER_WAVES     = 28        -- 0.96^28 -> fixed-point convergence for closed loops
+local MAX_HOPS               = 32        -- Single-wave bounce limit for combiner-free mirror loops
+local MAX_COMBINER_WAVES     = 160       -- Converges early when wave delta < 1.0 W (or cumulative output hits 200 MW)
 local HARD_POWER_CAP_W       = 200.0e6   -- 200 MW deterministic ceiling
 local MAX_FOCUS_FACTOR       = 8.0
 local HAZARD_IRRADIANCE_W    = 500.0e3   -- 500 kW hazard irradiation threshold
@@ -180,6 +180,7 @@ local function ensure_opt_tables(opt)
   opt.receivers        = opt.receivers or {}
   opt.watched_tiles    = opt.watched_tiles or {}
   opt.watched_blockers = opt.watched_blockers or {}
+  opt.watched_gates    = opt.watched_gates or {}
   opt.hazard_segments  = opt.hazard_segments or {}
   opt.render_ids       = opt.render_ids or {}
   opt.preview_players  = opt.preview_players or {}
@@ -450,7 +451,7 @@ local function is_opaque_obstacle_entity(entity)
 end
 
 local function make_obstacle_cache()
-  return {} -- [surface_index][chunk_key] = { [tile_key] = LuaEntity }
+  return {} -- [surface_index] = { chunks = { [chunk_key] = { [tile_key] = LuaEntity } }, gates = { [tile_key] = LuaEntity } }
 end
 
 local CHUNK_OFFSET = 65536
@@ -463,16 +464,17 @@ local function get_untracked_obstacle_at_tile(obs_cache, surface_index, tx, ty)
   end
   local scache = obs_cache[surface_index]
   if not scache then
-    scache = {}
+    scache = { chunks = {}, gates = {} }
     obs_cache[surface_index] = scache
   end
   local cx = math.floor(tx / 32)
   local cy = math.floor(ty / 32)
   local ckey = (cx + CHUNK_OFFSET) * CHUNK_STRIDE + (cy + CHUNK_OFFSET)
-  local chunk_map = scache[ckey]
+  local chunk_map = scache.chunks[ckey]
   if not chunk_map then
     chunk_map = {}
-    scache[ckey] = chunk_map
+    scache.chunks[ckey] = chunk_map
+    local gate_map = scache.gates
     local x0, y0 = cx * 32, cy * 32
     local ents = surf.find_entities_filtered{
       area = { { x0, y0 }, { x0 + 32, y0 + 32 } },
@@ -481,17 +483,24 @@ local function get_untracked_obstacle_at_tile(obs_cache, surface_index, tx, ty)
     local grid = bus.grid
     for i = 1, #ents do
       local e = ents[i]
-      if is_opaque_obstacle_entity(e) and e.bounding_box then
-        local bx1, by1, bx2, by2 = grid.entity_tile_bounds(e)
-        local cx1 = math.max(x0, bx1)
-        local cy1 = math.max(y0, by1)
-        local cx2 = math.min(x0 + 31, bx2)
-        local cy2 = math.min(y0 + 31, by2)
-        for ox = cx1, cx2 do
-          for oy = cy1, cy2 do
-            local tk = grid.tile_key(ox, oy)
-            if not chunk_map[tk] then
-              chunk_map[tk] = e
+      if e and e.valid and e.bounding_box then
+        local is_gate = (e.type == "gate")
+        local is_opaque = is_opaque_obstacle_entity(e)
+        if is_opaque or is_gate then
+          local bx1, by1, bx2, by2 = grid.entity_tile_bounds(e)
+          local cx1 = math.max(x0, bx1)
+          local cy1 = math.max(y0, by1)
+          local cx2 = math.min(x0 + 31, bx2)
+          local cy2 = math.min(y0 + 31, by2)
+          for ox = cx1, cx2 do
+            for oy = cy1, cy2 do
+              local tk = grid.tile_key(ox, oy)
+              if is_gate and not gate_map[tk] then
+                gate_map[tk] = e
+              end
+              if is_opaque and not chunk_map[tk] then
+                chunk_map[tk] = e
+              end
             end
           end
         end
@@ -586,12 +595,34 @@ local function is_tile_opaque_only(opt, obs_cache, surface_index, tx, ty, ignore
   return nil
 end
 
-local function start_world_pos(entity_pos, footprint_r, dir)
+-- Compute the leading exit footprint tile (sx, sy) and exact collinear world launch point
+-- so 1x1, 2x2 (corner-centered), and 3x3 (tile-centered) entities trace along their true
+-- 8-way geometric axis with zero 1-tile diagonal offset and zero internal self-steps.
+local function source_launch_origin(entity_pos, kind, dir)
   local v = bus.grid.dir8_vector(dir)
-  if footprint_r and footprint_r > 0 then
-    return { x = entity_pos.x + v.x * footprint_r, y = entity_pos.y + v.y * footprint_r }
+  if kind == "er-solar-heliostat" or kind == "er-focusing-lens" then
+    local fx = entity_pos.x - math.floor(entity_pos.x)
+    local fy = entity_pos.y - math.floor(entity_pos.y)
+    if math.abs(fx - 0.5) < 0.25 and math.abs(fy - 0.5) < 0.25 then
+      -- Off-grid / tile-centered fallback
+      local tx, ty = bus.grid.pos_to_tile(entity_pos)
+      return tx, ty, { x = tx + 0.5 + v.x * 0.5, y = ty + 0.5 + v.y * 0.5 }
+    end
+    -- Standard 2x2 integer corner (cx, cy) covering {cx-1, cx} x {cy-1, cy}
+    local cx = math.floor(entity_pos.x + 0.25)
+    local cy = math.floor(entity_pos.y + 0.25)
+    local sx = (v.x < 0) and (cx - 1) or cx
+    local sy = (v.y < 0) and (cy - 1) or cy
+    return sx, sy, { x = sx + 0.5 + v.x * 0.25, y = sy + 0.5 + v.y * 0.25 }
+  elseif kind == "er-laser-emitter" then
+    -- 3x3 sits on tile center (tx+0.5, ty+0.5) covering {tx-1..tx+1} x {ty-1..ty+1}
+    local tx, ty = bus.grid.pos_to_tile(entity_pos)
+    local sx, sy = tx + v.x, ty + v.y
+    return sx, sy, { x = sx + 0.5 + v.x * 0.25, y = sy + 0.5 + v.y * 0.25 }
+  else
+    local tx, ty = bus.grid.pos_to_tile(entity_pos)
+    return tx, ty, { x = tx + 0.5, y = ty + 0.5 }
   end
-  return { x = entity_pos.x, y = entity_pos.y }
 end
 
 local function find_underground_partner(opt, surface_index, start_tx, start_ty, dir, ignore_unit)
@@ -705,6 +736,10 @@ local function trace_ray(ctx, src_tx, src_ty, from_pos, src_unit, src_force, dir
     ctx.opt, ctx.obs_cache, ctx.watch_map, ctx.surface_index,
     src_tx, src_ty, dir, max_range, src_unit, ctx.preview_ovr
   )
+
+  if ctx.preview_ovr and (hit_unit == -1 or hit_obj == ctx.preview_ovr) then
+    ctx.hit_candidate = true
+  end
 
   local arrival_w = math.min(HARD_POWER_CAP_W, watts * (PER_TILE_RETENTION ^ math.max(0.0, dist)))
   if arrival_w < 1.0 then
@@ -1012,6 +1047,8 @@ local function render_beam_segments(opt, segments)
           x = (seg.from.x + seg.to.x) * 0.5,
           y = (seg.from.y + seg.to.y) * 0.5
         }
+        -- er-optic-beam-halo/core are authored horizontally along PNG +X (pointing East at orientation = 0);
+        -- atan2(dy, dx) / (2*pi) rotates +X clockwise onto the ray vector (dx, dy).
         local orient = ((math.atan2(dy, dx) / (2.0 * math.pi)) % 1.0)
         local focused = (seg.focus or 1.0) >= 2.0
         local power_norm = math.min(3.5, math.sqrt(math.max(0.05, seg.watts / 1.0e6)))
@@ -1109,6 +1146,65 @@ end
 -- Full Event-Driven Beam Graph Rebuild
 -- ============================================================================
 
+local function propagate_combiner_waves(opt, obs_cache, watch_map, combiner_wave_by_surf, raw_segments_all, recv_acc, stats, is_preview, preview_ovr, hit_tracker)
+  local combiner_cum_out = {}
+
+  for _ = 1, MAX_COMBINER_WAVES do
+    local any_wave = false
+    local next_by_surf = {}
+
+    for sidx, cwave in pairs(combiner_wave_by_surf) do
+      for cunit, cacc in pairs(cwave) do
+        local crec = cacc.rec or opt.nodes[cunit]
+        local valid_crec = crec and (crec.is_preview_override or (crec.entity and crec.entity.valid))
+        if valid_crec and cacc.watts >= 1.0 then
+          local prev_cum = combiner_cum_out[cunit] or 0.0
+          local headroom = math.max(0.0, HARD_POWER_CAP_W - prev_cum)
+          local out_w = math.min(headroom, cacc.watts * COMBINER_EFFICIENCY)
+          if out_w >= 1.0 then
+            any_wave = true
+            combiner_cum_out[cunit] = prev_cum + out_w
+            local avg_focus = math.min(MAX_FOCUS_FACTOR, cacc.weighted_focus / math.max(1.0, cacc.watts))
+            if not is_preview then
+              crec.last_out_watts = combiner_cum_out[cunit]
+              crec.last_focus_out = avg_focus
+            end
+
+            next_by_surf[sidx] = next_by_surf[sidx] or {}
+            local ctx = {
+              opt = opt,
+              obs_cache = obs_cache,
+              watch_map = watch_map,
+              surface_index = sidx,
+              raw_segments = raw_segments_all,
+              combiner_wave = next_by_surf[sidx],
+              recv_acc = recv_acc,
+              stats = stats,
+              is_preview = is_preview,
+              preview_ovr = preview_ovr,
+              hit_candidate = false
+            }
+            local next_range = (avg_focus >= 2.0) and FOCUSED_BEAM_RANGE or BASE_BEAM_RANGE
+            local cforce = cacc.force or (crec.entity and crec.entity.valid and crec.entity.force) or nil
+            -- Per-wave independent hop budget (hops = 1) so closed feedback loops converge
+            -- geometrically to < 1 W or HARD_POWER_CAP_W without premature MAX_HOPS truncation.
+            trace_ray(ctx, cacc.tx, cacc.ty, cacc.pos, cunit, cforce,
+              cacc.dir, out_w, avg_focus, next_range, 1)
+            if hit_tracker and ctx.hit_candidate then
+              hit_tracker.hit_candidate = true
+            end
+          end
+        end
+      end
+    end
+
+    if not any_wave then
+      break
+    end
+    combiner_wave_by_surf = next_by_surf
+  end
+end
+
 local function rebuild_beam_graph(opt)
   -- Reset node, shutter, coupler & receiver metrics
   for unit, rec in pairs(opt.nodes) do
@@ -1157,12 +1253,12 @@ local function rebuild_beam_graph(opt)
 
   opt.watched_tiles = {}
   opt.watched_blockers = {}
+  opt.watched_gates = {}
   local obs_cache = make_obstacle_cache()
   local raw_segments_all = {}
   local recv_acc = {}
   local stats = { bounced_to_receiver = false, force = nil }
   local combiner_wave_by_surf = {}
-  local combiner_cum_out = {}
 
   -- Wave 0a: powered laser emitters
   for unit, rec in pairs(opt.emitters) do
@@ -1188,8 +1284,7 @@ local function rebuild_beam_graph(opt)
           is_preview = false
         }
         local dir = bus.grid.snap_8way(ent.direction)
-        local sx, sy = bus.grid.pos_to_tile(ent.position)
-        local fpos = start_world_pos(ent.position, 1.25, dir)
+        local sx, sy, fpos = source_launch_origin(ent.position, "er-laser-emitter", dir)
         trace_ray(ctx, sx, sy, fpos, unit, ent.force, dir, beam_w, 1.0, BASE_BEAM_RANGE, 0)
       end
     end
@@ -1218,56 +1313,30 @@ local function rebuild_beam_graph(opt)
           is_preview = false
         }
         local dir = bus.grid.snap_8way(ent.direction)
-        local sx, sy = bus.grid.pos_to_tile(ent.position)
-        local fpos = start_world_pos(ent.position, 0.75, dir)
+        local sx, sy, fpos = source_launch_origin(ent.position, "er-solar-heliostat", dir)
         trace_ray(ctx, sx, sy, fpos, unit, ent.force, dir, beam_w, 1.0, BASE_BEAM_RANGE, 0)
       end
     end
   end
 
   -- Waves 1..MAX_COMBINER_WAVES: iterative fixed-point propagation for cascaded & closed-loop combiners
-  for _ = 1, MAX_COMBINER_WAVES do
-    local any_wave = false
-    local next_by_surf = {}
+  propagate_combiner_waves(opt, obs_cache, opt.watched_tiles, combiner_wave_by_surf,
+    raw_segments_all, recv_acc, stats, false, nil, nil)
 
-    for sidx, cwave in pairs(combiner_wave_by_surf) do
-      for cunit, cacc in pairs(cwave) do
-        local crec = opt.nodes[cunit]
-        if crec and crec.entity and crec.entity.valid and cacc.watts >= 1.0 then
-          local prev_cum = combiner_cum_out[cunit] or 0.0
-          local headroom = math.max(0.0, HARD_POWER_CAP_W - prev_cum)
-          local out_w = math.min(headroom, cacc.watts * COMBINER_EFFICIENCY)
-          if out_w >= 1.0 then
-            any_wave = true
-            combiner_cum_out[cunit] = prev_cum + out_w
-            local avg_focus = math.min(MAX_FOCUS_FACTOR, cacc.weighted_focus / math.max(1.0, cacc.watts))
-            crec.last_out_watts = combiner_cum_out[cunit]
-            crec.last_focus_out = avg_focus
-
-            next_by_surf[sidx] = next_by_surf[sidx] or {}
-            local ctx = {
-              opt = opt,
-              obs_cache = obs_cache,
-              watch_map = opt.watched_tiles,
-              surface_index = sidx,
-              raw_segments = raw_segments_all,
-              combiner_wave = next_by_surf[sidx],
-              recv_acc = recv_acc,
-              stats = stats,
-              is_preview = false
-            }
-            local next_range = (avg_focus >= 2.0) and FOCUSED_BEAM_RANGE or BASE_BEAM_RANGE
-            trace_ray(ctx, cacc.tx, cacc.ty, cacc.pos, cunit, cacc.force or crec.entity.force,
-              cacc.dir, out_w, avg_focus, next_range, cacc.hops)
-          end
+  -- Record watched gate open/close states along active beam tiles so gate toggling triggers opt.dirty
+  for sidx, stiles in pairs(opt.watched_tiles) do
+    local sgates = obs_cache[sidx] and obs_cache[sidx].gates
+    if sgates then
+      for tk in pairs(stiles) do
+        local g = sgates[tk]
+        if g and g.valid and g.unit_number and not opt.watched_gates[g.unit_number] then
+          opt.watched_gates[g.unit_number] = {
+            entity = g,
+            opened = (g.is_opened and g.is_opened()) or false
+          }
         end
       end
     end
-
-    if not any_wave then
-      break
-    end
-    combiner_wave_by_surf = next_by_surf
   end
 
   -- Store receiver totals & absorber attainable ceiling T_max(I)
@@ -1405,7 +1474,8 @@ local function apply_hazard_irradiation(opt, dt_s)
   if not hazards or #hazards == 0 or dt_s <= 0 then return end
 
   local any_destroyed = false
-  local damaged_units_this_step = {}
+  local pending_unit_hits = {}
+  local pending_unit_order = {}
 
   for i = 1, #hazards do
     local h = hazards[i]
@@ -1427,6 +1497,7 @@ local function apply_hazard_irradiation(opt, dt_s)
       end
 
       -- 2. Mobile enemies inside narrow segment sub-boxes within perpendicular beam corridor
+      -- Deduplicated across crossing beams using order-independent max segment damage!
       local surf = game and game.surfaces and game.surfaces[h.surface_index]
       if surf and surf.valid and surf.find_entities_filtered then
         local src_force = h.force
@@ -1438,19 +1509,23 @@ local function apply_hazard_irradiation(opt, dt_s)
           for u_idx = 1, #units do
             local u = units[u_idx]
             if u and u.valid then
-              local u_key = u.unit_number or tostring(u)
-              if not damaged_units_this_step[u_key] then
-                local is_foe = true
-                if src_force and src_force.valid and u.force and u.force.valid then
-                  is_foe = src_force.is_enemy(u.force) or (u.force.name == "enemy")
-                end
-                if is_foe then
-                  local up = u.position
-                  local r_ent = (u.get_radius and u.get_radius()) or 0.45
-                  local max_d = 0.75 + r_ent
-                  if point_to_segment_dist2(up.x, up.y, h.ax, h.ay, h.dx, h.dy, h.len2) <= max_d * max_d then
-                    damaged_units_this_step[u_key] = true
-                    deal_dual_beam_damage(u, total_dmg, src_force)
+              local is_foe = true
+              if src_force and src_force.valid and u.force and u.force.valid then
+                is_foe = src_force.is_enemy(u.force) or (u.force.name == "enemy")
+              end
+              if is_foe then
+                local up = u.position
+                local r_ent = (u.get_radius and u.get_radius()) or 0.45
+                local max_d = 0.75 + r_ent
+                if point_to_segment_dist2(up.x, up.y, h.ax, h.ay, h.dx, h.dy, h.len2) <= max_d * max_d then
+                  local u_key = u.unit_number or tostring(u)
+                  local prev = pending_unit_hits[u_key]
+                  if not prev then
+                    pending_unit_hits[u_key] = { entity = u, dmg = total_dmg, force = src_force }
+                    pending_unit_order[#pending_unit_order + 1] = u_key
+                  elseif total_dmg > prev.dmg then
+                    prev.dmg = total_dmg
+                    prev.force = src_force
                   end
                 end
               end
@@ -1458,6 +1533,13 @@ local function apply_hazard_irradiation(opt, dt_s)
           end
         end
       end
+    end
+  end
+
+  for idx = 1, #pending_unit_order do
+    local hit = pending_unit_hits[pending_unit_order[idx]]
+    if hit and hit.entity and hit.entity.valid then
+      deal_dual_beam_damage(hit.entity, hit.dmg, hit.force)
     end
   end
 
@@ -1504,7 +1586,7 @@ function M.trace_preview(surface, pos, dir, kind)
   local grid = bus.grid
   local sidx = surface.index
   local d8 = grid.snap_8way(dir or 0)
-  local cpos, tx1, ty1, tx2, ty2, fp_r = snap_placement_box(pos, kind)
+  local cpos, tx1, ty1, tx2, ty2 = snap_placement_box(pos, kind)
   local obs_cache = make_obstacle_cache()
   local raw_segments = {}
   local combiner_wave = {}
@@ -1520,13 +1602,30 @@ function M.trace_preview(surface, pos, dir, kind)
     recv_acc = {},
     stats = {},
     is_preview = true,
-    preview_ovr = nil
+    preview_ovr = nil,
+    hit_candidate = false
   }
 
   if kind == "er-laser-emitter" or kind == "er-solar-heliostat" then
-    local p0 = (kind == "er-laser-emitter") and (BASE_EMITTER_ELEC_W * energy.LASER_EFFICIENCY) or HELIOSTAT_PEAK_W
-    local fpos = start_world_pos(cpos, fp_r, d8)
-    trace_ray(ctx, math.floor(cpos.x), math.floor(cpos.y), fpos, -1, force, d8, p0, 1.0, BASE_BEAM_RANGE, 0)
+    local solar_mult = surface.solar_power_multiplier or 1.0
+    local p0 = (kind == "er-laser-emitter")
+      and (BASE_EMITTER_ELEC_W * energy.LASER_EFFICIENCY)
+      or  (HELIOSTAT_PEAK_W * solar_mult)
+    ctx.preview_ovr = {
+      role = "source_body",
+      name = kind,
+      dir = d8,
+      position = cpos,
+      tx1 = tx1,
+      ty1 = ty1,
+      tx2 = tx2,
+      ty2 = ty2,
+      is_preview_override = true
+    }
+    local sx, sy, fpos = source_launch_origin(cpos, kind, d8)
+    trace_ray(ctx, sx, sy, fpos, -1, force, d8, p0, 1.0, BASE_BEAM_RANGE, 0)
+    propagate_combiner_waves(opt, obs_cache, nil, { [sidx] = ctx.combiner_wave },
+      raw_segments, ctx.recv_acc, ctx.stats, true, ctx.preview_ovr, ctx)
   else
     -- Simulate inserting this optical routing node into the live beam field
     local role = NODES[kind] and "node" or (SHUTTERS[kind] and "shutter" or "ug_coupler")
@@ -1545,15 +1644,14 @@ function M.trace_preview(surface, pos, dir, kind)
     }
 
     -- 1) Re-trace live powered emitters & heliostats on this surface through the candidate node
-    local before_count = 0
     for unit, rec in pairs(opt.emitters) do
       local ent = rec.entity
       if ent and ent.valid and ent.surface_index == sidx then
         local bw = get_emitter_output_watts(ent)
         if bw >= 1.0 then
           local edir = grid.snap_8way(ent.direction)
-          local sx, sy = grid.pos_to_tile(ent.position)
-          trace_ray(ctx, sx, sy, start_world_pos(ent.position, 1.25, edir), unit, ent.force, edir, bw, 1.0, BASE_BEAM_RANGE, 0)
+          local sx, sy, fpos = source_launch_origin(ent.position, "er-laser-emitter", edir)
+          trace_ray(ctx, sx, sy, fpos, unit, ent.force, edir, bw, 1.0, BASE_BEAM_RANGE, 0)
         end
       end
     end
@@ -1563,54 +1661,35 @@ function M.trace_preview(surface, pos, dir, kind)
         local bw = get_heliostat_output_watts(ent)
         if bw >= 1.0 then
           local edir = grid.snap_8way(ent.direction)
-          local sx, sy = grid.pos_to_tile(ent.position)
-          trace_ray(ctx, sx, sy, start_world_pos(ent.position, 0.75, edir), unit, ent.force, edir, bw, 1.0, BASE_BEAM_RANGE, 0)
+          local sx, sy, fpos = source_launch_origin(ent.position, "er-solar-heliostat", edir)
+          trace_ray(ctx, sx, sy, fpos, unit, ent.force, edir, bw, 1.0, BASE_BEAM_RANGE, 0)
         end
       end
     end
 
-    -- Propagate combiner waves if the candidate or downstream is a combiner
-    for _ = 1, 6 do
-      if next(ctx.combiner_wave) == nil then break end
-      local cur_wave = ctx.combiner_wave
-      ctx.combiner_wave = {}
-      for cunit, cacc in pairs(cur_wave) do
-        local out_w = math.min(HARD_POWER_CAP_W, cacc.watts * COMBINER_EFFICIENCY)
-        if out_w >= 1.0 then
-          local avg_focus = math.min(MAX_FOCUS_FACTOR, cacc.weighted_focus / math.max(1.0, cacc.watts))
-          local nr = (avg_focus >= 2.0) and FOCUSED_BEAM_RANGE or BASE_BEAM_RANGE
-          trace_ray(ctx, cacc.tx, cacc.ty, cacc.pos, cunit, cacc.force, cacc.dir, out_w, avg_focus, nr, cacc.hops)
-        end
-      end
-    end
+    -- Propagate combiner waves using identical fixed-point headroom & wave budget as rebuild_beam_graph
+    propagate_combiner_waves(opt, obs_cache, nil, { [sidx] = ctx.combiner_wave },
+      raw_segments, ctx.recv_acc, ctx.stats, true, ctx.preview_ovr, ctx)
 
-    -- Check if any live ray actually interacted with the candidate tile; if not, project a nominal 1.4 MW reference ray
-    local hit_candidate = false
-    for i = 1, #raw_segments do
-      local s = raw_segments[i]
-      if math.abs(s.from.x - cpos.x) < 1.1 and math.abs(s.from.y - cpos.y) < 1.1 then
-        hit_candidate = true
-        break
-      end
-    end
-    before_count = #raw_segments
-    if not hit_candidate then
+    -- If no live ray actually hit the candidate node, project a nominal 1.4 MW reference ray
+    if not ctx.hit_candidate then
       raw_segments = {}
       ctx.raw_segments = raw_segments
+      ctx.combiner_wave = {}
       ctx.preview_ovr = nil
       local ref_w = BASE_EMITTER_ELEC_W * energy.LASER_EFFICIENCY
-      local sx, sy = math.floor(cpos.x), math.floor(cpos.y)
+      local sx, sy, fpos = source_launch_origin(cpos, kind, d8)
       if kind == "er-optical-mirror" then
-        -- Show primary normal reflection cone / outgoing cardinal+diagonal bounce from nominal reference
         local n_out = (d8 + 6) % 16
-        trace_ray(ctx, sx, sy, cpos, -1, force, n_out, ref_w * MIRROR_EFFICIENCY, 1.0, BASE_BEAM_RANGE, 1)
+        trace_ray(ctx, sx, sy, fpos, -1, force, n_out, ref_w * MIRROR_EFFICIENCY, 1.0, BASE_BEAM_RANGE, 1)
       elseif kind == "er-focusing-lens" then
-        trace_ray(ctx, sx, sy, cpos, -1, force, d8, ref_w * LENS_EFFICIENCY, 2.0, FOCUSED_BEAM_RANGE, 1)
+        trace_ray(ctx, sx, sy, fpos, -1, force, d8, ref_w * LENS_EFFICIENCY, 2.0, FOCUSED_BEAM_RANGE, 1)
       else
-        trace_ray(ctx, sx, sy, cpos, -1, force, d8, ref_w, 1.0, BASE_BEAM_RANGE, 1)
+        trace_ray(ctx, sx, sy, fpos, -1, force, d8, ref_w, 1.0, BASE_BEAM_RANGE, 1)
       end
+      propagate_combiner_waves(opt, obs_cache, nil, { [sidx] = ctx.combiner_wave },
+        raw_segments, ctx.recv_acc, ctx.stats, true, nil, nil)
     end
-    local _ = before_count
   end
 
   local segments = coalesce_segments(raw_segments)
@@ -2100,6 +2179,28 @@ function M.on_removed(entity, unit_number, surface_index, bounds)
   end
 end
 
+function M.on_bounds_changed(surface_index, bounds)
+  invalidate_if_watched_bounds(get_opt(), surface_index, bounds)
+end
+
+local function poll_watched_gates(opt)
+  if opt.dirty or not opt.watched_gates then return end
+  for gunit, grec in pairs(opt.watched_gates) do
+    local g = grec.entity
+    if not (g and g.valid) then
+      opt.watched_gates[gunit] = nil
+      opt.dirty = true
+      return
+    else
+      local now_open = (g.is_opened and g.is_opened()) or false
+      if now_open ~= grec.opened then
+        opt.dirty = true
+        return
+      end
+    end
+  end
+end
+
 function M.on_world_entity_changed(entity)
   invalidate_if_watched_entity(get_opt(), entity)
 end
@@ -2135,6 +2236,10 @@ function M.on_rotated(entity, _prev_dir)
   if rec then
     sync_8way_visual(entity, rec)
   end
+  local sh = unit and opt.shutters[unit]
+  if sh then
+    sync_shutter_visual(sh, is_shutter_open(entity, sh))
+  end
   if ALL_OPTICAL_ENTITIES[name] then
     opt.dirty = true
   else
@@ -2157,6 +2262,7 @@ end
 function M.on_tick(tick)
   local opt = get_opt()
   if tick % HAZARD_INTERVAL_TICKS == 0 then
+    poll_watched_gates(opt)
     if opt.dirty then
       rebuild_beam_graph(opt)
     end
@@ -2175,6 +2281,7 @@ end
 
 function M.update(tick, dt_ticks)
   local opt = get_opt()
+  poll_watched_gates(opt)
 
   -- Check dynamic state transitions (emitter power/cryo, heliostat daylight, shutter circuit, lens modules)
   if not opt.dirty then
@@ -2450,7 +2557,12 @@ function M.get_inspector_data(unit_number, localised)
         { label = T("op-in", "Incoming beam"), value = energy.format_watts(in_w) },
         { label = T("op-out", "Outgoing beam"), value = energy.format_watts(out_w) },
         { label = T("op-heading", "Heading (8-Way)"), value = dname },
-        { label = T("op-transmission", "Transmission"), value = paired and "94% (Paired <= 6 tiles)" or "94% (Max 6 tiles)" }
+        {
+          label = T("op-transmission", "Transmission"),
+          value = paired
+            and T("op-ug-trans-paired", "94% (paired <= 6 tiles)")
+            or  T("op-ug-trans-max", "94% (max 6 tiles)")
+        }
       },
       bottlenecks = (in_w > 0 and not paired)
         and { T("op-ug-hint", "Place a second Underground Optical Coupler coaxially within 6 tiles.") } or {}
@@ -2477,7 +2589,7 @@ function M.get_inspector_data(unit_number, localised)
       local mode_label = (mode == "refract_45_cw") and T("op-mode-cw45", "Refract +45° CW (96%)")
         or ((mode == "refract_45_ccw") and T("op-mode-ccw45", "Refract -45° CCW (96%)")
           or T("op-split-rule", "50% ahead · 50% right"))
-      metrics[#metrics + 1] = { label = T("op-split", "Optical Mode"), value = mode_label }
+      metrics[#metrics + 1] = { label = T("op-optical-mode", "Optical Mode"), value = mode_label }
       actions = {
         {
           id = "cycle_splitter_mode",
@@ -2485,7 +2597,10 @@ function M.get_inspector_data(unit_number, localised)
         }
       }
     elseif node.name == "er-beam-combiner" then
-      metrics[#metrics + 1] = { label = T("op-combine", "Combiner"), value = "96% (7-Way -> " .. dname .. ")" }
+      metrics[#metrics + 1] = {
+        label = T("op-combine", "Combiner"),
+        value = T("op-combine-7way", "96%% (7-Way -> %s)", dname)
+      }
       metrics[#metrics + 1] = { label = T("op-focus-out", "Output focus"), value = string.format("%.2fx", node.last_focus_out or 1.0) }
     elseif node.name == "er-focusing-lens" then
       metrics[#metrics + 1] = {
@@ -2620,12 +2735,12 @@ function M.get_selection_overlay(entity)
   local color = { r = 0.95, g = 0.68, b = 0.28, a = 0.78 }
 
   if name == "er-laser-emitter" or name == "er-solar-heliostat" then
-    local fp = (name == "er-laser-emitter") and 1.25 or 0.75
+    local _, _, fpos = source_launch_origin(p, name, dir)
     return {
       {
         type = "line",
-        from = { x = p.x + v.x * fp, y = p.y + v.y * fp },
-        to = { x = p.x + v.x * (BASE_BEAM_RANGE / v.step_len), y = p.y + v.y * (BASE_BEAM_RANGE / v.step_len) },
+        from = fpos,
+        to = { x = fpos.x + v.x * (BASE_BEAM_RANGE / v.step_len), y = fpos.y + v.y * (BASE_BEAM_RANGE / v.step_len) },
         color = color,
         width = 2.0
       }

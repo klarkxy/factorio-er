@@ -76,6 +76,15 @@ function M.run(check)
   check(accepts(sp_src, "Optical Mode", "Refract +45° CW (96%)"), "Blueprint paste applies refract_45_cw to beam splitter")
   sp_dst.copy_settings(sp_src, p)
   check(accepts(sp_dst, "Optical Mode", "Refract +45° CW (96%)"), "Settings copy-paste preserves refract_45_cw on beam splitter")
+  bp.set_blueprint_entity_tag(1, "er-controls", { name = "er-beam-splitter", mode = "refract_45_ccw" })
+  bp.build_blueprint{surface=s, force=p.force, position=sp_dst.position, by_player=p}
+  local sp_ghost = bp.build_blueprint{surface=s, force=p.force, position={-4.5, 8.5}, direction=defines.direction.east, by_player=p}[1]
+  local _, sp_revived = sp_ghost.revive{raise_revive=true}
+  check(accepts(sp_dst, "Optical Mode", "Refract -45° CCW (96%)")
+    and sp_revived and sp_revived.direction == defines.direction.east
+    and accepts(sp_revived, "Optical Mode", "Refract -45° CCW (96%)"),
+    "Blueprint paste and rotated ghost revival apply refract_45_ccw on beam splitter")
+  sp_revived.destroy{raise_destroy=true}
 
   local sh_src = create("er-optical-shutter", 2.5, 10.5)
   local sh_dst = create("er-optical-shutter", 5.5, 10.5)

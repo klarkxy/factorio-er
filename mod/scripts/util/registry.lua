@@ -113,6 +113,10 @@ return function(bus, dispatch)
       if pneu and pneu.on_bounds_changed then
         pneu.on_bounds_changed(rec.surface_index, rec.bounds)
       end
+      local opt = bus.modules and bus.modules.optics
+      if opt and opt.on_bounds_changed then
+        opt.on_bounds_changed(rec.surface_index, rec.bounds)
+      end
       grid.unregister_entity(unit, rec.surface_index, rec.bounds)
     end
     er.entities[unit] = nil
@@ -145,6 +149,10 @@ return function(bus, dispatch)
       local pneu = bus.modules and bus.modules.pneumatic
       if pneu and pneu.on_bounds_changed then
         pneu.on_bounds_changed(rec.surface_index, rec.bounds)
+      end
+      local opt = bus.modules and bus.modules.optics
+      if opt and opt.on_bounds_changed then
+        opt.on_bounds_changed(rec.surface_index, rec.bounds)
       end
       grid.unregister_entity(unit, rec.surface_index, rec.bounds)
     end
@@ -201,11 +209,13 @@ return function(bus, dispatch)
       if not player or player.force ~= entity.force then return end
     end
     controls.restore(er, entity, event)
+    if event.mirrored then
+      dispatch("on_flipped", entity, true)
+    end
     if rec.direction ~= entity.direction or event.mirrored then
       moved(event)
-    else
-      dispatch("on_controls_changed", entity)
     end
+    dispatch("on_controls_changed", entity)
   end)
   script.on_event(E.on_entity_settings_pasted, function(event)
     local er = bus.storage.get()

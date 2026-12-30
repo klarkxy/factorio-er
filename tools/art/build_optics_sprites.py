@@ -957,7 +957,10 @@ def main() -> None:
         save_entity_with_shadow(f"er-optical-mirror-v{d}", render_mirror(d))
         save_entity_with_shadow(f"er-beam-splitter-v{d}", render_splitter(d))
         save_entity_with_shadow(f"er-beam-combiner-v{d}", render_combiner(d))
-        save_entity_with_shadow(f"er-focusing-lens-v{d}", render_focusing_lens(d))
+        lens = render_focusing_lens(d)
+        save_entity_with_shadow(f"er-focusing-lens-v{d}", lens)
+        if d == 3:
+            save_entity_with_shadow("er-focusing-lens", lens)
 
         helio = render_heliostat(d)
         save_entity_with_shadow(f"er-solar-heliostat-v{d}", helio)

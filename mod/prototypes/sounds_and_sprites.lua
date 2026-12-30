@@ -75,7 +75,7 @@ M.ENTITY_SPECS = {
   ["er-optical-mirror"]       = { w = 1, h = 1, domain = "optics",           directional = true  },
   ["er-beam-splitter"]        = { w = 1, h = 1, domain = "optics",           directional = false },
   ["er-beam-combiner"]        = { w = 1, h = 1, domain = "optics",           directional = true  },
-  ["er-focusing-lens"]        = { w = 1, h = 1, domain = "optics",           directional = false },
+  ["er-focusing-lens"]        = { w = 2, h = 2, domain = "optics",           directional = false },
   ["er-solar-heliostat"]      = { w = 2, h = 2, domain = "optics",           directional = false },
   ["er-optical-shutter"]      = { w = 1, h = 1, domain = "optics",           directional = false },
   ["er-underground-optics"]   = { w = 1, h = 1, domain = "optics",           directional = false },

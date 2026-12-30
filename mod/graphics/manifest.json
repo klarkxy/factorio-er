@@ -1837,10 +1837,10 @@
     },
     "er-focusing-lens": {
       "domain": "optics",
-      "tile_w": 1,
-      "tile_h": 1,
-      "width": 64,
-      "height": 64,
+      "tile_w": 2,
+      "tile_h": 2,
+      "width": 128,
+      "height": 128,
       "scale": 0.5,
       "shift": [
         0.0,
@@ -1849,8 +1849,8 @@
       "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens.png",
       "shadow": {
         "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-shadow.png",
-        "width": 64,
-        "height": 64,
+        "width": 128,
+        "height": 128,
         "scale": 0.5,
         "shift": [
           0.2,

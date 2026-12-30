@@ -88,7 +88,7 @@ ENTITIES: list[tuple[str, str, int, int, str, str, float]] = [
     ("er-optical-mirror", "optics", 1, 1, "sheet_e09_optics_1x1.png", "TL", 0.92),
     ("er-beam-splitter", "optics", 1, 1, "sheet_e09_optics_1x1.png", "TR", 0.92),
     ("er-beam-combiner", "optics", 1, 1, "sheet_e09_optics_1x1.png", "BL", 0.92),
-    ("er-focusing-lens", "optics", 1, 1, "sheet_e09_optics_1x1.png", "BR", 0.92),
+    ("er-focusing-lens", "optics", 2, 2, "sheet_e09_optics_1x1.png", "BR", 0.92),
     ("er-optical-absorber", "optics", 2, 2, "sheet_e10_optics_em.png", "TL", 0.93),
     ("er-optical-pv", "optics", 2, 2, "sheet_e10_optics_em.png", "TR", 0.93),
     ("er-optical-processor", "optics", 3, 3, "sheet_e10_optics_em.png", "BL", 0.93),

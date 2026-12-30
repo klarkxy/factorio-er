@@ -123,8 +123,8 @@ function M.run_instant_checks(surface, assert_true, assert_near, tlog)
   local pv_diag = place(surface, { name = "er-optical-pv", position = { 139.0, -40.0 } }) -- covers x={138,139}, y={-41,-40} -> hits at (138, -40)!
   remote.call("engineering_revolution", "sync_optics")
   local w_diag = remote.call("engineering_revolution", "get_received_beam", pv_diag.unit_number)
-  -- Expected: 400 kW * 0.995^(7*sqrt(2)) * 0.98 = 373,023 W (3 outside diag steps to mirror + 4 outside diag steps to PV)
-  assert_near(w_diag, 400e3 * (0.995 ^ (7 * math.sqrt(2))) * 0.98, 500.0,
+  -- Expected: 400 kW * 0.995^(8*sqrt(2)) * 0.98 = 370,388 W (4 outside diag steps to mirror + 4 outside diag steps to PV)
+  assert_near(w_diag, 400e3 * (0.995 ^ (8 * math.sqrt(2))) * 0.98, 500.0,
     "Optics 8-Way Diagonal: SE heliostat -> horizontal mirror (dir=NE) -> NE bounce reaches PV with exact sqrt(2) decay")
 
   -- Diagonal Corner-Clipping check on step (131, -39) -> (132, -38): flanking tiles are (132, -39) and (131, -38)!
@@ -144,17 +144,34 @@ function M.run_instant_checks(surface, assert_true, assert_near, tlog)
   assert_true(w_restored > 350e3, "Optics Corner-Clipping: removing one corner wall immediately restores diagonal beam")
   clear_zone(surface, 125, -48, 145, -30)
 
-  -- 3. Crossing Non-Interference (Diagonal SE x Diagonal NE AND Cardinal E x Cardinal S)
+  -- 3. Crossing Non-Interference + Exact 2x2 Diagonal NE/SW True-Axis Collinearity Verification
+  -- NE true 45-deg line through (130.0, -32.0) is x + y = 98 -> hits (137.0, -39.0), NOT off-axis (136.5, -37.5)!
+  -- SW true 45-deg line through (138.0, -40.0) is x + y = 98 -> hits (131.5, -33.5), NOT off-axis (132.5, -33.5)!
   local h_se = place(surface, { name = "er-solar-heliostat", position = { 130.0, -40.0 }, direction = D.SE })
   local pv_se = place(surface, { name = "er-optical-pv", position = { 137.0, -33.0 } })
   local h_ne = place(surface, { name = "er-solar-heliostat", position = { 130.0, -32.0 }, direction = D.NE })
-  local pv_ne = place(surface, { name = "er-optical-pv", position = { 137.0, -38.0 } })
+  local pv_ne = place(surface, { name = "er-optical-pv", position = { 137.0, -39.0 } })
+  local spl_ne_off = place(surface, { name = "er-beam-splitter", position = { 135.5, -36.5 }, direction = D.NE }) -- x+y=99 (1 tile off axis -> must get 0 W!)
   remote.call("engineering_revolution", "sync_optics")
   local w_se = remote.call("engineering_revolution", "get_received_beam", pv_se.unit_number)
   local w_ne = remote.call("engineering_revolution", "get_received_beam", pv_ne.unit_number)
+  local info_off_ne = remote.call("engineering_revolution", "get_entity_info", spl_ne_off.unit_number)
   assert_true(w_se > 375e3 and w_ne > 375e3 and math.abs(w_se - w_ne) < 100.0,
-    string.format("Optics Crossing Non-Interference: diagonal SE (%.0f W) and NE (%.0f W) cross in mid-air with 0 interference", w_se, w_ne))
-  local _ = h_se; local _ = h_ne
+    string.format("Optics Crossing Non-Interference: diagonal SE (%.0f W) and NE (%.0f W) cross on true 45-deg axes with 0 interference", w_se, w_ne))
+  assert_true(info_off_ne and info_off_ne.status_text == "No incoming light",
+    "Optics 2x2 NE Axis Alignment: 1-tile-off splitter receives 0 W while true 45-deg PV receives full beam")
+  clear_zone(surface, 125, -48, 145, -26)
+
+  -- Also verify 2x2 SW heliostat hits exact 1x1 target on true 45-deg axis (x + y = 98) and misses 1-tile-off target!
+  local h_sw = place(surface, { name = "er-solar-heliostat", position = { 138.0, -40.0 }, direction = D.SW })
+  local m_sw_true = place(surface, { name = "er-optical-mirror", position = { 133.5, -35.5 }, direction = D.NE }) -- x+y=98, '-' reflects SW -> NW
+  local m_sw_off = place(surface, { name = "er-optical-mirror", position = { 134.5, -35.5 }, direction = D.NE })  -- x+y=99 (1 tile off!)
+  remote.call("engineering_revolution", "sync_optics")
+  local info_sw_true = remote.call("engineering_revolution", "get_entity_info", m_sw_true.unit_number)
+  local info_sw_off = remote.call("engineering_revolution", "get_entity_info", m_sw_off.unit_number)
+  assert_true(info_sw_true and info_sw_true.status_level == "ok" and info_sw_off and info_sw_off.status_text == "No incoming light",
+    "Optics 2x2 SW Axis Alignment: SW heliostat hits true 45-deg 1x1 mirror and misses 1-tile-off mirror")
+  local _ = h_se; local _ = h_ne; local _ = h_sw
   clear_zone(surface, 125, -48, 145, -26)
 
   -- 4. Splitter 50/50 & +-45 deg Refraction (cardinal E -> refract_45_cw SE & refract_45_ccw NE)
@@ -198,8 +215,8 @@ function M.run_instant_checks(surface, assert_true, assert_near, tlog)
   local comb = place(surface, { name = "er-beam-combiner", position = { 155.5, 0.5 }, direction = D.E }) -- tile (155, 0), exits E
   power_emitter(surface, 149.5, 0.5, D.E)  -- E into combiner
   power_emitter(surface, 155.5, -5.5, D.S) -- S into combiner
-  -- Plus diagonal NE heliostat at (152.0, 4.0) (pos_to_tile=(152,4) -> +3 NE steps = (155, 1)? Wait: (152,3)+3*(1,-1)=(155,0)! Place at (152.0, 3.0)!)
-  place(surface, { name = "er-solar-heliostat", position = { 152.0, 3.0 }, direction = D.NE })
+  -- Plus diagonal NE heliostat at (152.0, 4.0) (true 45-deg axis x+y=156 hits combiner at (155.5, 0.5)!)
+  place(surface, { name = "er-solar-heliostat", position = { 152.0, 4.0 }, direction = D.NE })
   local lens_conv = place(surface, { name = "er-focusing-lens", position = { 159.0, 0.0 }, direction = D.E })
   local abs_conv = place(surface, { name = "er-optical-absorber", position = { 164.0, 0.0 } })
 
@@ -345,12 +362,22 @@ function M.run_instant_checks(surface, assert_true, assert_near, tlog)
     remote.call("engineering_revolution", "sync_optics")
   end
 
-  -- 10. Pre-Placement Cursor Danger Preview Verification
+  -- 10. Pre-Placement Cursor Danger Preview Verification (Direct + Source -> Combiner -> Downstream Hazard!)
   local endangered_chest = place(surface, { name = "steel-chest", position = { 138.5, 64.5 } })
   local preview_res = remote.call("engineering_revolution", "trace_optics_preview",
     surface.index, { x = 132.5, y = 64.5 }, D.E, "er-laser-emitter")
   assert_true(preview_res ~= nil and #preview_res.hazards == 1 and preview_res.hazards[1].unit_number == endangered_chest.unit_number,
     "Optics Pre-Placement Preview: trace_optics_preview identifies friendly steel-chest in >=500 kW danger zone")
+
+  local prev_comb = place(surface, { name = "er-beam-combiner", position = { 136.5, 64.5 }, direction = D.S })
+  local down_chest = place(surface, { name = "steel-chest", position = { 136.5, 70.5 } })
+  local preview_comb_res = remote.call("engineering_revolution", "trace_optics_preview",
+    surface.index, { x = 132.5, y = 64.5 }, D.E, "er-laser-emitter")
+  assert_true(preview_comb_res ~= nil and #preview_comb_res.hazards == 1
+    and preview_comb_res.hazards[1].unit_number == down_chest.unit_number,
+    "Optics Pre-Placement Preview: previewing emitter into combiner propagates combiner wave & flags downstream chest")
+  prev_comb.destroy{ raise_destroy = true }
+  down_chest.destroy{ raise_destroy = true }
 
   local p1 = game.get_player(1)
   if p1 and p1.valid and p1.cursor_stack then
@@ -361,11 +388,37 @@ function M.run_instant_checks(surface, assert_true, assert_near, tlog)
   end
   endangered_chest.destroy{ raise_destroy = true }
 
+  -- 10b. Rotating Non-Square Tracked Obstacle Off Active Beam Tile Immediately Unblocks Beam
+  local h_rot = place(surface, { name = "er-solar-heliostat", position = { 130.0, 64.0 }, direction = D.E }) -- beam runs along y = 64.5 (tile ty = 64)
+  local pv_rot = place(surface, { name = "er-optical-pv", position = { 142.0, 64.0 } })
+  -- 3x2 er-heat-boiler at (136.5, 64.0) facing N covers x={135,136,137}, y={63,64} -> blocks ty=64!
+  -- Wait: rotated to E (2x3) at (136.0, 62.5)... even simpler: teleported/rotated! Place 3x2 at (136.5, 63.0) facing E (2x3 covers y={61,62,63},Wait: facing E at (136.0, 63.5) covers y={62,63,64} -> rotated to N (3x2) at same center... wait: 3x2 has oddx*eveny so Factorio rotate shifts or let's use script_raised_teleported / rotate!)
+  local blk_boiler = place(surface, { name = "er-heat-boiler", position = { 136.5, 64.0 }, direction = D.N })
+  remote.call("engineering_revolution", "sync_optics")
+  local w_boiler_blk = remote.call("engineering_revolution", "get_received_beam", pv_rot.unit_number)
+  assert_near(w_boiler_blk, 0.0, 1.0, "Optics Obstacle Move: 3x2 boiler on beam row blocks solar beam (0 W)")
+  blk_boiler.teleport({ 136.5, 60.0 })
+  script.raise_event(defines.events.script_raised_teleported, {
+    entity = blk_boiler,
+    old_surface_index = surface.index,
+    old_position = { x = 136.5, y = 64.0 }
+  })
+  remote.call("engineering_revolution", "sync_optics")
+  local w_boiler_clear = remote.call("engineering_revolution", "get_received_beam", pv_rot.unit_number)
+  assert_true(w_boiler_clear > 370e3, "Optics Obstacle Move: moving tracked non-optical obstacle off beam invalidates old bounds & restores beam")
+  blk_boiler.destroy{ raise_destroy = true }
+  h_rot.destroy{ raise_destroy = true }
+  pv_rot.destroy{ raise_destroy = true }
+  remote.call("engineering_revolution", "sync_optics")
+
   -- 11. Large 210-Component Optical Array Rebuild Performance & Zero-Residual Teardown
-  -- 30 parallel 7-component chains (Heliostat -> Mirror -> Splitter -> Mirror -> Combiner -> Lens -> PV = 210 optical entities!)
+  -- 30 strictly independent 7-component chains (64-tile column spacing > 48-tile BASE_BEAM_RANGE -> 30 * 7 = 210 exact segments!)
+  surface.request_to_generate_chunks({ 260, 10 }, 6)
+  surface.force_generate_chunk_requests()
+  prepare_flat_zone(surface, 170, -58, 355, 105)
   local placed_large = {}
   for row = 0, 29 do
-    local bx = 185.0 + (row % 3) * 38.0
+    local bx = 185.0 + (row % 3) * 64.0
     local by = -50.0 + math.floor(row / 3) * 14.0
     placed_large[#placed_large + 1] = place(surface, { name = "er-solar-heliostat", position = { bx, by }, direction = D.E })
     placed_large[#placed_large + 1] = place(surface, { name = "er-optical-mirror", position = { bx + 4.5, by + 0.5 }, direction = D.E })
@@ -375,6 +428,7 @@ function M.run_instant_checks(surface, assert_true, assert_near, tlog)
     placed_large[#placed_large + 1] = place(surface, { name = "er-focusing-lens", position = { bx - 3.0, by + 8.0 }, direction = D.W })
     placed_large[#placed_large + 1] = place(surface, { name = "er-optical-pv", position = { bx - 7.0, by + 8.0 } })
   end
+  local pre_diag = remote.call("engineering_revolution", "get_optics_diagnostics")
   local prof = helpers and helpers.create_profiler and helpers.create_profiler() or nil
   remote.call("engineering_revolution", "sync_optics")
   if prof then
@@ -382,8 +436,9 @@ function M.run_instant_checks(surface, assert_true, assert_near, tlog)
     log({ "", "[ER-TEST] Optics Large 210-Entity Array full rebuild profiler: ", prof })
   end
   local diag_large = remote.call("engineering_revolution", "get_optics_diagnostics")
-  assert_true(#placed_large == 210 and diag_large.segment_count >= 150,
-    string.format("Optics Large 210-Entity Array: rebuilt %d beam segments cleanly", diag_large.segment_count))
+  assert_true(#placed_large == 210 and diag_large.segment_count == 210
+    and diag_large.rebuild_count == pre_diag.rebuild_count + 1,
+    string.format("Optics Large 210-Entity Array: 30 independent chains rebuilt exactly %d segments in 1 pass", diag_large.segment_count))
 
   -- Tear down all 210 entities in our isolated region and verify zero residual renders from this region
   for i = 1, #placed_large do
@@ -391,7 +446,7 @@ function M.run_instant_checks(surface, assert_true, assert_near, tlog)
       placed_large[i].destroy{ raise_destroy = true }
     end
   end
-  clear_zone(surface, 120, -60, 310, 120)
+  clear_zone(surface, 120, -60, 360, 120)
   remote.call("engineering_revolution", "sync_optics")
   local diag_clean = remote.call("engineering_revolution", "get_optics_diagnostics")
   assert_true(diag_clean.render_count == 0 and diag_clean.segment_count == 0,
@@ -414,9 +469,12 @@ function M.setup_hazard_rig(surface)
   cryo_pipe.set_infinity_pipe_filter({ name = "er-thermal-coolant", percentage = 1.0, temperature = -50, mode = "at-least" })
 
   local lens = place(surface, { name = "er-focusing-lens", position = { 173.0, 76.0 }, direction = D.E })
-  -- Friendly blocking stone-wall on ray axis y=76.5 at (177.5, 76.5), pre-weakened to 60 HP so punch-through occurs within ~1.5s!
+  -- Friendly blocking stone-wall on ray axis y=76.5 at (177.5, 76.5).
+  -- Vanilla stone-wall has 100% fire + 70% laser resistance, so 5.2 MW (~290 raw DPS = 145 fire + 145 laser)
+  -- deals ~43.5 net HP/s (~10.9 HP per 15 ticks): 85 HP stays intact at tick 35 (~63 HP) & tick 50 (~52 HP),
+  -- then burns down around tick 120 (< 180) so tick 185 observes clean beam punch-through!
   local friendly_wall = place(surface, { name = "stone-wall", position = { 177.5, 76.5 }, force = "player" })
-  friendly_wall.health = 60
+  friendly_wall.health = 85
 
   -- Enemy unit sitting directly in the active beam corridor BEFORE the wall at (175.5, 76.5), immobile so it stays in the beam
   local biter = surface.create_entity{
@@ -447,6 +505,12 @@ function M.setup_hazard_rig(surface)
     constant = 0
   }
 
+  -- Also test live gate opening & closing on a watched beam tile (y = 92.5)!
+  local gate_helio = place(surface, { name = "er-solar-heliostat", position = { 168.0, 92.0 }, direction = D.E })
+  local gate_ent = place(surface, { name = "gate", position = { 173.5, 92.5 }, direction = D.N, force = "player" })
+  local gate_pv = place(surface, { name = "er-optical-pv", position = { 178.0, 92.0 } })
+  remote.call("engineering_revolution", "sync_optics")
+
   ctx = {
     surface = surface,
     em = em,
@@ -463,10 +527,16 @@ function M.setup_hazard_rig(surface)
     sh_ent = sh_ent,
     sh_cc = sh_cc,
     sh_pv = sh_pv,
+    gate_helio = gate_helio,
+    gate_ent = gate_ent,
+    gate_pv = gate_pv,
+    t1_wall_blocked = (remote.call("engineering_revolution", "get_received_beam", downstream_pv.unit_number) == 0),
+    t1_gate_blocked = (remote.call("engineering_revolution", "get_received_beam", gate_pv.unit_number) == 0),
     checked_initial_block = false,
     checked_damage = false,
     checked_punchthrough = false
   }
+  gate_ent.request_to_open("player", 60)
 end
 
 function M.check_hazard_tick(tick, assert_true, assert_near)
@@ -475,7 +545,12 @@ function M.check_hazard_tick(tick, assert_true, assert_near)
   if tick >= 30 and not ctx.checked_initial_block then
     ctx.checked_initial_block = true
     local w_blocked = remote.call("engineering_revolution", "get_received_beam", ctx.pv.unit_number)
-    assert_near(w_blocked, 0.0, 1.0, "Optics Hazard Occlusion: friendly stone-wall blocks downstream PV while standing")
+    assert_true(ctx.t1_wall_blocked and ctx.wall.valid and math.abs(w_blocked) < 1.0,
+      "Optics Hazard Occlusion: friendly stone-wall remains standing at tick 35 and blocks downstream PV (0 W)")
+
+    local w_gate_open = remote.call("engineering_revolution", "get_received_beam", ctx.gate_pv.unit_number)
+    assert_true(ctx.t1_gate_blocked and w_gate_open > 350e3,
+      "Optics Gate Polling: closed gate blocked beam (0 W) and opening gate automatically passed beam")
 
     local w_sh0 = remote.call("engineering_revolution", "get_received_beam", ctx.sh_pv.unit_number)
     assert_near(w_sh0, 0.0, 1.0, "Optics Live Circuit Wire: signal-L=0 holds shutter closed")
@@ -505,8 +580,12 @@ function M.check_hazard_tick(tick, assert_true, assert_near)
       string.format("Optics Punch-Through: beam automatically punched through destroyed wall to downstream PV (%.2f MW)",
         w_punched / 1e6))
 
+    local w_gate_reclosed = remote.call("engineering_revolution", "get_received_beam", ctx.gate_pv.unit_number)
+    assert_near(w_gate_reclosed, 0.0, 1.0,
+      "Optics Gate Polling: gate closing again automatically re-blocks beam (0 W)")
+
     -- Verify zero residual renders when entire hazard rig is removed!
-    clear_zone(ctx.surface, 160, 60, 215, 95)
+    clear_zone(ctx.surface, 160, 60, 215, 98)
     return true
   end
 

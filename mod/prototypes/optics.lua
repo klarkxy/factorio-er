@@ -36,7 +36,7 @@ local shutter_circuit_connector = base_lamp and base_lamp.circuit_connector and 
 local shutter_wire_dist = (base_lamp and base_lamp.circuit_wire_max_distance) or 9
 
 local function make_8way_optical_node(name, tile_w, tile_h, max_health, mining_time)
-  local hw = (tile_w == 2) and 0.8 or 0.35
+  local hw = (tile_w == 2) and 0.7 or 0.35
   local sw = tile_w * 0.5
   return {
     type = "simple-entity-with-owner",
@@ -45,6 +45,9 @@ local function make_8way_optical_node(name, tile_w, tile_h, max_health, mining_t
     flags = EIGHT_WAY_FLAGS,
     minable = { mining_time = mining_time or 0.2, result = name },
     max_health = max_health or 150,
+    tile_width = tile_w,
+    tile_height = tile_h,
+    diagonal_tile_grid_size = { tile_w, tile_h },
     collision_box = { { -hw, -hw }, { hw, hw } },
     selection_box = { { -sw, -sw }, { sw, sw } },
     random_variation_on_create = false,
@@ -230,7 +233,10 @@ data:extend({
     flags = EIGHT_WAY_FLAGS,
     minable = { mining_time = 0.25, result = "er-focusing-lens" },
     max_health = 220,
-    collision_box = { { -0.8, -0.8 }, { 0.8, 0.8 } },
+    tile_width = 2,
+    tile_height = 2,
+    diagonal_tile_grid_size = { 2, 2 },
+    collision_box = { { -0.7, -0.7 }, { 0.7, 0.7 } },
     selection_box = { { -1.0, -1.0 }, { 1.0, 1.0 } },
     crafting_categories = { "er-optical-focusing" },
     crafting_speed = 1.0,
