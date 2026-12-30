@@ -126,8 +126,15 @@ function M.ensure(default_version)
   ensure_table(eg, "hubs")
   if eg.trials_completed == nil then eg.trials_completed = 0 end
 
-  -- Milestones & UI
+  -- Milestones, Equipment & UI
   ensure_table(er, "milestones")
+  local eq = ensure_table(er, "equipment")
+  ensure_table(eq, "provisioned_players")
+  ensure_table(eq, "vehicles")
+  ensure_table(eq, "reg_to_unit")
+  ensure_table(eq, "scanner_state")
+  ensure_table(eq, "monitor_state")
+  ensure_table(eq, "alert_cooldowns")
   ensure_table(er, "ui")
 
   return er

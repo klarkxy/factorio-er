@@ -820,12 +820,14 @@ script.on_event(defines.events.on_tick, function(event)
   -- Tick 1: Build arena, run Suite 1 Audit, and spawn all rigs for Suites 2-6
   if tick == 1 then
     local surface = game.surfaces[1]
-    build_arena(surface, 5, -100, 80, -28, 76)
+    build_arena(surface, 5, -100, 108, -28, 76)
     audit.run(assert_true, tlog)
     setup_all_rigs(surface)
     armor.run(assert_true)
     return
   end
+
+  armor.step(tick)
 
   -- Tick 120 (2s): Initial steady-state checks across Playtests 1, 3, Optics, EM, HE Linear & Uncooled Ring, Cryo Heat Pump Active, GUI Inspector
   if tick == 120 then
@@ -975,6 +977,7 @@ script.on_event(defines.events.on_tick, function(event)
     local he = state.rigs.he
     assert_true(not he.tgt1.disabled_by_script, "HE Superconducting Ring: >=150 MeV unlocks high-energy matrix crafting!")
     he.speed_single_target = he.tgt1.crafting_speed
+    armor.verify_live(assert_true)
 
     -- Add a 2nd Extractor + 2nd Target on the bottom straight (going WEST at y=68.5) to test multi-target current sharing!
     local surface = game.surfaces[1]

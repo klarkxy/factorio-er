@@ -6,7 +6,7 @@ local grid = require("scripts.util.grid")
 local MODULE_NAMES = {
   "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy",
   "chemistry", "cryogenics", "electromagnetism", "optics", "highenergy",
-  "endgame", "milestones", "commissions", "research", "motion", "gui"
+  "endgame", "milestones", "commissions", "equipment", "research", "motion", "gui"
 }
 
 local modules, module_list = {}, {}
@@ -92,6 +92,7 @@ script.on_event(defines.events.on_tick, function(event)
   if tick % 60 == 0 then
     modules.milestones.update(tick, 60)
     modules.commissions.update(tick, 60)
+    modules.equipment.update(tick, 60)
     modules.gui.update(tick, 60)
   end
 end)
@@ -140,5 +141,7 @@ remote.add_interface("engineering_revolution", {
       return modules.endgame.start_trial(unit_number, tier or 1)
     end
     return false
-  end
+  end,
+  equip_starter_loadout = modules.equipment.equip_starter_loadout,
+  get_equipment_carrier_state = modules.equipment.get_carrier_state
 })

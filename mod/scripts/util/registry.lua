@@ -14,7 +14,13 @@ return function(bus, dispatch)
   local grid = bus.grid
 
   local function register(entity, event)
-    if not (entity and entity.valid and tracked[entity.name] and entity.unit_number) then return end
+    if not (entity and entity.valid and entity.unit_number) then return end
+    if not tracked[entity.name] then
+      if entity.grid and bus.modules.equipment then
+        bus.modules.equipment.register_vehicle(entity)
+      end
+      return
+    end
     local er, unit = bus.storage.get(), entity.unit_number
     if er.entities[unit] then return end
     er.entities[unit] = {
@@ -58,9 +64,15 @@ return function(bus, dispatch)
   script.on_event({E.on_player_mined_entity, E.on_robot_mined_entity, E.on_entity_died,
                    E.script_raised_destroy}, function(event)
     local entity = event.entity
-    if entity and entity.valid and entity.unit_number then remove(entity.unit_number) end
+    if entity and entity.valid and entity.unit_number then
+      if bus.modules.equipment then bus.modules.equipment.unregister_vehicle(entity.unit_number) end
+      remove(entity.unit_number)
+    end
   end)
   script.on_event(E.on_object_destroyed, function(event)
+    if bus.modules.equipment then
+      bus.modules.equipment.on_object_destroyed(event.registration_number, event.useful_id)
+    end
     local rec = bus.storage.get().entities[event.useful_id]
     if rec and rec.registration == event.registration_number then remove(event.useful_id) end
   end)
@@ -109,6 +121,11 @@ return function(bus, dispatch)
     end
     for _, surface in pairs(game.surfaces) do
       for _, entity in pairs(surface.find_entities_filtered{name=names}) do register(entity) end
+      if bus.modules.equipment then
+        for _, veh in pairs(surface.find_entities_filtered{type={"car", "locomotive", "spider-vehicle"}}) do
+          if veh.valid and veh.grid then bus.modules.equipment.register_vehicle(veh) end
+        end
+      end
     end
   end
 end

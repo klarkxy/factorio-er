@@ -138,6 +138,7 @@ STATIC_ICONS: list[tuple[str, str]] = [
     ("er-steam-turret", "entity"),
     ("er-induction-magazine", "ammo"),
     ("er-pulse-rocket", "ammo"),
+    ("er-starter-suit", "armor"),
     ("er-work-suit", "armor"),
     ("er-mobility-armor", "armor"),
     ("er-engineering-exosuit", "armor"),
