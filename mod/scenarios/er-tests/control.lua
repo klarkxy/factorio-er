@@ -91,6 +91,7 @@ local control_ui_test = require("__engineering-revolution__/scenarios/er-tests/c
 local perf_suite = require("__engineering-revolution__/scenarios/er-tests/perf")
 local worldgen_test = require("__engineering-revolution__/scenarios/er-tests/worldgen_test")
 local tech_prod_test = require("__engineering-revolution__/scenarios/er-tests/tech_production_test")
+local opening_deadlock_test = require("__engineering-revolution__/scenarios/er-tests/opening_deadlock_test")
 
 -- Arena Builder (flat grass + long shoreline water strip at y in [-25, -20])
 -- ============================================================================
@@ -822,6 +823,21 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
+  if mode == "opening" or mode == "opening_deadlock" then
+    if tick == 1 then
+      opening_deadlock_test.setup(assert_true, tlog)
+    elseif opening_deadlock_test.step(tick, assert_true, tlog) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      if state.failed then
+        for i, f in ipairs(state.failures) do
+          tlog(string.format("  FAILURE #%d: %s", i, f))
+        end
+      end
+      script.finish_test(not state.failed)
+    end
+    return
+  end
+
   if mode == "tech_production" then
     local surface = game.surfaces[1]
     if tick == 1 then
@@ -920,10 +936,12 @@ script.on_event(defines.events.on_tick, function(event)
     control_ui_test.setup(surface, assert_true)
     optics_suite.setup_hazard_rig(surface)
     armor.run(assert_true)
+    opening_deadlock_test.setup(assert_true, tlog)
     return
   end
 
   armor.step(tick)
+  opening_deadlock_test.step(tick, assert_true, tlog)
   thermal_airflow_test.step(tick, assert_true, assert_near, tlog)
   control_ui_test.step(tick, assert_true, tlog)
   if tick > 1 then

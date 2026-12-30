@@ -5,12 +5,14 @@
 -- cross-disciplinary `er-steam-engineering` (`M + T`) completion without electricity.
 
 local M = {}
+local opening_deadlock_test = require("__engineering-revolution__/scenarios/er-tests/opening_deadlock_test")
 local api = "engineering_revolution"
 local function info(e) return remote.call(api, "get_entity_info", e.unit_number) end
 
 function M.tick(t, check)
   local s, force = game.surfaces[1], game.forces.player
   if t == 1 then
+    opening_deadlock_test.setup(check, function(msg) log("[ER-STARTUP] " .. msg) end)
     s.request_to_generate_chunks({ 0, 0 }, 2)
     s.force_generate_chunk_requests()
     for _, e in pairs(s.find_entities({ { -28, -28 }, { 28, 28 } })) do
@@ -75,6 +77,7 @@ function M.tick(t, check)
   end
 
   local r = storage.starter
+  opening_deadlock_test.step(t, check, function(msg) log("[ER-STARTUP] " .. msg) end)
   if t == 90 then
     check(r.gear.direction == r.wheel.direction and r.rod.direction == r.wheel.direction,
       "Solid recipes retain west orientation")
