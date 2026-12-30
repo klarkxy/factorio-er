@@ -22,6 +22,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 MOD_DIR = REPO_ROOT / "mod"
 GRAPHICS_DIR = MOD_DIR / "graphics"
 MANIFEST_PATH = GRAPHICS_DIR / "manifest.json"
+PILOT_MANIFEST_PATH = GRAPHICS_DIR / "pilot" / "pilot_manifest.json"
 
 
 def _parse_entity_specs(lua_text: str) -> dict[str, dict[str, object]]:
@@ -160,11 +161,32 @@ class VisualAndPrototypeInvariantsTest(unittest.TestCase):
         for rec in (self.manifest.get("misc") or {}).values():
             manifest_files.add((MOD_DIR / rec["rel_path"]).resolve())
 
+        pilot_files: set[Path] = set()
+        if PILOT_MANIFEST_PATH.is_file():
+            pilot = json.loads(PILOT_MANIFEST_PATH.read_text(encoding="utf-8"))
+            for ent_id, rec in (pilot.get("entities") or {}).items():
+                if ent_id == "er-shaft":
+                    for m_rec in (rec.get("masks") or {}).values():
+                        for key in ("base", "base_shadow", "rotor_sheet"):
+                            pilot_files.add((MOD_DIR / m_rec[key].removeprefix("__engineering-revolution__/")).resolve())
+                else:
+                    for d_rec in (rec.get("directions") or {}).values():
+                        for key in ("base", "base_shadow", "anim_sheet", "anim_shadow_sheet"):
+                            if d_rec.get(key):
+                                pilot_files.add((MOD_DIR / d_rec[key].removeprefix("__engineering-revolution__/")).resolve())
+            for icon_uri in (pilot.get("icons") or {}).values():
+                pilot_files.add((MOD_DIR / icon_uri.removeprefix("__engineering-revolution__/")).resolve())
+            self.assertTrue(
+                manifest_files.isdisjoint(pilot_files),
+                "manifest.json and pilot_manifest.json must not duplicate entries",
+            )
+
+        tracked_files = manifest_files | pilot_files
         all_disk_pngs = {p.resolve() for p in MOD_DIR.rglob("*.png")}
         self.assertEqual(
-            manifest_files,
+            tracked_files,
             all_disk_pngs,
-            f"Manifest vs disk PNG mismatch: diff={sorted(p.name for p in (all_disk_pngs ^ manifest_files))}",
+            f"Manifest vs disk PNG mismatch: diff={sorted(p.name for p in (all_disk_pngs ^ tracked_files))}",
         )
 
     def test_bilingual_locale_parity_and_display_boundary(self) -> None:
