@@ -194,7 +194,8 @@ data:extend({
     always_on = true,
     energy_source = { type = "void" },
     energy_usage_per_tick = "1W",
-    light = { intensity = 0.25, size = 2, color = { r = 0.35, g = 0.95, b = 0.45 } },
+    -- The indicator follows the simulated clutch, including manual disengagement.
+    light = { intensity = 0, size = 0 },
     picture_off = gfx.entity_sprite("er-clutch", 1, 1, { tint = { r = 0.55, g = 0.55, b = 0.55, a = 1.0 } }),
     picture_on = gfx.entity_sprite("er-clutch", 1, 1),
     circuit_connector = clutch_circuit_connector,

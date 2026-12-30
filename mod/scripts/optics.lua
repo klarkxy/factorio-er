@@ -230,6 +230,8 @@ local function trace_ray(opt, surface_index, src_entity, src_unit, is_emitter, d
     if rem_range <= 0 then return end
     local half_w = watts * 0.5
     local cw_dir = bus.grid.rotate_cw(dir)
+    hit_rec.exits = hit_rec.exits or {}
+    hit_rec.exits[dir], hit_rec.exits[cw_dir] = true, true
     hit_rec.last_out_watts = (hit_rec.last_out_watts or 0) + watts
     trace_ray(opt, surface_index, node_entity, hit_unit, false, dir, half_w, focus, rem_range, bounces + 1, visited_combiners, segments, combiner_acc, recv_acc, stats)
     trace_ray(opt, surface_index, node_entity, hit_unit, false, cw_dir, half_w, focus, rem_range, bounces + 1, visited_combiners, segments, combiner_acc, recv_acc, stats)
@@ -273,6 +275,7 @@ local function rebuild_beam_graph(opt)
     if not (rec.entity and rec.entity.valid) then
       opt.nodes[unit] = nil
     else
+      rec.exits = nil
       rec.last_in_watts = 0
       rec.last_out_watts = 0
       rec.last_focus_out = 1.0
@@ -740,6 +743,20 @@ function M.get_selection_overlay(entity)
     return {
       { type = "line", from = from, to = to, color = color, width = 3.5 }
     }
+  elseif name == "er-beam-splitter" then
+    local node = entity.unit_number and get_opt().nodes[entity.unit_number]
+    if not (node and node.exits) then return nil end
+    local lines = {}
+    for _, heading in ipairs(bus.grid.CARDINALS) do
+      if node.exits[heading] then
+        local d = bus.grid.dir_vector(heading)
+        lines[#lines + 1] = {
+          type = "line", from = p, to = { x = p.x + d.x, y = p.y + d.y },
+          color = color, width = 2.5, draw_on_ground = false
+        }
+      end
+    end
+    return lines
   elseif name == "er-beam-combiner" then
     return {
       {

@@ -21,9 +21,9 @@
     </g>
   </defs>
   <rect width="720" height="272" fill="#f9e6c6"/>
+  <path d="M0 0H273V122H0Z" fill="#a8cdd0"/>
+  <path d="M0 0H273V122H0Z" fill="url(#water)"/>
   <rect width="720" height="272" fill="url(#grid)"/>
-  <path d="M0 0H320L235 92H0Z" fill="#a8cdd0"/>
-  <path d="M0 0H320L235 92H0Z" fill="url(#water)"/>
   <g transform="translate(186 151)" stroke="#193846" stroke-width="4">
     <rect x="-80" y="-80" width="160" height="160" rx="6" fill="#ffefd3"/>
     <path d="M0 80V0M-80 0H80" stroke-width="12"/>

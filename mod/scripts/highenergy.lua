@@ -188,6 +188,7 @@ local function trace_extraction_branch(he, surface_index, ext_entity, ext_unit, 
       hit_rec.field_tesla = field
       mev = math.min(mev, limit)
       hit_rec.beam_mev = math.max(hit_rec.beam_mev or 0, mev)
+      hit_rec.last_beam_dir = cur_dir
       local next_dir = compute_bend_exit(hit_rec.entity.direction, cur_dir)
       if not next_dir then return nil, mev end
       cur_dir = next_dir
@@ -211,6 +212,7 @@ local function rebuild_beamlines(he)
         rec.ring_id = nil
         rec.current = 0
         rec.last_beam_dir = nil
+        rec.branch_dir = nil
         if track_power then
           rec.powered = is_powered(rec.entity)
         end
@@ -311,6 +313,7 @@ local function rebuild_beamlines(he)
           else
             mev = math.min(mev, limit)
             hit_rec.beam_mev = math.max(hit_rec.beam_mev or 0, mev)
+            hit_rec.last_beam_dir = cur_dir
             next_dir = compute_bend_exit(hit_rec.entity.direction, cur_dir)
             if not next_dir then
               stop_trace = true
@@ -874,47 +877,34 @@ function M.get_selection_overlay(entity)
         width = 2.5
       }
     }
-  elseif kind == "bending-magnet" or kind == "magnet" then
-    local cw = grid.dir_vector(grid.rotate_cw(dir))
-    return {
-      {
-        type = "line",
-        from = { x = p.x, y = p.y },
-        to = { x = p.x + v.x * 12, y = p.y + v.y * 12 },
-        color = col,
-        width = 3.0
-      },
-      {
-        type = "line",
-        from = { x = p.x, y = p.y },
-        to = { x = p.x + cw.x * 6, y = p.y + cw.y * 6 },
-        color = { r = 0.70, g = 0.55, b = 1.00, a = 0.55 },
-        width = 2.0
-      }
-    }
-  elseif kind == "extractor" then
+  elseif kind == "magnet" or kind == "extractor" then
     local he = get_he()
-    local rec = entity.unit_number and he.extractors[entity.unit_number] or nil
-    local main_dir = (rec and rec.last_beam_dir) or dir
-    local bdir = (rec and rec.branch_dir) or compute_extractor_branch(dir, main_dir)
-    local mv = grid.dir_vector(main_dir)
-    local bv = grid.dir_vector(bdir)
-    return {
-      {
-        type = "line",
-        from = { x = p.x, y = p.y },
-        to = { x = p.x + mv.x * 10, y = p.y + mv.y * 10 },
-        color = col,
-        width = 2.5
-      },
-      {
-        type = "line",
-        from = { x = p.x, y = p.y },
-        to = { x = p.x + bv.x * 10, y = p.y + bv.y * 10 },
-        color = { r = 1.00, g = 0.65, b = 0.90, a = 0.80 },
-        width = 2.5
+    local records = kind == "magnet" and he.magnets or he.extractors
+    local rec = entity.unit_number and records[entity.unit_number]
+    local incoming = rec and rec.last_beam_dir
+    local lines = {}
+    local function ray(heading, length, color)
+      local d = grid.dir_vector(heading)
+      lines[#lines + 1] = {
+        type = "line", from = p,
+        to = { x = p.x + d.x * length, y = p.y + d.y * length },
+        color = color, width = 2.5, draw_on_ground = false
       }
-    }
+    end
+    if not incoming then
+      -- Before a beam arrives only the housing orientation is known.
+      ray(dir, 1.8, col)
+    else
+      ray(grid.opposite(incoming), 2, col)
+      if kind == "magnet" then
+        local outgoing = compute_bend_exit(dir, incoming)
+        if outgoing then ray(outgoing, 3, col) end
+      else
+        ray(incoming, 3, col)
+        ray(compute_extractor_branch(dir, incoming), 3, { r = 1, g = 0.65, b = 0.9, a = 0.8 })
+      end
+    end
+    return lines
   end
 
   return nil
