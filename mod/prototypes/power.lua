@@ -1,0 +1,112 @@
+-- Engineering Revolution: Power Domain Prototypes (3 Entities)
+-- Entities: er-generator, er-electric-motor, er-electric-heater
+
+local gfx = require("prototypes.sounds_and_sprites")
+
+data:extend({
+  -- 1. ER Generator (3x3 demand-driven mechanical RPM -> electric primary-output, 85% eff, max 600 RPM = 2.55MW)
+  {
+    type = "electric-energy-interface",
+    name = "er-generator",
+    icons = gfx.icons("er-generator", "power"),
+    flags = { "placeable-neutral", "placeable-player", "player-creation" },
+    minable = { mining_time = 0.35, result = "er-generator" },
+    max_health = 350,
+    gui_mode = "none",
+    collision_box = { { -1.2, -1.2 }, { 1.2, 1.2 } },
+    selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
+    energy_source = {
+      type = "electric",
+      usage_priority = "primary-output",
+      buffer_capacity = "5MJ",
+      output_flow_limit = "3MW"
+    },
+    energy_production = "0W",
+    energy_usage = "0W",
+    pictures = gfx.entity_sprite_4way("er-generator", 3, 3),
+    working_sound = gfx.working_sound("power")
+  },
+
+  -- 2. ER Electric Motor (3x3 electric secondary-input -> mechanical RPM up to 360 RPM at 85% eff)
+  {
+    type = "electric-energy-interface",
+    name = "er-electric-motor",
+    icons = gfx.icons("er-electric-motor", "power"),
+    flags = { "placeable-neutral", "placeable-player", "player-creation" },
+    minable = { mining_time = 0.35, result = "er-electric-motor" },
+    max_health = 350,
+    gui_mode = "none",
+    collision_box = { { -1.2, -1.2 }, { 1.2, 1.2 } },
+    selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
+    energy_source = {
+      type = "electric",
+      usage_priority = "secondary-input",
+      buffer_capacity = "5MJ",
+      input_flow_limit = "2.5MW"
+    },
+    energy_production = "0W",
+    energy_usage = "0W",
+    pictures = gfx.entity_sprite_4way("er-electric-motor", 3, 3),
+    working_sound = gfx.working_sound("power")
+  },
+
+  -- 3. ER Electric Heater (2x2 native electric reactor -> heat buffer, 3.8MW heat / 4.0MW total = 95% eff)
+  {
+    type = "reactor",
+    name = "er-electric-heater",
+    icons = gfx.icons("er-electric-heater", "power"),
+    flags = { "placeable-neutral", "placeable-player", "player-creation" },
+    minable = { mining_time = 0.3, result = "er-electric-heater" },
+    max_health = 300,
+    collision_box = { { -0.8, -0.8 }, { 0.8, 0.8 } },
+    selection_box = { { -1.0, -1.0 }, { 1.0, 1.0 } },
+    consumption = "3.8MW",
+    neighbour_bonus = 0,
+    scale_energy_usage = true,
+    energy_source = {
+      type = "electric",
+      usage_priority = "secondary-input",
+      drain = "200kW"
+    },
+    heat_buffer = {
+      max_temperature = 1000,
+      specific_heat = "150kJ",
+      max_transfer = "200MW",
+      default_temperature = 15,
+      minimum_glow_temperature = 350,
+      connections = {
+        { position = { -0.5, -0.5 }, direction = defines.direction.north },
+        { position = {  0.5, -0.5 }, direction = defines.direction.north },
+        { position = {  0.5, -0.5 }, direction = defines.direction.east  },
+        { position = {  0.5,  0.5 }, direction = defines.direction.east  },
+        { position = {  0.5,  0.5 }, direction = defines.direction.south },
+        { position = { -0.5,  0.5 }, direction = defines.direction.south },
+        { position = { -0.5,  0.5 }, direction = defines.direction.west  },
+        { position = { -0.5, -0.5 }, direction = defines.direction.west  }
+      }
+    },
+    picture = gfx.entity_sprite("er-electric-heater", 2, 2),
+    working_sound = gfx.working_sound("power")
+  }
+})
+
+-- Standalone fallback items (no-op when prototypes/items.lua loads first)
+for i, id in ipairs({
+  "er-generator",
+  "er-electric-motor",
+  "er-electric-heater"
+}) do
+  if not data.raw.item[id] then
+    data:extend({
+      {
+        type = "item",
+        name = id,
+        icons = gfx.icons(id, "power"),
+        subgroup = "er-power",
+        order = string.format("d%02d[%s]", i, id),
+        place_result = id,
+        stack_size = 50
+      }
+    })
+  end
+end
