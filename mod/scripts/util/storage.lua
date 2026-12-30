@@ -100,7 +100,11 @@ function M.ensure()
   ensure_table(eg, "hubs")
   if eg.trials_completed == nil then eg.trials_completed = 0 end
 
-  -- Milestones & UI
+  -- Milestones, Terrain & UI
+  local terrain = ensure_table(er, "terrain")
+  ensure_table(terrain, "embankments")
+  ensure_table(terrain, "last_cliff_throw_tick")
+
   ensure_table(er, "milestones")
   ensure_table(er, "ui")
 

@@ -86,6 +86,7 @@ local trial_test = require("__engineering-revolution__/scenarios/er-tests/trial"
 local startup_test = require("__engineering-revolution__/scenarios/er-tests/startup")
 local defense_test = require("__engineering-revolution__/scenarios/er-tests/defense")
 local armor = require("__engineering-revolution__/scenarios/er-tests/armor")
+local worldgen_test = require("__engineering-revolution__/scenarios/er-tests/worldgen_test")
 
 -- Arena Builder (flat grass + long shoreline water strip at y in [-25, -20])
 -- ============================================================================
@@ -726,9 +727,28 @@ end
 -- ============================================================================
 -- Tick-Driven Deterministic Verification Timeline
 -- ============================================================================
+script.on_event(defines.events.on_script_path_request_finished, function(event)
+  if (script.test_arg or "") == "worldgen" then
+    worldgen_test.on_path_finished(event, assert_true, tlog)
+  end
+end)
+
 script.on_event(defines.events.on_tick, function(event)
   local tick = event.tick
   local mode = script.test_arg or ""
+
+  if mode == "worldgen" then
+    if worldgen_test.tick(tick, assert_true, tlog) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      if state.failed then
+        for i, f in ipairs(state.failures) do
+          tlog(string.format("  FAILURE #%d: %s", i, f))
+        end
+      end
+      script.finish_test(not state.failed)
+    end
+    return
+  end
 
   if mode == "trial" then trial_test.tick(tick) return end
   if mode == "defense" or mode == "startup" then

@@ -1,6 +1,7 @@
 -- Prototype audit and main-path checks.
 local blueprints = require("__engineering-revolution__/scenarios/er-tests/blueprints")
 local progression = require("__engineering-revolution__/scenarios/er-tests/progression")
+local worldgen_test = require("__engineering-revolution__/scenarios/er-tests/worldgen_test")
 local ALL_ENTITIES, ALL_TECHS, ALL_ITEMS, ALL_5_FLUIDS
 -- ============================================================================
 -- Canonical Prototype Lists (industrial buildings, defense, field equipment and science)
@@ -94,7 +95,7 @@ local function audit(assert_true, tlog)
   for _, name in ipairs(loaded) do modules[name] = true end
   for _, name in ipairs({
     "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy", "chemistry", "cryogenics",
-    "electromagnetism", "optics", "highenergy", "endgame", "milestones", "commissions", "motion", "research", "gui"
+    "electromagnetism", "optics", "highenergy", "endgame", "terrain", "milestones", "commissions", "motion", "research", "gui"
   }) do
     assert_true(modules[name], "Active module: " .. name)
   end
@@ -139,7 +140,7 @@ local function audit(assert_true, tlog)
     end
   end
   tlog("Auto-generated ER recycler/barrel recipes excluded: " .. tostring(#extra_recipes))
-  assert_true(er_recipe_count == 117, string.format("All 117 ER recipes exist (actual=%d)", er_recipe_count))
+  assert_true(er_recipe_count == 120, string.format("All 120 ER recipes exist (actual=%d)", er_recipe_count))
 
   -- 34 ER Technologies
   local tech_missing = {}
@@ -219,8 +220,9 @@ local function audit(assert_true, tlog)
       orphan_recipes[#orphan_recipes + 1] = rname
     end
   end
-  assert_true(#orphan_recipes == 0, string.format("All 117 ER recipes have a source technology or start enabled (orphans=%d)", #orphan_recipes))
+  assert_true(#orphan_recipes == 0, string.format("All 120 ER recipes have a source technology or start enabled (orphans=%d)", #orphan_recipes))
 
+  worldgen_test.audit_prototypes(assert_true, tlog)
   progression.run(assert_true)
   blueprints.run(assert_true)
 
