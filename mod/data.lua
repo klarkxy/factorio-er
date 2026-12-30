@@ -37,6 +37,7 @@ safe_require("prototypes.endgame")            -- frontier-eng
 safe_require("prototypes.recipes")            -- progression-ui
 safe_require("prototypes.technologies")       -- progression-ui
 safe_require("prototypes.vanilla_overhaul")   -- progression-ui
+safe_require("prototypes.menu_simulations")   -- architect
 
 -- ============================================================================
 -- Wave 1 Engine Tech-Spike Fallback Prototypes
