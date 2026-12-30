@@ -3,29 +3,41 @@ param(
   [string]$TestArg = "",
   [int]$TestTicks = 3600,
   [switch]$SkipUnusedCheck,
+  [switch]$QualityOnly,
   [switch]$EnableOptionalMods,
   [switch]$Benchmark,
   [int]$BenchmarkTicks = 1000,
   [switch]$Heavy,
   [switch]$VersionOnly,
+  [string]$WorkTag = "default",
   [string]$WslDistro = "Ubuntu"
 )
 
 $ErrorActionPreference = "Stop"
 
+if ($QualityOnly -and $EnableOptionalMods) {
+  throw "[run_tests] -QualityOnly and -EnableOptionalMods are mutually exclusive; pick one preset."
+}
+if ($WorkTag -notmatch '^[A-Za-z0-9._-]+$') {
+  throw "[run_tests] Invalid -WorkTag '$WorkTag' (allowed: A-Z, a-z, 0-9, '.', '_', '-')."
+}
+
 if (-not $PSBoundParameters.ContainsKey("TestTicks")) {
   if ($TestArg -eq "startup") { $TestTicks = 43600 }
   if ($TestArg -eq "trial") { $TestTicks = 24000 }
+  if ($TestArg -eq "perf_baseline") { $TestTicks = 7200 }
 }
 
 $RepoRoot  = Split-Path -Parent $PSScriptRoot
 $ModSource = Join-Path $RepoRoot "mod"
 $WslModSrc = ($ModSource -replace '\\', '/') -replace '^([A-Za-z]):', { "/mnt/" + $_.Groups[1].Value.ToLower() }
 
-$TempRoot  = "H:\Temp\factorio-er"
-$LogsDir   = Join-Path $TempRoot "logs"
-$LogFile   = Join-Path $LogsDir "test-run.log"
-$WslScript = Join-Path $TempRoot "run-wsl.sh"
+$TempRoot   = "H:\Temp\factorio-er"
+$LogsDir    = Join-Path $TempRoot "logs"
+$LogFile    = Join-Path $LogsDir "test-run-$WorkTag.log"
+$LegacyLog  = Join-Path $LogsDir "test-run.log"
+$WslScript  = Join-Path $TempRoot "run-wsl-$WorkTag.sh"
+$WslScriptLinux = "/mnt/h/Temp/factorio-er/run-wsl-$WorkTag.sh"
 New-Item -ItemType Directory -Force -Path $LogsDir | Out-Null
 
 $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
@@ -42,7 +54,7 @@ fi
 "$BIN" --version
 '@ -replace "`r`n", "`n"
   [System.IO.File]::WriteAllText($WslScript, $bashScript, $utf8NoBom)
-  & wsl -d $WslDistro -- bash /mnt/h/Temp/factorio-er/run-wsl.sh
+  & wsl -d $WslDistro -- bash $WslScriptLinux
   exit $LASTEXITCODE
 }
 
@@ -50,15 +62,19 @@ function Escape-BashSingleQuoted([string]$s) {
   return "'" + ($s -replace "'", "'\''") + "'"
 }
 
-$optBool    = if ($EnableOptionalMods) { "true" } else { "false" }
-$unusedFlag = if ($SkipUnusedCheck) { "" } else { "--check-unused-prototype-data" }
-$heavyFlag  = if ($Heavy) { "--benchmark-consistency" } else { "" }
-$mode       = if ($Benchmark) { "benchmark" } else { "test-scenario" }
+$qualityBool   = if ($QualityOnly -or $EnableOptionalMods) { "true" } else { "false" }
+$spaceAgeBool  = if ($EnableOptionalMods) { "true" } else { "false" }
+$presetLabel   = if ($EnableOptionalMods) { "space-age" } elseif ($QualityOnly) { "quality-only" } else { "base" }
+$unusedFlag    = if ($SkipUnusedCheck) { "" } else { "--check-unused-prototype-data" }
+$heavyFlag     = if ($Heavy) { "--benchmark-consistency" } else { "" }
+$mode          = if ($Benchmark) { "benchmark" } else { "test-scenario" }
+$wslLogPath    = "/mnt/h/Temp/factorio-er/logs/test-run-$WorkTag.log"
 
 $preamble = @(
   "#!/usr/bin/env bash"
   "set -euo pipefail"
-  "OPT_BOOL=$(Escape-BashSingleQuoted $optBool)"
+  "QUALITY_BOOL=$(Escape-BashSingleQuoted $qualityBool)"
+  "SPACE_AGE_BOOL=$(Escape-BashSingleQuoted $spaceAgeBool)"
   "UNUSED_FLAG=$(Escape-BashSingleQuoted $unusedFlag)"
   "HEAVY_FLAG=$(Escape-BashSingleQuoted $heavyFlag)"
   "MODE=$(Escape-BashSingleQuoted $mode)"
@@ -67,6 +83,8 @@ $preamble = @(
   "TEST_TICKS=$(Escape-BashSingleQuoted "$TestTicks")"
   "BENCH_TICKS=$(Escape-BashSingleQuoted "$BenchmarkTicks")"
   "WSL_MOD_SRC=$(Escape-BashSingleQuoted $WslModSrc)"
+  "WORK_TAG=$(Escape-BashSingleQuoted $WorkTag)"
+  "LOG_WIN=$(Escape-BashSingleQuoted $wslLogPath)"
 ) -join "`n"
 
 $body = @'
@@ -77,11 +95,10 @@ if [ ! -x "$BIN" ]; then
   exit 2
 fi
 
-RUN_DIR="/tmp/factorio-er-run"
+RUN_DIR="/tmp/factorio-er-run-$WORK_TAG"
 MODS_DIR="$RUN_DIR/mods"
 DATA_DIR="$RUN_DIR/data"
 CFG="$RUN_DIR/config.ini"
-LOG_WIN="/mnt/h/Temp/factorio-er/logs/test-run.log"
 
 mkdir -p "$MODS_DIR" "$DATA_DIR" "$(dirname "$LOG_WIN")"
 ln -sfn "$WSL_MOD_SRC" "$MODS_DIR/engineering-revolution"
@@ -90,9 +107,9 @@ cat > "$MODS_DIR/mod-list.json" <<JSON
 {
   "mods": [
     { "name": "base", "enabled": true },
-    { "name": "elevated-rails", "enabled": $OPT_BOOL },
-    { "name": "quality", "enabled": $OPT_BOOL },
-    { "name": "space-age", "enabled": $OPT_BOOL },
+    { "name": "elevated-rails", "enabled": $SPACE_AGE_BOOL },
+    { "name": "quality", "enabled": $QUALITY_BOOL },
+    { "name": "space-age", "enabled": $SPACE_AGE_BOOL },
     { "name": "engineering-revolution", "enabled": true }
   ]
 }
@@ -130,15 +147,19 @@ exit $RC
 
 [System.IO.File]::WriteAllText($WslScript, $preamble + $body, $utf8NoBom)
 
-Write-Host "[run_tests] Executing silent WSL2 Factorio 2.1.28 headless ($mode): $Scenario"
+Write-Host "[run_tests] Executing silent WSL2 Factorio 2.1.28 headless ($mode, preset=$presetLabel, tag=$WorkTag): $Scenario"
 Write-Host "[run_tests] Log: $LogFile"
 
-& wsl -d $WslDistro -- bash /mnt/h/Temp/factorio-er/run-wsl.sh
+& wsl -d $WslDistro -- bash $WslScriptLinux
 $exitCode = $LASTEXITCODE
+
+if ($WorkTag -eq "default" -and (Test-Path -LiteralPath $LogFile)) {
+  Copy-Item -LiteralPath $LogFile -Destination $LegacyLog -Force
+}
 
 $logLines = Get-Content $LogFile -ErrorAction SilentlyContinue
 $interesting = $logLines | Where-Object {
-  $_ -match "\[ER-TEST\]|Error|Warning|unused|Script @|finish_test|Performed|avg:|min:|Goodbye|Version:"
+  $_ -match "\[ER-TEST\]|\[FM-|Error|Warning|unused|Script @|finish_test|Performed|avg:|min:|Goodbye|Version:"
 }
 if ($interesting) {
   $interesting | ForEach-Object { Write-Host $_ }

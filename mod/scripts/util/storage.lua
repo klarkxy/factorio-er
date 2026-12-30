@@ -1,9 +1,10 @@
--- Engineering Revolution: Canonical Persistent Storage Schema & Migration
+-- Factorio: Megastructures (internal ID: engineering-revolution)
+-- Canonical Persistent Storage Schema & Versioned Migration Hooks.
 -- Factorio 2.1 uses `storage` (formerly `global`).
 
 local M = {}
 
-M.SCHEMA_VERSION = 1
+M.SCHEMA_VERSION = 2
 
 local function ensure_table(parent, key)
   if type(parent[key]) ~= "table" then
@@ -12,10 +13,35 @@ local function ensure_table(parent, key)
   return parent[key]
 end
 
-function M.ensure()
-  local er = ensure_table(storage, "er")
-  er.version = er.version or M.SCHEMA_VERSION
+-- Sequential, idempotent schema upgrade steps keyed by target SCHEMA_VERSION.
+M.MIGRATIONS = {
+  [2] = {
+    name = "0.1.0_baseline_v1_to_v2",
+    apply = function(er)
+      -- Prune any invalidated LuaEntity handles while keeping all user/force state.
+      if type(er.entities) == "table" then
+        for unit_number, rec in pairs(er.entities) do
+          if type(rec) ~= "table" or (rec.entity ~= nil and not rec.entity.valid) then
+            er.entities[unit_number] = nil
+          end
+        end
+      end
 
+      -- Mark derived spatial/network caches dirty so topology rebuilds cleanly after load.
+      if type(er.mechanical) == "table" then er.mechanical.dirty = true end
+      if type(er.pneumatic) == "table" then er.pneumatic.dirty = true end
+      if type(er.optics) == "table" then er.optics.dirty = true end
+      if type(er.em) == "table" then er.em.dirty = true end
+      if type(er.highenergy) == "table" then er.highenergy.dirty = true end
+    end
+  }
+}
+
+function M.ensure(default_version)
+  local er = ensure_table(storage, "er")
+  er.version = tonumber(er.version) or default_version or M.SCHEMA_VERSION
+
+  ensure_table(er, "migration_history")
   ensure_table(er, "entities")
   ensure_table(er, "grid")
 
@@ -116,17 +142,54 @@ function M.ensure()
 end
 
 function M.init()
-  return M.ensure()
+  return M.ensure(M.SCHEMA_VERSION)
 end
 
-function M.migrate()
-  local er = M.ensure()
-  er.version = M.SCHEMA_VERSION
+function M.migrate(context)
+  local had_er = type(storage.er) == "table"
+  local raw_version = had_er and tonumber(storage.er.version) or nil
+  local initial_version = raw_version or 1
+  local er = M.ensure(initial_version)
+  local start_version = er.version
+  local applied = 0
+  local source = (type(context) == "table" and context.source) or "on_configuration_changed"
+  local mod_version = (type(context) == "table" and context.mod_version)
+    or (script and script.active_mods and script.active_mods["engineering-revolution"])
+    or "0.1.0"
+
+  if er.version < M.SCHEMA_VERSION then
+    for target_v = er.version + 1, M.SCHEMA_VERSION do
+      local hook = M.MIGRATIONS[target_v]
+      local step_name = (hook and hook.name) or ("v" .. tostring(target_v - 1) .. "_to_v" .. tostring(target_v))
+      if hook and hook.apply then
+        hook.apply(er, context)
+      end
+      er.version = target_v
+      er.migration_history[#er.migration_history + 1] = {
+        from_version = target_v - 1,
+        to_version = target_v,
+        step = step_name,
+        source = source,
+        mod_version = mod_version,
+        tick = (game and game.tick) or 0
+      }
+      applied = applied + 1
+    end
+  end
+
+  if log and applied > 0 then
+    local count = table_size and table_size(er.entities) or 0
+    log(string.format(
+      "[FM-STORAGE] migrated schema v%d -> v%d (steps=%d, history=%d, entities=%d, source=%s)",
+      start_version, er.version, applied, #er.migration_history, count, source
+    ))
+  end
+
   return er
 end
 
 function M.get()
-  return storage.er or M.ensure()
+  return storage.er or M.ensure(M.SCHEMA_VERSION)
 end
 
 return M

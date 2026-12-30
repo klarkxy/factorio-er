@@ -22,9 +22,13 @@ def run(args, directory):
     # A snapshot avoids writing to the checkout or reusing an installed mod.
     name = json.loads((MOD / "info.json").read_text(encoding="utf-8"))["name"]
     shutil.copytree(MOD, mods / name)
-    enabled = {"base": True, name: True}
-    for dlc in ("quality", "elevated-rails", "space-age"):
-        enabled[dlc] = args.dlc
+    enabled = {
+        "base": True,
+        "quality": bool(args.dlc or args.quality_only),
+        "elevated-rails": bool(args.dlc),
+        "space-age": bool(args.dlc),
+        name: True,
+    }
     listing = [{"name": key, "enabled": value} for key, value in enabled.items()]
     (mods / "mod-list.json").write_text(json.dumps({"mods": listing}), encoding="utf-8")
     config = directory / "config.ini"
@@ -58,7 +62,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--factorio", default="factorio", help="Factorio 2.1 executable")
     parser.add_argument("--locale", choices=["zh-CN", "en"], default="zh-CN")
-    parser.add_argument("--dlc", action="store_true", help="Enable all Space Age dependencies")
+    preset = parser.add_mutually_exclusive_group()
+    preset.add_argument("--quality-only", action="store_true", help="Enable only the Quality optional mod")
+    preset.add_argument("--dlc", action="store_true", help="Enable all Space Age dependencies")
     parser.add_argument("--temp-root", type=Path, help="Existing parent for a unique test directory")
     args = parser.parse_args()
     executable = shutil.which(args.factorio)
