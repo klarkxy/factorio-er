@@ -309,10 +309,12 @@ function M.setup_live_rigs(surface, assert_true)
   local evap = place(surface, { name = "er-effluent-evaporator", position = { 210.5, -0.5 }, direction = defines.direction.north }, assert_true)
   evap.set_recipe("er-evaporate-wastewater")
   -- Heat South port (0, 1) = (210.5, 0.5) exits South to (210.5, 1.5) via er-electric-heater at (211.0, 3.0)
-  place(surface, { name = "er-heat-pipe", position = { 210.5, 1.5 } }, assert_true)
+  -- Start evap strictly below 90 C (75 C < 90 C min_working_temperature) so N/S heat conduction genuinely warms it past 90 C!
+  local evap_hp = place(surface, { name = "er-heat-pipe", position = { 210.5, 1.5 } }, assert_true)
   local evap_heater = place(surface, { name = "er-electric-heater", position = { 211.0, 3.0 } }, assert_true)
-  evap.temperature = 140
-  evap_heater.temperature = 220
+  evap.temperature = 75
+  evap_hp.temperature = 210
+  evap_heater.temperature = 280
 
   -- --------------------------------------------------------------------------
   -- RIG 2B (x = 217..226, y = -2.5): Coal Coking + Gas Flare Stack + Ash Incineration
@@ -540,11 +542,15 @@ function M.on_tick(tick, surface, assert_true, tlog)
     string.format("PR-2c Specialty Bronze Yield & Zero-Rebuild Swap: 20 bronze plates -> %d gears (%d belts) vs 20 iron plates -> %d gears (%d belts)",
       gears_bronze, belts_bronze, gears_common, belts_common))
 
+  local lds_c_crafts = rigs.lds_common.products_finished
+  local lds_t_crafts = rigs.lds_titanium.products_finished
   local lds_c_out = rigs.lds_common.get_inventory(defines.inventory.crafter_output).get_item_count("low-density-structure")
   local lds_t_out = rigs.lds_titanium.get_inventory(defines.inventory.crafter_output).get_item_count("low-density-structure")
-  assert_true(lds_t_out >= 3 and lds_t_out >= lds_c_out * 3,
-    string.format("PR-2c Specialty Titanium 3x Aerospace Yield: titanium LDS=%d vs common LDS=%d",
-      lds_t_out, lds_c_out))
+  assert_true(lds_c_crafts >= 1 and lds_t_crafts >= 2
+    and lds_c_out == lds_c_crafts * 1 and lds_t_out == lds_t_crafts * 3
+    and (lds_t_out / lds_t_crafts) == 3 * (lds_c_out / lds_c_crafts),
+    string.format("PR-2c Specialty Titanium 3x Per-Craft Aerospace Yield: titanium=%d/%d (3.0/craft) vs common=%d/%d (1.0/craft)",
+      lds_t_out, lds_t_crafts, lds_c_out, lds_c_crafts))
 
   return true
 end

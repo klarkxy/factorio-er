@@ -14,12 +14,15 @@ local function mount(kind, lamp_x, lamp_y, animation, x, y, frames)
   }
 end
 
+-- Pilot entities with real Blender 5.2 mechanism animations (`er-waterwheel`,
+-- `er-mechanical-assembler`, `er-mechanical-drill`) mount Alt-only status diodes
+-- with zero legacy static-glint overlays (#29 / #003 / #009).
 local machines = {
-  ["er-waterwheel"]           = mount("water",     38,  62, "paddles",   9,  -7, 32),
+  ["er-waterwheel"]           = mount("water",     38,  62),
   ["er-flywheel"]             = mount("flywheel",  34,  60, "rim",      -1,  -1, 32),
   ["er-steam-engine"]         = mount("steam",    -55,  66, "pinion",   40,  14, 16),
-  ["er-mechanical-assembler"] = mount("machine",   55,  55, "pinion",    3, -37, 16),
-  ["er-mechanical-drill"]     = mount("machine",  -59,  62, "roller",   -4, -43, 16),
+  ["er-mechanical-assembler"] = mount("machine",   55,  55),
+  ["er-mechanical-drill"]     = mount("machine",  -59,  62),
   ["er-rolling-mill"]         = mount("machine",   44,  47, "roller",  -35, -65, 16),
   ["er-blower"]               = mount("blower",     0,  40, "impeller",  4,  -2, 24),
   ["er-electric-fan"]         = mount("fan",       32,  31, "impeller",  0,  -3, 24),
@@ -199,6 +202,19 @@ function M.update(tick, _dt_ticks)
       er.motion[unit] = nil
     end
   end
+end
+
+function M.get_debug_snapshot(unit_number)
+  local er = bus and bus.storage.get()
+  local rec = er and er.motion and er.motion[unit_number]
+  if not rec then return nil end
+  return {
+    name = rec.name,
+    state = rec.state,
+    rpm = rec.rpm,
+    has_alt_lamp = (rec.lamp ~= nil and rec.lamp.valid),
+    has_glint_mark = (rec.mark ~= nil and rec.mark.valid)
+  }
 end
 
 return M

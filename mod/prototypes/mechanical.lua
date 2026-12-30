@@ -19,7 +19,7 @@ local function make_effect_receiver()
     uses_module_effects = true,
     uses_beacon_effects = false,
     uses_surface_effects = true,
-    speed_limits = { low = -0.9999, high = 1000 }
+    speed_limits = { low = -0.98, high = 100 }
   }
 end
 
@@ -41,25 +41,27 @@ local base_lamp = data.raw["lamp"]["small-lamp"]
 local clutch_circuit_connector = base_lamp and base_lamp.circuit_connector and table.deepcopy(base_lamp.circuit_connector) or nil
 local clutch_wire_dist = (base_lamp and base_lamp.circuit_wire_max_distance) or 9
 
--- Build 16-mask static housing SpriteVariations (1..16 -> mask 0..15) + 16 Rotor AnimationPrototypes
+-- Build 16-mask static housing SpriteVariations (1..16 -> mask 0..15) + Blender 5.2 Real-Motion Rotor AnimationPrototypes
 local shaft_housing_variations = {}
 local rotor_animations = {}
 
 for mask = 0, 15 do
+  local mtag = string.format("%02d", mask)
+  local mstem = "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m" .. mtag
   shaft_housing_variations[mask + 1] = {
     layers = {
       {
-        filename = "__engineering-revolution__/graphics/entity/er-shaft-mask-" .. mask .. ".png",
+        filename = mstem .. "-base.png",
         priority = "high",
-        width = 64,
-        height = 64,
+        width = 128,
+        height = 128,
         scale = 0.5
       },
       {
-        filename = "__engineering-revolution__/graphics/entity/er-shaft-mask-" .. mask .. "-shadow.png",
+        filename = mstem .. "-base-shadow.png",
         priority = "high",
-        width = 64,
-        height = 64,
+        width = 128,
+        height = 128,
         scale = 0.5,
         draw_as_shadow = true
       }
@@ -69,12 +71,12 @@ for mask = 0, 15 do
   rotor_animations[#rotor_animations + 1] = {
     type = "animation",
     name = "er-shaft-rotor-" .. mask,
-    filename = "__engineering-revolution__/graphics/entity/er-shaft-rotor-" .. mask .. ".png",
+    filename = mstem .. "-rotor.png",
     priority = "high",
-    width = 64,
-    height = 64,
+    width = 128,
+    height = 128,
     frame_count = 16,
-    line_length = 16,
+    line_length = 8,
     scale = 0.5
   }
 end
@@ -83,15 +85,94 @@ for _, dir_suf in ipairs({ "n", "e", "s", "w" }) do
   rotor_animations[#rotor_animations + 1] = {
     type = "animation",
     name = "er-gearbox-rotor-" .. dir_suf,
-    filename = "__engineering-revolution__/graphics/entity/er-gearbox-rotor-" .. dir_suf .. ".png",
+    filename = "__engineering-revolution__/graphics/pilot/er-gearbox/er-gearbox-" .. dir_suf .. "-anim.png",
     priority = "high",
-    width = 64,
-    height = 64,
+    width = 128,
+    height = 128,
     frame_count = 16,
-    line_length = 16,
+    line_length = 8,
     scale = 0.5
   }
+
+  rotor_animations[#rotor_animations + 1] = {
+    type = "animation",
+    name = "er-waterwheel-rotor-" .. dir_suf,
+    layers = {
+      {
+        filename = "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-" .. dir_suf .. "-anim.png",
+        priority = "high",
+        width = 320,
+        height = 320,
+        frame_count = 24,
+        line_length = 8,
+        scale = 0.5
+      },
+      {
+        filename = "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-" .. dir_suf .. "-anim-shadow.png",
+        priority = "high",
+        width = 320,
+        height = 320,
+        frame_count = 24,
+        line_length = 8,
+        scale = 0.5,
+        draw_as_shadow = true
+      }
+    }
+  }
+
+  rotor_animations[#rotor_animations + 1] = {
+    type = "animation",
+    name = "er-windmill-rotor-" .. dir_suf,
+    layers = {
+      {
+        filename = "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-" .. dir_suf .. "-anim.png",
+        priority = "high",
+        width = 320,
+        height = 320,
+        frame_count = 24,
+        line_length = 8,
+        scale = 0.5
+      },
+      {
+        filename = "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-" .. dir_suf .. "-anim-shadow.png",
+        priority = "high",
+        width = 320,
+        height = 320,
+        frame_count = 24,
+        line_length = 8,
+        scale = 0.5,
+        draw_as_shadow = true
+      }
+    }
+  }
 end
+
+-- Upgrade-safety alias so retained LuaRenderObjects in existing saves never fail animation lookup before tick-1 refresh
+rotor_animations[#rotor_animations + 1] = {
+  type = "animation",
+  name = "er-windmill-rotor",
+  layers = {
+    {
+      filename = "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-n-anim.png",
+      priority = "high",
+      width = 320,
+      height = 320,
+      frame_count = 24,
+      line_length = 8,
+      scale = 0.5
+    },
+    {
+      filename = "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-n-anim-shadow.png",
+      priority = "high",
+      width = 320,
+      height = 320,
+      frame_count = 24,
+      line_length = 8,
+      scale = 0.5,
+      draw_as_shadow = true
+    }
+  }
+}
 
 rotor_animations[#rotor_animations + 1] = {
   type = "animation",
@@ -103,32 +184,6 @@ rotor_animations[#rotor_animations + 1] = {
   frame_count = 16,
   line_length = 16,
   scale = 0.5
-}
-
-rotor_animations[#rotor_animations + 1] = {
-  type = "animation",
-  name = "er-windmill-rotor",
-  layers = {
-    {
-      filename = "__engineering-revolution__/graphics/entity/er-windmill-rotor.png",
-      priority = "high",
-      width = 192,
-      height = 192,
-      frame_count = 16,
-      line_length = 16,
-      scale = 0.5
-    },
-    {
-      filename = "__engineering-revolution__/graphics/entity/er-windmill-rotor-shadow.png",
-      priority = "high",
-      width = 192,
-      height = 192,
-      frame_count = 16,
-      line_length = 16,
-      scale = 0.5,
-      draw_as_shadow = true
-    }
-  }
 }
 
 rotor_animations[#rotor_animations + 1] = {
@@ -306,7 +361,7 @@ data:extend({
     max_health = 280,
     collision_box = { { -1.2, -1.2 }, { 1.2, 1.2 } },
     selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
-    picture = gfx.entity_sprite_4way("er-windmill", 3, 3),
+    picture = gfx.pilot_sprite_4way("er-windmill", 320),
     working_sound = gfx.working_sound("mechanical")
   },
 
@@ -348,7 +403,7 @@ data:extend({
         colliding_tiles = { layers = {} }
       }
     },
-    picture = gfx.entity_sprite_4way("er-waterwheel", 3, 3),
+    picture = gfx.pilot_sprite_4way("er-waterwheel", 320),
     working_sound = gfx.working_sound("mechanical")
   },
 
@@ -465,7 +520,7 @@ data:extend({
     max_health = 160,
     collision_box = { { -0.4, -0.4 }, { 0.4, 0.4 } },
     selection_box = { { -0.5, -0.5 }, { 0.5, 0.5 } },
-    picture = gfx.entity_sprite_4way("er-gearbox", 1, 1),
+    picture = gfx.pilot_sprite_4way("er-gearbox", 128),
     working_sound = gfx.working_sound("mechanical")
   },
 
@@ -526,7 +581,7 @@ data:extend({
     energy_source = { type = "void" },
     allowed_effects = FULL_EFFECTS,
     effect_receiver = make_effect_receiver(),
-    graphics_set = gfx.mining_graphics_set("er-mechanical-drill", 3, 3),
+    graphics_set = { animation = gfx.pilot_animation_4way("er-mechanical-drill", 320, 24, 8) },
     working_sound = gfx.working_sound("mechanical")
   },
 
@@ -566,7 +621,7 @@ data:extend({
       }
     },
     fluid_boxes_off_when_no_fluid_recipe = false,
-    graphics_set = gfx.crafting_graphics_set("er-mechanical-assembler", 3, 3),
+    graphics_set = { animation = gfx.pilot_animation_4way("er-mechanical-assembler", 320, 24, 8) },
     working_sound = gfx.working_sound("mechanical")
   },
 
@@ -728,7 +783,8 @@ if base_lab then
     uses_local_effects = true,
     uses_module_effects = true,
     uses_beacon_effects = false,
-    uses_surface_effects = true
+    uses_surface_effects = true,
+    speed_limits = { low = -0.98, high = 100 }
   }
   rc.inputs = {
     "er-card-mechanical",

@@ -39,9 +39,9 @@ local function topic(id, item, technology)
   }
 end
 
-topic("mechanical", "er-waterwheel")
+topic("mechanical", "er-windmill")
 topic("pneumatic", "er-blower")
-topic("research", "lab")
+topic("research", "er-research-center")
 topic("transmission", "er-gearbox", "er-mechanical-transmission")
 topic("ducts", "er-cooling-fin", "er-pneumatics")
 topic("thermal", "er-combustion-chamber", "er-thermal-engineering")
@@ -89,10 +89,12 @@ local function next_step(force, state)
     return { page = page, hint = tr("next-" .. key, ...) }
   end
   if state.won then return nil end
-  if not researched(force, "automation-science-pack") then
+  if not researched(force, "er-practice-thermal") and not researched(force, "er-continuous-logistics") then
     return suggest("mechanical", state.done.mechanical and "gears-running" or "gears")
-  elseif not state.ready.transmission then
-    local tech = force.technologies["er-mechanical-transmission"]
+  elseif not researched(force, "er-continuous-logistics") or not state.ready.transmission then
+    local tech = not researched(force, "er-continuous-logistics")
+      and force.technologies["er-continuous-logistics"]
+      or force.technologies["er-mechanical-transmission"]
     return suggest("research", "red", tech and tech.research_unit_count or 10)
   elseif not state.ready.thermal then
     return suggest("transmission", "heat")

@@ -17,6 +17,8 @@ M.DOMAIN_COLORS = {
   optics           = { r = 0.35, g = 1.00, b = 0.58, a = 1.0 },
   electromagnetism = { r = 0.52, g = 0.45, b = 1.00, a = 1.0 },
   highenergy       = { r = 0.90, g = 0.32, b = 1.00, a = 1.0 },
+  control          = { r = 0.86, g = 0.68, b = 0.34, a = 1.0 },
+  transport        = { r = 0.42, g = 0.78, b = 0.90, a = 1.0 },
   endgame          = { r = 1.00, g = 0.85, b = 0.30, a = 1.0 },
   intermediates    = { r = 0.80, g = 0.84, b = 0.88, a = 1.0 },
   fluids           = { r = 0.90, g = 0.60, b = 0.30, a = 1.0 }
@@ -97,7 +99,19 @@ M.ENTITY_SPECS = {
   ["er-particle-target"]      = { w = 3, h = 3, domain = "highenergy",       directional = false },
 
   -- Endgame (1)
-  ["er-joint-trial-hub"]      = { w = 5, h = 5, domain = "endgame",          directional = false }
+  ["er-joint-trial-hub"]      = { w = 5, h = 5, domain = "endgame",          directional = false },
+
+  -- Control & Instrumentation (10 — Issue #30 ONI-style zero-code automation & gauges)
+  ["er-sensor-bridge"]        = { w = 1, h = 1, domain = "control",          directional = true  },
+  ["er-analog-gauge"]         = { w = 1, h = 1, domain = "control",          directional = false },
+  ["er-signal-filter"]        = { w = 1, h = 1, domain = "control",          directional = true  },
+  ["er-signal-delay"]         = { w = 1, h = 1, domain = "control",          directional = true  },
+  ["er-signal-timer"]         = { w = 1, h = 1, domain = "control",          directional = false },
+  ["er-pulse-counter"]        = { w = 1, h = 1, domain = "control",          directional = true  },
+  ["er-memory-latch"]         = { w = 1, h = 1, domain = "control",          directional = true  },
+  ["er-hysteresis-switch"]    = { w = 1, h = 1, domain = "control",          directional = true  },
+  ["er-signal-selector"]      = { w = 1, h = 2, domain = "control",          directional = true  },
+  ["er-step-sequencer"]       = { w = 2, h = 2, domain = "control",          directional = false }
 }
 
 -- PR-1a (#20, #21) Expanded Mechanical Entities
@@ -142,18 +156,28 @@ M.DISCIPLINE_CARDS = {
   ["er-card-control"]    = { code = "C", order = "08[control]",    badge = "__base__/graphics/icons/electronic-circuit.png",    tint = { r = 0.74, g = 0.52, b = 0.98, a = 1.0 } }
 }
 
+-- Blender 5.2 Real-Motion Pilot Icons (#29 / PR #42)
+M.PILOT_ICONS = {
+  ["er-shaft"]                = "__engineering-revolution__/graphics/pilot/icons/er-shaft.png",
+  ["er-gearbox"]              = "__engineering-revolution__/graphics/pilot/icons/er-gearbox.png",
+  ["er-waterwheel"]           = "__engineering-revolution__/graphics/pilot/icons/er-waterwheel.png",
+  ["er-windmill"]             = "__engineering-revolution__/graphics/pilot/icons/er-windmill.png",
+  ["er-mechanical-drill"]     = "__engineering-revolution__/graphics/pilot/icons/er-mechanical-drill.png",
+  ["er-mechanical-assembler"] = "__engineering-revolution__/graphics/pilot/icons/er-mechanical-assembler.png"
+}
+
 M.CUSTOM_ICONS = {
   -- Shared Process Machines & Unified Research Center
   ["er-research-center"] = {
     { icon = "__base__/graphics/icons/lab.png", icon_size = 64, tint = { r = 0.92, g = 0.78, b = 0.52, a = 1.0 } },
-    { icon = "__engineering-revolution__/graphics/icons/er-shaft.png", icon_size = 64, scale = 0.26, shift = { -8, 8 } }
+    { icon = "__engineering-revolution__/graphics/pilot/icons/er-shaft.png", icon_size = 64, scale = 0.26, shift = { -8, 8 } }
   },
   ["er-crusher-screener"] = {
     { icon = "__engineering-revolution__/graphics/icons/er-rolling-mill.png", icon_size = 64, tint = { r = 0.86, g = 0.78, b = 0.64, a = 1.0 } },
     { icon = "__base__/graphics/icons/stone.png", icon_size = 64, scale = 0.25, shift = { 8, 8 } }
   },
   ["er-precision-lathe"] = {
-    { icon = "__engineering-revolution__/graphics/icons/er-mechanical-assembler.png", icon_size = 64, tint = { r = 0.76, g = 0.86, b = 0.96, a = 1.0 } },
+    { icon = "__engineering-revolution__/graphics/pilot/icons/er-mechanical-assembler.png", icon_size = 64, tint = { r = 0.76, g = 0.86, b = 0.96, a = 1.0 } },
     { icon = "__base__/graphics/icons/iron-gear-wheel.png", icon_size = 64, scale = 0.25, shift = { 8, 8 }, tint = { r = 0.95, g = 0.84, b = 0.52, a = 1.0 } }
   },
 
@@ -285,6 +309,7 @@ local FALLBACK_ICONS = {
   optics           = "__base__/graphics/icons/laser-turret.png",
   electromagnetism = "__base__/graphics/icons/beacon.png",
   highenergy       = "__base__/graphics/icons/centrifuge.png",
+  control          = "__base__/graphics/icons/decider-combinator.png",
   endgame          = "__base__/graphics/icons/lab.png",
   intermediates    = "__base__/graphics/icons/iron-gear-wheel.png",
   fluids           = "__base__/graphics/icons/fluid/steam.png"
@@ -305,6 +330,14 @@ end
 function M.icons(id, domain)
   if M.CUSTOM_ICONS and M.CUSTOM_ICONS[id] then
     return table.deepcopy(M.CUSTOM_ICONS[id])
+  end
+  if M.PILOT_ICONS and M.PILOT_ICONS[id] then
+    return {
+      {
+        icon = M.PILOT_ICONS[id],
+        icon_size = 64
+      }
+    }
   end
   local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id] or M.MAT_BYPROD_SPECS[id]
   local dom = domain or (spec and spec.domain) or "mechanical"
@@ -437,6 +470,20 @@ function M.entity_pictures_8way(id, tile_w, tile_h, opts)
   return variations
 end
 
+-- 16-step SpriteVariations (1..16 via -v0..-v15, e.g. er-analog-gauge needle sweep)
+function M.entity_pictures_16way(id, tile_w, tile_h, opts)
+  local w, h, domain = resolve_spec(id, tile_w, tile_h, opts)
+  local variations = {}
+  for i = 0, 15 do
+    if not M.USE_CUSTOM_SPRITES then
+      variations[i + 1] = make_fallback_sprite(w, h, domain, opts)
+    else
+      variations[i + 1] = make_custom_sprite(id, "-v" .. tostring(i), w, h, opts)
+    end
+  end
+  return variations
+end
+
 function M.entity_sprite_4way(id, tile_w, tile_h, opts)
   local w, h, domain, directional = resolve_spec(id, tile_w, tile_h, opts)
   if not M.USE_CUSTOM_SPRITES then
@@ -498,6 +545,85 @@ function M.mining_graphics_set(id, tile_w, tile_h, opts)
   }
 end
 
+-- Blender 5.2 Dual-Pass Holdout Pilot Sprite4Way & Animation4Way Helpers (#29 / PR #42)
+function M.pilot_sprite_4way(id, frame_px)
+  local out = {}
+  for dir_name, suf in pairs({ north = "n", east = "e", south = "s", west = "w" }) do
+    local stem = "__engineering-revolution__/graphics/pilot/" .. id .. "/" .. id .. "-" .. suf
+    out[dir_name] = {
+      layers = {
+        {
+          filename = stem .. "-base.png",
+          priority = "high",
+          width = frame_px,
+          height = frame_px,
+          scale = 0.5
+        },
+        {
+          filename = stem .. "-base-shadow.png",
+          priority = "high",
+          width = frame_px,
+          height = frame_px,
+          scale = 0.5,
+          draw_as_shadow = true
+        }
+      }
+    }
+  end
+  return out
+end
+
+function M.pilot_animation_4way(id, frame_px, frame_count, line_length)
+  local out = {}
+  for dir_name, suf in pairs({ north = "n", east = "e", south = "s", west = "w" }) do
+    local stem = "__engineering-revolution__/graphics/pilot/" .. id .. "/" .. id .. "-" .. suf
+    out[dir_name] = {
+      layers = {
+        {
+          filename = stem .. "-base.png",
+          priority = "high",
+          width = frame_px,
+          height = frame_px,
+          frame_count = 1,
+          repeat_count = frame_count,
+          animation_speed = 0.5,
+          scale = 0.5
+        },
+        {
+          filename = stem .. "-anim.png",
+          priority = "high",
+          width = frame_px,
+          height = frame_px,
+          frame_count = frame_count,
+          line_length = line_length,
+          scale = 0.5
+        },
+        {
+          filename = stem .. "-base-shadow.png",
+          priority = "high",
+          width = frame_px,
+          height = frame_px,
+          frame_count = 1,
+          repeat_count = frame_count,
+          scale = 0.5,
+          draw_as_shadow = true
+        },
+        {
+          filename = stem .. "-anim-shadow.png",
+          priority = "high",
+          width = frame_px,
+          height = frame_px,
+          frame_count = frame_count,
+          line_length = line_length,
+          scale = 0.5,
+          draw_as_shadow = true
+        }
+      }
+    }
+  end
+  return out
+end
+
 function M.boiler_pictures(id, tile_w, tile_h, opts)
   local w, h, domain = resolve_spec(id, tile_w, tile_h, opts)
   if not M.USE_CUSTOM_SPRITES then
@@ -542,6 +668,7 @@ function M.working_sound(kind)
     optics           = { filename = "__base__/sound/lab.ogg", volume = 0.40 },
     electromagnetism = { filename = "__base__/sound/beacon-1.ogg", volume = 0.45 },
     highenergy       = { filename = "__base__/sound/centrifuge-1.ogg", volume = 0.50 },
+    control          = { filename = "__base__/sound/combinator.ogg", volume = 0.35 },
     endgame          = { filename = "__base__/sound/lab.ogg", volume = 0.50 }
   }
   local entry = map[kind] or map.mechanical

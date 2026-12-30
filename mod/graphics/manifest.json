@@ -2428,6 +2428,591 @@
       "icon": "__engineering-revolution__/graphics/icons/er-underground-optics.png",
       "icon_size": 64,
       "directions": null
+    },
+    "er-sensor-bridge": {
+      "domain": "control",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-sensor-bridge.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-sensor-bridge-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-sensor-bridge.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-sensor-bridge-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-sensor-bridge-n-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-sensor-bridge-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-sensor-bridge-e-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-sensor-bridge-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-sensor-bridge-s-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-sensor-bridge-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-sensor-bridge-w-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-analog-gauge": {
+      "domain": "control",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-analog-gauge.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-signal-filter": {
+      "domain": "control",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-signal-filter.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-signal-filter-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-signal-filter.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-signal-filter-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-signal-filter-n-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-signal-filter-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-signal-filter-e-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-signal-filter-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-signal-filter-s-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-signal-filter-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-signal-filter-w-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-signal-delay": {
+      "domain": "control",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-signal-delay.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-signal-delay-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-signal-delay.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-signal-delay-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-signal-delay-n-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-signal-delay-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-signal-delay-e-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-signal-delay-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-signal-delay-s-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-signal-delay-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-signal-delay-w-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-signal-timer": {
+      "domain": "control",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-signal-timer.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-signal-timer-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-signal-timer.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-pulse-counter": {
+      "domain": "control",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-pulse-counter.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-pulse-counter-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-pulse-counter.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-pulse-counter-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-pulse-counter-n-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-pulse-counter-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-pulse-counter-e-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-pulse-counter-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-pulse-counter-s-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-pulse-counter-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-pulse-counter-w-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-memory-latch": {
+      "domain": "control",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-memory-latch.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-memory-latch-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-memory-latch.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-memory-latch-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-memory-latch-n-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-memory-latch-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-memory-latch-e-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-memory-latch-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-memory-latch-s-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-memory-latch-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-memory-latch-w-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-hysteresis-switch": {
+      "domain": "control",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-hysteresis-switch.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-hysteresis-switch-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-hysteresis-switch.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-hysteresis-switch-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-hysteresis-switch-n-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-hysteresis-switch-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-hysteresis-switch-e-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-hysteresis-switch-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-hysteresis-switch-s-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-hysteresis-switch-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-hysteresis-switch-w-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-signal-selector": {
+      "domain": "control",
+      "tile_w": 1,
+      "tile_h": 2,
+      "width": 64,
+      "height": 128,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-signal-selector.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-signal-selector-shadow.png",
+        "width": 64,
+        "height": 128,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-signal-selector.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-signal-selector-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-signal-selector-n-shadow.png",
+          "width": 64,
+          "height": 128,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-signal-selector-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-signal-selector-e-shadow.png",
+          "width": 128,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-signal-selector-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-signal-selector-s-shadow.png",
+          "width": 64,
+          "height": 128,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-signal-selector-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-signal-selector-w-shadow.png",
+          "width": 128,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-step-sequencer": {
+      "domain": "control",
+      "tile_w": 2,
+      "tile_h": 2,
+      "width": 128,
+      "height": 128,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-step-sequencer.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-step-sequencer-shadow.png",
+        "width": 128,
+        "height": 128,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-step-sequencer.png",
+      "icon_size": 64,
+      "directions": null
     }
   },
   "icons": {
@@ -2990,6 +3575,76 @@
       "icon_size": 64,
       "width": 64,
       "height": 64
+    },
+    "er-sensor-bridge": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-sensor-bridge.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-analog-gauge": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-analog-gauge.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-signal-filter": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-signal-filter.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-signal-delay": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-signal-delay.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-signal-timer": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-signal-timer.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-pulse-counter": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-pulse-counter.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-memory-latch": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-memory-latch.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-hysteresis-switch": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-hysteresis-switch.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-signal-selector": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-signal-selector.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-step-sequencer": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-step-sequencer.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
     }
   },
   "technologies": {
@@ -3097,6 +3752,12 @@
     },
     "er-research-card": {
       "filename": "__engineering-revolution__/graphics/technology/er-research-card.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-tech-control": {
+      "filename": "__engineering-revolution__/graphics/technology/er-tech-control.png",
       "icon_size": 256,
       "width": 256,
       "height": 256
@@ -4844,6 +5505,237 @@
     "er-optic-beam-flare": {
       "filename": "__engineering-revolution__/graphics/entity/er-optic-beam-flare.png",
       "rel_path": "graphics/entity/er-optic-beam-flare.png",
+      "width": 512,
+      "height": 512,
+      "is_shadow": false
+    },
+    "er-analog-gauge-v0": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v0.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v0.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-analog-gauge-v0-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v0-shadow.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v0-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-analog-gauge-v1": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v1.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v1.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-analog-gauge-v1-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v1-shadow.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v1-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-analog-gauge-v2": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v2.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v2.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-analog-gauge-v2-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v2-shadow.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v2-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-analog-gauge-v3": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v3.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v3.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-analog-gauge-v3-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v3-shadow.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v3-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-analog-gauge-v4": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v4.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v4.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-analog-gauge-v4-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v4-shadow.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v4-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-analog-gauge-v5": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v5.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v5.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-analog-gauge-v5-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v5-shadow.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v5-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-analog-gauge-v6": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v6.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v6.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-analog-gauge-v6-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v6-shadow.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v6-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-analog-gauge-v7": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v7.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v7.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-analog-gauge-v7-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v7-shadow.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v7-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-analog-gauge-v8": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v8.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v8.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-analog-gauge-v8-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v8-shadow.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v8-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-analog-gauge-v9": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v9.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v9.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-analog-gauge-v9-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v9-shadow.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v9-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-analog-gauge-v10": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v10.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v10.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-analog-gauge-v10-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v10-shadow.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v10-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-analog-gauge-v11": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v11.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v11.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-analog-gauge-v11-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v11-shadow.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v11-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-analog-gauge-v12": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v12.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v12.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-analog-gauge-v12-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v12-shadow.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v12-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-analog-gauge-v13": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v13.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v13.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-analog-gauge-v13-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v13-shadow.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v13-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-analog-gauge-v14": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v14.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v14.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-analog-gauge-v14-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v14-shadow.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v14-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-analog-gauge-v15": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v15.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v15.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "er-analog-gauge-v15-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-analog-gauge-v15-shadow.png",
+      "rel_path": "graphics/entity/er-analog-gauge-v15-shadow.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": true
+    },
+    "er-step-sequencer-cam": {
+      "filename": "__engineering-revolution__/graphics/entity/er-step-sequencer-cam.png",
+      "rel_path": "graphics/entity/er-step-sequencer-cam.png",
       "width": 512,
       "height": 512,
       "is_shadow": false
