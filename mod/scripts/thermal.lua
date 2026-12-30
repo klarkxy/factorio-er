@@ -15,6 +15,7 @@
 local energy = require("scripts.util.energy")
 local inspect = require("scripts.util.inspector")
 local fmods = require("scripts.util.facility_modules")
+local protection = require("scripts.util.protection")
 
 local M = {}
 
@@ -306,14 +307,15 @@ end
 -- Simulation Step (runs every 30 ticks = 0.5s)
 -- ============================================================================
 
-local function step_forced_draft_reactor(ent, rec, base_w, coeff, specific_heat, max_temp, boost_ceil, dt_sec, milestones)
+local function step_forced_draft_reactor(ent, rec, base_w, coeff, specific_heat, max_temp, boost_ceil, dt_sec, milestones, derate_mult)
   local air = get_entity_airflow(ent)
   rec.last_airflow = air
   rec.last_boost_w = 0
+  local mult = (derate_mult ~= nil) and derate_mult or 1.0
 
-  if air > 0 and (ent.temperature or 15) < boost_ceil then
+  if mult > 0 and air > 0 and (ent.temperature or 15) < boost_ceil then
     local headroom_j = math.max(0, (max_temp - (ent.temperature or 15)) * specific_heat)
-    local extra_j = base_w * (coeff * air) * dt_sec
+    local extra_j = base_w * (coeff * air * mult) * dt_sec
     local target_j = math.min(extra_j, headroom_j)
     local burned_j = burn_extra_fuel_joules(ent, target_j)
     if burned_j > 0 then
@@ -407,12 +409,50 @@ function M.update(tick, dt_ticks)
   end
 
   -- 3B. Forced-Draft Combustion Chamber (3x3, 850 °C, 4.5 MW) Strictly Energy-Conserving Airflow Boost
+  --     + Issue #35 Deterministic Over-Temperature / Dead-Headed Heat Export Protection Envelope
   for unit, rec in pairs(thermal.chambers) do
     local ent = rec.entity
     if ent and ent.valid then
-      step_forced_draft_reactor(
-        ent, rec, CHAMBER_BASE_W, 0.8, CHAMBER_SPECIFIC_HEAT, CHAMBER_MAX_TEMP, CHAMBER_BOOST_CEIL, dt_sec, milestones
-      )
+      local temp = ent.temperature or 15.0
+      local air = get_entity_airflow(ent)
+      rec.last_airflow = air
+      local burner = ent.burner
+      local has_fuel = burner and ((burner.remaining_burning_fuel or 0) > 0 or (burner.inventory and not burner.inventory.is_empty()))
+
+      local deficit = -1.0
+      if temp >= 835.0 and air >= 0.35 and has_fuel then
+        deficit = math.min(1.0, math.max(0.60, (temp - 833.0) / 10.0))
+      elseif temp > 815.0 and air >= 0.35 then
+        -- Hysteresis band while still hot (> 815 °C) under active forced draft
+        deficit = -0.20
+      end
+
+      local _, derate_mult, pstate = protection.step_unit(ent, {
+        deficit = deficit,
+        k_up = 1.0 / 15.0,     -- 15 s sustained dead-headed over-firing to protective trip
+        k_down = 0.75 / 10.0,  -- ~10 s deterministic recovery once heat export draws core <= 815 °C
+        dt_sec = dt_sec,
+        reason_key = "chamber-overtemp",
+        recovery_key = "chamber-export-heat",
+        reason_arg = string.format("%.0f °C", temp),
+        manage_disable = true
+      })
+
+      if pstate and pstate.tripped then
+        rec.last_boost_w = 0
+        -- Safety relief damper prevents runaway above 836 °C while dead-headed under forced draft,
+        -- and vents down to 790 °C once forced draft is reduced or heat export draws heat away.
+        local relief_floor = (air >= 0.35) and 836.0 or 790.0
+        if temp > relief_floor then
+          local relief_w = 450000.0 * (1.0 + 3.0 * math.min(1.0, air))
+          local cool_dt = (relief_w * dt_sec) / CHAMBER_SPECIFIC_HEAT
+          ent.temperature = math.max(relief_floor, temp - cool_dt)
+        end
+      else
+        step_forced_draft_reactor(
+          ent, rec, CHAMBER_BASE_W, 0.8, CHAMBER_SPECIFIC_HEAT, CHAMBER_MAX_TEMP, CHAMBER_BOOST_CEIL, dt_sec, milestones, derate_mult
+        )
+      end
     else
       thermal.chambers[unit] = nil
     end
@@ -913,7 +953,8 @@ function M.get_inspector_data(unit_number, localised)
 
   elseif name == "er-combustion-chamber" then
     local rec = thermal.chambers[unit_number] or {}
-    return inspect_reactor_core(ent, rec, CHAMBER_BASE_W, CHAMBER_MAX_TEMP, CHAMBER_BOOST_CEIL, T)
+    local info = inspect_reactor_core(ent, rec, CHAMBER_BASE_W, CHAMBER_MAX_TEMP, CHAMBER_BOOST_CEIL, T)
+    return protection.augment_inspector_data(unit_number, info, localised)
 
   elseif name == "er-basic-smelter" or name == "er-central-smelter" then
     local srec = thermal.smelters[unit_number] or {}

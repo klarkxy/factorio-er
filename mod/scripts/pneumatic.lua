@@ -92,6 +92,8 @@ local POROUS_NAMES = {
   ["er-bioreactor"] = true,
   ["er-cryo-air-separator"] = true,
   ["er-optical-processor"] = true,
+  ["er-induction-heater"] = true,
+  ["er-particle-target"] = true,
   ["flamethrower-turret"] = true,
   ["er-steam-turret"] = true
 }

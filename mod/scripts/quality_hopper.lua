@@ -616,9 +616,10 @@ local function try_feed_next_batch(unit, rec, from_crafted_event, cur_tick, targ
   end
 
   -- If `crafter_input` already holds a full craft batch (e.g. direct `entity.insert(...)` or pre-staged batch),
-  -- mark unstarved without touching `hopper_inv`.
+  -- mark unstarved without touching `hopper_inv` and clear any stale `pending_quality` from an earlier hopper feed.
   if total_need_from_hopper <= 0 then
     qh.starved[unit] = nil
+    qh.pending_quality[unit] = nil
     return false
   end
 

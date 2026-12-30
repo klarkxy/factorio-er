@@ -17,6 +17,7 @@ local er_storage = require("scripts.util.storage")
 local energy = require("scripts.util.energy")
 local inspect = require("scripts.util.inspector")
 local fmods = require("scripts.util.facility_modules")
+local protection = require("scripts.util.protection")
 
 local M = {}
 
@@ -762,7 +763,7 @@ function M.update(tick, dt_ticks)
     end
   end
 
-  -- 2. Heat Pumps: track live status, sub-zero insulation jacket retention bonus & temperatures
+  -- 2. Heat Pumps: track live status, sub-zero insulation jacket bonus, temperatures & Issue #35 protection envelope
   for unit, rec in pairs(cryo.pumps) do
     local entity = rec.entity
     if not (entity and entity.valid) then
@@ -770,21 +771,76 @@ function M.update(tick, dt_ticks)
     else
       local fx = fmods.get_effects(entity, unit)
       local n_insul = fx.by_name["er-mod-thermal-insulation"] or 0
-      if n_insul > 0 then
-        entity.local_effect = { speed = 0.15 * n_insul }
-        rec.had_insul_effect = true
-      elseif rec.had_insul_effect then
+      local insul_speed = (n_insul > 0) and (0.15 * n_insul) or 0.0
+
+      local fc = entity.fluids_count or 0
+      local recipe = entity.get_recipe()
+      local hot_amt = 0.0
+      local cold_amt = 0.0
+      if recipe and fc >= 3 then
+        local hot_f = entity.get_fluid(fc)
+        if hot_f and (hot_f.temperature or 15.0) > 25.0 then
+          hot_amt = hot_f.amount or 0.0
+        end
+        local cold_f = entity.get_fluid(fc - 1)
+        if cold_f and (cold_f.temperature or 15.0) <= 0.0 then
+          cold_amt = cold_f.amount or 0.0
+        end
+      end
+
+      -- Factorio 2.0 assembler output buffer stalls (`full_output`) at ~2x batch (40 units for 20-unit hot reject).
+      local hot_fill = math.min(1.0, hot_amt / 40.0)
+      local hot_blocked_stall = (entity.status == defines.entity_status.full_output)
+        and (hot_amt >= 19.5)
+        and (hot_amt >= cold_amt - 0.5)
+      if hot_blocked_stall and hot_fill < 0.95 then
+        hot_fill = 0.95
+      end
+
+      local prev_p = protection.get_state(unit)
+      local deficit = -1.0
+      if recipe and (hot_blocked_stall or hot_fill >= 0.90) then
+        deficit = 1.0
+      elseif recipe and (prev_p and prev_p.tripped) and hot_amt >= 28.0 then
+        -- Keep trip latched while trapped hot rejection fluid has not yet been drained (< 70% of stall buffer)
+        deficit = 0.25
+      elseif recipe and hot_fill >= 0.70 then
+        deficit = -0.25
+      end
+
+      local p_state, derate_mult, p_rec = protection.step_unit(entity, {
+        deficit = deficit,
+        k_up = 1.0 / 15.0,    -- 15 s sustained hot-rejection block to protective trip
+        k_down = 0.75 / 12.0, -- 12 s deterministic recovery once Cooling Tower drains hot buffer < 70%
+        reason_key = "heat-pump-saturated",
+        recovery_key = "heat-pump-drain-hot",
+        reason_arg = string.format("%.0f%%", hot_fill * 100.0),
+        manage_disable = true
+      })
+
+      if p_state == "derated" and not (p_rec and p_rec.tripped) then
+        local total_speed = math.max(energy.MIN_SPEED_BONUS, ((1.0 + insul_speed) * derate_mult) - 1.0)
+        entity.local_effect = { speed = total_speed }
+        rec.had_local_effect = true
+      elseif insul_speed > 0 then
+        entity.local_effect = { speed = insul_speed }
+        rec.had_local_effect = true
+      elseif rec.had_local_effect or rec.had_derate or rec.had_insul_effect then
         entity.local_effect = nil
+        rec.had_local_effect = false
+        rec.had_derate = false
         rec.had_insul_effect = false
       end
 
-      local is_chilling, live_cold = evaluate_live_heat_pump(entity)
+      local is_chilling, live_cold = false, 15.0
+      if not (p_rec and p_rec.tripped) then
+        is_chilling, live_cold = evaluate_live_heat_pump(entity)
+      end
       rec.active = is_chilling
       rec.surface_index = entity.surface_index
       rec.x = entity.position.x
       rec.y = entity.position.y
 
-      local fc = entity.fluids_count or 0
       local min_t, max_t = nil, nil
       for i = 1, fc do
         local f = entity.get_fluid(i)
@@ -1046,7 +1102,7 @@ function M.get_inspector_data(unit_number, localised)
       end
     end
 
-    return {
+    return protection.augment_inspector_data(unit_number, {
       title = { "entity-name.er-heat-pump" },
       domain = "cryogenics",
       status_text = st_text,
@@ -1059,7 +1115,7 @@ function M.get_inspector_data(unit_number, localised)
         { label = hot_label, value = hot_value }
       },
       bottlenecks = bottlenecks
-    }
+    }, localised)
   end
 
   -- Cooling Tower

@@ -3,6 +3,7 @@ local campaign = require("scripts.campaign")
 local er_storage = require("scripts.util.storage")
 local grid = require("scripts.util.grid")
 local fmods = require("scripts.util.facility_modules")
+local protection = require("scripts.util.protection")
 
 local MODULE_NAMES = {
   "quality_hopper", "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy",
@@ -25,7 +26,14 @@ local function dispatch(method, ...)
   end
 end
 
-local runtime_bus = { modules = modules, module_list = module_list, storage = er_storage, grid = grid }
+local runtime_bus = {
+  modules = modules,
+  module_list = module_list,
+  storage = er_storage,
+  grid = grid,
+  protection = protection
+}
+modules.protection = protection
 dispatch("bind", runtime_bus)
 local rescan = require("scripts.util.registry")(runtime_bus, dispatch)
 
@@ -303,6 +311,17 @@ remote.add_interface("engineering_revolution", {
       return true
     end
     return false
+  end,
+  get_protection_state = function(unit_number)
+    return protection.get_snapshot(unit_number)
+  end,
+  step_protection_unit = function(unit_number, opts)
+    local rec = er_storage.get().entities[unit_number]
+    if rec and rec.entity and rec.entity.valid then
+      protection.step_unit(rec.entity, opts or {})
+      return protection.get_snapshot(unit_number)
+    end
+    return nil
   end,
   rescan = function()
     rescan()

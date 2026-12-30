@@ -2,6 +2,7 @@
 -- prototypes, legacy furnaces/radars/labs, and spatial obstacle notifications for open airflow.
 local gfx = require("prototypes.sounds_and_sprites")
 local controls = require("scripts.util.controls")
+local protection = require("scripts.util.protection")
 local NON_TRACKED_TYPES = {
   ["resource"] = true,
   ["projectile"] = true,
@@ -127,6 +128,7 @@ return function(bus, dispatch)
       grid.unregister_entity(unit, rec.surface_index, rec.bounds)
     end
     er.entities[unit] = nil
+    protection.remove_unit(unit)
     dispatch("on_removed", rec.entity, unit, rec.surface_index, rec.bounds, event)
   end
 
