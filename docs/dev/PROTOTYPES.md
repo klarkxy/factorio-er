@@ -6,11 +6,11 @@ The [prototype audit](../../mod/scenarios/er-tests/audit.lua) defines the invent
 
 | Class | Count | Scope |
 | --- | ---: | --- |
-| Placeable ER entities | 55 | 53 active industrial buildings including the trial hub (retired `er-air-duct` hidden for migration safety), plus the steam turret and engineered rock embankment |
-| ER inventory items | 95 | 55 active placement items, 24 solid raw and composite resource items, 1 terrain excavation capsule, 3 intermediates, 1 research tool, 2 ammunition items, 3 suits and 6 equipment items |
+| Placeable ER entities | 61 | 53 active industrial buildings including the trial hub (retired `er-air-duct` hidden for migration safety), 6 macro-transport stations and vehicles, plus the steam turret and engineered rock embankment |
+| ER inventory items | 103 | 61 active placement items, 1 water-rail planner (`er-shipping-lane`), 1 aviation fuel, 24 solid raw and composite resource items, 1 terrain excavation capsule, 3 intermediates, 1 research tool, 2 ammunition items, 3 suits and 6 equipment items |
 | Fluids | 7 | Three melts, coolant, reflux vapor, natural gas and mineral brine |
-| Authored recipes | 126 | Active ER IDs excluding hidden retired recipes and generated `-recycling` / `-barrel` suffixes |
-| ER technologies | 34 | 21 in [technologies.lua](../../mod/prototypes/technologies.lua), 5 in [defense.lua](../../mod/prototypes/defense.lua), 8 in [armor.lua](../../mod/prototypes/armor.lua) |
+| Authored recipes | 134 | Active ER IDs excluding hidden retired recipes and generated `-recycling` / `-barrel` suffixes |
+| ER technologies | 36 | 21 in [technologies.lua](../../mod/prototypes/technologies.lua), 5 in [defense.lua](../../mod/prototypes/defense.lua), 8 in [armor.lua](../../mod/prototypes/armor.lua), 2 in [transport.lua](../../mod/prototypes/transport.lua) |
 
 ## Entities
 
@@ -157,6 +157,21 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 
 The turret fires `er-steam-jet` using the `er-steam` ammo category. Its 4–19 tile attack consumes 1.8 steam per shot at a six-tick cooldown. The `er-condensation` sticker applies a 0.6 movement multiplier for 75 ticks. The pulse rocket uses `er-pulse-projectile` and `er-pulse-drag`. The `er-pulse-ring` script effect draws the impact. These helpers are outside the placement count.
 
+### Macro-transport
+
+[Prototypes](../../mod/prototypes/transport.lua) · [Runtime](../../mod/scripts/transport.lua) · [Schedule GUI](../../mod/scripts/ui/aircraft_schedule.lua)
+
+| ID | 中文 | Tiles | Type |
+| --- | --- | --- | --- |
+| `er-port` | 货运港口泊位 | 2×2 | `train-stop` |
+| `er-cargo-ship` | 远洋货运拖轮 | 2×6 | `locomotive` |
+| `er-cargo-barge` | 重载货运驳船 | 2×6 | `cargo-wagon` |
+| `er-tanker-barge` | 重载液货驳船 | 2×6 | `fluid-wagon` |
+| `er-airport` | 货运机场停机坪 | 6×6 | `constant-combinator` |
+| `er-cargo-aircraft` | 重型货运飞机 | 5×5 (`5.2×5.2` hull) | `car` |
+
+`er-shipping-lane` (`rail-planner`) places four buoy-marked water-rail prototypes (`er-water-straight-rail`, `er-water-half-diagonal-rail`, `er-water-curved-rail-a`, `er-water-curved-rail-b`) isolated from land rails by `er-waterway-layer` and `er-land-rail-layer`. Those four rail segments are outside the building placement count.
+
 ### Terrain and natural resources
 
 [Resource roster](../../mod/prototypes/resource_defs.lua) · [Resource prototypes](../../mod/prototypes/resources.lua) · [Nauvis worldgen](../../mod/prototypes/worldgen.lua) · [Terrain tools](../../mod/prototypes/terrain_tools.lua) · [Runtime](../../mod/scripts/terrain.lua)
@@ -188,6 +203,8 @@ All **34 natural resources** on Nauvis are finite and depletable (`infinite = fa
 | `er-induction-magazine` | 电磁脉冲弹匣 | `ammo` |
 | `er-pulse-rocket` | 电弧脉冲火箭弹 | `ammo` |
 | `er-canal-excavator-charge` | 运河开凿装药 | `capsule` |
+| `er-shipping-lane` | 水上航道浮标 | `rail-planner` |
+| `er-aviation-fuel` | 高能航空燃油 | `item` |
 | `er-molten-iron` | 熔融铁水 | `fluid` |
 | `er-molten-copper` | 熔融铜水 | `fluid` |
 | `er-molten-steel` | 熔融钢水 | `fluid` |
@@ -234,7 +251,7 @@ The card art also covers `space-science-pack` and, where installed, `metallurgic
 
 ## Recipes
 
-[recipes.lua](../../mod/prototypes/recipes.lua) supplies 103 recipes, including the 50 industrial buildings. [Defense](../../mod/prototypes/defense.lua) adds five, [armor](../../mod/prototypes/armor.lua) adds nine and [terrain_tools.lua](../../mod/prototypes/terrain_tools.lua) adds three. The four initially enabled ER recipes are `er-waterwheel`, `er-mechanical-assembler`, `er-shaft` and `er-blower`.
+[recipes.lua](../../mod/prototypes/recipes.lua) supplies 103 recipes, including the 50 industrial buildings. [Defense](../../mod/prototypes/defense.lua) adds five, [armor](../../mod/prototypes/armor.lua) adds nine, [terrain_tools.lua](../../mod/prototypes/terrain_tools.lua) adds three and [transport.lua](../../mod/prototypes/transport.lua) adds eight (note: counting active non-hidden recipes gives 134 total across all domains). The four initially enabled ER recipes are `er-waterwheel`, `er-mechanical-assembler`, `er-shaft` and `er-blower`.
 
 ### Three ways to make engineering data
 
@@ -316,6 +333,8 @@ The [base recipe and research snapshot](../../tools/balance/baseline.json) gives
 | `er-superconductivity` | 450 × 30 s · RGB | `er-cryogenics`, `er-electromagnetism` |
 | `er-cryo-reflux` | 100 × 20 s · RGB | `er-cryogenics`, `er-reflux-chemistry` |
 | `er-beam-isotopes` | 600 × 30 s · RGBE | `er-particle-acceleration`, `uranium-processing`, `electric-mining-drill` |
+| `er-maritime-shipping` | 90 × 20 s · RG | `railway`, `fluid-handling` |
+| `er-aviation-logistics` | 180 × 25 s · RGB | `er-maritime-shipping`, `er-precision-engineering`, `electric-engine`, `concrete` |
 
 `er-industrial-ventilation` unlocks the tower and wet scrubbing. Cryogenics adds heat rejection and condensation. Electromagnetism already unlocks wire production. The coil and its cooling recipe need superconductivity. A straight beamline can supply the trial without a ring.
 

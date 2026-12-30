@@ -126,11 +126,20 @@ function M.ensure(default_version)
   ensure_table(eg, "hubs")
   if eg.trials_completed == nil then eg.trials_completed = 0 end
 
-  -- Milestones, Terrain & UI
+  -- Terrain domain (#25)
   local terrain = ensure_table(er, "terrain")
   ensure_table(terrain, "embankments")
   ensure_table(terrain, "last_cliff_throw_tick")
 
+  -- Macro-Transport domain (#32)
+  local tr = ensure_table(er, "transport")
+  ensure_table(tr, "ports")
+  ensure_table(tr, "ships")
+  ensure_table(tr, "airports")
+  ensure_table(tr, "aircraft")
+  ensure_table(tr, "active_flights")
+
+  -- Milestones & UI
   ensure_table(er, "milestones")
   ensure_table(er, "ui")
 

@@ -14,12 +14,13 @@ Start with the ID in the [prototype index](PROTOTYPES.md). [data.lua](../../mod/
 | Change a reading or action | Domain inspector, [translation helper](../../mod/scripts/util/inspector.lua), [panel](../../mod/scripts/ui/panel.lua) and [overlays](../../mod/scripts/ui/panel_overlays.lua) | Keep remote metric names stable. Check both [Chinese](../../mod/locale/zh-CN/) and [English](../../mod/locale/en/) including the domain-specific CFG files. |
 | Change a demonstration | [Menu registry](../../mod/prototypes/menu_simulations.lua), [menu scenes](../../mod/menu-simulations/), [sandbox](../../mod/scenarios/er-sandbox/control.lua) and [range](../../mod/scripts/defense_lab.lua) | Keep scenario-only supplies, targets and navigation in the scenario. |
 | Add or tune resources, worldgen or terrain tools | [Resource roster](../../mod/prototypes/resource_defs.lua), [resources](../../mod/prototypes/resources.lua), [worldgen](../../mod/prototypes/worldgen.lua), [terrain tools](../../mod/prototypes/terrain_tools.lua), [DLC guards](../../mod/data-updates.lua), [terrain runtime](../../mod/scripts/terrain.lua) | Check [worldgen locale](../../mod/locale/en/er-worldgen.cfg), [Chinese locale](../../mod/locale/zh-CN/er-worldgen.cfg), [audit lists](../../mod/scenarios/er-tests/audit.lua) and [multi-seed worldgen tests](../../mod/scenarios/er-tests/worldgen_test.lua). |
+| Add or change shipping, ports, airports or flight schedules | [Transport prototypes](../../mod/prototypes/transport.lua), [transport runtime](../../mod/scripts/transport.lua), [schedule GUI](../../mod/scripts/ui/aircraft_schedule.lua), [control tags](../../mod/scripts/util/controls.lua) | Check [transport locale](../../mod/locale/en/er-transport.cfg), [Chinese locale](../../mod/locale/zh-CN/er-transport.cfg), [audit lists](../../mod/scenarios/er-tests/audit.lua) and [transport tests](../../mod/scenarios/er-tests/transport_test.lua). |
 
 The data stage requires every domain. It loads categories and graphics, then items, fluids, [finite resources](../../mod/prototypes/resources.lua), [Nauvis worldgen](../../mod/prototypes/worldgen.lua) and industrial prototypes, then recipes, technologies, [reversible terrain tools](../../mod/prototypes/terrain_tools.lua) and vanilla overrides. [Defense](../../mod/prototypes/defense.lua) and [armor](../../mod/prototypes/armor.lua) add their own prototypes, recipes and research. [Cards](../../mod/prototypes/cards.lua) applies the shared science artwork to IDs already present. [Motion](../../mod/prototypes/motion.lua) and menu simulations load last, followed by [data-updates.lua](../../mod/data-updates.lua) to keep `cliff-explosives` locally craftable on Nauvis when Space Age is enabled. A missing required module stops loading.
 
 ## Runtime lifecycle
 
-The **18 modules** below follow `MODULE_NAMES` order. The dispatcher requires all of them before it calls `bind(bus)`. The bus contains `modules` by name, [`storage`](../../mod/scripts/util/storage.lua) and [`grid`](../../mod/scripts/util/grid.lua). Module references are rebuilt when the code loads. Persistent world state lives in `storage.er`.
+The **19 modules** below follow `MODULE_NAMES` order. The dispatcher requires all of them before it calls `bind(bus)`. The bus contains `modules` by name, [`storage`](../../mod/scripts/util/storage.lua) and [`grid`](../../mod/scripts/util/grid.lua). Module references are rebuilt when the code loads. Persistent world state lives in `storage.er`.
 
 | # | Module | Responsibility |
 | ---: | --- | --- |
@@ -36,11 +37,12 @@ The **18 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | 11 | [highenergy](../../mod/scripts/highenergy.lua) | Beamlines, ring detection, extraction and targets |
 | 12 | [endgame](../../mod/scripts/endgame.lua) | Trial timing, per-force victories and [supply accounting](../../mod/scripts/util/trial_supply.lua) |
 | 13 | [terrain](../../mod/scripts/terrain.lua) | Engineered rock embankments, cliff-explosives blasting and canal excavation with safety refunds |
-| 14 | [milestones](../../mod/scripts/milestones.lua) | Freeplay starter kit, first occurrences and handbook |
-| 15 | [commissions](../../mod/scripts/commissions.lua) | Optional force jobs, production checks, records and player gauges |
-| 16 | [research](../../mod/scripts/research.lua) | On-demand laboratory card statistics |
-| 17 | [motion](../../mod/scripts/motion.lua) | Working indicators driven by sampled machine state |
-| 18 | [gui](../../mod/scripts/gui.lua) | Inspector selection, pinning, action dispatch and overlays |
+| 14 | [transport](../../mod/scripts/transport.lua) | Waterway shipping shoreline guards, generic ports and landing-pad airports, free-flight aircraft state machine and unified schedule/interrupt controller |
+| 15 | [milestones](../../mod/scripts/milestones.lua) | Freeplay starter kit, first occurrences and handbook |
+| 16 | [commissions](../../mod/scripts/commissions.lua) | Optional force jobs, production checks, records and player gauges |
+| 17 | [research](../../mod/scripts/research.lua) | On-demand laboratory card statistics |
+| 18 | [motion](../../mod/scripts/motion.lua) | Working indicators driven by sampled machine state |
+| 19 | [gui](../../mod/scripts/gui.lua) | Inspector selection, pinning, action dispatch and overlays |
 
 [Campaign setup](../../mod/scripts/campaign.lua), the registry, UI helpers and scenario scripts are outside this list. Field equipment uses Factorio's native equipment grid. There is no armor tick loop.
 
@@ -65,6 +67,7 @@ The **18 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | `er-power-splitter` | `ratio` in `50/50`, `25/75`, `75/25`, `priority_north` |
 | `er-distillation-stage` | `bias` in `low`, `balanced`, `high` |
 | `radar` | Boolean `watch` for alerts |
+| `er-airport` | `station_name`, `enabled`, `circuit_enable`, `circuit_condition`, `aircraft_limit`, `use_circuit_limit`, `limit_signal`, `priority`, `output_signals` |
 
 `on_player_setup_blueprint` maps entity indices to a writable blueprint record or stack. A new build or revived ghost restores tags after registration. A clone can read its source. **Overlaying an existing building** runs `on_blueprint_settings_pasted` without a build event. The registry checks the player's force when supplied, skips ghosts until revival and refreshes position and ports on a direction change or mirror. Otherwise it dispatches `on_controls_changed`. Ordinary same-force settings paste uses `on_entity_settings_pasted`, then the domain paste and control-change hooks. The tag excludes inventories, fuel, flywheel energy, sensor readings, trial progress, pins and entity references.
 
@@ -88,6 +91,7 @@ The **18 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | 18 | `optics` | Optical receivers and beam paths |
 | 21 | `highenergy` | Accelerator rings and targets |
 | 25 | `motion` | Machine indicators after the process samples |
+| 27 | `transport` | Parked aircraft wait/interrupt evaluation and airport circuit telemetry (`active_flights` steps every tick only while >= 1 aircraft is airborne) |
 
 For example, at default settings tick 60 runs the per-tick hooks, defense, the mechanical step and the three 60-tick updates. Thermal follows at tick 62 and metallurgy at tick 63. A change just after a process sample can take another 30 ticks to appear. Allow downstream offsets to pass before checking a chain in a test. `force_sync()` follows the separate path described [below](#inspector-and-remote-calls).
 
@@ -163,7 +167,7 @@ The [hub](../../mod/prototypes/endgame.lua) is a 5×5 assembling machine. [Endga
 
 The GUI asks `get_inspector_data(unit, true)` for localized text, checking research and defense first. Remote inspection calls `get_inspector_data(unit)` in module order. Preserve the English labels and machine-readable values used by scenarios. A record includes `title`, `domain`, `status_level` (`ok`, `warn` or `error`), `status_text`, `metrics` with label/value pairs and optional `bottlenecks` and `actions`. A title may be a LocalisedString. A domain returns `nil` for unhandled units.
 
-[control.lua](../../mod/control.lua) registers fourteen methods on `engineering_revolution`.
+[control.lua](../../mod/control.lua) registers twenty methods on `engineering_revolution`.
 
 | Method | Contract |
 | --- | --- |
@@ -181,6 +185,12 @@ The GUI asks `get_inspector_data(unit, true)` for localized text, checking resea
 | `get_temp_tier(temp_c)` | Returns `(tier_name, tier_index)` across the 5 canonical `90 / 165 / 350 / 750 / 1100 °C` tiers. |
 | `excavate_canal(surface, position, opts)` | Excavates an unoccupied ground tile into `water-shallow` (inland millrace) or navigable `water` (adjacent to open water or on a second charge), enforcing occupied-tile and anti-self-trap flood-fill safety checks. |
 | `blast_terrain(surface, position, opts)` | Destroys `er-rock-embankment` (and natural `cliff` entities unless `also_cliffs == false`) within `opts.radius` of `position`, refreshing spatial solver grids. |
+| `get_aircraft_schedule(unit)` | Returns a deep copy of the unified `ScheduleRecord` + `ScheduleInterrupt` table for `er-cargo-aircraft` `unit`, or `nil`. |
+| `set_aircraft_schedule(unit, schedule)` | Validates and applies a unified schedule + interrupt table to `er-cargo-aircraft` `unit`. |
+| `get_aircraft_state(unit)` | Returns current flight state (`PARKED`, `TAKING_OFF`, `CRUISING`, `LANDING`), altitude, parked/target station and record index. |
+| `get_airport_config(unit)` | Returns station name, manual/circuit enable state, aircraft limit, priority, reservation count and parked unit for `er-airport` `unit`. |
+| `set_airport_config(unit, cfg)` | Updates `er-airport` configuration fields and refreshes circuit telemetry signals. |
+| `rescan()` | Re-runs registry entity pruning and surface discovery across all active surfaces. |
 
 For example, a scenario can pin a newly selected device and explicitly clear the previous panel if the device has no inspector.
 

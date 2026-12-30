@@ -13,7 +13,20 @@ local NON_TRACKED_TYPES = {
   ["particle-source"] = true,
   ["item-entity"] = true,
   ["stream"] = true,
-  ["beam"] = true
+  ["beam"] = true,
+  ["straight-rail"] = true,
+  ["half-diagonal-rail"] = true,
+  ["curved-rail-a"] = true,
+  ["curved-rail-b"] = true,
+  ["legacy-straight-rail"] = true,
+  ["legacy-curved-rail"] = true
+}
+
+local MOBILE_TYPES = {
+  car = true,
+  locomotive = true,
+  ["cargo-wagon"] = true,
+  ["fluid-wagon"] = true
 }
 
 local tracked = {
@@ -23,7 +36,13 @@ local tracked = {
   ["lab"] = true,
   ["biolab"] = true,
   ["er-steam-turret"] = true,
-  ["er-rock-embankment"] = true
+  ["er-rock-embankment"] = true,
+  ["er-port"] = true,
+  ["er-airport"] = true,
+  ["er-cargo-aircraft"] = true,
+  ["er-cargo-ship"] = true,
+  ["er-cargo-barge"] = true,
+  ["er-tanker-barge"] = true
 }
 for name in pairs(gfx.ENTITY_SPECS) do tracked[name] = true end
 for name, proto in pairs(prototypes.entity) do
@@ -50,15 +69,20 @@ return function(bus, dispatch)
 
   local function register(entity, event)
     if not (entity and entity.valid) then return end
+    if event and bus.modules.transport and bus.modules.transport.guard_rail_build(entity, event) then
+      return
+    end
     if not (tracked[entity.name] and entity.unit_number) then
       notify_spatial(entity)
       return
     end
     local er, unit = bus.storage.get(), entity.unit_number
     if er.entities[unit] then return end
+    local is_mobile = MOBILE_TYPES[entity.type] == true
     er.entities[unit] = {
       entity = entity, name = entity.name, surface_index = entity.surface_index,
-      position = entity.position, direction = entity.direction, bounds = grid.register_entity(entity),
+      position = entity.position, direction = entity.direction,
+      bounds = (not is_mobile) and grid.register_entity(entity) or nil,
       registration = script.register_on_object_destroyed(entity)
     }
     dispatch("on_built", entity)
@@ -66,6 +90,9 @@ return function(bus, dispatch)
     if event then
       controls.restore(er, entity, event)
       if entity.name == "er-clutch" then bus.modules.defense.on_controls_changed(entity) end
+      if entity.name == "er-airport" and bus.modules.transport then
+        bus.modules.transport.on_airport_updated(er.transport and er.transport.airports and er.transport.airports[unit])
+      end
     end
   end
 
@@ -73,11 +100,13 @@ return function(bus, dispatch)
     local er = bus.storage.get()
     local rec = er.entities[unit]
     if not rec then return end
-    local pneu = bus.modules and bus.modules.pneumatic
-    if pneu and pneu.on_bounds_changed then
-      pneu.on_bounds_changed(rec.surface_index, rec.bounds)
+    if rec.bounds then
+      local pneu = bus.modules and bus.modules.pneumatic
+      if pneu and pneu.on_bounds_changed then
+        pneu.on_bounds_changed(rec.surface_index, rec.bounds)
+      end
+      grid.unregister_entity(unit, rec.surface_index, rec.bounds)
     end
-    grid.unregister_entity(unit, rec.surface_index, rec.bounds)
     er.entities[unit] = nil
     dispatch("on_removed", rec.entity, unit)
   end
@@ -85,6 +114,12 @@ return function(bus, dispatch)
   local function moved(event)
     local entity = event.entity
     if not (entity and entity.valid) then return end
+    if bus.modules.transport and bus.modules.transport.guard_rail_build(entity, event) then
+      if not entity.valid and entity.unit_number and bus.storage.get().entities[entity.unit_number] then
+        remove(entity.unit_number)
+      end
+      return
+    end
     if not entity.unit_number then
       notify_spatial(entity)
       return
@@ -95,13 +130,16 @@ return function(bus, dispatch)
       notify_spatial(entity)
       return
     end
-    local pneu = bus.modules and bus.modules.pneumatic
-    if pneu and pneu.on_bounds_changed then
-      pneu.on_bounds_changed(rec.surface_index, rec.bounds)
+    local is_mobile = MOBILE_TYPES[entity.type] == true
+    if rec.bounds then
+      local pneu = bus.modules and bus.modules.pneumatic
+      if pneu and pneu.on_bounds_changed then
+        pneu.on_bounds_changed(rec.surface_index, rec.bounds)
+      end
+      grid.unregister_entity(unit, rec.surface_index, rec.bounds)
     end
-    grid.unregister_entity(unit, rec.surface_index, rec.bounds)
     rec.direction, rec.surface_index, rec.position = entity.direction, entity.surface_index, entity.position
-    rec.bounds = grid.register_entity(entity)
+    rec.bounds = (not is_mobile) and grid.register_entity(entity) or nil
     dispatch("on_rotated", entity, event.previous_direction)
     notify_spatial(entity)
   end
