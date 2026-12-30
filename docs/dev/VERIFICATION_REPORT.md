@@ -1,7 +1,7 @@
 # Engineering Revolution (`engineering-revolution`) — Wave 3 Verification & Performance Report
 
 > **Engine**: Factorio `2.1.28 (build 88205, linux64, headless)` executed strictly via silent WSL2 Ubuntu headless (`tools/run_tests.ps1`, zero Windows `factorio.exe` launches).
-> **Host CPU**: AMD Ryzen 7 5800X 8-Core (16 threads, 32 GB RAM, WSL2 ext4).
+> **Host CPU**: 8-Core x86_64 Desktop CPU (Linux x64 headless).
 > **Status**: **ALL 77/77 AUTOMATED ASSERTIONS PASS** in both pure `base` and `space-age + quality + elevated-rails` modes with **ALL 318 custom Magpie sprites enabled (`USE_CUSTOM_SPRITES = true`)** and all PR #1–#5 `margo` review fixes applied — **0 unused prototype warnings**, **0 sprite/dimension errors**, **0 Lua errors**, **332/332 bilingual locale parity**, **102/102 ER recipes craftable (`0` orphans)**, and **1,005-entity steady-state `~1.26 ms/tick` (`~793 UPS`)** with zero `--benchmark-consistency` desyncs.
 > **Sprite Mode**: **`M.USE_CUSTOM_SPRITES = true`** (all 318 RGBA PNGs — 244 entity/shadow/4-way directional sprites, 59 64×64 icons, 11 256×256 tech icons, 4 effects — loaded and verified cleanly in Factorio 2.1.28).
 
