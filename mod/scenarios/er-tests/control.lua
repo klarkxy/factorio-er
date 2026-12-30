@@ -87,6 +87,7 @@ local startup_test = require("__engineering-revolution__/scenarios/er-tests/star
 local defense_test = require("__engineering-revolution__/scenarios/er-tests/defense")
 local armor = require("__engineering-revolution__/scenarios/er-tests/armor")
 local mech_v2_test = require("__engineering-revolution__/scenarios/er-tests/mechanical_v2")
+local perf_suite = require("__engineering-revolution__/scenarios/er-tests/perf")
 
 -- Arena Builder (flat grass + long shoreline water strip at y in [-25, -20])
 -- ============================================================================
@@ -175,8 +176,7 @@ local function setup_all_rigs(surface)
   place(surface, { name = "er-shaft", position = { -49.5, -16.5 }, direction = defines.direction.north })
   place(surface, { name = "er-shaft", position = { -49.5, -15.5 }, direction = defines.direction.north })
   local sp_gb = place(surface, { name = "er-gearbox", position = { -49.5, -14.5 }, direction = defines.direction.north })
-  storage.er.mechanical.nodes[sp_gb.unit_number].gear_ratio_mode = "speed_1_2"
-  storage.er.mechanical.dirty = true
+  remote.call("engineering_revolution", "set_mechanical_control", sp_gb.unit_number, { gear_ratio_mode = "speed_1_2" })
   place(surface, { name = "er-shaft", position = { -49.5, -13.5 }, direction = defines.direction.north })
   local sp_asm = place(surface, { name = "er-mechanical-assembler", position = { -47.5, -13.5 }, direction = defines.direction.north })
   sp_asm.set_recipe("iron-gear-wheel")
@@ -251,10 +251,12 @@ local function setup_all_rigs(surface)
   end
 
   -- Clean Rig B (all strictly on grass y >= -18!):
-  -- Waterwheel at (-14.5, -18.5) -> shafts South at (-14.5, -16.5) .. (-14.5, -11.5) -> Blower at (-14.0, -9.0) facing SOUTH (blows South onto Chamber at (-14.5, -5.5))!
-  for sy = -16, -11 do
+  -- Waterwheel at (-14.5, -18.5) -> shafts South + 1:2 Speed Gearbox (60->120 RPM) -> Blower at (-14.0, -10.0) facing SOUTH!
+  for sy = -16, -12 do
     place(surface, { name = "er-shaft", position = { -14.5, sy - 0.5 }, direction = defines.direction.north })
   end
+  local p2_gb = place(surface, { name = "er-gearbox", position = { -14.5, -11.5 }, direction = defines.direction.north })
+  remote.call("engineering_revolution", "set_mechanical_control", p2_gb.unit_number, { gear_ratio_mode = "speed_1_2" })
   -- Blower at (-14.0, -10.0)? Let's check: shaft at (-14.5, -11.5) is tile (-15, -12), South port exits to (-15, -11).
   -- Blower (2x2) at (-14.0, -10.0) covers x={-15,-14}, y={-11,-10}. Facing SOUTH: local South ports rotated 180° are NORTH ports at (-15,-11) & (-14,-11) facing NORTH!
   -- So Blower at (-14.0, -10.0) facing SOUTH connects NORTH to shaft (-15,-12) and blows SOUTH across y in [-9..-4], x in [-15,-14]!
@@ -270,17 +272,17 @@ local function setup_all_rigs(surface)
   -- Boiler East water port at (-10, -8) exits East to (-9, -8) -> infinity-pipe at (-8.5, -7.5)!
   p2_water_src = place(surface, { name = "infinity-pipe", position = { -8.5, -7.5 } })
   p2_water_src.set_infinity_pipe_filter({ name = "water", percentage = 1.0, temperature = 15, mode = "at-least" })
-  -- Steam Engine at (-10.5, -10.5) facing NORTH: covers x={-12,-11,-10} (1-tile gap from blower x={-15,-14} -> pure steam shaft!)
+  -- Steam Engine at (-10.5, -10.5) -> 3 Mechanical Assemblers -> Flywheel Clutch -> Flywheel along y = -10.5!
   local p2_steam = place(surface, { name = "er-steam-engine", position = { -10.5, -10.5 }, direction = defines.direction.north })
-  -- Flywheel + 3 Mechanical Assemblers East of Steam Engine along y = -10.5!
-  local p2_fly = place(surface, { name = "er-flywheel", position = { -7.5, -10.5 }, direction = defines.direction.north })
   local p2_asms = {}
   for i = 1, 3 do
-    local a = place(surface, { name = "er-mechanical-assembler", position = { -4.5 + (i - 1) * 3, -10.5 }, direction = defines.direction.north })
+    local a = place(surface, { name = "er-mechanical-assembler", position = { -7.5 + (i - 1) * 3, -10.5 }, direction = defines.direction.north })
     a.set_recipe("iron-gear-wheel")
     a.insert({ name = "iron-plate", count = 500 })
     p2_asms[i] = a
   end
+  local p2_fly_clutch = place(surface, { name = "er-clutch", position = { 0.5, -10.5 } })
+  local p2_fly = place(surface, { name = "er-flywheel", position = { 2.5, -10.5 }, direction = defines.direction.north })
   -- Central Smelter East of heat pipe hx=-8 (-8.5, -6.5 = tile -9, -7) -> at (-6.5, -6.5) West heat port (-8, -7) exits W to (-9, -7)!
   p2_smelter = place(surface, { name = "er-central-smelter", position = { -6.5, -6.5 } })
   p2_smelter.insert({ name = "iron-ore", count = 300 })
@@ -291,7 +293,7 @@ local function setup_all_rigs(surface)
 
   state.rigs.p2 = {
     ww = p2_ww, blower = p2_blower, chamber = p2_chamber, boiler = p2_boiler,
-    water_src = p2_water_src, steam = p2_steam, flywheel = p2_fly, asms = p2_asms,
+    water_src = p2_water_src, steam = p2_steam, flywheel = p2_fly, fly_clutch = p2_fly_clutch, asms = p2_asms,
     smelter = p2_smelter, recov = p2_recov, recov_fin = p2_recov_fin
   }
 
@@ -720,11 +722,73 @@ local function setup_stress_factory(surface, target_count)
 end
 
 -- ============================================================================
+-- Deterministic Performance Baseline Verification (--test-arg perf_baseline)
+-- Exercises all 5 benchmark builders & dynamic step functions deterministically.
+-- For native C++ `--benchmark` timings across saved .zip fixtures, run:
+--   pwsh -File .\tools\tests\perf_baseline.ps1
+-- ============================================================================
+local function run_perf_baseline_smoke(tick)
+  local surface = game.surfaces[1]
+  if tick == 1 then
+    local sum0 = perf_suite.setup_empty(surface)
+    assert_true(sum0.entity_count == 0, "perf_baseline empty arena has 0 tracked ER entities")
+  elseif tick == 10 then
+    local sum_idle, placed = perf_suite.setup_idle_factory(surface, 1000)
+    assert_true(placed >= 950 and sum_idle.entity_count >= 950,
+      string.format("perf_baseline idle factory tracks ~1000 entities (placed=%d, tracked=%d)", placed, sum_idle.entity_count))
+  elseif tick == 60 then
+    local sum_100 = perf_suite.setup_active_factory(surface, 100, false)
+    assert_true(sum_100.entity_count >= 95 and sum_100.mech_networks >= 4,
+      string.format("perf_baseline steady-100 active (tracked=%d, mech_nets=%d)", sum_100.entity_count, sum_100.mech_networks))
+  elseif tick == 120 then
+    local sum_1000 = perf_suite.setup_active_factory(surface, 1000, true)
+    storage.perf_link_specs = perf_suite.collect_reconnect_links(surface)
+    storage.perf_burst_entities = {}
+    storage.perf_links_severed = false
+    assert_true(sum_1000.entity_count >= 980 and #storage.perf_link_specs == 39,
+      string.format("perf_baseline steady-1000 active (tracked=%d, links=%d)", sum_1000.entity_count, #storage.perf_link_specs))
+  elseif tick == 200 then
+    local before = remote.call("engineering_revolution", "get_storage_summary").entity_count
+    perf_suite.burst_step(200)
+    local peak = remote.call("engineering_revolution", "get_storage_summary").entity_count
+    assert_true(peak == before + 210, string.format("perf_baseline burst build added 210 ER entities (%d -> %d)", before, peak))
+    storage.perf_base_count = before
+  elseif tick == 300 then
+    perf_suite.burst_step(300)
+    local after = remote.call("engineering_revolution", "get_storage_summary").entity_count
+    assert_true(after == storage.perf_base_count, string.format("perf_baseline burst teardown restored count (%d)", after))
+  elseif tick == 400 then
+    local link_n = #storage.perf_link_specs
+    perf_suite.reconnect_step(400)
+    local severed = remote.call("engineering_revolution", "get_storage_summary").entity_count
+    assert_true(severed == storage.perf_base_count - link_n,
+      string.format("perf_baseline disconnect severed %d trunk links (%d)", link_n, severed))
+  elseif tick == 500 then
+    perf_suite.reconnect_step(500)
+    local restored = remote.call("engineering_revolution", "get_storage_summary").entity_count
+    assert_true(restored == storage.perf_base_count,
+      string.format("perf_baseline reconnect restored all trunk links (%d)", restored))
+  elseif tick == 900 then
+    perf_suite.topup_step(900)
+    local final_sum = remote.call("engineering_revolution", "get_storage_summary")
+    assert_true(final_sum.entity_count == storage.perf_base_count and final_sum.mech_networks >= 28,
+      string.format("perf_baseline sustained top-up healthy (tracked=%d, mech_nets=%d)", final_sum.entity_count, final_sum.mech_networks))
+    tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+    script.finish_test(not state.failed)
+  end
+end
+
+-- ============================================================================
 -- Tick-Driven Deterministic Verification Timeline
 -- ============================================================================
 script.on_event(defines.events.on_tick, function(event)
   local tick = event.tick
   local mode = script.test_arg or ""
+
+  if mode == "perf_baseline" then
+    run_perf_baseline_smoke(tick)
+    return
+  end
 
   if mode == "trial" then trial_test.tick(tick) return end
   if mode == "defense" or mode == "startup" then
@@ -1047,9 +1111,14 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
-  -- Tick 1260 (21s): Smelter finished its last in-flight craft -> snapshot recoverer temp & verify passive decay!
+  -- Tick 1260 (21s): Smelter finished its last in-flight craft -> snapshot recoverer temp & verify flywheel coast-down!
   if tick == 1260 then
     local p2 = state.rigs.p2
+    assert_true((not p2.asms[1].disabled_by_script) and p2.asms[1].crafting_speed > 0.15 and p2.asms[1].crafting_speed < 1.95,
+      string.format("P2 Flywheel Inertia Coast-Down: flywheel keeps 3 assemblers running smoothly after steam cutoff (speed=%.3fx)",
+        p2.asms[1].crafting_speed))
+    -- Disengage flywheel clutch so steam shaft comes to a complete 0 RPM stop before cold-start refill test!
+    remote.call("engineering_revolution", "set_mechanical_control", p2.fly_clutch.unit_number, { manual_engaged = false })
     -- Set recoverer to 200C to also verify active passive decay via attached cooling fin (and zero free re-heat when smelter idle!)
     p2.recov_idle_temp = p2.recov.temperature
     p2.recov.temperature = 200.0

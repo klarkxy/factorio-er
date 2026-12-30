@@ -1552,6 +1552,8 @@ function M.update(tick, dt_ticks)
         end
       end
 
+      local tau_avail_ref = math.max(0, tau_raw_ref - tau_loss_ref)
+
       -- Convert generator electric demand into referred torque at current nominal sub-shaft speed
       local tau_generators_ref = 0
       local gen_entries = {}
@@ -1567,7 +1569,9 @@ function M.update(tick, dt_ticks)
           elseif (gn.gen_demand_rpm or 0) > 0 and nom_root_rpm > 0.5 then
             local req_mech_w = gn.gen_demand_rpm * energy.WATTS_PER_RPM
             local est_local_rpm = math.max(15.0, nom_root_rpm * sub.rho)
-            g_tau = math.min(150.0, req_mech_w / (KAPPA * est_local_rpm))
+            local max_drive_ref = tau_avail_ref + ((fw_total_j > 100.0) and (FLYWHEEL_MAX_DIS_NM * sub.rho) or 0)
+            local gov_cap_local = (max_drive_ref > 0) and (0.85 * max_drive_ref * eff_pow / sub.rho) or 0
+            g_tau = math.min(150.0, gov_cap_local, req_mech_w / (KAPPA * est_local_rpm))
           end
           if g_tau > 0 then
             local g_ref = (g_tau * sub.rho) / eff_pow
@@ -1581,7 +1585,6 @@ function M.update(tick, dt_ticks)
       end
 
       local tau_demand_ref = tau_consumers_ref + tau_inserters_ref + tau_turrets_ref + tau_generators_ref
-      local tau_avail_ref = math.max(0, tau_raw_ref - tau_loss_ref)
 
       -- ----------------------------------------------------------------------
       -- Step C: Flywheel Rotational Inertia Charge / Discharge (95% eff each way)
@@ -2150,6 +2153,56 @@ function M.get_network_info(unit_number)
   local nid = mech.node_to_net[unit_number]
   if not nid then return nil end
   return mech.networks[nid]
+end
+
+function M.set_control(unit_number, opts)
+  local mech = get_mech()
+  local node = mech.nodes[unit_number]
+  if not (node and type(opts) == "table") then return false end
+  if opts.manual_engaged ~= nil then
+    node.manual_engaged = opts.manual_engaged == true
+  end
+  if opts.gear_ratio_mode == "torque_2_1" or opts.gear_ratio_mode == "speed_1_2" then
+    node.gear_ratio_mode = opts.gear_ratio_mode
+  end
+  if opts.crank_until_tick ~= nil then
+    node.crank_until_tick = tonumber(opts.crank_until_tick) or 0
+  end
+  mech.dirty = true
+  return true
+end
+
+function M.get_debug_snapshot(unit_number)
+  local mech = get_mech()
+  local node = mech.nodes[unit_number]
+  if not node then return nil end
+  local nid = mech.node_to_net[unit_number]
+  local net = nid and mech.networks[nid]
+  local sub = mech.subshafts and node.sub_id and mech.subshafts[node.sub_id]
+  local seg_tau = nil
+  if node.role == "inserter" and node.entity and node.entity.valid then
+    local seg_id = node.entity.get_fluid_segment_id(1)
+    local p = seg_id and mech.inserter_segments and mech.inserter_segments[seg_id]
+    seg_tau = p and p.last_tau or 0
+  end
+  return {
+    name = node.name,
+    role = node.role,
+    manual_engaged = node.manual_engaged,
+    gear_ratio_mode = node.gear_ratio_mode,
+    stored_joules = node.stored_joules or 0,
+    shaft_mask = node.shaft_mask,
+    ug_partner = node.ug_partner,
+    rpm = sub and sub.rpm or (node.sub_rpm or 0),
+    rho = sub and sub.rho or 1.0,
+    net_id = nid,
+    gear_conflict = net and net.gear_conflict == true or false,
+    root_rpm = net and net.root_rpm or 0,
+    speed_alpha = net and net.speed_alpha or 0,
+    tau_avail = net and net.tau_avail or 0,
+    tau_demand = net and net.tau_demand or 0,
+    segment_last_tau = seg_tau
+  }
 end
 
 -- ============================================================================

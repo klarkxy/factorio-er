@@ -133,6 +133,44 @@ TECH_ICONS: list[tuple[str, str, str]] = [
     ("er-tech-endgame", "sheet_t03_tech.png", "BL"),
 ]
 
+# Hand-authored / tracked icons, technology icons, and full-bleed UI assets shipped in mod/.
+STATIC_ICONS: list[tuple[str, str]] = [
+    ("er-steam-turret", "entity"),
+    ("er-induction-magazine", "ammo"),
+    ("er-pulse-rocket", "ammo"),
+    ("er-work-suit", "armor"),
+    ("er-mobility-armor", "armor"),
+    ("er-engineering-exosuit", "armor"),
+    ("er-research-card", "tool"),
+]
+
+STATIC_TECH_ICONS: list[str] = [
+    "er-steam-turret",
+    "er-induction-magazine",
+    "er-pulse-rocket",
+    "er-work-suit",
+    "er-mobility-armor",
+    "er-engineering-exosuit",
+    "er-research-card",
+]
+
+STATIC_MISC_ASSETS: dict[str, dict[str, Any]] = {
+    "ground-victory": {
+        "filename": "__engineering-revolution__/graphics/ground-victory.png",
+        "rel_path": "graphics/ground-victory.png",
+        "width": 400,
+        "height": 600,
+        "mode": "RGBA",
+    },
+    "thumbnail": {
+        "filename": "__engineering-revolution__/thumbnail.png",
+        "rel_path": "thumbnail.png",
+        "width": 144,
+        "height": 144,
+        "mode": "RGB",
+    },
+}
+
 
 # ---------------------------------------------------------------------------
 # Image Extraction, Background Removal Fallback & Quadrant Slicing
@@ -661,6 +699,29 @@ def build_all() -> dict[str, Any]:
             "height": 256,
         }
 
+    # 4. Register tracked hand-authored defense, armor, and research-card icons/technologies + misc PNGs
+    for icon_id, kind in STATIC_ICONS:
+        manifest["icons"][icon_id] = {
+            "kind": kind,
+            "filename": f"__engineering-revolution__/graphics/icons/{icon_id}.png",
+            "icon_size": 64,
+            "width": 64,
+            "height": 64,
+        }
+    for tech_id in STATIC_TECH_ICONS:
+        manifest["technologies"][tech_id] = {
+            "filename": f"__engineering-revolution__/graphics/technology/{tech_id}.png",
+            "icon_size": 256,
+            "width": 256,
+            "height": 256,
+        }
+    manifest["misc"] = dict(STATIC_MISC_ASSETS)
+    if MANIFEST_PATH.is_file():
+        prev = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+        for section in ("icons", "technologies", "misc"):
+            for k, v in (prev.get(section) or {}).items():
+                manifest[section].setdefault(k, v)
+
     return manifest
 
 
@@ -704,24 +765,50 @@ def validate_edges(entity_id: str, direction: str = "") -> None:
             raise AssertionError(f"{path.name}: edge {edge} expected mask {mask}, got {observed}")
 
 
+def validate_full_bleed_png(
+    path: Path,
+    expected_w: int,
+    expected_h: int,
+    expected_mode: str,
+    min_opaque: float = 0.50,
+) -> None:
+    if not path.exists():
+        raise AssertionError(f"Missing shipping PNG: {path}")
+    with Image.open(path) as verify_im:
+        verify_im.verify()
+    with Image.open(path) as im:
+        if im.mode != expected_mode:
+            raise AssertionError(f"{path.name}: expected mode {expected_mode}, got {im.mode}")
+        if im.size != (expected_w, expected_h):
+            raise AssertionError(f"{path.name}: expected size {(expected_w, expected_h)}, got {im.size}")
+        arr = np.array(im.convert("RGBA"))
+    if float((arr[:, :, 3] > 16).mean()) < min_opaque:
+        raise AssertionError(f"{path.name}: unexpected blank asset (opaque ratio below {min_opaque})")
+
+
 def validate_all(manifest: dict[str, Any]) -> int:
     checked = 0
+    validated_paths: set[Path] = set()
     directional = directional_ids()
 
     for entity_id, rec in manifest["entities"].items():
         w, h = rec["width"], rec["height"]
         # Thin 1x1 linear shafts can naturally occupy ~12-18% of 64x64
         min_op = 0.08 if (rec["tile_w"] == 1 and rec["tile_h"] == 1) else 0.15
-        validate_png(ENTITY_DIR / f"{entity_id}.png", w, h, min_opaque_ratio=min_op)
+        ent_path = (ENTITY_DIR / f"{entity_id}.png").resolve()
+        validate_png(ent_path, w, h, min_opaque_ratio=min_op)
+        validated_paths.add(ent_path)
         checked += 1
 
+        sh_path = (ENTITY_DIR / f"{entity_id}-shadow.png").resolve()
         validate_png(
-            ENTITY_DIR / f"{entity_id}-shadow.png",
+            sh_path,
             w,
             h,
             min_opaque_ratio=min_op * 0.6,
             max_center_offset_ratio=0.32,
         )
+        validated_paths.add(sh_path)
         checked += 1
 
         expected = set("nesw") if entity_id in directional else set()
@@ -733,25 +820,56 @@ def validate_all(manifest: dict[str, Any]) -> int:
             for d_key, d_rec in rec["directions"].items():
                 validate_edges(entity_id, d_key)
                 dw, dh = d_rec["width"], d_rec["height"]
-                validate_png(ENTITY_DIR / f"{entity_id}-{d_key}.png", dw, dh, min_opaque_ratio=min_op)
+                d_path = (ENTITY_DIR / f"{entity_id}-{d_key}.png").resolve()
+                ds_path = (ENTITY_DIR / f"{entity_id}-{d_key}-shadow.png").resolve()
+                validate_png(d_path, dw, dh, min_opaque_ratio=min_op)
                 validate_png(
-                    ENTITY_DIR / f"{entity_id}-{d_key}-shadow.png",
+                    ds_path,
                     dw,
                     dh,
                     min_opaque_ratio=min_op * 0.6,
                     max_center_offset_ratio=0.32,
                 )
+                validated_paths.add(d_path)
+                validated_paths.add(ds_path)
                 checked += 2
 
     for icon_id, rec in manifest["icons"].items():
-        validate_png(ICONS_DIR / f"{icon_id}.png", 64, 64, min_opaque_ratio=0.08)
+        icon_path = (ICONS_DIR / f"{icon_id}.png").resolve()
+        validate_png(icon_path, rec["width"], rec["height"], min_opaque_ratio=0.08)
+        validated_paths.add(icon_path)
         checked += 1
 
     for tech_id, rec in manifest["technologies"].items():
-        validate_png(TECH_DIR / f"{tech_id}.png", 256, 256, min_opaque_ratio=0.15)
+        tech_path = (TECH_DIR / f"{tech_id}.png").resolve()
+        validate_png(tech_path, rec["width"], rec["height"], min_opaque_ratio=0.15)
+        validated_paths.add(tech_path)
         checked += 1
 
-    print(f"[PASS] Validated {checked} PNG files across entity/, icons/ and technology/")
+    mod_dir = (REPO_ROOT / "mod").resolve()
+    for misc_id, rec in (manifest.get("misc") or {}).items():
+        misc_path = (mod_dir / rec["rel_path"]).resolve()
+        validate_full_bleed_png(
+            misc_path,
+            rec["width"],
+            rec["height"],
+            rec.get("mode", "RGBA"),
+            min_opaque=float(rec.get("min_opaque_ratio", 0.50)),
+        )
+        validated_paths.add(misc_path)
+        checked += 1
+
+    shipping_pngs = {p.resolve() for p in mod_dir.rglob("*.png")}
+    untracked = sorted(p.relative_to(mod_dir).as_posix() for p in (shipping_pngs - validated_paths))
+    if untracked:
+        raise AssertionError(
+            f"Un-manifested shipping PNGs found under mod/ ({len(untracked)}): {', '.join(untracked)}"
+        )
+
+    print(
+        f"[PASS] Validated {checked} PNG files across entity/, icons/, technology/ and misc "
+        f"(100% of {len(shipping_pngs)} shipping PNGs)"
+    )
     return checked
 
 

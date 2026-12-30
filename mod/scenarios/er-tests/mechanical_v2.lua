@@ -13,12 +13,22 @@
 --   M10: Combustion engine (0 idle fuel burn + loaded run) & High-Pressure Turbine (350C threshold)
 --   M11: Rotate, H/V flip, blueprint copy & ghost revival connection parity
 
+local controls = require("__engineering-revolution__/scripts/util/controls")
+
 local M = {}
 
 local N = defines.direction.north
 local E = defines.direction.east
 local S = defines.direction.south
 local W = defines.direction.west
+
+local function set_mech(ent, opts)
+  return remote.call("engineering_revolution", "set_mechanical_control", ent.unit_number, opts)
+end
+
+local function get_mech(ent)
+  return remote.call("engineering_revolution", "get_mechanical_debug", ent.unit_number)
+end
 
 local function place(surface, spec)
   spec.force = spec.force or "player"
@@ -108,8 +118,7 @@ function M.setup(surface, assert_true, assert_near)
   place(surface, { name = "er-shaft", position = { -86.5, -50.5 } })
   place(surface, { name = "er-shaft", position = { -85.5, -50.5 } })
   local m3_cl = place(surface, { name = "er-clutch", position = { -84.5, -50.5 } })
-  storage.er.mechanical.nodes[m3_cl.unit_number].manual_engaged = false
-  storage.er.mechanical.dirty = true
+  set_mech(m3_cl, { manual_engaged = false })
   place(surface, { name = "er-shaft", position = { -83.5, -50.5 } })
   local m3_w2 = place(surface, { name = "er-windmill", position = { -81.5, -50.5 }, direction = N })
   local m3_asms = {}
@@ -185,8 +194,7 @@ function M.setup(surface, assert_true, assert_near)
   place(surface, { name = "er-shaft", position = { -22.5, -49.5 } })
   local m6_gb1 = place(surface, { name = "er-gearbox", position = { -21.5, -51.5 }, direction = W }) -- torque_2_1
   local m6_gb2 = place(surface, { name = "er-gearbox", position = { -21.5, -49.5 }, direction = W }) -- set speed_1_2!
-  storage.er.mechanical.nodes[m6_gb2.unit_number].gear_ratio_mode = "speed_1_2"
-  storage.er.mechanical.dirty = true
+  set_mech(m6_gb2, { gear_ratio_mode = "speed_1_2" })
   -- Right vertical merge spine at x = -20.5, y = -51.5 .. -49.5 -> Assembler at (-18.5, -50.5)
   place(surface, { name = "er-shaft", position = { -20.5, -51.5 } })
   place(surface, { name = "er-shaft", position = { -20.5, -50.5 } })
@@ -233,7 +241,7 @@ function M.setup(surface, assert_true, assert_near)
   for i = 1, 5 do
     local ix = 22.5 + i
     m8_src_chests[i] = place(surface, { name = "steel-chest", position = { ix, -61.5 } })
-    m8_ins[i] = place(surface, { name = "er-mechanical-inserter", position = { ix, -60.5 }, direction = S })
+    m8_ins[i] = place(surface, { name = "er-mechanical-inserter", position = { ix, -60.5 }, direction = N })
     m8_dst_chests[i] = place(surface, { name = "steel-chest", position = { ix, -59.5 } })
   end
   local m8_adj_pipe = place(surface, { name = "pipe", position = { 28.5, -60.5 } })
@@ -252,10 +260,9 @@ function M.setup(surface, assert_true, assert_near)
   local m9_hc = place(surface, { name = "er-hand-crank", position = { 20.0, -50.0 }, direction = N })
   local m9_fw = place(surface, { name = "er-flywheel", position = { 22.5, -50.5 }, direction = N })
   local m9_cl = place(surface, { name = "er-clutch", position = { 24.5, -50.5 } })
-  storage.er.mechanical.nodes[m9_cl.unit_number].manual_engaged = false
-  -- Trigger 10s manual crank impulse (max input = 60 RPM * 5 N*m * 100 * 10s = 300,000 J!)
-  storage.er.mechanical.nodes[m9_hc.unit_number].crank_until_tick = game.tick + 120 -- 2.0s impulse = 60,000 J exact input!
-  storage.er.mechanical.dirty = true
+  set_mech(m9_cl, { manual_engaged = false })
+  -- Trigger 2.0s manual crank impulse (max input = 60 RPM * 5 N*m * 100 * 2s = 60,000 J!)
+  set_mech(m9_hc, { crank_until_tick = game.tick + 120 })
   local m9_asm = place(surface, { name = "er-mechanical-assembler", position = { 26.5, -50.5 }, direction = N })
   m9_asm.set_recipe("iron-gear-wheel")
   m9_asm.insert({ name = "iron-plate", count = 100 })
@@ -267,8 +274,7 @@ function M.setup(surface, assert_true, assert_near)
   local m10_ce = place(surface, { name = "er-combustion-engine", position = { 42.5, -60.5 }, direction = N })
   m10_ce.insert({ name = "coal", count = 10 }) -- 40 MJ
   local m10_cl = place(surface, { name = "er-clutch", position = { 44.5, -60.5 } })
-  storage.er.mechanical.nodes[m10_cl.unit_number].manual_engaged = false
-  storage.er.mechanical.dirty = true
+  set_mech(m10_cl, { manual_engaged = false })
   local m10_asm = place(surface, { name = "er-mechanical-assembler", position = { 46.5, -60.5 }, direction = N })
   m10_asm.set_recipe("iron-gear-wheel")
   m10_asm.insert({ name = "iron-plate", count = 200 })
@@ -291,7 +297,7 @@ function M.setup(surface, assert_true, assert_near)
   place(surface, { name = "er-shaft", position = { 62.5, -60.5 } })
   place(surface, { name = "er-shaft", position = { 62.5, -59.5 } })
   local tpl_gb = place(surface, { name = "er-gearbox", position = { 63.5, -59.5 }, direction = W })
-  storage.er.mechanical.nodes[tpl_gb.unit_number].gear_ratio_mode = "speed_1_2"
+  set_mech(tpl_gb, { gear_ratio_mode = "speed_1_2" })
   local tpl_asm = place(surface, { name = "er-mechanical-assembler", position = { 65.5, -59.5 }, direction = N })
   tpl_asm.set_recipe("iron-gear-wheel")
 
@@ -300,9 +306,14 @@ function M.setup(surface, assert_true, assert_near)
   local bp = inv[1]
   bp.set_stack({ name = "blueprint", count = 1 })
   local mapping = bp.create_blueprint({ surface = surface, force = "player", area = { { 59, -62 }, { 67, -58 } } })
-  local controls = require("__engineering-revolution__/scripts/util/controls")
   if p then
+    local prev_er = storage.er
+    storage.er = {
+      mechanical = { nodes = { [tpl_gb.unit_number] = { name = "er-gearbox", gear_ratio_mode = "speed_1_2" } } },
+      chemistry = { stages = {} }, defense = { radars = {} }
+    }
     controls.save({ player_index = p.index, stack = bp, mapping = { get = function() return mapping end } })
+    storage.er = prev_er
   end
 
   -- Stamp rotated 90 deg EAST & flipped horizontally at (74.5, -54.5), revive all ghosts!
@@ -355,8 +366,7 @@ function M.check_tick_120(assert_true, assert_near)
   -- M3: Clutch open -> only Windmill2 drives 3 assemblers (0.50x). Engage clutch to merge Windmill1!
   local m3 = rigs.m3
   assert_near(m3.asms[1].crafting_speed, 0.50, 0.03, "M3 Isolated Half: 1 windmill drives 3 assemblers at 0.50x")
-  storage.er.mechanical.nodes[m3.clutch.unit_number].manual_engaged = true
-  storage.er.mechanical.dirty = true
+  set_mech(m3.clutch, { manual_engaged = true })
 
   -- M4: Distance friction loss: 62-shaft line runs measurably slower than 1-shaft line under identical 30 N*m load!
   local m4 = rigs.m4
@@ -368,17 +378,15 @@ function M.check_tick_120(assert_true, assert_near)
   local m5 = rigs.m5
   assert_near(m5.asm.crafting_speed, 45.0 / 60.0, 0.02, "M5 Gearbox 2:1 Torque: steps 90 RPM down to 45 RPM (0.75x)")
   -- Switch Gearbox to 1:2 Speed mode: 90 RPM -> 180 RPM free, torque = 15 * 0.5 * 0.96 = 7.2 N*m vs 15 N*m load -> 180 * (7.2/15) = 86.4 RPM (1.44x)!
-  storage.er.mechanical.nodes[m5.gb.unit_number].gear_ratio_mode = "speed_1_2"
-  storage.er.mechanical.dirty = true
+  set_mech(m5.gb, { gear_ratio_mode = "speed_1_2" })
 
   -- M6: Parallel Gearbox conflict (2:1 || 1:2) -> deterministic jam at 0 RPM!
   local m6 = rigs.m6
-  local m6_net = storage.er.mechanical.networks[storage.er.mechanical.node_to_net[m6.asm.unit_number]]
-  assert_true(m6_net and m6_net.gear_conflict == true and m6.asm.disabled_by_script == true and m6.asm.products_finished == 0,
+  local m6_snap = get_mech(m6.asm)
+  assert_true(m6_snap and m6_snap.gear_conflict == true and m6.asm.disabled_by_script == true and m6.asm.products_finished == 0,
     "M6 Parallel Gear Conflict: conflicting 2:1 || 1:2 loop deterministically jams at 0 RPM without crash")
   -- Fix conflict by setting gb2 to matching torque_2_1!
-  storage.er.mechanical.nodes[m6.gb2.unit_number].gear_ratio_mode = "torque_2_1"
-  storage.er.mechanical.dirty = true
+  set_mech(m6.gb2, { gear_ratio_mode = "torque_2_1" })
 
   -- M7: Underground shaft span 5 paired & running; span 8 unpaired & stalled!
   local m7 = rigs.m7
@@ -389,9 +397,8 @@ function M.check_tick_120(assert_true, assert_near)
 
   -- M8: Idle pass-through inserter row draws 0.0 N*m when chests are empty!
   local m8 = rigs.m8
-  local seg_id = m8.ins[1].get_fluid_segment_id(1)
-  local seg_rec = storage.er.mechanical.inserter_segments[seg_id]
-  assert_near(seg_rec and seg_rec.last_tau or 0, 0.0, 0.05, "M8 Idle Pass-Through Inserters: 0.0 N*m shaft load when idle")
+  local m8_snap = get_mech(m8.ins[1])
+  assert_near(m8_snap and m8_snap.segment_last_tau or 0, 0.0, 0.05, "M8 Idle Pass-Through Inserters: 0.0 N*m shaft load when idle")
   -- Now fill all 5 source chests so all 5 pass-through inserters start swinging simultaneously!
   for i = 1, 5 do
     m8.src[i].insert({ name = "iron-plate", count = 50 })
@@ -399,20 +406,18 @@ function M.check_tick_120(assert_true, assert_near)
 
   -- M9: Hand crank finished its 2.0s (60 kJ) impulse into flywheel -> check strict < 60 kJ conservation, then engage clutch to discharge!
   local m9 = rigs.m9
-  local fw_j = storage.er.mechanical.nodes[m9.fw.unit_number].stored_joules or 0
+  local fw_j = (get_mech(m9.fw) or {}).stored_joules or 0
   assert_true(fw_j > 20000 and fw_j <= 60000 * 0.951,
     string.format("M9 Flywheel Conservation: stored %.0f J <= 57,000 J (95%% of 60 kJ crank input)", fw_j))
   m9.stored_at_peak = fw_j
-  storage.er.mechanical.nodes[m9.clutch.unit_number].manual_engaged = true
-  storage.er.mechanical.dirty = true
+  set_mech(m9.clutch, { manual_engaged = true })
 
   -- M10: Unloaded Combustion Engine burned 0 coal; HP Turbine rejected 165C steam!
   local m10 = rigs.m10
   assert_near(coal_joules(m10.ce), 10 * 4e6, 100.0, "M10 Combustion Engine: burns 0 J fuel when shaft load is 0")
   assert_true(m10.hp_asm.disabled_by_script == true, "M10 HP Turbine: rejects 165C low-pressure steam (< 350C)")
   -- Engage Combustion Engine clutch & upgrade HP Turbine steam to 380C!
-  storage.er.mechanical.nodes[m10.clutch.unit_number].manual_engaged = true
-  storage.er.mechanical.dirty = true
+  set_mech(m10.clutch, { manual_engaged = true })
   m10.steam.set_infinity_pipe_filter({ name = "steam", percentage = 1.0, temperature = 380, mode = "at-least" })
 
   -- M11: Rotated + mirrored blueprint revival connected & running!
@@ -449,22 +454,20 @@ function M.check_tick_240(assert_true, assert_near)
     total_moved = total_moved + c
     if c < 1 then moved_all = false end
   end
-  local seg_id = m8.ins[1].get_fluid_segment_id(1)
-  local seg_rec = storage.er.mechanical.inserter_segments[seg_id]
+  local m8_snap = get_mech(m8.ins[1])
   assert_true(moved_all and total_moved >= 5,
     string.format("M8 Pass-Through Inserter Row: all 5 inserters powered from 1 end moved items (total=%d)", total_moved))
-  assert_true((seg_rec and seg_rec.last_tau or 0) > 0.5,
-    string.format("M8 Observable Swing Load: active inserter row reports %.2f N*m shaft load", seg_rec and seg_rec.last_tau or 0))
+  assert_true((m8_snap and m8_snap.segment_last_tau or 0) > 0.5,
+    string.format("M8 Observable Swing Load: active inserter row reports %.2f N*m shaft load", m8_snap and m8_snap.segment_last_tau or 0))
   -- Now OPEN M8 clutch to cut power to the inserter row!
-  storage.er.mechanical.nodes[m8.clutch.unit_number].manual_engaged = false
-  storage.er.mechanical.dirty = true
+  set_mech(m8.clutch, { manual_engaged = false })
   remote.call("engineering_revolution", "force_sync")
   m8.count_at_cut = 0
   for i = 1, 5 do m8.count_at_cut = m8.count_at_cut + m8.dst[i].get_item_count("iron-plate") end
 
   -- M9 Flywheel Discharging into Assembler after crank stopped!
   local m9 = rigs.m9
-  local fw_now = storage.er.mechanical.nodes[m9.fw.unit_number].stored_joules or 0
+  local fw_now = (get_mech(m9.fw) or {}).stored_joules or 0
   assert_true(fw_now < m9.stored_at_peak and (m9.asm.crafting_progress > 0 or m9.asm.products_finished >= 1),
     "M9 Flywheel Coast-Down: flywheel discharges stored kinetic energy to drive assembler with 0 prime movers")
 
