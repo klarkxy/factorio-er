@@ -64,6 +64,18 @@ end
 
 -- Port-verified fallback for Input #2 (South reflux port {0, +1} in North frame) when a 1-fluid
 -- recipe (e.g. er-distill-crude-balanced) leaves fluidbox #2 unassigned or omitted from fluids_count.
+-- Strictly verifies coaxial port-tile alignment (zero lateral bounding-box overlap matches).
+local function reflux_outward_step(dir)
+  if dir == defines.direction.east then
+    return -1.0, 0.0, defines.direction.west, defines.direction.east
+  elseif dir == defines.direction.south then
+    return 0.0, -1.0, defines.direction.north, defines.direction.south
+  elseif dir == defines.direction.west then
+    return 1.0, 0.0, defines.direction.east, defines.direction.west
+  end
+  return 0.0, 1.0, defines.direction.south, defines.direction.north
+end
+
 local function collect_reflux_port_links(entity, index, seg_set, direct_units)
   if index and index >= 1 and index <= (entity.fluids_count or 0) then
     collect_fluidbox_links(entity, index, seg_set, direct_units)
@@ -72,33 +84,49 @@ local function collect_reflux_port_links(entity, index, seg_set, direct_units)
     return
   end
   if not (entity and entity.valid) then return end
-  local dir = entity.direction
-  local dx, dy = 0.0, 2.0
-  local expect_cond_dir = defines.direction.north
-  if dir == defines.direction.east then
-    dx, dy = -2.0, 0.0
-    expect_cond_dir = defines.direction.east
-  elseif dir == defines.direction.south then
-    dx, dy = 0.0, -2.0
-    expect_cond_dir = defines.direction.south
-  elseif dir == defines.direction.west then
-    dx, dy = 2.0, 0.0
-    expect_cond_dir = defines.direction.west
-  end
-  local px = entity.position.x + dx
-  local py = entity.position.y + dy
+  local ux, uy, _, into_stage_dir = reflux_outward_step(entity.direction)
+  local sx, sy = entity.position.x, entity.position.y
+  local port_tile_x, port_tile_y = sx + ux * 2.0, sy + uy * 2.0
+  local cond_x, cond_y = sx + ux * 3.0, sy + uy * 3.0
+
   local hits = entity.surface.find_entities_filtered({
-    area = { { px - 0.35, py - 0.35 }, { px + 0.35, py + 0.35 } },
+    area = {
+      { math.min(port_tile_x, cond_x) - 0.35, math.min(port_tile_y, cond_y) - 0.35 },
+      { math.max(port_tile_x, cond_x) + 0.35, math.max(port_tile_y, cond_y) + 0.35 }
+    },
     force = entity.force
   })
   for i = 1, #hits do
     local ne = hits[i]
     if ne and ne.valid and ne ~= entity then
-      if ne.name == "er-reflux-condenser" and ne.direction == expect_cond_dir and ne.unit_number then
+      if ne.name == "er-reflux-condenser"
+        and ne.direction == entity.direction
+        and math.abs(ne.position.x - cond_x) < 0.2
+        and math.abs(ne.position.y - cond_y) < 0.2
+        and ne.unit_number then
         direct_units[ne.unit_number] = true
-      elseif (ne.type == "pipe" or ne.type == "pipe-to-ground" or ne.type == "pump" or ne.type == "storage-tank")
+      elseif ne.type == "pipe"
+        and math.abs(ne.position.x - port_tile_x) < 0.2
+        and math.abs(ne.position.y - port_tile_y) < 0.2
         and (ne.fluids_count or 0) >= 1 and ne.has_fluid_segment(1) then
         seg_set[ne.get_fluid_segment_id(1)] = true
+      elseif ne.type == "pipe-to-ground"
+        and ne.direction == into_stage_dir
+        and math.abs(ne.position.x - port_tile_x) < 0.2
+        and math.abs(ne.position.y - port_tile_y) < 0.2
+        and (ne.fluids_count or 0) >= 1 and ne.has_fluid_segment(1) then
+        seg_set[ne.get_fluid_segment_id(1)] = true
+      elseif ne.type == "pump"
+        and ne.direction == into_stage_dir
+        and math.abs(ne.position.x - (sx + ux * 2.5)) < 0.2
+        and math.abs(ne.position.y - (sy + uy * 2.5)) < 0.2
+        and (ne.fluids_count or 0) >= 1 then
+        local out_idx = ne.fluids_count
+        if ne.has_fluid_segment(out_idx) then
+          seg_set[ne.get_fluid_segment_id(out_idx)] = true
+        elseif ne.has_fluid_segment(1) then
+          seg_set[ne.get_fluid_segment_id(1)] = true
+        end
       end
     end
   end
@@ -336,6 +364,25 @@ function M.update(tick, dt_ticks)
             found_reflux_out = true
             local direct_targets = {}
             collect_fluidbox_links(entity, idx, active_reflux_segs[sidx], direct_targets)
+            -- Also register exact coaxial direct-touching Distillation Stage when its 1-fluid recipe omits Input #2
+            local _, _, _, out_dir = reflux_outward_step(entity.direction)
+            local ox, oy = 0.0, -3.0
+            if out_dir == defines.direction.east then ox, oy = 3.0, 0.0
+            elseif out_dir == defines.direction.south then ox, oy = 0.0, 3.0
+            elseif out_dir == defines.direction.west then ox, oy = -3.0, 0.0 end
+            local tx, ty = entity.position.x + ox, entity.position.y + oy
+            local near_stages = entity.surface.find_entities_filtered({
+              name = "er-distillation-stage",
+              area = { { tx - 0.25, ty - 0.25 }, { tx + 0.25, ty + 0.25 } },
+              force = entity.force
+            })
+            for k = 1, #near_stages do
+              local st = near_stages[k]
+              if st and st.valid and st.direction == entity.direction and st.unit_number
+                and math.abs(st.position.x - tx) < 0.2 and math.abs(st.position.y - ty) < 0.2 then
+                direct_targets[st.unit_number] = true
+              end
+            end
             if next(direct_targets) ~= nil then
               active_reflux_condensers[sidx][unit] = direct_targets
             end
@@ -485,7 +532,7 @@ function M.update(tick, dt_ticks)
       -- Check direct active condenser reflux-vapor output port -> this stage's South reflux input (#2)
       if not has_ref then
         for cunit, targets in pairs(ref_conds) do
-          if su.reflux_in_units[cunit] and (targets[u] or next(targets) == nil) then
+          if su.reflux_in_units[cunit] and targets[u] then
             has_ref = true
             break
           end
@@ -641,7 +688,7 @@ function M.update(tick, dt_ticks)
         }
         rec.had_effect = true
       else
-        rec.prod_bonus = base_prod
+        rec.prod_bonus = (p_rec and p_rec.tripped) and 0 or base_prod
         rec.speed_bonus = (p_rec and p_rec.tripped) and 0 or base_speed
         if rec.had_effect then
           entity.local_effect = nil

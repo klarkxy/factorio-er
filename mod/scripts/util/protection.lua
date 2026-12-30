@@ -28,7 +28,7 @@ local ENGLISH_REASONS = {
   ["heat-pump-saturated"] = "Hot-Side Rejection Outlet Saturated (> 90% Full)",
   ["distill-overdrive"]   = "Column Thermal Cracking / Reflux Starvation",
   ["induction-overload"]  = "Vacuum Induction Cooling / Power Envelope Breach",
-  ["hep-target-overload"] = "Beam-Dump Thermal / Power Cooling Envelope Breach",
+  ["hep-target-overload"] = "High-Current 500 MeV Beam-Dump Thermal Overload",
   ["hep-cavity-brownout"] = "RF Cavity Power Phase-Lock Brownout (< 85%)"
 }
 
@@ -37,7 +37,7 @@ local ENGLISH_RECOVERIES = {
   ["heat-pump-drain-hot"]   = "Route the hot rejection outlet to an active Cooling Tower or industrial heat consumer (< 75% fill).",
   ["distill-restore-reflux"] = "Connect overhead Reflux Vapor from a running Reflux Condenser or lower heat supply <= 450 °C.",
   ["induction-cool-power"]  = "Restore >= 95% electric power and place a Cooling Fin, Blower airflow (A >= 0.25), or cryo cooling.",
-  ["hep-target-cool-power"] = "Restore >= 95% target power and cool high-current 500 MeV targets with Blower airflow or Cooling Fins.",
+  ["hep-target-cool-power"] = "Cool high-current 500 MeV targets with Blower airflow (A >= 0.25), Cooling Fins, or cryogenic cooling.",
   ["hep-cavity-restore-mw"] = "Restore full 3.0 MW electric grid satisfaction (>= 95% buffer) to re-lock RF cavity phase."
 }
 
@@ -210,6 +210,8 @@ function M.step(unit, deficit, k_up, k_down, reason_key, recovery_key, dt_sec, e
       rec.derate_mult = 1.0
       rec.eta_sec = 0.0
       if u_next <= 1e-6 and d <= 0.0 then
+        rec.reason_key = nil
+        rec.recovery_key = nil
         rec.reason_arg = nil
       end
     end

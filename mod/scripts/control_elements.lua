@@ -488,18 +488,16 @@ local function sample_physics_readings(sensor_ent, target, probe_tx, probe_ty)
       end
     end
 
-    -- 5. Protection / Trip Accumulation Stress (0..100 %)
+    -- 5. Protection / Trip Accumulation Stress (0..100 %; 100 reserved strictly for latched trip)
     local pstate = u and er.protection and er.protection.states and er.protection.states[u]
     if pstate then
       if pstate.state == "tripped" then
         stress_pct = 100
       else
-        stress_pct = math.max(stress_pct, math.min(100, math.floor((pstate.u or 0) * 100.0 + 0.5)))
+        stress_pct = math.max(stress_pct, math.min(99, math.floor((pstate.u or 0) * 100.0 + 0.5)))
       end
-    elseif name == "er-heat-pump" and target.status == defines.entity_status.full_output then
-      stress_pct = 100
     elseif has_temp and temp_c >= 900.0 then
-      stress_pct = math.max(stress_pct, math.min(100, ((temp_c - 850.0) / 250.0) * 100.0))
+      stress_pct = math.max(stress_pct, math.min(99, ((temp_c - 850.0) / 250.0) * 100.0))
     end
   else
     -- No adjacent building: sample open-corridor tile airflow directly!
