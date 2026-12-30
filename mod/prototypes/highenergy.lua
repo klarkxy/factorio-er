@@ -140,6 +140,7 @@ data:extend({
     selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
     crafting_categories = { "er-particle-processing" },
     crafting_speed = 1.0,
+    module_slots = 2,
     energy_usage = "1W",
     energy_source = { type = "void" },
     allowed_effects = ALLOWED_EFFECTS,

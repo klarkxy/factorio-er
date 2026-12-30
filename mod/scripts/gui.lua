@@ -58,7 +58,13 @@ local function query_inspector_data(unit_number)
     local mod = bus.modules[name]
     if mod and mod.get_inspector_data then
       local info = mod.get_inspector_data(unit_number, true)
-      if info then return info, name end
+      if info then
+        local qh = bus.modules.quality_hopper
+        if qh and qh.enrich_inspector_info then
+          info = qh.enrich_inspector_info(unit_number, info, true)
+        end
+        return info, name
+      end
     end
   end
 end

@@ -2,9 +2,10 @@
 local campaign = require("scripts.campaign")
 local er_storage = require("scripts.util.storage")
 local grid = require("scripts.util.grid")
+local fmods = require("scripts.util.facility_modules")
 
 local MODULE_NAMES = {
-  "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy",
+  "quality_hopper", "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy",
   "chemistry", "cryogenics", "electromagnetism", "optics", "highenergy",
   "endgame", "terrain", "transport", "milestones", "commissions", "equipment", "research", "motion", "gui"
 }
@@ -81,6 +82,9 @@ end
 -- Sample the power grid before allocating shaft power. Settle slower processes
 -- after the corresponding shaft state and update the UI last.
 local function mechanical_step(tick, interval)
+  if modules.quality_hopper and modules.quality_hopper.update_starved then
+    modules.quality_hopper.update_starved(tick)
+  end
   modules.pneumatic.update(tick, interval)
   modules.power.update_pre_mechanical(tick, interval)
   modules.mechanical.update(tick, interval)
@@ -132,17 +136,22 @@ remote.add_interface("engineering_revolution", {
     return names
   end,
   get_entity_info = function(unit_number)
+    local info = nil
     if modules.research and modules.research.get_inspector_data then
-      local rinfo = modules.research.get_inspector_data(unit_number)
-      if rinfo then return rinfo end
+      info = modules.research.get_inspector_data(unit_number)
     end
-    for _, entry in ipairs(module_list) do
-      if entry.mod.get_inspector_data then
-        local info = entry.mod.get_inspector_data(unit_number)
-        if info then return info end
+    if not info then
+      for _, entry in ipairs(module_list) do
+        if entry.mod.get_inspector_data then
+          info = entry.mod.get_inspector_data(unit_number)
+          if info then break end
+        end
       end
     end
-    return nil
+    if info and modules.quality_hopper and modules.quality_hopper.enrich_inspector_info then
+      info = modules.quality_hopper.enrich_inspector_info(unit_number, info, false)
+    end
+    return info
   end,
   get_storage_summary = function()
     local er = er_storage.get()
@@ -258,5 +267,26 @@ remote.add_interface("engineering_revolution", {
   rescan = function()
     rescan()
     return true
+  end,
+  get_hopper_state = function(unit_number)
+    return modules.quality_hopper and modules.quality_hopper.get_hopper_state(unit_number) or nil
+  end,
+  get_hopper_count = function()
+    return modules.quality_hopper and modules.quality_hopper.get_hopper_count() or 0
+  end,
+  install_facility_module = function(unit_number, module_name, count, quality_name)
+    local rec = er_storage.get().entities[unit_number]
+    if not (rec and rec.entity and rec.entity.valid) then return 0 end
+    return fmods.install_module(rec.entity, module_name, count, quality_name)
+  end,
+  eject_facility_modules = function(unit_number)
+    local rec = er_storage.get().entities[unit_number]
+    if not rec then return 0 end
+    return fmods.eject_modules(rec.entity, unit_number, nil)
+  end,
+  get_facility_modules = function(unit_number)
+    local rec = er_storage.get().entities[unit_number]
+    if not (rec and rec.entity and rec.entity.valid) then return nil end
+    return fmods.get_effects(rec.entity, unit_number)
   end
 })

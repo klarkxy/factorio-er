@@ -125,6 +125,7 @@ data:extend({
     selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
     crafting_categories = { "er-magnetic-sorting" },
     crafting_speed = 1.0,
+    module_slots = 2,
     energy_usage = "200kW",
     energy_source = {
       type = "electric",
@@ -149,6 +150,7 @@ data:extend({
     selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
     crafting_categories = { "smelting", "er-central-smelting", "er-induction-smelting" },
     crafting_speed = 2.5,
+    module_slots = 2,
     source_inventory_size = 1,
     result_inventory_size = 1,
     energy_usage = "400kW",

@@ -16,6 +16,7 @@
 local er_storage = require("scripts.util.storage")
 local energy = require("scripts.util.energy")
 local inspect = require("scripts.util.inspector")
+local fmods = require("scripts.util.facility_modules")
 
 local M = {}
 
@@ -761,12 +762,22 @@ function M.update(tick, dt_ticks)
     end
   end
 
-  -- 2. Heat Pumps: track live status & temperatures safely across dynamic fluids_count
+  -- 2. Heat Pumps: track live status, sub-zero insulation jacket retention bonus & temperatures
   for unit, rec in pairs(cryo.pumps) do
     local entity = rec.entity
     if not (entity and entity.valid) then
       cryo.pumps[unit] = nil
     else
+      local fx = fmods.get_effects(entity, unit)
+      local n_insul = fx.by_name["er-mod-thermal-insulation"] or 0
+      if n_insul > 0 then
+        entity.local_effect = { speed = 0.15 * n_insul }
+        rec.had_insul_effect = true
+      elseif rec.had_insul_effect then
+        entity.local_effect = nil
+        rec.had_insul_effect = false
+      end
+
       local is_chilling, live_cold = evaluate_live_heat_pump(entity)
       rec.active = is_chilling
       rec.surface_index = entity.surface_index

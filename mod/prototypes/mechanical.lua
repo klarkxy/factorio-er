@@ -28,6 +28,11 @@ if not (data.raw["recipe-category"] and data.raw["recipe-category"]["er-combusti
     { type = "recipe-category", name = "er-combustion-drive" }
   })
 end
+if not (data.raw["recipe-category"] and data.raw["recipe-category"]["er-passive-facility-drive"]) then
+  data:extend({
+    { type = "recipe-category", name = "er-passive-facility-drive" }
+  })
+end
 
 -- Helper: clone storage-tank pictures structure cleanly for steam prime movers
 local steam_engine_pictures = table.deepcopy(data.raw["storage-tank"]["storage-tank"].pictures)
@@ -310,17 +315,28 @@ data:extend({
     working_sound = gfx.working_sound("mechanical")
   },
 
-  -- 3. ER Large Windmill (5x5 heavy aerodynamic rotor: 60 RPM, 180 N*m = 1.08 MW, 8-tile wake check)
+  -- 3. ER Large Windmill (5x5 heavy aerodynamic rotor: 60 RPM, 180 N*m = 1.08 MW, 8-tile wake check, 2 module slots)
   {
-    type = "simple-entity-with-owner",
+    type = "assembling-machine",
     name = "er-large-windmill",
     icons = gfx.icons("er-large-windmill", "mechanical"),
-    flags = { "placeable-neutral", "placeable-player", "player-creation" },
+    flags = { "placeable-neutral", "placeable-player", "player-creation", "no-automated-item-insertion", "no-automated-item-removal" },
     minable = { mining_time = 0.5, result = "er-large-windmill" },
     max_health = 650,
     collision_box = { { -2.2, -2.2 }, { 2.2, 2.2 } },
     selection_box = { { -2.5, -2.5 }, { 2.5, 2.5 } },
-    picture = gfx.entity_sprite_4way("er-large-windmill", 5, 5),
+    crafting_categories = { "er-passive-facility-drive" },
+    fixed_recipe = "er-passive-facility-cycle",
+    show_recipe_icon = false,
+    show_recipe_icon_on_map = false,
+    crafting_speed = 1.0,
+    module_slots = 2,
+    energy_usage = "1W",
+    energy_source = { type = "void" },
+    allowed_effects = FULL_EFFECTS,
+    effect_receiver = make_effect_receiver(),
+    vector_to_place_result = { 0, -2.85 },
+    graphics_set = gfx.crafting_graphics_set("er-large-windmill", 5, 5),
     working_sound = gfx.working_sound("mechanical")
   },
 
@@ -489,17 +505,28 @@ data:extend({
     circuit_wire_max_distance = clutch_wire_dist
   },
 
-  -- 12. ER Inertia Flywheel (3x3 rotational kinetic energy storage: 10 MJ base, 95% charge/discharge eff)
+  -- 12. ER Inertia Flywheel (3x3 rotational kinetic energy storage: 10 MJ base, 95% charge/discharge eff, 2 module slots)
   {
-    type = "simple-entity-with-owner",
+    type = "assembling-machine",
     name = "er-flywheel",
     icons = gfx.icons("er-flywheel", "mechanical"),
-    flags = { "placeable-neutral", "placeable-player", "player-creation" },
+    flags = { "placeable-neutral", "placeable-player", "player-creation", "no-automated-item-insertion", "no-automated-item-removal" },
     minable = { mining_time = 0.35, result = "er-flywheel" },
     max_health = 400,
     collision_box = { { -1.2, -1.2 }, { 1.2, 1.2 } },
     selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
-    picture = gfx.entity_sprite_4way("er-flywheel", 3, 3),
+    crafting_categories = { "er-passive-facility-drive" },
+    fixed_recipe = "er-passive-facility-cycle",
+    show_recipe_icon = false,
+    show_recipe_icon_on_map = false,
+    crafting_speed = 1.0,
+    module_slots = 2,
+    energy_usage = "1W",
+    energy_source = { type = "void" },
+    allowed_effects = FULL_EFFECTS,
+    effect_receiver = make_effect_receiver(),
+    vector_to_place_result = { 0, -1.85 },
+    graphics_set = gfx.crafting_graphics_set("er-flywheel", 3, 3),
     working_sound = gfx.working_sound("mechanical")
   },
 

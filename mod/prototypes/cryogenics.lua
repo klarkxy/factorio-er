@@ -82,7 +82,7 @@ data:extend({
     },
     allowed_effects = FULL_ALLOWED_EFFECTS,
     effect_receiver = make_effect_receiver(),
-    module_slots = 0,
+    module_slots = 2,
     working_sound = gfx.working_sound("cryogenics"),
     graphics_set = gfx.crafting_graphics_set("er-heat-exchanger", 3, 3)
   },

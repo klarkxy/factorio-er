@@ -179,6 +179,16 @@ Stuck at 100 MeV? Check the **superconducting field** at every bend. Each corner
 ## Tenders and trials
 
 <details>
+<summary>Will mixed-quality ingredients clog machines when Quality is enabled? Where are beacons?</summary>
+
+Mixed qualities will not clog your lines. When the official Quality mod is active, non-burner crafting and smelting machines accept all item qualities (`normal` through `legendary`) together without locking recipes to a single quality tier:
+- Each craft consumes available ingredients **lowest quality first**. Base output quality equals the **lowest quality** consumed in that batch; installing **In-Line Precision Metrology Rigs** rolls probabilistic quality uplift starting from that batch baseline, so you can actively sort upgraded products onto high-quality branches with filtered inserters or splitters.
+- Changing recipes or mining/deconstructing a machine returns 100% of buffered mixed-quality ingredients with zero loss.
+- Aura beacons are completely removed. Instead of broadcasting invisible spatial bonuses, install High-Speed Ceramic Bearings, Refractory Ceramic Thermal Liners, and Precision Metrology Rigs directly into production machines or into upstream public facilities (**Inertia Flywheels, Large Wind Turbines, Blowers, Electric Fans, Shaft-Driven Generators, Thermal Storage Blocks, Optical Condenser Lenses, and Industrial Heat Pumps**) — their gains travel strictly along real shafts, open airflow plumes, heat pipes, fluid pipes, and optical beams.
+
+</details>
+
+<details>
 <summary>Both quotas are full. Why hasn’t the next batch started?</summary>
 
 Read the outstanding equipment check. Each batch needs a fresh reading from your team on the signing surface. Moving old stock adds no production. Precision bids also cap overproduction, including goods made by other workshops. Use the wrench to reopen [Engineering tenders](PROJECTS.en.md) and check the targets.
