@@ -16,7 +16,7 @@ local M = {}
 
 local bus = nil
 
-local MIN_DISTILL_TEMP = 250.0
+local MIN_DISTILL_TEMP = 165.0
 local MAX_STAGE_CHAIN = 4
 
 local REFLUX_MODES = {

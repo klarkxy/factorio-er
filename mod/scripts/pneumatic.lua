@@ -1,7 +1,17 @@
--- Engineering Revolution: Pneumatic Airflow Simulation
--- Entities: er-blower (RPM-driven 2x6 cone), er-electric-fan (250kW 2x8 cone),
---           er-air-duct (1x1 chained conduit up to 16 tiles, 4% decay/tile),
---           er-cooling-fin (tracked for thermal dissipation).
+-- Engineering Revolution / Factorio: Megastructures — 4-Way Open Airflow Solver
+-- Confirmed Design Contract (Issue #22 / master_design_spec.md §5.2):
+--   - Strictly 4-way cardinal open-space propagation (N/E/S/W).
+--   - er-air-duct piped channeling is RETIRED; airflow never travels in pipes and never carries temperature.
+--   - er-blower: 2 wide x 6 range, A0 = 1.0 * min(2.0, rpm / 60) * m_mod
+--   - er-electric-fan: 2 wide x 8 range (250 kW), A0 = 1.4 * elec_ratio * m_mod
+--   - Distance & Occlusion equation at step d in [1, D_max]:
+--       A(d) = A0 * (0.90)^(d - 1) * prod_{j=1}^{d-1} tau_occ(j)
+--     where tau_occ:
+--       * 1.00 for empty tiles & low-profile lines (belts, pipes, shafts, heat-pipes, rails, inserters, poles, combinators)
+--       * 0.55 for porous airflow receivers (cooling fins, fireboxes, chambers, furnaces/smelters, cooling towers, windmills, etc.)
+--       * 0.00 for opaque solid buildings / chests / walls / cliffs (ray terminates; removing blocker restores flow!)
+--   - Windwheel coupling conservation:
+--       sum_{windmills} P_wind_gain <= 0.525 * P_blower_in (eta_blower 0.75 * eta_wind 0.70 = 0.525 < 1.0, zero perpetual motion!)
 
 local energy = require("scripts.util.energy")
 local inspect = require("scripts.util.inspector")
@@ -19,21 +29,184 @@ local BLOWER_RANGE = 6
 local BLOWER_MAX_STRENGTH = 2.0
 
 local FAN_RANGE = 8
-local FAN_STRENGTH = 1.5
-local FAN_MIN_ENERGY_J = 100.0
+local FAN_BASE_STRENGTH = 1.4
+local FAN_RATED_ELEC_W = 250000.0
+local FAN_FULL_INTERVAL_J = 62500.0 -- 250 kW * 0.25 s (15 ticks)
 
-local DUCT_MAX_CHAIN = 16
-local DUCT_DECAY_PER_TILE = 0.96 -- 4% attenuation per duct tile
-local DUCT_EXIT_JET_RANGE = 4
-
+local STEP_DECAY = 0.90
+local POROUS_TAU = 0.55
 local MAX_TOTAL_AIRFLOW = 2.5
+
+-- Non-physical / transient / ground entities that never occlude open air
+local IGNORED_TYPES = {
+  ["entity-ghost"] = true,
+  ["tile-ghost"] = true,
+  ["character"] = true,
+  ["character-corpse"] = true,
+  ["corpse"] = true,
+  ["item-entity"] = true,
+  ["item-on-ground"] = true,
+  ["item-request-proxy"] = true,
+  ["deconstructible-tile-proxy"] = true,
+  ["resource"] = true,
+  ["decorative"] = true,
+  ["explosion"] = true,
+  ["fire"] = true,
+  ["stream"] = true,
+  ["projectile"] = true,
+  ["beam"] = true,
+  ["sticker"] = true,
+  ["particle-source"] = true,
+  ["smoke-with-trigger"] = true,
+  ["speech-bubble"] = true,
+  ["highlight-box"] = true,
+  ["arrow"] = true,
+  ["flying-text"] = true,
+  ["unit"] = true,
+  ["spider-unit"] = true,
+  ["construction-robot"] = true,
+  ["logistic-robot"] = true,
+  ["combat-robot"] = true
+}
+
+-- Porous airflow receivers: receive incoming A(d) and attenuate downstream column by 0.55
+local POROUS_NAMES = {
+  ["er-cooling-fin"] = true,
+  ["er-firebox"] = true,
+  ["er-combustion-chamber"] = true,
+  ["stone-furnace"] = true,
+  ["steel-furnace"] = true,
+  ["er-basic-smelter"] = true,
+  ["er-central-smelter"] = true,
+  ["er-blast-furnace"] = true,
+  ["er-cooling-tower"] = true,
+  ["er-windmill"] = true,
+  ["er-large-windmill"] = true,
+  ["er-combustion-engine"] = true,
+  ["er-bioreactor"] = true,
+  ["er-cryo-air-separator"] = true,
+  ["er-optical-processor"] = true,
+  ["flamethrower-turret"] = true,
+  ["er-steam-turret"] = true
+}
+
+local WINDMILL_NAMES = {
+  ["er-windmill"] = true,
+  ["er-large-windmill"] = true
+}
+
+-- Explicit low-profile ER entities (1.0 pass-through)
+local LOW_PROFILE_NAMES = {
+  ["er-shaft"] = true,
+  ["er-shaft-corner"] = true,
+  ["er-shaft-junction"] = true,
+  ["er-power-splitter"] = true,
+  ["er-underground-shaft"] = true,
+  ["er-gearbox"] = true,
+  ["er-clutch"] = true,
+  ["er-heat-pipe"] = true,
+  ["er-underground-heat-pipe"] = true,
+  ["er-optical-mirror"] = true,
+  ["er-beam-splitter"] = true,
+  ["er-beam-combiner"] = true,
+  ["er-optical-shutter"] = true,
+  ["er-underground-optics"] = true,
+  ["er-sensor-bridge"] = true,
+  ["er-analog-gauge"] = true
+}
+
+-- Explicit opaque multi-tile ER structures whose prototype type might otherwise look low-profile
+local OPAQUE_NAMES = {
+  ["er-thermal-accumulator"] = true, -- 3x3 tall storage cylinder (type="heat-pipe")
+  ["er-rock-embankment"] = true,
+  ["er-air-duct"] = true             -- retired duct never channels air
+}
+
+-- Low-profile vanilla/shared prototype types (1.0 pass-through)
+local LOW_PROFILE_TYPES = {
+  ["transport-belt"] = true,
+  ["underground-belt"] = true,
+  ["splitter"] = true,
+  ["lane-splitter"] = true,
+  ["loader"] = true,
+  ["loader-1x1"] = true,
+  ["linked-belt"] = true,
+  ["pipe"] = true,
+  ["pipe-to-ground"] = true,
+  ["heat-pipe"] = true,
+  ["straight-rail"] = true,
+  ["half-diagonal-rail"] = true,
+  ["curved-rail-a"] = true,
+  ["curved-rail-b"] = true,
+  ["legacy-straight-rail"] = true,
+  ["legacy-curved-rail"] = true,
+  ["rail-ramp"] = true,
+  ["elevated-straight-rail"] = true,
+  ["elevated-half-diagonal-rail"] = true,
+  ["elevated-curved-rail-a"] = true,
+  ["elevated-curved-rail-b"] = true,
+  ["rail-support"] = true,
+  ["rail-signal"] = true,
+  ["rail-chain-signal"] = true,
+  ["inserter"] = true,
+  ["electric-pole"] = true,
+  ["lamp"] = true,
+  ["constant-combinator"] = true,
+  ["arithmetic-combinator"] = true,
+  ["decider-combinator"] = true,
+  ["selector-combinator"] = true,
+  ["power-switch"] = true,
+  ["programmable-speaker"] = true,
+  ["display-panel"] = true,
+  ["land-mine"] = true
+}
 
 -- ============================================================================
 -- Helpers
 -- ============================================================================
 
 local function get_pneu()
-  return bus.storage.get().pneumatic
+  local pneu = bus.storage.get().pneumatic
+  if type(pneu.blowers) ~= "table" then pneu.blowers = {} end
+  if type(pneu.fins) ~= "table" then pneu.fins = {} end
+  if type(pneu.ducts) ~= "table" then pneu.ducts = {} end
+  if type(pneu.tile_airflow) ~= "table" then pneu.tile_airflow = {} end
+  if type(pneu.entity_blockers) ~= "table" then pneu.entity_blockers = {} end
+  if type(pneu.wind_coupling) ~= "table" then pneu.wind_coupling = {} end
+  if type(pneu.watched_tiles) ~= "table" then pneu.watched_tiles = {} end
+  if type(pneu.watched_destroy_regs) ~= "table" then pneu.watched_destroy_regs = {} end
+  if pneu.dirty == nil then pneu.dirty = true end
+  return pneu
+end
+
+-- Returns tau_occ in {1.0, 0.55, 0.0} or nil if entity is completely ignored
+local function classify_entity_occlusion(entity, emitter_unit)
+  if not (entity and entity.valid) then return nil end
+  if emitter_unit and entity.unit_number == emitter_unit then return nil end
+  local etype = entity.type
+  if IGNORED_TYPES[etype] then return nil end
+
+  local ename = entity.name
+  if POROUS_NAMES[ename] then
+    return POROUS_TAU
+  end
+  if OPAQUE_NAMES[ename] then
+    return 0.0
+  end
+  if LOW_PROFILE_NAMES[ename] then
+    return 1.0
+  end
+  if etype == "gate" then
+    if entity.is_opened and entity.is_opened() then
+      return 1.0
+    end
+    return 0.0
+  end
+  if LOW_PROFILE_TYPES[etype] then
+    return 1.0
+  end
+  -- All other solid buildings, chests, tanks, walls, cliffs block open airflow
+  return 0.0
 end
 
 -- Compute the 2 front-edge origin tiles of a 2x2 blower/fan facing `dir`
@@ -52,109 +225,196 @@ local function get_outlet_origins(entity)
   end
 end
 
--- Build fast lookup of valid ducts by [surface_index][tile_key] -> duct_record
--- When read_only is true (selection overlay preview), never mutates pneu.ducts or last_strength!
-local function build_duct_index(ducts, read_only)
+-- Compute bounding box of the 2xRange open plume corridor ahead of `entity`
+local function get_corridor_tile_bounds(origins, dir, range)
   local grid = bus.grid
-  local index = {}
-  for unit, rec in pairs(ducts) do
-    local ent = rec.entity
-    if ent and ent.valid then
-      local sidx = ent.surface_index
-      local sidx_map = index[sidx]
-      if not sidx_map then
-        sidx_map = {}
-        index[sidx] = sidx_map
-      end
-      local tx, ty = grid.pos_to_tile(ent.position)
-      sidx_map[grid.tile_key(tx, ty)] = {
-        unit = unit,
-        entity = ent,
-        dir = grid.snap_cardinal(ent.direction),
-        tx = tx,
-        ty = ty
-      }
-      if not read_only then
-        rec.last_strength = 0
-      end
-    elseif not read_only then
-      ducts[unit] = nil
-    end
+  local min_x, min_y = 1e9, 1e9
+  local max_x, max_y = -1e9, -1e9
+  for i = 1, #origins do
+    local o = origins[i]
+    local sx, sy = grid.step_tile(o.x, o.y, dir, 1)
+    local ex, ey = grid.step_tile(o.x, o.y, dir, range)
+    if sx < min_x then min_x = sx end
+    if ex < min_x then min_x = ex end
+    if sy < min_y then min_y = sy end
+    if ey < min_y then min_y = ey end
+    if sx > max_x then max_x = sx end
+    if ex > max_x then max_x = ex end
+    if sy > max_y then max_y = sy end
+    if ey > max_y then max_y = ey end
   end
-  return index
+  return min_x, min_y, max_x, max_y
 end
 
--- Trace a single airflow ray from (start_tx, start_ty) in direction `dir` for `range` tiles,
--- entering and chaining cleanly through any `er-air-duct` tiles encountered.
-local function trace_airflow_ray(sidx, start_tx, start_ty, dir, range, strength, duct_smap, out_tiles, visited_ducts, read_only)
+-- Build per-tile occlusion map for a single blower's 2xRange corridor.
+-- Called ONLY during dirty topology rebuilds or read-only overlay previews.
+local function build_corridor_occlusion(entity, origins, dir, range, register_watch)
   local grid = bus.grid
-  local tx, ty = start_tx, start_ty
-  local cur_dir = dir
-  local cur_str = strength
-  local duct_steps = 0
+  local surface = entity.surface
+  local sidx = entity.surface_index
+  local emitter_unit = entity.unit_number
+  local min_x, min_y, max_x, max_y = get_corridor_tile_bounds(origins, dir, range)
 
-  local function emit_tile(x, y, s, d, is_duct)
-    out_tiles[#out_tiles + 1] = {
-      tx = x,
-      ty = y,
-      strength = s,
-      dir = d,
-      is_duct = is_duct
-    }
+  local pneu = register_watch and get_pneu() or nil
+  local swatched = nil
+  if pneu then
+    swatched = pneu.watched_tiles[sidx]
+    if not swatched then
+      swatched = {}
+      pneu.watched_tiles[sidx] = swatched
+    end
+    for tx = min_x, max_x do
+      for ty = min_y, max_y do
+        swatched[grid.tile_key(tx, ty)] = true
+      end
+    end
   end
 
-  local steps_left = range
-  local in_duct = false
+  local occ_map = {}
+  local found = surface.find_entities({
+    { min_x + 0.01, min_y + 0.01 },
+    { max_x + 0.99, max_y + 0.99 }
+  })
 
-  while steps_left > 0 and cur_str > 1e-6 do
-    tx, ty = grid.step_tile(tx, ty, cur_dir, 1)
-    local tk = grid.tile_key(tx, ty)
-    local duct = duct_smap and duct_smap[tk] or nil
+  for i = 1, #found do
+    local obs = found[i]
+    local tau = classify_entity_occlusion(obs, emitter_unit)
+    if tau ~= nil and tau < 1.0 then
+      if pneu then
+        local reg_id = script.register_on_object_destroyed(obs)
+        pneu.watched_destroy_regs[reg_id] = true
+      end
+      local bx1, by1, bx2, by2 = grid.entity_tile_bounds(obs)
+      local cx1 = math.max(min_x, bx1)
+      local cy1 = math.max(min_y, by1)
+      local cx2 = math.min(max_x, bx2)
+      local cy2 = math.min(max_y, by2)
+      local is_wind = WINDMILL_NAMES[obs.name] == true
+      local is_porous = (tau > 0 and tau < 1.0)
 
-    if duct then
-      -- Accept airflow entering from rear or sides (reject strictly head-on reverse flow)
-      if cur_dir ~= grid.opposite(duct.dir) and not visited_ducts[tk] and duct_steps < DUCT_MAX_CHAIN then
-        visited_ducts[tk] = true
-        duct_steps = duct_steps + 1
-        cur_dir = duct.dir
-        cur_str = cur_str * DUCT_DECAY_PER_TILE
-        in_duct = true
-        steps_left = DUCT_MAX_CHAIN - duct_steps + 1
-        emit_tile(tx, ty, cur_str, cur_dir, true)
-        -- Update duct telemetry only during live simulation step
-        if not read_only then
-          local pneu = get_pneu()
-          local drec = pneu.ducts[duct.unit]
-          if drec and cur_str > (drec.last_strength or 0) then
-            drec.last_strength = cur_str
+      for tx = cx1, cx2 do
+        for ty = cy1, cy2 do
+          local tk = grid.tile_key(tx, ty)
+          local cell = occ_map[tk]
+          if not cell then
+            cell = { tau = 1.0, blocker = nil, porous_units = nil, windmills = nil }
+            occ_map[tk] = cell
+          end
+          if tau < cell.tau then
+            cell.tau = tau
+            if tau <= 0 then
+              cell.blocker = obs
+            end
+          elseif tau <= 0 and not cell.blocker then
+            cell.blocker = obs
+          end
+          if is_porous and obs.unit_number then
+            cell.porous_units = cell.porous_units or {}
+            cell.porous_units[obs.unit_number] = true
+          end
+          if is_wind and obs.unit_number then
+            cell.windmills = cell.windmills or {}
+            cell.windmills[obs.unit_number] = obs
+          end
+        end
+      end
+    end
+  end
+
+  return occ_map
+end
+
+local function trace_emitter_plume(entity, strength, input_power_w, range, corridor_occ)
+  local grid = bus.grid
+  local origins, dir = get_outlet_origins(entity)
+  local tiles = {}
+  local blocked_tiles = {}
+  local shadowed_units = {}
+  local wind_gains = {}
+  local first_blocker = nil
+  local first_blocker_dist = nil
+
+  local col_init_jet_w = 0.5 * ((input_power_w or 0) * energy.BLOWER_AERO_EFFICIENCY)
+
+  for col = 1, #origins do
+    local o = origins[col]
+    local tx, ty = o.x, o.y
+    local cur_str = strength
+    local cur_jet_w = col_init_jet_w
+    local hit_windmills_col = {}
+    local col_blocker = nil
+
+    for d = 1, range do
+      tx, ty = grid.step_tile(tx, ty, dir, 1)
+      local tk = grid.tile_key(tx, ty)
+      local occ = corridor_occ and corridor_occ[tk] or nil
+
+      if col_blocker then
+        -- Already occluded upstream on this column: record shadowed receivers for diagnostics
+        if occ and occ.porous_units then
+          for p_unit in pairs(occ.porous_units) do
+            shadowed_units[p_unit] = col_blocker
           end
         end
       else
-        -- Blocked by reverse/visited/maxed duct
-        break
+        if d > 1 then
+          cur_str = cur_str * STEP_DECAY
+          cur_jet_w = cur_jet_w * STEP_DECAY
+        end
+
+        local tau = occ and occ.tau or 1.0
+        if tau <= 0 then
+          col_blocker = occ and occ.blocker or nil
+          blocked_tiles[#blocked_tiles + 1] = { tx = tx, ty = ty, blocker = col_blocker, step = d }
+          if (not first_blocker_dist) or d < first_blocker_dist then
+            first_blocker_dist = d
+            first_blocker = col_blocker
+          end
+        else
+          tiles[#tiles + 1] = {
+            tx = tx,
+            ty = ty,
+            strength = cur_str,
+            dir = dir,
+            porous = (tau < 1.0)
+          }
+
+          local captured_on_tile = false
+          if occ and occ.windmills and cur_jet_w > 0 then
+            for w_unit, w_ent in pairs(occ.windmills) do
+              if not hit_windmills_col[w_unit] and w_ent and w_ent.valid then
+                hit_windmills_col[w_unit] = true
+                local gain_w = cur_jet_w * energy.WIND_CAPTURE_EFFICIENCY
+                wind_gains[w_unit] = (wind_gains[w_unit] or 0) + gain_w
+                cur_jet_w = cur_jet_w * (1.0 - energy.WIND_CAPTURE_EFFICIENCY)
+                captured_on_tile = true
+              end
+            end
+          end
+
+          cur_str = cur_str * tau
+          if not captured_on_tile then
+            cur_jet_w = cur_jet_w * tau
+          end
+        end
       end
-    else
-      if in_duct then
-        -- Exited duct chain: project clean exit jet of DUCT_EXIT_JET_RANGE tiles!
-        in_duct = false
-        steps_left = DUCT_EXIT_JET_RANGE
-      end
-      emit_tile(tx, ty, cur_str, cur_dir, false)
-      steps_left = steps_left - 1
     end
   end
-end
 
-local function compute_emitter_tiles(entity, strength, range, duct_smap, read_only)
-  local origins, dir = get_outlet_origins(entity)
-  local sidx = entity.surface_index
-  local tiles = {}
-  for i = 1, #origins do
-    local o = origins[i]
-    local visited_ducts = {}
-    trace_airflow_ray(sidx, o.x, o.y, dir, range, strength, duct_smap, tiles, visited_ducts, read_only)
+  -- Enforce strict per-blower conservation cap: sum_w P_wind_gain <= 0.525 * P_in
+  local max_wind_w = (input_power_w or 0) * energy.WIND_COUPLING_MAX_EFFICIENCY
+  local total_wind_w = 0
+  for _, gw in pairs(wind_gains) do
+    total_wind_w = total_wind_w + gw
   end
-  return tiles
+  if total_wind_w > max_wind_w and total_wind_w > 0 then
+    local scale = max_wind_w / total_wind_w
+    for w_unit, gw in pairs(wind_gains) do
+      wind_gains[w_unit] = gw * scale
+    end
+  end
+
+  return tiles, blocked_tiles, first_blocker, first_blocker_dist, shadowed_units, wind_gains
 end
 
 -- ============================================================================
@@ -165,42 +425,104 @@ function M.update(tick, dt_ticks)
   local pneu = get_pneu()
   local grid = bus.grid
   local mechanical = bus.modules.mechanical
+  local topology_dirty = (pneu.dirty == true)
 
-  local duct_index = build_duct_index(pneu.ducts)
-  local tile_airflow = {}
+  if topology_dirty then
+    pneu.watched_tiles = {}
+    pneu.watched_destroy_regs = {}
+  end
 
-  -- Deterministic blower iteration
+  -- Deterministic blower iteration + fast check if any strength changed when topology is clean
   local blower_units = {}
   for unit in pairs(pneu.blowers) do
     blower_units[#blower_units + 1] = unit
   end
   table.sort(blower_units)
 
+  local any_strength_changed = topology_dirty
   for i = 1, #blower_units do
     local unit = blower_units[i]
     local rec = pneu.blowers[unit]
     local ent = rec and rec.entity
     if ent and ent.valid then
       local strength = 0
+      local input_power_w = 0
       local range = BLOWER_RANGE
+      local m_speed = math.max(0.2, 1.0 + (ent.speed_bonus or 0))
+      local m_cons = math.max(0.2, 1.0 + (ent.consumption_bonus or 0))
 
       if rec.name == "er-blower" then
-        local rpm = mechanical and mechanical.get_machine_rpm(unit) or 0
+        local rpm = (not ent.disabled_by_control_behavior)
+          and (mechanical and mechanical.get_machine_rpm(unit) or 0) or 0
         rec.last_rpm = rpm
         if rpm > 0 then
-          strength = math.min(BLOWER_MAX_STRENGTH, rpm / energy.BASE_RPM)
+          strength = math.min(BLOWER_MAX_STRENGTH, rpm / energy.BASE_RPM) * m_speed
+          input_power_w = energy.mech_power_watts(rpm, energy.BLOWER_RATED_TORQUE_NM) * m_cons
         end
         range = BLOWER_RANGE
       elseif rec.name == "er-electric-fan" then
-        local powered = (not ent.disabled_by_control_behavior) and ((ent.energy or 0) >= FAN_MIN_ENERGY_J)
-        rec.last_powered = powered
-        if powered then
-          strength = FAN_STRENGTH
+        local avail_e = ent.energy or 0
+        local elec_ratio = (not ent.disabled_by_control_behavior)
+          and math.min(1.0, math.max(0.0, avail_e / FAN_FULL_INTERVAL_J)) or 0.0
+        rec.last_powered = (elec_ratio >= 0.05)
+        rec.last_elec_ratio = elec_ratio
+        if rec.last_powered then
+          strength = FAN_BASE_STRENGTH * elec_ratio * m_speed
+          input_power_w = FAN_RATED_ELEC_W * elec_ratio * m_cons
         end
         range = FAN_RANGE
       end
 
+      rec.next_strength = strength
+      rec.next_input_w = input_power_w
+      rec.range = range
+      if math.abs(strength - (rec.last_strength or -1)) > 1e-4
+        or math.abs(input_power_w - (rec.last_input_w or -1)) > 1.0
+        or rec.corridor_occ == nil then
+        any_strength_changed = true
+      end
+    else
+      pneu.blowers[unit] = nil
+      any_strength_changed = true
+    end
+  end
+
+  -- 0.000 ms steady-state skip when layout and blower drives are completely unchanged!
+  if not any_strength_changed then
+    return
+  end
+
+  local tile_airflow = {}
+  local entity_blockers = {}
+  local wind_coupling = {}
+
+  for i = 1, #blower_units do
+    local unit = blower_units[i]
+    local rec = pneu.blowers[unit]
+    local ent = rec and rec.entity
+    if ent and ent.valid then
+      local strength = rec.next_strength or 0
+      local input_w = rec.next_input_w or 0
+      local range = rec.range or BLOWER_RANGE
       rec.last_strength = strength
+      rec.last_input_w = input_w
+
+      local origins, dir = get_outlet_origins(ent)
+      if topology_dirty or rec.corridor_occ == nil or rec.cached_dir ~= dir then
+        rec.corridor_occ = build_corridor_occlusion(ent, origins, dir, range, true)
+        rec.cached_dir = dir
+      end
+
+      local emitted, _, first_blocker, first_dist, shadowed, wind_gains =
+        trace_emitter_plume(ent, strength, input_w, range, rec.corridor_occ)
+      rec.first_blocker = first_blocker
+      rec.first_blocker_dist = first_dist
+
+      for p_unit, blk in pairs(shadowed) do
+        if blk and blk.valid and not entity_blockers[p_unit] then
+          entity_blockers[p_unit] = blk
+        end
+      end
 
       if strength > 0 then
         local sidx = ent.surface_index
@@ -209,8 +531,7 @@ function M.update(tick, dt_ticks)
           stiles = {}
           tile_airflow[sidx] = stiles
         end
-        local emitted = compute_emitter_tiles(ent, strength, range, duct_index[sidx])
-        -- Within a single emitter, deduplicate tiles by max strength so 2 rays don't double-count
+        -- Deduplicate within a single emitter by max strength across its 2 columns
         local per_emitter = {}
         for j = 1, #emitted do
           local t = emitted[j]
@@ -220,7 +541,6 @@ function M.update(tick, dt_ticks)
             per_emitter[tk] = t
           end
         end
-        -- Across multiple blowers, airflow sums up to MAX_TOTAL_AIRFLOW (2.5)
         for tk, t in pairs(per_emitter) do
           local cur = stiles[tk]
           if cur then
@@ -232,18 +552,24 @@ function M.update(tick, dt_ticks)
             }
           end
         end
+
+        for w_unit, gw in pairs(wind_gains) do
+          if gw > 0 then
+            wind_coupling[w_unit] = (wind_coupling[w_unit] or 0) + gw
+          end
+        end
       end
-    else
-      pneu.blowers[unit] = nil
     end
   end
 
   pneu.tile_airflow = tile_airflow
+  pneu.entity_blockers = entity_blockers
+  pneu.wind_coupling = wind_coupling
   pneu.dirty = false
 end
 
 -- ============================================================================
--- Lifecycle Hooks
+-- Spatial Obstacle & Lifecycle Hooks
 -- ============================================================================
 
 function M.bind(runtime_bus)
@@ -255,7 +581,55 @@ function M.on_init()
 end
 
 function M.on_configuration_changed()
-  get_pneu().dirty = true
+  local pneu = get_pneu()
+  pneu.ducts = {}
+  pneu.dirty = true
+end
+
+function M.on_bounds_changed(surface_index, bounds)
+  if not (surface_index and bounds) then return end
+  local pneu = get_pneu()
+  if pneu.dirty then return end
+  local swatched = pneu.watched_tiles[surface_index]
+  if not swatched then return end
+  local grid = bus.grid
+  for tx = bounds.x1, bounds.x2 do
+    for ty = bounds.y1, bounds.y2 do
+      if swatched[grid.tile_key(tx, ty)] then
+        pneu.dirty = true
+        return
+      end
+    end
+  end
+end
+
+function M.on_spatial_entity_changed(entity)
+  if not (entity and entity.valid) then return end
+  if IGNORED_TYPES[entity.type] then return end
+  local pneu = get_pneu()
+  if pneu.dirty then return end
+  local swatched = pneu.watched_tiles[entity.surface_index]
+  if not swatched then return end
+  local grid = bus.grid
+  local x1, y1, x2, y2 = grid.entity_tile_bounds(entity)
+  for tx = x1, x2 do
+    for ty = y1, y2 do
+      if swatched[grid.tile_key(tx, ty)] then
+        pneu.dirty = true
+        return
+      end
+    end
+  end
+end
+
+function M.on_watched_object_destroyed(event)
+  local reg_id = event and event.registration_number
+  if not reg_id then return end
+  local pneu = get_pneu()
+  if pneu.watched_destroy_regs[reg_id] then
+    pneu.watched_destroy_regs[reg_id] = nil
+    pneu.dirty = true
+  end
 end
 
 function M.on_built(entity)
@@ -270,14 +644,10 @@ function M.on_built(entity)
       name = name,
       last_rpm = 0,
       last_powered = false,
-      last_strength = 0
-    }
-    pneu.dirty = true
-  elseif name == "er-air-duct" then
-    pneu.ducts[unit] = {
-      entity = entity,
-      name = name,
-      last_strength = 0
+      last_elec_ratio = 0,
+      last_strength = 0,
+      last_input_w = 0,
+      corridor_occ = nil
     }
     pneu.dirty = true
   elseif name == "er-cooling-fin" then
@@ -286,6 +656,9 @@ function M.on_built(entity)
       name = name,
       last_dissipation_w = 0
     }
+    M.on_spatial_entity_changed(entity)
+  else
+    M.on_spatial_entity_changed(entity)
   end
 end
 
@@ -297,7 +670,6 @@ function M.on_removed(entity, unit_number)
   end
   if pneu.ducts[unit_number] then
     pneu.ducts[unit_number] = nil
-    pneu.dirty = true
   end
   if pneu.fins[unit_number] then
     pneu.fins[unit_number] = nil
@@ -307,13 +679,18 @@ end
 function M.on_rotated(entity, prev_direction)
   if not (entity and entity.valid) then return end
   local name = entity.name
-  if name == "er-blower" or name == "er-electric-fan" or name == "er-air-duct" then
-    get_pneu().dirty = true
+  if name == "er-blower" or name == "er-electric-fan" then
+    local pneu = get_pneu()
+    local rec = entity.unit_number and pneu.blowers[entity.unit_number]
+    if rec then rec.corridor_occ = nil end
+    pneu.dirty = true
+  else
+    M.on_spatial_entity_changed(entity)
   end
 end
 
 -- ============================================================================
--- Cross-System Peer APIs (docs/ARCHITECTURE.md §3.4)
+-- Cross-System Peer APIs (master_design_spec.md §5.2 & §6.3)
 -- ============================================================================
 
 function M.get_airflow_at(surface_index, tx, ty)
@@ -326,22 +703,50 @@ function M.get_airflow_at(surface_index, tx, ty)
 end
 
 function M.get_entity_airflow(entity)
-  if not (entity and entity.valid) then return 0 end
+  if not (entity and entity.valid) then return 0, nil end
   local pneu = get_pneu()
   local stiles = pneu.tile_airflow[entity.surface_index]
-  if not stiles then return 0 end
-  local grid = bus.grid
-  local x1, y1, x2, y2 = grid.entity_tile_bounds(entity)
   local max_str = 0
-  for tx = x1, x2 do
-    for ty = y1, y2 do
-      local entry = stiles[grid.tile_key(tx, ty)]
-      if entry and entry.strength > max_str then
-        max_str = entry.strength
+  if stiles then
+    local grid = bus.grid
+    local x1, y1, x2, y2 = grid.entity_tile_bounds(entity)
+    for tx = x1, x2 do
+      for ty = y1, y2 do
+        local entry = stiles[grid.tile_key(tx, ty)]
+        if entry and entry.strength > max_str then
+          max_str = entry.strength
+        end
       end
     end
   end
-  return math.min(MAX_TOTAL_AIRFLOW, max_str)
+  local clamped = math.min(MAX_TOTAL_AIRFLOW, max_str)
+  local blocker = entity.unit_number and pneu.entity_blockers[entity.unit_number] or nil
+  if blocker and not blocker.valid then
+    blocker = nil
+  end
+  return clamped, blocker
+end
+
+-- Alias matching PR-1b spec signature
+M.get_airflow_at_entity = M.get_entity_airflow
+
+-- Returns (torque_boost_nm, power_gain_w, airflow_strength) for a windmill receiving open blower airflow.
+-- Strictly bounded by sum_w P_wind_gain <= 0.525 * P_blower_in (< 1.0, zero perpetual motion!).
+function M.get_wind_coupling_boost(windmill)
+  if not (windmill and windmill.valid and windmill.unit_number) then
+    return 0, 0, 0
+  end
+  if not WINDMILL_NAMES[windmill.name] then
+    return 0, 0, 0
+  end
+  local pneu = get_pneu()
+  local gain_w = pneu.wind_coupling[windmill.unit_number] or 0
+  local air = M.get_entity_airflow(windmill)
+  if gain_w <= 0 then
+    return 0, 0, air
+  end
+  local torque_boost_nm = gain_w / (energy.KAPPA * energy.BASE_RPM)
+  return torque_boost_nm, gain_w, air
 end
 
 -- ============================================================================
@@ -363,6 +768,8 @@ function M.get_inspector_data(unit_number, localised)
     local str = brec.last_strength or 0
     if (blower and rpm <= 0) or ent.disabled_by_control_behavior then str = 0 end
     local dir = OUTLET[bus.grid.snap_cardinal(ent.direction)]
+    local blocker = (brec.first_blocker and brec.first_blocker.valid) and brec.first_blocker or nil
+    local bdist = brec.first_blocker_dist
     local label, level, hint
     if ent.disabled_by_control_behavior then
       label, level = T("circuit", "Disabled by circuit network"), "warn"
@@ -375,8 +782,12 @@ function M.get_inspector_data(unit_number, localised)
       hint = T("fan-power", "Insufficient electric power (requires 250 kW).")
     elseif str > 0 then
       label, level = T("blowing", "Blowing (A = %s)", string.format("%.2f", str)), "ok"
+      if blocker then
+        local bname = localised and blocker.localised_name or blocker.name
+        hint = T("airflow-blocked", "Airflow occluded %s tiles %s by %s — clear the open corridor.",
+          tostring(bdist or 1), dir, bname)
+      end
     else
-      -- Pneumatics samples the shaft before the new allocation each interval.
       label, level = T("starting-fan", "Spinning up"), "warn"
     end
 
@@ -386,14 +797,14 @@ function M.get_inspector_data(unit_number, localised)
       metrics[1] = { label = T("shaft-network", "Shaft Network"), value = net and ("#" .. tostring(net.id)) or T("disconnected", "Disconnected") }
       metrics[2] = { label = T("input-rpm", "Input RPM"), value = energy.format_rpm(rpm) }
     else
-      metrics[1] = { label = T("electric-draw", "Power Draw"), value = brec.last_powered and "250 kW" or "0 W" }
+      metrics[1] = { label = T("electric-draw", "Power Draw"), value = brec.last_powered and energy.format_watts(brec.last_input_w or FAN_RATED_ELEC_W) or "0 W" }
     end
     local strength = string.format("%.2f", str)
     metrics[#metrics + 1] = { label = T("strength", "Airflow Strength"),
       value = blower and T("blower-max", "%s (max 2.00)", strength) or strength }
     local size = "2 × " .. tostring(blower and BLOWER_RANGE or FAN_RANGE)
-    metrics[#metrics + 1] = { label = T("cone", "Cone Coverage"),
-      value = T("cone-size", "%s tiles (+ Air Ducts)%s", size, localised and dir or "") }
+    metrics[#metrics + 1] = { label = T("cone", "Airflow Reach"),
+      value = T("cone-size", "%s open corridor %s", size, localised and dir or "") }
     return {
       title = { "entity-name." .. brec.name },
       domain = "pneumatic",
@@ -404,34 +815,17 @@ function M.get_inspector_data(unit_number, localised)
     }
   end
 
-  local drec = pneu.ducts[unit_number]
-  if drec and drec.entity and drec.entity.valid then
-    local ent = drec.entity
-    local tx, ty = bus.grid.pos_to_tile(ent.position)
-    local merged_str = M.get_airflow_at(ent.surface_index, tx, ty)
-    local str = (merged_str > 0) and merged_str or (drec.last_strength or 0)
-    local strength = string.format("%.2f", str)
-    return {
-      title = { "entity-name.er-air-duct" },
-      domain = "pneumatic",
-      status_text = str > 0 and T("channel", "Channeling (A = %s)", strength) or T("no-air", "No Airflow"),
-      status_level = str > 0 and "ok" or "warn",
-      metrics = {
-        { label = T("airflow", "Local Airflow"), value = strength },
-        { label = T("attenuation", "Attenuation"), value = T("duct-loss", "4% per tile (max 16 tiles)") }
-      },
-      bottlenecks = str <= 0 and {
-        T("duct-tip", "Outlet %s. Aim a fan at the back or side. Limit each path to 16 ducts.", OUTLET[bus.grid.snap_cardinal(ent.direction)])
-      } or nil
-    }
-  end
-
   local frec = pneu.fins[unit_number]
   if frec and frec.entity and frec.entity.valid then
     local ent = frec.entity
     local temp = ent.temperature or 15
-    local air = M.get_entity_airflow(ent)
+    local air, blocker = M.get_entity_airflow(ent)
     local diss_w = frec.last_dissipation_w or 0
+    local hint
+    if air <= 0 and blocker then
+      local bname = localised and blocker.localised_name or blocker.name
+      hint = T("fin-occluded", "Airflow blocked upstream by %s.", bname)
+    end
     return {
       title = { "entity-name.er-cooling-fin" },
       domain = "pneumatic",
@@ -442,6 +836,22 @@ function M.get_inspector_data(unit_number, localised)
         { label = T("temperature", "Temperature"), value = energy.format_temp(temp) },
         { label = T("air-boost", "Airflow Boost"), value = string.format("A = %.2f (%.2fx)", air, 1.0 + 2.5 * air) },
         { label = T("heat-rejection", "Heat Rejection"), value = energy.format_watts(diss_w) }
+      },
+      bottlenecks = hint and { hint } or nil
+    }
+  end
+
+  -- Legacy retired er-air-duct fallback inspector (only if present in an unmigrated save)
+  local er = bus.storage.get()
+  local erec = er.entities[unit_number]
+  if erec and erec.name == "er-air-duct" and erec.entity and erec.entity.valid then
+    return {
+      title = { "entity-name.er-air-duct" },
+      domain = "pneumatic",
+      status_text = T("duct-retired", "Retired (open airflow only)"),
+      status_level = "warn",
+      metrics = {
+        { label = T("airflow", "Local Airflow"), value = "0.00" }
       }
     }
   end
@@ -452,28 +862,20 @@ end
 function M.get_selection_overlay(entity)
   if not (entity and entity.valid and entity.unit_number) then return nil end
   local name = entity.name
-  if name ~= "er-blower" and name ~= "er-electric-fan" and name ~= "er-air-duct" then
+  if name ~= "er-blower" and name ~= "er-electric-fan" then
     return nil
   end
 
   local pneu = get_pneu()
   local grid = bus.grid
-  local duct_index = build_duct_index(pneu.ducts, true)
-  local sidx = entity.surface_index
-  local tiles = {}
-
-  if name == "er-blower" or name == "er-electric-fan" then
-    local rec = pneu.blowers[entity.unit_number]
-    local live_str = rec and rec.last_strength or 0
-    local preview_str = (live_str > 0) and live_str or ((name == "er-electric-fan") and FAN_STRENGTH or 1.0)
-    local range = (name == "er-electric-fan") and FAN_RANGE or BLOWER_RANGE
-    tiles = compute_emitter_tiles(entity, preview_str, range, duct_index[sidx], true)
-  else
-    local tx, ty = grid.pos_to_tile(entity.position)
-    local dir = grid.snap_cardinal(entity.direction)
-    local visited = { [grid.tile_key(tx, ty)] = true }
-    trace_airflow_ray(sidx, tx, ty, dir, DUCT_EXIT_JET_RANGE, 1.0, duct_index[sidx], tiles, visited, true)
-  end
+  local rec = pneu.blowers[entity.unit_number]
+  local live_str = rec and rec.last_strength or 0
+  local preview_str = (live_str > 0) and live_str or ((name == "er-electric-fan") and FAN_BASE_STRENGTH or 1.0)
+  local range = (name == "er-electric-fan") and FAN_RANGE or BLOWER_RANGE
+  local origins, dir = get_outlet_origins(entity)
+  local occ = (rec and rec.cached_dir == dir and rec.corridor_occ)
+    or build_corridor_occlusion(entity, origins, dir, range, false)
+  local tiles, blocked = trace_emitter_plume(entity, preview_str, 0, range, occ)
 
   local primitives = {}
   local seen = {}
@@ -483,8 +885,8 @@ function M.get_selection_overlay(entity)
     if not seen[tk] then
       seen[tk] = true
       local alpha = math.min(0.45, 0.14 + 0.16 * t.strength)
-      local color = t.is_duct
-        and { r = 0.40, g = 0.90, b = 1.00, a = alpha + 0.12 }
+      local color = t.porous
+        and { r = 0.42, g = 0.92, b = 0.78, a = alpha + 0.08 }
         or  { r = 0.55, g = 0.85, b = 0.98, a = alpha }
       primitives[#primitives + 1] = {
         type = "rectangle",
@@ -501,6 +903,22 @@ function M.get_selection_overlay(entity)
         from = { cx - v.x * 0.28, cy - v.y * 0.28 },
         to = { cx + v.x * 0.28, cy + v.y * 0.28 },
         color = { r = 0.85, g = 0.97, b = 1.00, a = 0.85 },
+        width = 2
+      }
+    end
+  end
+
+  for i = 1, #blocked do
+    local b = blocked[i]
+    local tk = grid.tile_key(b.tx, b.ty)
+    if not seen[tk] then
+      seen[tk] = true
+      primitives[#primitives + 1] = {
+        type = "rectangle",
+        left_top = { b.tx + 0.08, b.ty + 0.08 },
+        right_bottom = { b.tx + 0.92, b.ty + 0.92 },
+        color = { r = 1.00, g = 0.28, b = 0.18, a = 0.55 },
+        filled = false,
         width = 2
       }
     end

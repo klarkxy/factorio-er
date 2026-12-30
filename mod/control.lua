@@ -131,5 +131,17 @@ remote.add_interface("engineering_revolution", {
       return modules.endgame.start_trial(unit_number, tier or 1)
     end
     return false
+  end,
+  get_airflow_at = function(surface_index, tx, ty)
+    return modules.pneumatic.get_airflow_at(surface_index, tx, ty)
+  end,
+  get_airflow_at_entity = function(entity)
+    return modules.pneumatic.get_airflow_at_entity(entity)
+  end,
+  get_wind_coupling_boost = function(entity)
+    return modules.pneumatic.get_wind_coupling_boost(entity)
+  end,
+  get_temp_tier = function(temp_c)
+    return modules.thermal.get_temp_tier(temp_c)
   end
 })

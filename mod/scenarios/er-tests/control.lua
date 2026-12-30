@@ -86,6 +86,7 @@ local trial_test = require("__engineering-revolution__/scenarios/er-tests/trial"
 local startup_test = require("__engineering-revolution__/scenarios/er-tests/startup")
 local defense_test = require("__engineering-revolution__/scenarios/er-tests/defense")
 local armor = require("__engineering-revolution__/scenarios/er-tests/armor")
+local thermal_airflow_test = require("__engineering-revolution__/scenarios/er-tests/thermal_airflow")
 
 -- Arena Builder (flat grass + long shoreline water strip at y in [-25, -20])
 -- ============================================================================
@@ -265,8 +266,9 @@ local function setup_all_rigs(surface)
   p2_blower = place(surface, { name = "er-blower", position = { -14.0, -10.0 }, direction = defines.direction.south })
   p2_chamber = place(surface, { name = "er-combustion-chamber", position = { -14.5, -6.5 } }) -- covers x={-16,-15,-14}, y={-8,-7,-6}
   p2_chamber.insert({ name = "coal", count = 80 })
+  p2_chamber.temperature = 420
   for hx = -12, -8 do
-    place(surface, { name = "er-heat-pipe", position = { hx - 0.5, -6.5 } })
+    place(surface, { name = "er-heat-pipe", position = { hx - 0.5, -6.5 } }).temperature = 390
   end
   -- Heat pipe at hx=-10 -> (-10.5, -6.5) = tile (-11, -7).
   -- Boiler at (-10.5, -8.0) facing NORTH covers x={-12,-11,-10}, y={-9,-8}; South heat port at tile (-11, -8) exits S to (-11, -7)!
@@ -388,8 +390,8 @@ local function setup_all_rigs(surface)
   -- Heat connections on blast furnace S (-0.5, 1.5) & (0.5, 1.5) -> tiles (-59, 17) & (-58, 17) exit S to y=18.
   -- Electric Heater (2x2) at (-58.0, 19.0) covers x={-59,-58}, y={18,19} -> direct heat connection!
   local met_heater = place(surface, { name = "er-electric-heater", position = { -58.0, 19.0 } })
-  met_heater.temperature = 700
-  met_bf.temperature = 650
+  met_heater.temperature = 790
+  met_bf.temperature = 770
   -- Electric Fan blowing EAST onto blast furnace from (-62.0, 16.0)
   local met_fan = place(surface, { name = "er-electric-fan", position = { -62.0, 16.0 }, direction = defines.direction.east })
   -- Molten Pool directly North of Blast Furnace: BF N out at (-58.5, 14.5) = tile (-59, 14) & (-58, 14) exits N to y=13.
@@ -740,6 +742,19 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
+  if mode == "thermal_airflow" then
+    if tick == 1 then
+      local surface = game.surfaces[1]
+      build_arena(surface, 7, 80, 146, -28, 70)
+      unlock_all_er_techs()
+      thermal_airflow_test.setup(surface, assert_true, tlog)
+    elseif thermal_airflow_test.step(tick, assert_true, assert_near, tlog) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      script.finish_test(not state.failed)
+    end
+    return
+  end
+
   if mode == "stress100" or mode == "stress1000" then
     if tick == 1 then
       local target = (mode == "stress1000") and 1000 or 100
@@ -754,15 +769,18 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
-  -- Tick 1: Build arena, run Suite 1 Audit, and spawn all rigs for Suites 2-6
+  -- Tick 1: Build arena, run Suite 1 Audit, and spawn all rigs for Suites 2-6 + PR-1b
   if tick == 1 then
     local surface = game.surfaces[1]
-    build_arena(surface, 5, -100, 80, -28, 76)
+    build_arena(surface, 7, -100, 146, -28, 76)
     audit.run(assert_true, tlog)
     setup_all_rigs(surface)
+    thermal_airflow_test.setup(surface, assert_true, tlog)
     armor.run(assert_true)
     return
   end
+
+  thermal_airflow_test.step(tick, assert_true, assert_near, tlog)
 
   -- Tick 120 (2s): Initial steady-state checks across Playtests 1, 3, Optics, EM, HE Linear & Uncooled Ring, Cryo Heat Pump Active, GUI Inspector
   if tick == 120 then
@@ -845,8 +863,8 @@ script.on_event(defines.events.on_tick, function(event)
         insp_bad[#insp_bad + 1] = name
       end
     end
-    assert_true(insp_ok == #audit.entities, string.format("GUI Inspector get_inspector_data valid on ALL 51 ER entities (%d/51, bad=%s)",
-      insp_ok, table.concat(insp_bad, ",")))
+    assert_true(insp_ok == #audit.entities, string.format("GUI Inspector get_inspector_data valid on ALL %d ER entities (%d/%d, bad=%s)",
+      #audit.entities, insp_ok, #audit.entities, table.concat(insp_bad, ",")))
     return
   end
 
@@ -1036,8 +1054,8 @@ script.on_event(defines.events.on_tick, function(event)
       string.format("P2 Steam Loop: 3 assemblers driven by steam engine + flywheel run faster than direct WW (%.2fx > 0.67x)", p2.asms[1].crafting_speed))
     assert_true(p2.smelter.products_finished >= 2,
       string.format("P2 Shared Thermal: er-central-smelter smelted iron-plate via shared heat pipe (count=%d)", p2.smelter.products_finished))
-    assert_true(p2.recov.temperature > 15.5 and p2.recov.temperature <= 450.5,
-      string.format("P2 Waste Heat Recoverer: active recovery >15C and <=450C (temp=%.1fC)", p2.recov.temperature))
+    assert_true(p2.recov.temperature > 15.5 and p2.recov.temperature <= 350.5,
+      string.format("P2 Waste Heat Recoverer: active recovery >15C and <=350C (temp=%.1fC)", p2.recov.temperature))
     -- Remove ore from smelter so waste-heat recoverer stops receiving heat once in-flight plate completes!
     p2.smelter.get_inventory(defines.inventory.crafter_input).clear()
 
