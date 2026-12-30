@@ -6,6 +6,8 @@
 --      maintenance + nearby faulted/tripped machine monitoring & alerts) across both
 --      personal armor and mobile grid-equipped vehicles/trains.
 
+local protection = require("scripts.util.protection")
+
 local M = {}
 local bus
 
@@ -234,22 +236,26 @@ end
 
 local function inspect_entity_fault(entity)
   local uid = entity.unit_number
-  if not uid then return nil end
+  if not uid then return nil, nil end
   local er = bus.storage.get()
-  if not er.entities[uid] then return nil end
+  if not er.entities[uid] then return nil, nil end
+  local pstate = protection.get_state(uid)
+  if pstate and pstate.tripped then
+    return "protective_trip", pstate
+  end
   for _, entry in ipairs(bus.module_list or {}) do
     local mod = entry.mod
     if mod ~= M and mod.get_inspector_data then
       local info = mod.get_inspector_data(uid)
       if info then
         if info.status_level == "error" then
-          return info.status_text or "error"
+          return info.status_text or "error", nil
         end
-        return nil
+        return nil, nil
       end
     end
   end
-  return nil
+  return nil, nil
 end
 
 local function run_scanner(st, key, carrier, scanners, tick)
@@ -286,14 +292,23 @@ local function run_scanner(st, key, carrier, scanners, tick)
   end
 end
 
-local function emit_fault_alert(st, force, entity, tick)
+local function emit_fault_alert(st, force, entity, tick, pstate)
   local uid = entity.unit_number
   if not uid then return end
   local until_tick = st.alert_cooldowns[uid] or 0
   if tick < until_tick then return end
   st.alert_cooldowns[uid] = tick + ALERT_COOLDOWN_T
   local icon = { type = "item", name = "er-auto-repair-monitor" }
-  local msg = { "er-armor.monitor-alert", entity.localised_name }
+  local msg
+  if pstate and pstate.tripped then
+    msg = {
+      "er-protection.monitor-trip-alert",
+      entity.localised_name,
+      { "er-protection.reason-" .. (pstate.reason_key or "chamber-overtemp") }
+    }
+  else
+    msg = { "er-armor.monitor-alert", entity.localised_name }
+  end
   for _, player in pairs(force.connected_players) do
     if player.valid then
       player.add_custom_alert(entity, icon, msg, true)
@@ -312,7 +327,9 @@ local function run_monitor(st, key, carrier, monitors, tick)
   local repaired_count = 0
   local healed_hp = 0
   local fault_count = 0
+  local tripped_count = 0
   local first_fault_entity = nil
+  local first_fault_pstate = nil
   local last_fault_name = nil
   local mon_idx = 1
 
@@ -339,11 +356,15 @@ local function run_monitor(st, key, carrier, monitors, tick)
         end
       end
 
-      local fault = inspect_entity_fault(ent)
+      local fault, pstate = inspect_entity_fault(ent)
       if fault then
         fault_count = fault_count + 1
-        if not first_fault_entity then
+        if pstate and pstate.tripped then
+          tripped_count = tripped_count + 1
+        end
+        if (not first_fault_entity) or (pstate and pstate.tripped and not first_fault_pstate) then
           first_fault_entity = ent
+          first_fault_pstate = pstate
           last_fault_name = ent.name
         end
       end
@@ -351,7 +372,7 @@ local function run_monitor(st, key, carrier, monitors, tick)
   end
 
   if first_fault_entity then
-    emit_fault_alert(st, carrier.force, first_fault_entity, tick)
+    emit_fault_alert(st, carrier.force, first_fault_entity, tick, first_fault_pstate)
   end
 
   local prev_total = (st.monitor_state[key] and st.monitor_state[key].total_repaired_hp) or 0
@@ -361,6 +382,7 @@ local function run_monitor(st, key, carrier, monitors, tick)
     repaired_this_sweep = repaired_count,
     total_repaired_hp = prev_total + healed_hp,
     fault_count = fault_count,
+    tripped_count = tripped_count,
     last_fault_name = last_fault_name
   }
 end

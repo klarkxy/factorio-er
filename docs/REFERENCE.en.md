@@ -143,6 +143,17 @@ Send hot coolant to a cooling tower or steam to a consumer. Separate the streams
 
 </details>
 
+## Protective trips and auto-recovery
+
+<details>
+<summary>A machine shows Protected Trip or Derated — will it take damage or explode?</summary>
+
+Internal operating-envelope breaches **never lose HP, never explode, and never involve random wear or routine maintenance**. Dead-headed forced-draft combustion chambers, hot-blocked heat pumps, superheated unrefluxed distillation stages, uncooled high-field induction furnaces, and browned-out or uncooled high-luminosity RF cavities and particle targets follow a deterministic stress accumulator through **Envelope Warning** (50%–79%), **Derated** throttling (80%–99%), and **Protected Trip** (100% safe pause with zero fuel waste).
+
+Read the exact cause and recovery remedy in the left-side inspector; adjacent Sensor Bridges emit `signal-S` (`0–100`) and Analog Gauges deflect smoothly across their 16 needle positions. Protective trips pause only the faulted core while keeping cooling towers, heat pipes, cooling fins, fans, and reflux condensers active — once heat rejection, reflux, cooling airflow, or grid power is restored, stress decays across the hysteresis band and production **resumes automatically**.
+
+</details>
+
 ## Light, fields and beams
 
 <details>

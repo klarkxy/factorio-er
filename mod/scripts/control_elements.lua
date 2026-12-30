@@ -491,10 +491,10 @@ local function sample_physics_readings(sensor_ent, target, probe_tx, probe_ty)
     -- 5. Protection / Trip Accumulation Stress (0..100 %)
     local pstate = u and er.protection and er.protection.states and er.protection.states[u]
     if pstate then
-      if pstate.tripped then
+      if pstate.state == "tripped" then
         stress_pct = 100
       else
-        stress_pct = math.max(stress_pct, math.min(100, (pstate.u or 0) * 100.0))
+        stress_pct = math.max(stress_pct, math.min(100, math.floor((pstate.u or 0) * 100.0 + 0.5)))
       end
     elseif name == "er-heat-pump" and target.status == defines.entity_status.full_output then
       stress_pct = 100
