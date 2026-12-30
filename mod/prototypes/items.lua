@@ -29,19 +29,40 @@ add_entity_group("thermal", "er-thermal", {
   "er-waste-heat-recoverer"
 })
 
--- Domain 2: Mechanical (10)
+-- Domain 2: Mechanical (16 active + 3 deprecated legacy migration aliases)
 add_entity_group("mechanical", "er-mechanical", {
+  "er-hand-crank",
+  "er-windmill",
+  "er-large-windmill",
   "er-waterwheel",
-  "er-mechanical-assembler",
-  "er-mechanical-drill",
+  "er-combustion-engine",
   "er-steam-engine",
+  "er-high-pressure-turbine",
   "er-shaft",
-  "er-shaft-corner",
-  "er-shaft-junction",
+  "er-underground-shaft",
+  "er-gearbox",
   "er-clutch",
-  "er-power-splitter",
-  "er-flywheel"
+  "er-flywheel",
+  "er-mechanical-inserter",
+  "er-long-mechanical-inserter",
+  "er-mechanical-drill",
+  "er-mechanical-assembler"
 })
+
+-- Deprecated v0.1.0 shaft/splitter items (hidden from player UI; kept for save & sandbox compatibility)
+for idx, legacy_id in ipairs({ "er-shaft-corner", "er-shaft-junction", "er-power-splitter" }) do
+  items[#items + 1] = {
+    type = "item",
+    name = legacy_id,
+    icons = gfx.icons(legacy_id, "mechanical"),
+    subgroup = "er-mechanical",
+    order = string.format("z-legacy-%02d[%s]", idx, legacy_id),
+    place_result = legacy_id,
+    stack_size = 50,
+    hidden = true,
+    hidden_in_factoriopedia = true
+  }
+end
 
 -- Domain 3: Pneumatic (4)
 add_entity_group("pneumatic", "er-pneumatic", {

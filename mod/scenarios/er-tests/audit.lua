@@ -9,10 +9,12 @@ ALL_ENTITIES = {
   -- Thermal (6)
   "er-combustion-chamber", "er-heat-pipe", "er-central-smelter",
   "er-heat-boiler", "er-thermal-accumulator", "er-waste-heat-recoverer",
-  -- Mechanical (10)
-  "er-waterwheel", "er-mechanical-assembler", "er-mechanical-drill",
-  "er-steam-engine", "er-shaft", "er-shaft-corner", "er-shaft-junction",
-  "er-clutch", "er-power-splitter", "er-flywheel",
+  -- Mechanical (16 active in PR-1a; er-shaft-corner/junction/splitter retired to deprecated migration aliases)
+  "er-hand-crank", "er-windmill", "er-large-windmill",
+  "er-waterwheel", "er-combustion-engine", "er-steam-engine", "er-high-pressure-turbine",
+  "er-shaft", "er-underground-shaft", "er-gearbox", "er-clutch", "er-flywheel",
+  "er-mechanical-inserter", "er-long-mechanical-inserter",
+  "er-mechanical-drill", "er-mechanical-assembler",
   -- Pneumatic (4)
   "er-blower", "er-electric-fan", "er-air-duct", "er-cooling-fin",
   -- Power (3)
@@ -45,7 +47,7 @@ ALL_ITEMS = {
 
 ALL_5_FLUIDS = {
   "er-molten-iron", "er-molten-copper", "er-molten-steel",
-  "er-thermal-coolant", "er-reflux-vapor"
+  "er-thermal-coolant", "er-reflux-vapor", "er-mech-drive"
 }
 
 ALL_TECHS = {
@@ -99,12 +101,16 @@ local function audit(assert_true, tlog)
     assert_true(modules[name], "Active module: " .. name)
   end
 
-  -- 51 Entities
+  -- 57 Active Placeable Entities (+ 3 deprecated migration aliases still loadable)
   local ent_missing = {}
   for _, name in ipairs(ALL_ENTITIES) do
     if not prototypes.entity[name] then ent_missing[#ent_missing + 1] = name end
   end
-  assert_true(#ent_missing == 0, string.format("All 51 ER entities exist (missing=%d)", #ent_missing))
+  assert_true(#ent_missing == 0, string.format("All 57 active ER entities exist (missing=%d)", #ent_missing))
+  for _, legacy_id in ipairs({ "er-shaft-corner", "er-shaft-junction", "er-power-splitter" }) do
+    assert_true(prototypes.entity[legacy_id] ~= nil and prototypes.recipe[legacy_id] == nil,
+      "Legacy " .. legacy_id .. " retired from active recipes while preserving entity migration safety")
+  end
 
   -- All placeable and field equipment items
   local item_missing = {}
@@ -114,17 +120,17 @@ local function audit(assert_true, tlog)
   for _, name in ipairs(ALL_ITEMS) do
     if not prototypes.item[name] then item_missing[#item_missing + 1] = name end
   end
-  assert_true(#item_missing == 0, string.format("All 66 ER items exist (missing=%d)", #item_missing))
+  assert_true(#item_missing == 0, string.format("All 72 active ER items exist (missing=%d)", #item_missing))
 
   local data_item = prototypes.item["er-engineering-data"]
   assert_true(data_item ~= nil and data_item.type == "tool", "er-engineering-data registered as type='tool' for vanilla lab")
 
-  -- 5 Fluids
+  -- 6 Fluids (5 process fluids + hidden er-mech-drive coupling fluid)
   local fluid_missing = {}
   for _, name in ipairs(ALL_5_FLUIDS) do
     if not prototypes.fluid[name] then fluid_missing[#fluid_missing + 1] = name end
   end
-  assert_true(#fluid_missing == 0, string.format("All 5 custom fluids exist (missing=%d)", #fluid_missing))
+  assert_true(#fluid_missing == 0, string.format("All 6 custom fluids exist (missing=%d)", #fluid_missing))
 
   -- Only count authored recipes, not automatic recycling and barrel recipes.
   local er_recipe_count = 0
@@ -139,7 +145,7 @@ local function audit(assert_true, tlog)
     end
   end
   tlog("Auto-generated ER recycler/barrel recipes excluded: " .. tostring(#extra_recipes))
-  assert_true(er_recipe_count == 117, string.format("All 117 ER recipes exist (actual=%d)", er_recipe_count))
+  assert_true(er_recipe_count == 124, string.format("All 124 ER recipes exist (actual=%d)", er_recipe_count))
 
   -- 34 ER Technologies
   local tech_missing = {}
@@ -219,7 +225,7 @@ local function audit(assert_true, tlog)
       orphan_recipes[#orphan_recipes + 1] = rname
     end
   end
-  assert_true(#orphan_recipes == 0, string.format("All 117 ER recipes have a source technology or start enabled (orphans=%d)", #orphan_recipes))
+  assert_true(#orphan_recipes == 0, string.format("All 124 ER recipes have a source technology or start enabled (orphans=%d)", #orphan_recipes))
 
   progression.run(assert_true)
   blueprints.run(assert_true)

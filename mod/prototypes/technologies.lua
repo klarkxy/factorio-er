@@ -53,12 +53,14 @@ data:extend({
     prerequisites = { "automation-science-pack" },
     essential = true,
     effects = unlock_recipes({
-      "er-shaft-corner",
-      "er-shaft-junction",
+      "er-underground-shaft",
+      "er-gearbox",
       "er-clutch",
-      "er-power-splitter",
       "er-flywheel",
-      "er-mechanical-drill"
+      "er-mechanical-inserter",
+      "er-long-mechanical-inserter",
+      "er-mechanical-drill",
+      "er-combustion-engine"
     }),
     unit = {
       count = 10,
@@ -108,7 +110,8 @@ data:extend({
     prerequisites = { "er-thermal-engineering" },
     effects = unlock_recipes({
       "er-heat-boiler",
-      "er-steam-engine"
+      "er-steam-engine",
+      "er-high-pressure-turbine"
     }),
     essential = true,
     unit = { count = 20, time = 15, ingredients = PACKS_RED },
@@ -201,7 +204,7 @@ data:extend({
     type = "technology", name = "er-precision-engineering",
     icons = gfx.tech_icons("er-tech-mechanical", "mechanical"),
     prerequisites = { "chemical-science-pack" }, essential = true,
-    effects = unlock_recipes({ "er-precision-frame", "er-shaft-endurance-test", "er-make-thermal-coolant" }),
+    effects = unlock_recipes({ "er-precision-frame", "er-large-windmill", "er-shaft-endurance-test", "er-make-thermal-coolant" }),
     unit = { count = 250, time = 30, ingredients = PACKS_RGB },
     order = "d-er-4[precision]"
   },

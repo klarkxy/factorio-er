@@ -3,6 +3,7 @@
 local M = {}
 local TAG = "er-controls"
 local RATIOS = { ["50/50"]=true, ["25/75"]=true, ["75/25"]=true, priority_north=true }
+local GEAR_RATIOS = { torque_2_1=true, speed_1_2=true }
 local MODES = { manual=true, air=true, alarm=true }
 local BIAS = { low=true, balanced=true, high=true }
 
@@ -12,6 +13,8 @@ function M.read(er, entity)
   local node = er.mechanical.nodes[id]
   if node and node.name == "er-clutch" then
     return { name = node.name, enabled = node.manual_engaged ~= false, mode = node.interlock or "manual" }
+  elseif node and node.name == "er-gearbox" then
+    return { name = node.name, ratio = node.gear_ratio_mode or "torque_2_1" }
   elseif node and node.name == "er-power-splitter" then
     return { name = node.name, ratio = node.splitter_mode }
   end
@@ -33,6 +36,11 @@ function M.apply(er, entity, prefs)
       node.radar_covered = nil
     end
     er.mechanical.dirty = true
+  elseif node and node.name == "er-gearbox" and GEAR_RATIOS[prefs.ratio] then
+    if node.gear_ratio_mode ~= prefs.ratio then
+      node.gear_ratio_mode = prefs.ratio
+      er.mechanical.dirty = true
+    end
   elseif node and node.name == "er-power-splitter" and RATIOS[prefs.ratio] then
     node.splitter_mode = prefs.ratio
   elseif er.chemistry.stages[id] and BIAS[prefs.bias] then

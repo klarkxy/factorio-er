@@ -4,6 +4,7 @@ local gfx = require("prototypes.sounds_and_sprites")
 local controls = require("scripts.util.controls")
 local tracked = { ["stone-furnace"]=true, ["steel-furnace"]=true, radar=true, lab=true, biolab=true, ["er-steam-turret"]=true }
 for name in pairs(gfx.ENTITY_SPECS) do tracked[name] = true end
+for name in pairs(gfx.MECH_V2_SPECS or {}) do tracked[name] = true end
 local names = {}
 for name in pairs(tracked) do
   if prototypes.entity[name] then names[#names + 1] = name end
@@ -26,6 +27,9 @@ return function(bus, dispatch)
     if event then
       controls.restore(er, entity, event)
       if entity.name == "er-clutch" then bus.modules.defense.on_controls_changed(entity) end
+      if entity.name == "er-gearbox" and bus.modules.mechanical.on_controls_changed then
+        bus.modules.mechanical.on_controls_changed(entity)
+      end
     end
   end
 

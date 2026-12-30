@@ -86,6 +86,7 @@ local trial_test = require("__engineering-revolution__/scenarios/er-tests/trial"
 local startup_test = require("__engineering-revolution__/scenarios/er-tests/startup")
 local defense_test = require("__engineering-revolution__/scenarios/er-tests/defense")
 local armor = require("__engineering-revolution__/scenarios/er-tests/armor")
+local mech_v2_test = require("__engineering-revolution__/scenarios/er-tests/mechanical_v2")
 
 -- Arena Builder (flat grass + long shoreline water strip at y in [-25, -20])
 -- ============================================================================
@@ -166,26 +167,21 @@ local function setup_all_rigs(surface)
   cs_ins.insert({ name = "coal", count = 10 })
   state.rigs.cold = { ww = cs_ww, clutch = cs_clutch, comb = cs_comb, asm = cs_asm, ins = cs_ins }
 
-  -- 2C: Power Splitter Rig (protects blower on North branch vs 4 bus assemblers)
-  -- Waterwheel (-49.5, -18.5) -> South shaft (-49.5, -16.5) -> Power Splitter (-49.5, -15.5) facing EAST!
-  -- Wait: Splitter facing EAST has PROTECTED port = EAST (exits to tile -49, -16), bus ports N/S/W!
-  -- Let's make it super clean: Waterwheel (-49.5, -18.5) South port tile (-50, -18) exits S to (-50, -17).
-  -- Shaft (-49.5, -16.5) tile (-50, -17) N/S -> Shaft (-49.5, -15.5) tile (-50, -16) N/S -> Splitter (-49.5, -14.5) tile (-50, -15) facing WEST (protected = WEST!).
-  -- Protected West branch: Blower (2x2) at (-51.0, -14.0) facing NORTH -> covers x={-52,-51}, y={-15,-14}; East port at (-51,-15) connects to Splitter West port (-50,-15)!
-  -- Main bus East of Splitter: 4 assemblers at (-47.5, -14.5), (-44.5, -14.5), (-41.5, -14.5), (-38.5, -14.5) -> first asm West port is (-49, -15) connecting to Splitter East port (-50, -15)!
+  -- 2C: Industrial Gearbox Rig (replaces retired v0.1.0 er-power-splitter)
+  -- Waterwheel (-49.5, -18.5) [60 RPM, 60 N*m] -> South shafts -> Gearbox (-49.5, -14.5) facing NORTH (S=out? Wait: facing NORTH has N=in, S=out!)
+  -- Waterwheel South port (-50, -18) -> shaft (-49.5, -16.5) -> shaft (-49.5, -15.5) -> Gearbox (-49.5, -14.5, facing NORTH: N=in, S=out, speed_1_2 -> 120 RPM, 28.8 N*m!)
+  -- -> corner shaft (-49.5, -13.5) -> East Assembler (-47.5, -13.5) [15 N*m <= 28.8 N*m -> runs at 120 RPM = 2.0x!]
   local sp_ww = place(surface, { name = "er-waterwheel", position = { -49.5, -18.5 }, direction = defines.direction.north })
   place(surface, { name = "er-shaft", position = { -49.5, -16.5 }, direction = defines.direction.north })
   place(surface, { name = "er-shaft", position = { -49.5, -15.5 }, direction = defines.direction.north })
-  local sp_split = place(surface, { name = "er-power-splitter", position = { -49.5, -14.5 }, direction = defines.direction.west })
-  local sp_blower = place(surface, { name = "er-blower", position = { -51.0, -14.0 }, direction = defines.direction.north })
-  local sp_asms = {}
-  for i = 1, 4 do
-    local a = place(surface, { name = "er-mechanical-assembler", position = { -47.5 + (i - 1) * 3, -14.5 }, direction = defines.direction.north })
-    a.set_recipe("iron-gear-wheel")
-    a.insert({ name = "iron-plate", count = 500 })
-    sp_asms[i] = a
-  end
-  state.rigs.splitter = { ww = sp_ww, splitter = sp_split, blower = sp_blower, asms = sp_asms }
+  local sp_gb = place(surface, { name = "er-gearbox", position = { -49.5, -14.5 }, direction = defines.direction.north })
+  storage.er.mechanical.nodes[sp_gb.unit_number].gear_ratio_mode = "speed_1_2"
+  storage.er.mechanical.dirty = true
+  place(surface, { name = "er-shaft", position = { -49.5, -13.5 }, direction = defines.direction.north })
+  local sp_asm = place(surface, { name = "er-mechanical-assembler", position = { -47.5, -13.5 }, direction = defines.direction.north })
+  sp_asm.set_recipe("iron-gear-wheel")
+  sp_asm.insert({ name = "iron-plate", count = 500 })
+  state.rigs.gearbox_p1 = { ww = sp_ww, gearbox = sp_gb, asm = sp_asm }
 
   -- --------------------------------------------------------------------------
   -- SUITE 3: PLAYTEST 2 — Finite Coal + 1 Waterwheel + Thermal/Airflow/Steam + Conservation
@@ -662,7 +658,7 @@ local function setup_stress_factory(surface, target_count)
     for r = 1, 8 do
       if total >= math.floor(target_count * 0.48) then break end
       place(surface, { name = "er-shaft", position = { wx, -16.5 + (r - 1) * 3 }, direction = defines.direction.north })
-      place(surface, { name = "er-shaft-junction", position = { wx, -15.5 + (r - 1) * 3 } })
+      place(surface, { name = "er-shaft", position = { wx, -15.5 + (r - 1) * 3 } })
       place(surface, { name = "er-shaft", position = { wx, -14.5 + (r - 1) * 3 }, direction = defines.direction.north })
       local a1 = place(surface, { name = "er-mechanical-assembler", position = { wx + 2.0, -15.5 + (r - 1) * 3 } })
       a1.set_recipe("iron-gear-wheel")
@@ -760,30 +756,28 @@ script.on_event(defines.events.on_tick, function(event)
     build_arena(surface, 5, -100, 80, -28, 76)
     audit.run(assert_true, tlog)
     setup_all_rigs(surface)
+    mech_v2_test.setup(surface, assert_true, assert_near)
     armor.run(assert_true)
     return
   end
 
   -- Tick 120 (2s): Initial steady-state checks across Playtests 1, 3, Optics, EM, HE Linear & Uncooled Ring, Cryo Heat Pump Active, GUI Inspector
   if tick == 120 then
-    tlog("=== TICK 120: Playtest 1 (3-Row + Splitter), Playtest 3 (Idle Gen), Optics, EM, HE Linear ===")
+    tlog("=== TICK 120: Playtest 1 (Rigid 3-Row + Gearbox), Playtest 3 (Idle Gen), Optics, EM, HE Linear ===")
     local p1 = state.rigs.p1
-    assert_near(p1.a1.crafting_speed, 40 / 60, 0.02, "P1: 3-machine row asm1 = 40 RPM (0.667x)")
-    assert_near(p1.a2.crafting_speed, 40 / 60, 0.02, "P1: 3-machine row asm2 = 40 RPM (0.667x)")
-    assert_near(p1.a3.crafting_speed, 40 / 60, 0.02, "P1: 3-machine row asm3 = 40 RPM (0.667x)")
+    -- Waterwheel (60 RPM, 60 N*m) drives 3 assemblers (3 * 15 = 45 N*m <= 60 N*m) at rigid 60 RPM (1.0x)!
+    assert_near(p1.a1.crafting_speed, 1.0, 0.02, "P1 Rigid-Shaft: 3-machine row asm1 = 60 RPM (1.00x)")
+    assert_near(p1.a2.crafting_speed, 1.0, 0.02, "P1 Rigid-Shaft: 3-machine row asm2 = 60 RPM (1.00x)")
+    assert_near(p1.a3.crafting_speed, 1.0, 0.02, "P1 Rigid-Shaft: 3-machine row asm3 = 60 RPM (1.00x)")
 
     -- Now JAM middle assembler (fill output inventory with pipes!)
     local mid_out = p1.a2.get_inventory(defines.inventory.crafter_output)
     mid_out.insert({ name = "pipe", count = 1000 })
 
-    -- Power Splitter 50/50 check: blower gets 60 RPM (A = 1.00), 4 bus assemblers get 15 RPM (0.25x) each!
-    local sp = state.rigs.splitter
-    local sp_b_info = remote.call("engineering_revolution", "get_entity_info", sp.blower.unit_number)
-    assert_near(sp.asms[1].crafting_speed, 15 / 60, 0.02, "P1 Splitter 50/50: bus asm1 gets 15 RPM (0.25x)")
-    assert_near(sp.asms[4].crafting_speed, 15 / 60, 0.02, "P1 Splitter 50/50: bus asm4 gets 15 RPM (0.25x)")
-    local sp_b_str = tostring(sp_b_info and sp_b_info.status_text)
-    assert_true(sp_b_info ~= nil and sp_b_str:find("1.00", 1, true) ~= nil,
-      "P1 Splitter 50/50: protected blower branch receives 60 RPM / A=1.00 (status=" .. sp_b_str .. ")")
+    -- Gearbox 1:2 Speed check: Waterwheel 60 RPM -> 120 RPM (2.0x) on downstream assembler!
+    local gb_p1 = state.rigs.gearbox_p1
+    assert_near(gb_p1.asm.crafting_speed, 2.0, 0.03, "P1 Gearbox 1:2 Speed: steps 60 RPM waterwheel up to 120 RPM (2.0x)")
+    mech_v2_test.check_tick_120(assert_true, assert_near)
 
     -- Clutch circuit condition checked at tick 240 (verified disengaged -> cold-start -> engaged)
 
@@ -845,8 +839,8 @@ script.on_event(defines.events.on_tick, function(event)
         insp_bad[#insp_bad + 1] = name
       end
     end
-    assert_true(insp_ok == #audit.entities, string.format("GUI Inspector get_inspector_data valid on ALL 51 ER entities (%d/51, bad=%s)",
-      insp_ok, table.concat(insp_bad, ",")))
+    assert_true(insp_ok == #audit.entities, string.format("GUI Inspector get_inspector_data valid on ALL %d active ER entities (%d/%d, bad=%s)",
+      #audit.entities, insp_ok, #audit.entities, table.concat(insp_bad, ",")))
     return
   end
 
@@ -873,9 +867,10 @@ script.on_event(defines.events.on_tick, function(event)
     local sec = comb_cb.sections[1]
     sec.set_slot(1, { value = { type = "virtual", name = "signal-A", quality = "normal" }, min = 1 })
 
-    -- Playtest 3A: Idle generator buffer settled -> draws 0 RPM -> sibling assembler gets full 120 RPM (2.0x)!
+    -- Playtest 3A: Idle generator buffer settled -> draws 0 torque -> sibling assembler keeps full 60 RPM (1.0x)!
     local p3 = state.rigs.p3
-    assert_near(p3.sibling_asm.crafting_speed, 2.0, 0.05, "P3 Idle Generator draws 0 RPM -> sibling assembler keeps full 120 RPM (2.0x)")
+    assert_near(p3.sibling_asm.crafting_speed, 1.0, 0.05, "P3 Idle Generator draws 0 torque -> sibling assembler keeps full 60 RPM (1.0x)")
+    mech_v2_test.check_tick_240(assert_true, assert_near)
     -- Now bridge electrical grid from generator to remote motor!
     place(game.surfaces[1], { name = "small-electric-pole", position = { 43.5, -11.5 } })
 
@@ -932,8 +927,9 @@ script.on_event(defines.events.on_tick, function(event)
     local p1 = state.rigs.p1
     assert_near(p1.a1.crafting_speed, 60 / 60, 0.02, "P1 Starved Middle: outer asm1 gets 60 RPM (1.0x)")
     assert_near(p1.a3.crafting_speed, 60 / 60, 0.02, "P1 Starved Middle: outer asm3 gets 60 RPM (1.0x)")
-    -- Refill middle assembler -> should auto re-enter at 40 RPM!
+    -- Refill middle assembler -> should auto re-enter at rigid 60 RPM (1.0x)!
     p1.a2.insert({ name = "iron-plate", count = 200 })
+    mech_v2_test.check_tick_360(assert_true)
 
     -- Cold-start resumed check
     local cold = state.rigs.cold
@@ -981,8 +977,9 @@ script.on_event(defines.events.on_tick, function(event)
     tlog("=== TICK 540: P1 Re-Entry, P2 Conservation & Stone Furnace, P3 Remote/Loop, Cryo Crossover & Stall ===")
     -- P1 Auto Re-Entry
     local p1 = state.rigs.p1
-    assert_near(p1.a1.crafting_speed, 40 / 60, 0.02, "P1 Refill Re-Entry: asm1 returns to 40 RPM (0.667x)")
-    assert_near(p1.a2.crafting_speed, 40 / 60, 0.02, "P1 Refill Re-Entry: asm2 returns to 40 RPM (0.667x)")
+    assert_near(p1.a1.crafting_speed, 1.0, 0.02, "P1 Refill Re-Entry: asm1 maintains rigid 60 RPM (1.0x)")
+    assert_near(p1.a2.crafting_speed, 1.0, 0.02, "P1 Refill Re-Entry: asm2 resumes rigid 60 RPM (1.0x)")
+    mech_v2_test.check_tick_540(assert_true)
 
     -- Thermal Conservation (Unblown vs Blown Combustion Chamber)
     local tc = state.rigs.thermal_cons

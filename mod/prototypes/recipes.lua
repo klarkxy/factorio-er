@@ -88,64 +88,104 @@ add_building_recipe("er-waste-heat-recoverer", false, 4.0, {
   item_ing("advanced-circuit", 4)
 }, 1, "thermal", 6)
 
--- Domain 2: Mechanical (10) — Stage 0 starters enabled = true!
+-- Domain 2: Mechanical (16 active entities; er-shaft-corner/junction/splitter retired!)
+add_building_recipe("er-hand-crank", true, 1.5, {
+  item_ing("iron-plate", 3),
+  item_ing("iron-gear-wheel", 2)
+}, 1, "mechanical", 1)
+
+add_building_recipe("er-windmill", true, 3.0, {
+  item_ing("iron-plate", 8),
+  item_ing("iron-gear-wheel", 4),
+  item_ing("er-shaft", 2)
+}, 1, "mechanical", 2)
+
+add_building_recipe("er-large-windmill", false, 8.0, {
+  item_ing("er-precision-frame", 6),
+  item_ing("steel-plate", 24),
+  item_ing("iron-gear-wheel", 16),
+  item_ing("er-shaft", 6)
+}, 1, "mechanical", 3)
+
 add_building_recipe("er-waterwheel", true, 2.0, {
   item_ing("iron-plate", 12),
   item_ing("iron-gear-wheel", 6),
   item_ing("stone", 10)
-}, 1, "mechanical", 1)
+}, 1, "mechanical", 4)
 
-add_building_recipe("er-mechanical-assembler", true, 2.0, {
+add_building_recipe("er-combustion-engine", false, 3.0, {
   item_ing("iron-plate", 12),
   item_ing("iron-gear-wheel", 8),
-  item_ing("copper-plate", 4)
-}, 1, "mechanical", 2)
-
-add_building_recipe("er-mechanical-drill", false, 2.0, {
-  item_ing("iron-plate", 10),
-  item_ing("iron-gear-wheel", 6),
-  item_ing("er-shaft", 1)
-}, 1, "mechanical", 3)
+  item_ing("pipe", 4),
+  item_ing("er-shaft", 2)
+}, 1, "mechanical", 5)
 
 add_building_recipe("er-steam-engine", false, 3.0, {
   item_ing("iron-plate", 15),
   item_ing("iron-gear-wheel", 10),
   item_ing("pipe", 6),
   item_ing("er-shaft", 2)
-}, 1, "mechanical", 4)
+}, 1, "mechanical", 6)
+
+add_building_recipe("er-high-pressure-turbine", false, 6.0, {
+  item_ing("steel-plate", 25),
+  item_ing("iron-gear-wheel", 20),
+  item_ing("pipe", 12),
+  item_ing("er-shaft", 4)
+}, 1, "mechanical", 7)
 
 add_building_recipe("er-shaft", true, 0.5, {
   item_ing("iron-plate", 2),
   item_ing("iron-gear-wheel", 1)
-}, 2, "mechanical", 5)
+}, 2, "mechanical", 8)
 
-add_building_recipe("er-shaft-corner", false, 0.5, {
-  item_ing("er-shaft", 1),
-  item_ing("iron-gear-wheel", 1)
-}, 1, "mechanical", 6)
-
-add_building_recipe("er-shaft-junction", false, 0.5, {
-  item_ing("er-shaft", 2),
+add_building_recipe("er-underground-shaft", false, 1.0, {
+  item_ing("er-shaft", 4),
+  item_ing("iron-plate", 6),
   item_ing("iron-gear-wheel", 2)
-}, 1, "mechanical", 7)
+}, 2, "mechanical", 9)
+
+add_building_recipe("er-gearbox", false, 1.5, {
+  item_ing("er-shaft", 2),
+  item_ing("iron-gear-wheel", 6),
+  item_ing("iron-plate", 4)
+}, 1, "mechanical", 10)
 
 add_building_recipe("er-clutch", false, 1.0, {
   item_ing("er-shaft", 1),
   item_ing("iron-gear-wheel", 2),
   item_ing("copper-cable", 2)
-}, 1, "mechanical", 8)
-
-add_building_recipe("er-power-splitter", false, 1.5, {
-  item_ing("er-shaft", 2),
-  item_ing("iron-gear-wheel", 4),
-  item_ing("iron-plate", 4)
-}, 1, "mechanical", 9)
+}, 1, "mechanical", 11)
 
 add_building_recipe("er-flywheel", false, 3.0, {
   item_ing("iron-plate", 25),
   item_ing("iron-gear-wheel", 12),
   item_ing("er-shaft", 2)
-}, 1, "mechanical", 10)
+}, 1, "mechanical", 12)
+
+add_building_recipe("er-mechanical-inserter", false, 0.5, {
+  item_ing("iron-plate", 1),
+  item_ing("iron-gear-wheel", 1),
+  item_ing("er-shaft", 1)
+}, 1, "mechanical", 13)
+
+add_building_recipe("er-long-mechanical-inserter", false, 0.5, {
+  item_ing("iron-plate", 2),
+  item_ing("iron-gear-wheel", 2),
+  item_ing("er-shaft", 1)
+}, 1, "mechanical", 14)
+
+add_building_recipe("er-mechanical-drill", false, 2.0, {
+  item_ing("iron-plate", 10),
+  item_ing("iron-gear-wheel", 6),
+  item_ing("er-shaft", 1)
+}, 1, "mechanical", 15)
+
+add_building_recipe("er-mechanical-assembler", true, 2.0, {
+  item_ing("iron-plate", 12),
+  item_ing("iron-gear-wheel", 8),
+  item_ing("copper-plate", 4)
+}, 1, "mechanical", 16)
 
 -- Domain 3: Pneumatic (4) — er-blower enabled = true at game start!
 add_building_recipe("er-blower", true, 1.5, {

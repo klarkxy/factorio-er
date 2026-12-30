@@ -71,5 +71,23 @@ data:extend({
     base_color = { r = 0.90, g = 0.85, b = 0.45 },
     flow_color = { r = 0.98, g = 0.95, b = 0.70 },
     auto_barrel = false
+  },
+  {
+    -- Hidden virtual mechanical transmission medium for C++ fluid-segment pass-through inserters
+    -- and underground shaft pairing (connection_category = "er-shaft", isolated from fluid pipes).
+    type = "fluid",
+    name = "er-mech-drive",
+    subgroup = "er-fluids",
+    order = "z[er-mech-drive]",
+    icon = "__engineering-revolution__/graphics/icons/er-mech-drive.png",
+    icon_size = 64,
+    default_temperature = 0,
+    max_temperature = 240,
+    heat_capacity = "1kJ",
+    base_color = { r = 0.55, g = 0.58, b = 0.62 },
+    flow_color = { r = 0.78, g = 0.82, b = 0.86 },
+    auto_barrel = false,
+    hidden = true,
+    hidden_in_factoriopedia = true
   }
 })

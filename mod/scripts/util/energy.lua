@@ -3,16 +3,23 @@
 
 local M = {}
 
--- Mechanical Sharing Reference
-M.BASE_RPM = 60.0                   -- 60 RPM = 1.0x crafting / mining speed
-M.WATTS_PER_RPM = 5000.0            -- 5 kW mechanical per RPM (60 RPM = 300 kW)
-M.MIN_SPEED_BONUS = -0.9999         -- Factorio 2.1 speed_limits.low floor
-M.MAX_SPEED_BONUS = 1000.0          -- Factorio 2.1 speed_limits.high ceiling
+-- Mechanical Sharing & Rigid-Shaft Torque Reference (#20)
+M.BASE_RPM = 60.0                      -- 60 RPM = 1.0x crafting / mining speed
+M.KAPPA_WATTS_PER_RPM_NM = 100.0       -- P_mech [W] = 100 * RPM * Torque [N*m] (60 RPM * 1 N*m = 6 kW)
+M.WATTS_PER_RPM = 5000.0               -- Legacy bridge unit for power.lua (1 eq RPM = 5 kW mechanical)
+M.MIN_SPEED_BONUS = -0.9999            -- Factorio 2.1 speed_limits.low floor (never applied to idle UI!)
+M.MAX_SPEED_BONUS = 1000.0             -- Factorio 2.1 speed_limits.high ceiling
 
--- Conversion Efficiencies (strictly < 1.0 on every closed round-trip!)
-M.STEAM_ENGINE_EFFICIENCY     = 0.85 -- Steam thermal -> Mechanical RPM
-M.GENERATOR_EFFICIENCY        = 0.85 -- Mechanical RPM -> Electric W (4.25 kW / RPM)
-M.MOTOR_EFFICIENCY            = 0.85 -- Electric W -> Mechanical RPM (round-trip = 0.7225 < 1.0)
+-- Mechanical Transmission Losses & Efficiencies (strictly < 1.0 on every closed round-trip!)
+M.SHAFT_DRAG_NM                = 0.08  -- Surface shaft bearing drag torque per tile (N*m)
+M.UG_SHAFT_DRAG_NM             = 0.35  -- Underground shaft drop-gear drag per paired span (N*m)
+M.GEARBOX_EFFICIENCY           = 0.96  -- Per-gearbox mesh efficiency (< 1.0)
+M.FLYWHEEL_EFFICIENCY          = 0.95  -- Charge & discharge efficiency each way (round-trip 0.9025 < 1.0)
+M.COMBUSTION_ENGINE_EFFICIENCY = 0.80  -- Chemical fuel -> Mechanical shaft work
+M.STEAM_ENGINE_EFFICIENCY      = 0.85  -- 165C+ Steam thermal -> Mechanical shaft work
+M.HP_TURBINE_EFFICIENCY        = 0.88  -- 350C+ High-pressure steam -> Mechanical shaft work
+M.GENERATOR_EFFICIENCY         = 0.85  -- Mechanical W -> Electric W
+M.MOTOR_EFFICIENCY             = 0.85  -- Electric W -> Mechanical W (round-trip = 0.7225 < 1.0)
 M.ELECTRIC_HEATER_EFFICIENCY  = 0.95 -- Electric W -> Thermal W
 M.WASTE_HEAT_RECOVERY_CAP     = 0.35 -- Max fraction of consumed thermal power recoverable
 M.HEAT_PUMP_DEFAULT_COP       = 2.50 -- Q_cold = COP * W_elec; Q_hot = Q_cold + W_elec (strictly conserved)
@@ -106,6 +113,14 @@ end
 
 function M.format_rpm(rpm)
   return string.format("%.1f RPM", rpm or 0)
+end
+
+function M.format_torque(nm)
+  return string.format("%.1f N·m", nm or 0)
+end
+
+function M.mech_watts(rpm, torque_nm)
+  return math.max(0, rpm or 0) * math.max(0, torque_nm or 0) * M.KAPPA_WATTS_PER_RPM_NM
 end
 
 function M.format_temp(c)
