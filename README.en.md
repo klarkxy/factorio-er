@@ -4,23 +4,25 @@
 
 ![A waterwheel drives a pair of gears on the riverbank through a long shaft](docs/images/waterwheel.webp)
 
-Engineering Revolution is an industrial overhaul for Factorio 2.1. The tech tree starts with water power and goes all the way to particle accelerators. You can finish the game on a single planet.
+Engineering Revolution is an industrial overhaul for Factorio 2.1. You can build everything from your first water-powered workshop to a particle accelerator on a single planet.
 
-In vanilla Factorio, when you lay out a row of gear assemblers, you count how many a yellow belt can feed. Here you also have to work out how many a drive shaft can turn.
+The overhaul reworks the tech tree while keeping familiar materials, components and logistics. The mod adds 50 machines and components you can place in the world, four other items and five fluids.
 
-## Features
+## Power and production
 
-**Automation before electricity.** Waterwheels and steam engines drive assemblers, drills and blowers through shared shafts. How fast each machine runs depends on which others are working. Your old workshops can keep their shafts when the power grid arrives.
+Automation starts before electricity. Waterwheels and steam engines drive machines through shared shafts. Mechanical power still has a place after electrification. The shaft network you built for your first workshop can later serve a steel rolling mill.
 
-**Heating and cooling.** Boilers, furnaces and distillation columns can draw heat from the same network. Each process has its own temperature requirements, so waste heat from the steelworks can still be useful elsewhere. When you start cooling machinery, the heat you remove needs somewhere to go.
+Smelters, steam boilers and distillation columns can share a central heating plant. Each process needs a different temperature, so the waste heat from one workshop may be just hot enough to run another. Airflow, heat storage, heat exchange and refrigeration all affect the supply of heat.
 
-**Metallurgy and refining.** Molten iron and steel travel by pipe, so you can site casting machines and rolling mills away from the blast furnaces. At the refinery, you can build multistage distillation columns and vary the product mix by adjusting the reflux ratio.
+A workshop making gears can take iron plates by belt or molten iron by pipe. At the refinery you can adjust the mix of light and heavy products as demand changes.
 
-**Large-scale engineering.** Lasers can span entire workshops, while magnetic fields cover a small patch of ground. You build particle accelerators section by section, choosing their size and shape. Several workshops can share one accelerator.
+## Large installations
 
-**A factory-wide trial.** To win, keep the factory supplied as the load shifts between production lines. If a run falls short, the hub records what ran out and when. You can make changes and try again.
+An industrial laser can send power across existing buildings to several workstations. Ore sorters and induction furnaces within the same magnetic field can share a set of magnets.
 
-The mod adds 50 placeable machines and components, four other items and five fluids. Iron plates, gears and green circuits are still staples. Belts, trains and bots still handle logistics.
+A small particle accelerator can already do useful work. You can extend it section by section as more workshops come to rely on it.
+
+The goal is to pass a factory-wide trial. Demand shifts during the run, and the factory has to keep up with deliveries.
 
 ## Install
 
