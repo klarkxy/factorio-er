@@ -95,20 +95,124 @@ local function consume_entity_fluid(ent, fluid_name, amount)
   return removed_total
 end
 
-local function try_assign_trial_recipe(entity, tier)
-  if not (entity and entity.valid) then return end
-  if entity.get_recipe() ~= nil then return end
-  local clamped = math.max(1, math.min(3, math.floor(tier or 1)))
-  local rname = "er-joint-trial-tier-" .. tostring(clamped)
-  pcall(function()
-    entity.set_recipe(rname)
-  end)
+local function phase_recipe_name(tier, phase)
+  local clamped_t = math.max(1, math.min(3, math.floor(tier or 1)))
+  local clamped_p = math.max(1, math.min(3, math.floor(phase or 1)))
+  local per_phase = "er-joint-trial-t" .. tostring(clamped_t) .. "-p" .. tostring(clamped_p)
+  if prototypes and prototypes.recipe and prototypes.recipe[per_phase] then
+    return per_phase, true
+  end
+  local legacy = "er-joint-trial-tier-" .. tostring(clamped_t)
+  if prototypes and prototypes.recipe and prototypes.recipe[legacy] then
+    return legacy, false
+  end
+  return nil, false
 end
 
-local function get_recipe_trial_tier(recipe)
-  if not (recipe and recipe.name) then return nil end
-  local t = recipe.name:match("^er%-joint%-trial%-tier%-(%d+)$")
-  return t and tonumber(t) or nil
+local function stage_returned_items(rec, returned)
+  if not returned then return end
+  rec.staged_items = rec.staged_items or {}
+  for _, stack in ipairs(returned) do
+    if stack and stack.name and (stack.count or 0) > 0 then
+      local q = stack.quality or "normal"
+      local key = stack.name .. "\0" .. q
+      local entry = rec.staged_items[key]
+      if entry then
+        entry.count = entry.count + stack.count
+      else
+        rec.staged_items[key] = { name = stack.name, quality = q, count = stack.count }
+      end
+    end
+  end
+end
+
+local function restore_staged_items_for_recipe(rec)
+  local ent = rec.entity
+  if not (ent and ent.valid and rec.staged_items) then return end
+  local inv = ent.get_inventory(defines.inventory.crafter_input)
+  if not inv then return end
+  for key, entry in pairs(rec.staged_items) do
+    if type(entry) == "table" and (entry.count or 0) > 0 then
+      local inserted = inv.insert({ name = entry.name, quality = entry.quality, count = entry.count })
+      if inserted and inserted > 0 then
+        entry.count = entry.count - inserted
+        if entry.count <= 0 then
+          rec.staged_items[key] = nil
+        end
+      end
+    else
+      rec.staged_items[key] = nil
+    end
+  end
+end
+
+local function flush_staged_items(rec)
+  if not (rec and rec.staged_items) then return end
+  local ent = rec.entity
+  if ent and ent.valid and ent.surface and ent.surface.valid then
+    local surf = ent.surface
+    local pos = ent.position
+    for _, entry in pairs(rec.staged_items) do
+      if type(entry) == "table" and (entry.count or 0) > 0 then
+        pcall(function()
+          surf.spill_item_stack{
+            position = pos,
+            stack = { name = entry.name, quality = entry.quality, count = entry.count },
+            enable_looted = false,
+            allow_belts = false
+          }
+        end)
+      end
+    end
+  end
+  rec.staged_items = {}
+end
+
+local function assign_phase_recipe(rec, tier, phase)
+  local ent = rec.entity
+  if not (ent and ent.valid) then return end
+  local rname = phase_recipe_name(tier, phase)
+  if not rname then return end
+  local cur = ent.get_recipe()
+  if not cur or cur.name ~= rname then
+    local ok, returned = pcall(function()
+      return ent.set_recipe(rname)
+    end)
+    if ok then
+      stage_returned_items(rec, returned)
+    end
+  end
+  restore_staged_items_for_recipe(rec)
+  -- Snapshot crafting counters after recipe transition so crafting_progress reset never yields negative delta_work
+  rec.last_products = ent.products_finished or 0
+  rec.last_progress = ent.crafting_progress or 0
+  rec.last_total_work = rec.last_products + rec.last_progress
+end
+
+local function clear_hub_recipe(rec)
+  local ent = rec.entity
+  if ent and ent.valid then
+    local ok, returned = pcall(function()
+      return ent.set_recipe(nil)
+    end)
+    if ok then
+      stage_returned_items(rec, returned)
+    end
+  end
+  flush_staged_items(rec)
+end
+
+local function get_recipe_trial_info(recipe)
+  if not (recipe and recipe.name) then return nil, nil end
+  local t, p = recipe.name:match("^er%-joint%-trial%-t(%d+)%-p(%d+)$")
+  if t and p then
+    return tonumber(t), tonumber(p)
+  end
+  local legacy_t = recipe.name:match("^er%-joint%-trial%-tier%-(%d+)$")
+  if legacy_t then
+    return tonumber(legacy_t), nil
+  end
+  return nil, nil
 end
 
 local function evaluate_phase_second(hub_rec, tick)
@@ -123,9 +227,10 @@ local function evaluate_phase_second(hub_rec, tick)
     return false, missing
   end
 
-  -- 2. Native crafting check: MUST match active trial tier (or higher) AND show real forward progress!
+  -- 2. Native crafting check: MUST match active trial tier AND current phase (when per-phase recipes exist)!
   local recipe = ent.get_recipe()
-  local recipe_tier = get_recipe_trial_tier(recipe)
+  local recipe_tier, recipe_phase = get_recipe_trial_info(recipe)
+  local _, has_per_phase = phase_recipe_name(hub_rec.tier, hub_rec.phase)
   local cur_products = ent.products_finished or 0
   local cur_progress = ent.crafting_progress or 0
   local total_work = cur_products + cur_progress
@@ -136,12 +241,14 @@ local function evaluate_phase_second(hub_rec, tick)
   hub_rec.last_total_work = total_work
 
   local tier_matches = (recipe_tier ~= nil and recipe_tier >= math.min(3, hub_rec.tier))
+  local phase_matches = (not has_per_phase) or (recipe_phase == hub_rec.phase)
   local min_delta_work = 0.19
   if recipe and recipe.energy and recipe.energy > 0 and recipe_tier then
     local tier_ratio = tier_scale(hub_rec.tier) / tier_scale(recipe_tier)
     min_delta_work = (1.0 / recipe.energy) * tier_ratio * 0.95
   end
   local actively_advancing = tier_matches
+    and phase_matches
     and (delta_work >= min_delta_work)
     and ent.status ~= defines.entity_status.no_ingredients
     and ent.status ~= defines.entity_status.item_ingredient_shortage
@@ -225,6 +332,9 @@ function M.start_trial(unit_number, tier_or_opts, duration_override)
   if not (rec and rec.entity and rec.entity.valid) then
     return false, "Invalid Joint-Run Trial Hub"
   end
+  if rec.status == "running" then
+    return false, "Trial already running (abort first)"
+  end
 
   local tier = 1
   local dur = duration_override
@@ -241,8 +351,7 @@ function M.start_trial(unit_number, tier_or_opts, duration_override)
     and math.max(2, math.floor(phase_dur * 0.25))
     or  DEFAULT_GRACE_SECONDS
 
-  try_assign_trial_recipe(rec.entity, tier)
-
+  rec.staged_items = rec.staged_items or {}
   rec.status = "running"
   rec.tier = tier
   rec.phase = 1
@@ -256,9 +365,8 @@ function M.start_trial(unit_number, tier_or_opts, duration_override)
   rec.started_tick = game.tick
   rec.last_trial_tick = game.tick
   rec.tick_accum = 0
-  rec.last_products = rec.entity.products_finished or 0
-  rec.last_progress = rec.entity.crafting_progress or 0
-  rec.last_total_work = rec.last_products + rec.last_progress
+
+  assign_phase_recipe(rec, tier, 1)
 
   local force = rec.entity.force
   if force and force.valid then
@@ -276,11 +384,15 @@ function M.abort_trial(unit_number)
   if not (rec and rec.entity and rec.entity.valid) then
     return false, "Invalid Joint-Run Trial Hub"
   end
+  if rec.status ~= "running" then
+    return false, "No trial currently running"
+  end
   rec.status = "idle"
   rec.deficit_streak = 0
   rec.phase_deficit_total = 0
   rec.tick_accum = 0
   rec.entity.custom_status = nil
+  clear_hub_recipe(rec)
   if rec.entity.force and rec.entity.force.valid then
     rec.entity.force.print("[Engineering Revolution] Ground Joint-Run Trial aborted by engineer.")
   end
@@ -337,7 +449,11 @@ end
 
 function M.on_removed(_entity, unit_number)
   local eg = get_eg()
-  eg.hubs[unit_number] = nil
+  local rec = eg.hubs[unit_number]
+  if rec then
+    flush_staged_items(rec)
+    eg.hubs[unit_number] = nil
+  end
 end
 
 function M.update(tick, _dt_ticks)
@@ -371,6 +487,7 @@ function M.update(tick, _dt_ticks)
               rec.status = "completed"
               rec.completed_tick = tick
               eg.trials_completed = (eg.trials_completed or 0) + 1
+              clear_hub_recipe(rec)
               ent.custom_status = {
                 diode = defines.entity_status_diode.green,
                 label = string.format("Trial Tier %d COMPLETE!", rec.tier)
@@ -397,6 +514,7 @@ function M.update(tick, _dt_ticks)
                 }
               end
             else
+              assign_phase_recipe(rec, rec.tier, rec.phase)
               local force = ent.force
               if force and force.valid then
                 force.print(string.format(
@@ -439,6 +557,7 @@ function M.update(tick, _dt_ticks)
               elapsed = rec.phase_elapsed,
               missing = missing
             }
+            clear_hub_recipe(rec)
             ent.custom_status = {
               diode = defines.entity_status_diode.red,
               label = string.format("Trial Failed (P%d): %s", rec.phase, format_missing_list(missing))
