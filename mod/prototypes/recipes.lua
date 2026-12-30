@@ -698,6 +698,48 @@ local chemistry_recipes = {
       { type = "fluid", name = "petroleum-gas", amount = 25 }
     }
   },
+  -- Downstream multi-stage cascade cuts (upstream heavy/light outputs feed downstream stages!)
+  {
+    type = "recipe",
+    name = "er-distill-heavy-cut",
+    categories = { "er-distillation" },
+    enabled = false,
+    energy_required = 5.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    icons = gfx.icons("er-distillation-stage", "chemistry"),
+    subgroup = "er-chemistry",
+    order = "b-distill-04[heavy-cut]",
+    ingredients = {
+      { type = "fluid", name = "heavy-oil", amount = 60 },
+      { type = "fluid", name = "er-reflux-vapor", amount = 15, ignored_by_stats = 10 }
+    },
+    results = {
+      { type = "fluid", name = "light-oil", amount = 45 },
+      { type = "fluid", name = "petroleum-gas", amount = 35 },
+      { type = "fluid", name = "er-reflux-vapor", amount = 10, temperature = 220, ignored_by_productivity = 10, ignored_by_stats = 10 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-distill-light-cut",
+    categories = { "er-distillation" },
+    enabled = false,
+    energy_required = 5.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    icons = gfx.icons("er-distillation-stage", "chemistry"),
+    subgroup = "er-chemistry",
+    order = "b-distill-05[light-cut]",
+    ingredients = {
+      { type = "fluid", name = "light-oil", amount = 60 },
+      { type = "fluid", name = "steam", amount = 20 }
+    },
+    results = {
+      { type = "fluid", name = "petroleum-gas", amount = 65 },
+      { type = "fluid", name = "er-reflux-vapor", amount = 20, temperature = 220 }
+    }
+  },
   {
     type = "recipe",
     name = "er-condense-reflux-vapor",
@@ -778,7 +820,7 @@ local cryo_recipes = {
     subgroup = "er-cryogenics",
     order = "c-pump-01[chill]",
     ingredients = {
-      { type = "fluid", name = "er-thermal-coolant", amount = 40, minimum_temperature = 10, maximum_temperature = 60, ignored_by_stats = 40 }
+      { type = "fluid", name = "er-thermal-coolant", amount = 40, minimum_temperature = 15, maximum_temperature = 15, ignored_by_stats = 40 }
     },
     results = {
       { type = "fluid", name = "er-thermal-coolant", amount = 20, temperature = -80, fluidbox_index = 1, ignored_by_productivity = 20, ignored_by_stats = 20 },
@@ -798,7 +840,7 @@ local cryo_recipes = {
     subgroup = "er-cryogenics",
     order = "c-pump-02[steam]",
     ingredients = {
-      { type = "fluid", name = "er-thermal-coolant", amount = 20, minimum_temperature = 10, maximum_temperature = 60, fluidbox_index = 1, ignored_by_stats = 20 },
+      { type = "fluid", name = "er-thermal-coolant", amount = 20, minimum_temperature = 15, maximum_temperature = 15, fluidbox_index = 1, ignored_by_stats = 20 },
       { type = "fluid", name = "water", amount = 160, fluidbox_index = 2 }
     },
     results = {
@@ -819,8 +861,8 @@ local cryo_recipes = {
     subgroup = "er-cryogenics",
     order = "d-exch-01[counterflow]",
     ingredients = {
-      { type = "fluid", name = "steam", amount = 100, minimum_temperature = 165, fluidbox_index = 1 },
-      { type = "fluid", name = "er-thermal-coolant", amount = 15, minimum_temperature = 10, maximum_temperature = 30, fluidbox_index = 2, ignored_by_stats = 15 }
+      { type = "fluid", name = "steam", amount = 100, minimum_temperature = 165, maximum_temperature = 165, fluidbox_index = 1 },
+      { type = "fluid", name = "er-thermal-coolant", amount = 15, minimum_temperature = 15, maximum_temperature = 15, fluidbox_index = 2, ignored_by_stats = 15 }
     },
     results = {
       { type = "fluid", name = "water", amount = 100, fluidbox_index = 1, ignored_by_productivity = 100 },
@@ -1128,8 +1170,60 @@ local highenergy_recipes = {
 
 -- ============================================================================
 -- 9. Ground Joint-Run Endgame Trial Recipes (er-joint-trial-hub: 2 fluid in, 0 fluid out)
---    Includes all 8 item streams + 2 fluid streams across Phases 1–3 in endgame.lua!
+--    Exact per-phase 5-second consumption recipes (`er-joint-trial-t<1..3>-p<1..3>`)
+--    matching `endgame.lua` PHASES[1..3] 1:1, plus combined staging recipes (`tier-1..3`).
+--    `results = {}` prevents output-slot clogging and guarantees zero free science synthesis.
 -- ============================================================================
+local function make_joint_trial_phase_recipe(tier, phase, scale)
+  local ings
+  if phase == 1 then
+    -- Phase 1: Bulk Surge (no fluids, no precision/high-energy items)
+    ings = {
+      item_ing("iron-plate", 20 * scale),
+      item_ing("copper-plate", 20 * scale),
+      item_ing("steel-plate", 5 * scale),
+      item_ing("iron-gear-wheel", 10 * scale)
+    }
+  elseif phase == 2 then
+    -- Phase 2: Precision & Thermal Load Switch
+    ings = {
+      item_ing("er-precision-frame", 5 * scale),
+      item_ing("processing-unit", 5 * scale),
+      { type = "fluid", name = "steam", amount = 150 * scale },
+      { type = "fluid", name = "er-thermal-coolant", amount = 100 * scale }
+    }
+  else
+    -- Phase 3: Full Combined Peak (matches endgame.lua PHASES[3] 1:1)
+    ings = {
+      item_ing("iron-plate", 10 * scale),
+      item_ing("copper-plate", 10 * scale),
+      item_ing("steel-plate", 5 * scale),
+      item_ing("er-precision-frame", 5 * scale),
+      item_ing("processing-unit", 5 * scale),
+      item_ing("er-high-energy-matrix", 5 * scale),
+      item_ing("er-engineering-data", 5 * scale),
+      { type = "fluid", name = "steam", amount = 150 * scale },
+      { type = "fluid", name = "er-thermal-coolant", amount = 100 * scale }
+    }
+  end
+
+  return {
+    type = "recipe",
+    name = string.format("er-joint-trial-t%d-p%d", tier, phase),
+    categories = { "er-joint-trial" },
+    enabled = false,
+    energy_required = 5.0,
+    allow_productivity = false,
+    allow_decomposition = false,
+    hide_from_player_crafting = true,
+    icons = gfx.icons("er-joint-trial-hub", "endgame"),
+    subgroup = "er-endgame",
+    order = string.format("b-trial-t%d-p%d", tier, phase),
+    ingredients = ings,
+    results = {}
+  }
+end
+
 local function make_joint_trial_recipe(tier, scale)
   return {
     type = "recipe",
@@ -1142,7 +1236,7 @@ local function make_joint_trial_recipe(tier, scale)
     hide_from_player_crafting = true,
     icons = gfx.icons("er-joint-trial-hub", "endgame"),
     subgroup = "er-endgame",
-    order = string.format("b-trial-%02d[tier-%d]", tier, tier),
+    order = string.format("c-trial-combined-%02d[tier-%d]", tier, tier),
     ingredients = {
       item_ing("iron-plate", 20 * scale),
       item_ing("copper-plate", 20 * scale),
@@ -1155,17 +1249,19 @@ local function make_joint_trial_recipe(tier, scale)
       { type = "fluid", name = "steam", amount = 150 * scale },
       { type = "fluid", name = "er-thermal-coolant", amount = 100 * scale }
     },
-    results = {
-      { type = "item", name = "er-engineering-data", amount = 6 * scale, ignored_by_productivity = 6 * scale }
-    }
+    results = {}
   }
 end
 
-local endgame_recipes = {
-  make_joint_trial_recipe(1, 1),
-  make_joint_trial_recipe(2, 2),
-  make_joint_trial_recipe(3, 4)
-}
+local endgame_recipes = {}
+for tier, scale in ipairs({ 1, 2, 4 }) do
+  for phase = 1, 3 do
+    endgame_recipes[#endgame_recipes + 1] = make_joint_trial_phase_recipe(tier, phase, scale)
+  end
+end
+endgame_recipes[#endgame_recipes + 1] = make_joint_trial_recipe(1, 1)
+endgame_recipes[#endgame_recipes + 1] = make_joint_trial_recipe(2, 2)
+endgame_recipes[#endgame_recipes + 1] = make_joint_trial_recipe(3, 4)
 
 for _, list in ipairs({
   metallurgy_recipes,

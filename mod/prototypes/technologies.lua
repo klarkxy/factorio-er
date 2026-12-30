@@ -191,6 +191,8 @@ data:extend({
       "er-distill-crude-balanced",
       "er-distill-crude-light-bias",
       "er-distill-crude-heavy-bias",
+      "er-distill-heavy-cut",
+      "er-distill-light-cut",
       "er-condense-reflux-vapor"
     }),
     unit = {
@@ -338,6 +340,15 @@ data:extend({
     prerequisites = { "er-particle-acceleration" },
     effects = unlock_recipes({
       "er-joint-trial-hub",
+      "er-joint-trial-t1-p1",
+      "er-joint-trial-t1-p2",
+      "er-joint-trial-t1-p3",
+      "er-joint-trial-t2-p1",
+      "er-joint-trial-t2-p2",
+      "er-joint-trial-t2-p3",
+      "er-joint-trial-t3-p1",
+      "er-joint-trial-t3-p2",
+      "er-joint-trial-t3-p3",
       "er-joint-trial-tier-1",
       "er-joint-trial-tier-2",
       "er-joint-trial-tier-3"

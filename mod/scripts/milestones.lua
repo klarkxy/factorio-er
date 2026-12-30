@@ -145,7 +145,9 @@ function M.on_init()
 end
 
 function M.on_configuration_changed(_data)
-  get_ms()
+  local ms = get_ms()
+  configure_freeplay_starter_kit()
+  welcome_new_players(ms)
 end
 
 function M.update(_tick, _dt_ticks)
@@ -160,10 +162,8 @@ function M.update(_tick, _dt_ticks)
       if node and node.name == "er-steam-engine" and node.entity and node.entity.valid then
         local force = node.entity.force
         if force and force.valid and not M.is_unlocked(force, "first_steam_loop") then
-          local nid = mech.node_to_net and mech.node_to_net[unit]
-          local net = nid and mech.networks and mech.networks[nid]
           local own_rpm = node.last_rpm_out or node.last_rpm or 0
-          if own_rpm > 0 and net and (net.available_rpm or 0) > 0 and node.entity.get_fluid_count("steam") > 0 then
+          if own_rpm > 0 then
             M.trigger(force, "first_steam_loop")
           end
         end

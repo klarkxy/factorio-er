@@ -48,6 +48,7 @@ local function ensure_player_state(ui, player_index)
     ps = {
       selected_unit = nil,
       opened_unit = nil,
+      pinned_unit = nil,
       dismissed_unit = nil,
       active_unit = nil,
       overlays = {}
@@ -431,14 +432,19 @@ local function sync_player_view(player, refresh_overlay)
   local ui = get_ui()
   local ps = ensure_player_state(ui, player.index)
 
-  -- Prefer opened entity if it is an ER-inspected entity; otherwise use hovered/selected entity
+  -- Prefer opened ER entity; otherwise hovered ER entity; otherwise auto-pinned interactive ER entity
   local target_unit = nil
+  local target_info = nil
+  local target_mod = nil
+
   if ps.opened_unit then
     local op_ent = resolve_entity_by_unit(player, ps.opened_unit)
     if op_ent and op_ent.valid then
-      local op_info = query_inspector_data(ps.opened_unit)
+      local op_info, op_mod = query_inspector_data(ps.opened_unit)
       if op_info then
         target_unit = ps.opened_unit
+        target_info = op_info
+        target_mod = op_mod
       end
     else
       ps.opened_unit = nil
@@ -449,8 +455,20 @@ local function sync_player_view(player, refresh_overlay)
     local sel = player.selected
     if sel and sel.valid and sel.unit_number then
       ps.selected_unit = sel.unit_number
-      if ps.dismissed_unit ~= sel.unit_number then
-        target_unit = sel.unit_number
+      local sel_info, sel_mod = query_inspector_data(sel.unit_number)
+      if sel_info then
+        if ps.dismissed_unit ~= sel.unit_number then
+          target_unit = sel.unit_number
+          target_info = sel_info
+          target_mod = sel_mod
+          -- Auto-pin ER entities with interactive actions (e.g. er-power-splitter, er-clutch)
+          -- so moving the cursor away to click the panel button keeps the panel open!
+          if type(sel_info.actions) == "table" and #sel_info.actions > 0 then
+            ps.pinned_unit = sel.unit_number
+          else
+            ps.pinned_unit = nil
+          end
+        end
       end
     else
       ps.selected_unit = nil
@@ -458,9 +476,25 @@ local function sync_player_view(player, refresh_overlay)
     end
   end
 
-  -- Overlays always track the currently hovered/selected entity (or opened entity if none selected)
+  if not target_unit and ps.pinned_unit then
+    local pin_ent = resolve_entity_by_unit(player, ps.pinned_unit)
+    if pin_ent and pin_ent.valid then
+      local pin_info, pin_mod = query_inspector_data(ps.pinned_unit)
+      if pin_info then
+        target_unit = ps.pinned_unit
+        target_info = pin_info
+        target_mod = pin_mod
+      else
+        ps.pinned_unit = nil
+      end
+    else
+      ps.pinned_unit = nil
+    end
+  end
+
+  -- Overlays track the currently hovered ER entity, or the opened/pinned ER entity
   if refresh_overlay then
-    local overlay_ent = (player.selected and player.selected.valid)
+    local overlay_ent = (player.selected and player.selected.valid and query_inspector_data(player.selected.unit_number))
       and player.selected
       or resolve_entity_by_unit(player, target_unit)
     if overlay_ent and overlay_ent.valid then
@@ -470,20 +504,13 @@ local function sync_player_view(player, refresh_overlay)
     end
   end
 
-  if not target_unit then
+  if not target_unit or not target_info then
     ps.active_unit = nil
     destroy_inspector_frame(player)
     return
   end
 
-  local info, mod_name = query_inspector_data(target_unit)
-  if not info then
-    ps.active_unit = nil
-    destroy_inspector_frame(player)
-    return
-  end
-
-  render_inspector_frame(player, ps, target_unit, info, mod_name)
+  render_inspector_frame(player, ps, target_unit, target_info, target_mod)
 end
 
 -- ============================================================================
@@ -540,7 +567,8 @@ function M.on_removed(_entity, unit_number)
   if not unit_number then return end
   local ui = get_ui()
   for p_idx, ps in pairs(ui.players) do
-    if ps.active_unit == unit_number or ps.selected_unit == unit_number or ps.opened_unit == unit_number then
+    if ps.active_unit == unit_number or ps.pinned_unit == unit_number or ps.selected_unit == unit_number or ps.opened_unit == unit_number then
+      if ps.pinned_unit == unit_number then ps.pinned_unit = nil end
       if ps.opened_unit == unit_number then ps.opened_unit = nil end
       if ps.selected_unit == unit_number then ps.selected_unit = nil end
       local player = game.get_player(p_idx)
@@ -614,6 +642,7 @@ function M.on_gui_click(event)
     local ui = get_ui()
     local ps = ensure_player_state(ui, player.index)
     ps.dismissed_unit = ps.active_unit
+    ps.pinned_unit = nil
     ps.opened_unit = nil
     ps.active_unit = nil
     clear_player_overlays(ps)
@@ -672,7 +701,7 @@ function M.update(_tick, _dt_ticks)
   prune_invalid_players(ui)
   for _, player in pairs(game.connected_players) do
     local ps = ui.players[player.index]
-    if ps and (ps.active_unit or ps.opened_unit or (player.selected and player.selected.valid)) then
+    if ps and (ps.active_unit or ps.pinned_unit or ps.opened_unit or (player.selected and player.selected.valid)) then
       sync_player_view(player, true)
     end
   end

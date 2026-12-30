@@ -150,7 +150,7 @@ items[#items + 1] = {
   durability = 1,
   durability_description_key = "description.science-pack-remaining-amount-key",
   durability_description_value = "description.science-pack-remaining-amount-value",
-  stack_size = 200
+  stack_size = 50
 }
 
 data:extend(items)
