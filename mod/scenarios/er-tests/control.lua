@@ -88,6 +88,7 @@ local defense_test = require("__engineering-revolution__/scenarios/er-tests/defe
 local armor = require("__engineering-revolution__/scenarios/er-tests/armor")
 local thermal_airflow_test = require("__engineering-revolution__/scenarios/er-tests/thermal_airflow")
 local perf_suite = require("__engineering-revolution__/scenarios/er-tests/perf")
+local worldgen_test = require("__engineering-revolution__/scenarios/er-tests/worldgen_test")
 
 -- Arena Builder (flat grass + long shoreline water strip at y in [-25, -20])
 -- ============================================================================
@@ -622,6 +623,7 @@ local function setup_all_rigs(surface)
   local sx = -60.5
   for _, name in ipairs(audit.entities) do
     if not placed_by_name[name] then
+      if sx >= -15.0 and sx <= -5.5 then sx = -4.5 end
       local ent = place(surface, { name = name, position = { sx, 64.5 } })
       placed_by_name[name] = ent
       sx = sx + 5
@@ -787,9 +789,28 @@ end
 -- ============================================================================
 -- Tick-Driven Deterministic Verification Timeline
 -- ============================================================================
+script.on_event(defines.events.on_script_path_request_finished, function(event)
+  if (script.test_arg or "") == "worldgen" then
+    worldgen_test.on_path_finished(event, assert_true, tlog)
+  end
+end)
+
 script.on_event(defines.events.on_tick, function(event)
   local tick = event.tick
   local mode = script.test_arg or ""
+
+  if mode == "worldgen" then
+    if worldgen_test.tick(tick, assert_true, tlog) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      if state.failed then
+        for i, f in ipairs(state.failures) do
+          tlog(string.format("  FAILURE #%d: %s", i, f))
+        end
+      end
+      script.finish_test(not state.failed)
+    end
+    return
+  end
 
   if mode == "perf_baseline" then
     run_perf_baseline_smoke(tick)
@@ -915,7 +936,7 @@ script.on_event(defines.events.on_tick, function(event)
     local ok_fail_start = remote.call("engineering_revolution", "start_joint_trial", state.rigs.endgame.hub.unit_number, { tier = 1, duration_override = 6 })
     assert_true(ok_fail_start == true, "Endgame: started failure-diagnostic Joint Trial on empty Hub")
 
-    -- GUI Inspector smoke test across ALL 51 ER entities!
+    -- GUI Inspector smoke test across ALL placeable ER entities!
     local insp_ok = 0
     local insp_bad = {}
     for _, name in ipairs(audit.entities) do
@@ -927,8 +948,9 @@ script.on_event(defines.events.on_tick, function(event)
         insp_bad[#insp_bad + 1] = name
       end
     end
-    assert_true(insp_ok == #audit.entities, string.format("GUI Inspector get_inspector_data valid on ALL %d ER entities (%d/%d, bad=%s)",
-      #audit.entities, insp_ok, #audit.entities, table.concat(insp_bad, ",")))
+    assert_true(insp_ok == #audit.entities,
+      string.format("GUI Inspector get_inspector_data valid on ALL %d ER entities (%d/%d, bad=%s)",
+        #audit.entities, insp_ok, #audit.entities, table.concat(insp_bad, ",")))
     return
   end
 

@@ -2,6 +2,8 @@
 -- Strictly restrained custom item roster per ARCHITECTURE.md §2.2 & §2.3.
 
 local gfx = require("prototypes.sounds_and_sprites")
+local resource_defs = require("prototypes.resource_defs")
+local item_sounds = require("__base__.prototypes.item_sounds")
 
 local items = {}
 
@@ -213,5 +215,66 @@ items[#items + 1] = {
   durability_description_value = "description.science-pack-remaining-amount-value",
   stack_size = 50
 }
+
+-- ============================================================================
+-- Natural Solid Mineral Items (24 = 16 New Independent + 8 Composite Deposits)
+-- ============================================================================
+local function make_ore_belt_pictures(spec)
+  local variations = {}
+  local suffixes = { "", "-1", "-2", "-3" }
+  local is_composite = (spec.deposit_class == "composite")
+  for i, suf in ipairs(suffixes) do
+    local base_pic = {
+      size = 64,
+      filename = "__base__/graphics/icons/" .. spec.base_sheet .. suf .. ".png",
+      scale = 0.5,
+      mipmap_count = 4,
+      tint = spec.tint
+    }
+    if is_composite then
+      local accent_suf = suffixes[((i + 1) % 4) + 1]
+      variations[i] = {
+        layers = {
+          base_pic,
+          {
+            size = 64,
+            filename = "__base__/graphics/icons/" .. (spec.accent_sheet or "stone") .. accent_suf .. ".png",
+            scale = 0.34,
+            mipmap_count = 4,
+            tint = spec.accent_tint
+          }
+        }
+      }
+    else
+      variations[i] = base_pic
+    end
+  end
+  return variations
+end
+
+for _, spec in ipairs(resource_defs.NEW_SOLID_SPECS) do
+  local is_composite = (spec.deposit_class == "composite")
+  local item_proto = {
+    type = "item",
+    name = spec.id,
+    icons = resource_defs.make_resource_icons(spec),
+    pictures = make_ore_belt_pictures(spec),
+    subgroup = is_composite and "er-composite-resources" or "er-raw-resources",
+    order = string.format("%s-%02d[%s]", is_composite and "b-comp" or "a-ind", spec.index, spec.id),
+    inventory_move_sound = item_sounds.resource_inventory_move,
+    pick_sound = item_sounds.resource_inventory_pickup,
+    drop_sound = item_sounds.resource_inventory_move,
+    stack_size = 50,
+    weight = 2 * kg
+  }
+  if spec.color_hint then
+    item_proto.color_hint = { text = spec.color_hint }
+  end
+  if spec.fuel_value then
+    item_proto.fuel_categories = { "chemical" }
+    item_proto.fuel_value = spec.fuel_value
+  end
+  items[#items + 1] = item_proto
+end
 
 data:extend(items)

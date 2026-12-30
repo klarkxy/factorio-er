@@ -2,7 +2,6 @@
 -- prototypes, legacy furnaces/radars/labs, and spatial obstacle notifications for open airflow.
 local gfx = require("prototypes.sounds_and_sprites")
 local controls = require("scripts.util.controls")
-
 local NON_TRACKED_TYPES = {
   ["resource"] = true,
   ["projectile"] = true,
@@ -23,7 +22,8 @@ local tracked = {
   ["radar"] = true,
   ["lab"] = true,
   ["biolab"] = true,
-  ["er-steam-turret"] = true
+  ["er-steam-turret"] = true,
+  ["er-rock-embankment"] = true
 }
 for name in pairs(gfx.ENTITY_SPECS) do tracked[name] = true end
 for name, proto in pairs(prototypes.entity) do

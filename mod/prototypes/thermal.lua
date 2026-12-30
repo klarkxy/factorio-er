@@ -550,6 +550,10 @@ data:extend({
 if not (data.raw.resource and data.raw.resource["er-geothermal-vent"]) then
   data:extend({ er_geothermal_vent })
 end
+local gv_proto = data.raw.resource and data.raw.resource["er-geothermal-vent"]
+if gv_proto and gv_proto.minable then
+  gv_proto.minable.mining_time = 1000000
+end
 
 -- Standalone fallback items (no-op when prototypes/items.lua loads first)
 local fallback_defs = {

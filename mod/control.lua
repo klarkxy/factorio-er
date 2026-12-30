@@ -6,7 +6,7 @@ local grid = require("scripts.util.grid")
 local MODULE_NAMES = {
   "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy",
   "chemistry", "cryogenics", "electromagnetism", "optics", "highenergy",
-  "endgame", "milestones", "commissions", "research", "motion", "gui"
+  "endgame", "terrain", "milestones", "commissions", "research", "motion", "gui"
 }
 
 local modules, module_list = {}, {}
@@ -54,6 +54,12 @@ for _, method in ipairs({
   "on_script_trigger_effect", "on_forces_merged"
 }) do
   script.on_event(defines.events[method], function(event) dispatch(method, event) end)
+end
+
+if prototypes.custom_input["er-use-cliff-explosives"] then
+  script.on_event("er-use-cliff-explosives", function(event)
+    modules.terrain.on_use_cliff_explosives(event)
+  end)
 end
 
 -- Sample the power grid before allocating shaft power. Settle slower processes
@@ -155,5 +161,11 @@ remote.add_interface("engineering_revolution", {
   end,
   get_temp_tier = function(temp_c)
     return modules.thermal.get_temp_tier(temp_c)
+  end,
+  excavate_canal = function(surface, position, opts)
+    return modules.terrain.excavate_tile(surface, position, opts)
+  end,
+  blast_terrain = function(surface, position, opts)
+    return modules.terrain.blast_at(surface, position, opts)
   end
 })
