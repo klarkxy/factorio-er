@@ -6,11 +6,11 @@ The [prototype audit](../../mod/scenarios/er-tests/audit.lua) defines the invent
 
 | Class | Count | Scope |
 | --- | ---: | --- |
-| Placeable ER entities | 51 | 50 industrial buildings including the trial hub, plus the steam turret |
-| ER inventory items | 66 | 51 placement items, 3 intermediates, 1 research tool, 2 ammunition items, 3 suits and 6 equipment items |
-| Fluids | 5 | Three melts, coolant and reflux vapor |
-| Authored recipes | 117 | ER IDs excluding generated `-recycling` and `-barrel` suffixes |
-| ER technologies | 34 | 21 in [technologies.lua](../../mod/prototypes/technologies.lua), 5 in [defense.lua](../../mod/prototypes/defense.lua), 8 in [armor.lua](../../mod/prototypes/armor.lua) |
+| Placeable ER entities | 67 | 59 active industrial buildings including the trial hub (retired `er-air-duct`, `er-shaft-corner`, `er-shaft-junction`, `er-power-splitter` hidden for migration safety), 6 macro-transport stations and vehicles, plus the steam turret and engineered rock embankment |
+| ER inventory items | 118 | 67 active placement items, 1 water-rail planner (`er-shipping-lane`), 1 aviation fuel, 24 solid raw and composite resource items, 1 terrain excavation capsule, 3 intermediates, 1 research tool, 2 ammunition items, 4 suits and 14 equipment items |
+| Fluids | 8 | Three melts, coolant, reflux vapor, natural gas, mineral brine, plus hidden virtual `er-mech-drive` |
+| Authored recipes | 149 | Active ER IDs excluding hidden retired/internal recipes and generated `-recycling` / `-barrel` suffixes |
+| ER technologies | 39 | 21 in [technologies.lua](../../mod/prototypes/technologies.lua), 5 in [defense.lua](../../mod/prototypes/defense.lua), 11 in [armor.lua](../../mod/prototypes/armor.lua), 2 in [transport.lua](../../mod/prototypes/transport.lua) |
 
 ## Entities
 
@@ -22,12 +22,16 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 
 | ID | 中文 | Tiles | Type |
 | --- | --- | --- | --- |
-| `er-combustion-chamber` | 集中燃烧室 | 3×3 | `reactor` |
+| `er-firebox` | 基础燃烧室 | 2×2 | `reactor` |
+| `er-combustion-chamber` | 集中强制燃烧室 | 3×3 | `reactor` |
 | `er-heat-pipe` | 工业导热管 | 1×1 | `heat-pipe` |
-| `er-central-smelter` | 集中供热冶炼炉 | 3×3 | `furnace` |
+| `er-underground-heat-pipe` | 地下隔热导热管 | 1×1 | `assembling-machine` |
+| `er-basic-smelter` | 基础导热冶炼炉 | 2×2 | `furnace` |
+| `er-central-smelter` | 工业合金冶炼炉 | 3×3 | `furnace` |
 | `er-heat-boiler` | 热管蒸汽锅炉 | 3×2 | `boiler` |
-| `er-thermal-accumulator` | 蓄热体 | 3×3 | `heat-pipe` |
+| `er-thermal-accumulator` | 工业蓄热体 | 3×3 | `heat-pipe` |
 | `er-waste-heat-recoverer` | 余热回收器 | 2×2 | `heat-interface` |
+| `er-geothermal-well` | 地热取热井 | 3×3 | `mining-drill` |
 
 ### Mechanical
 
@@ -35,16 +39,25 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 
 | ID | 中文 | Tiles | Type |
 | --- | --- | --- | --- |
+| `er-hand-crank` | 手摇曲柄台 | 2×2 | `simple-entity-with-owner` |
+| `er-windmill` | 小型风车 | 3×3 | `simple-entity-with-owner` |
+| `er-large-windmill` | 大型风力涡轮 | 5×5 | `simple-entity-with-owner` |
 | `er-waterwheel` | 岸边水轮机 | 3×3 | `simple-entity-with-owner` |
-| `er-mechanical-assembler` | 机械通用制造机 | 3×3 | `assembling-machine` |
-| `er-mechanical-drill` | 机械采矿机 | 3×3 | `mining-drill` |
+| `er-combustion-engine` | 内燃原动机 | 3×3 | `assembling-machine` |
 | `er-steam-engine` | 机械蒸汽机 | 3×3 | `storage-tank` |
-| `er-shaft` | 直通传动轴 | 1×1 | `simple-entity-with-owner` |
-| `er-shaft-corner` | 转角传动轴 | 1×1 | `simple-entity-with-owner` |
-| `er-shaft-junction` | 四通传动轴节 | 1×1 | `simple-entity-with-owner` |
+| `er-high-pressure-turbine` | 高压蒸汽轮机 | 3×5 | `storage-tank` |
+| `er-shaft` | 传动轴（16 掩码自动连接） | 1×1 | `simple-entity-with-owner` |
+| `er-underground-shaft` | 地下传动轴 | 1×1 | `pipe-to-ground` |
+| `er-gearbox` | 工业变速箱 | 1×1 | `simple-entity-with-owner` |
 | `er-clutch` | 可控离合器 | 1×1 | `lamp` |
-| `er-power-splitter` | 动力分配器 | 1×1 | `simple-entity-with-owner` |
 | `er-flywheel` | 储能飞轮 | 3×3 | `simple-entity-with-owner` |
+| `er-mechanical-inserter` | 贯通轴驱机械臂 | 1×1 | `inserter` |
+| `er-long-mechanical-inserter` | 贯通轴驱长臂机械臂 | 1×1 | `inserter` |
+| `er-mechanical-drill` | 机械采矿机 | 3×3 | `mining-drill` |
+| `er-mechanical-assembler` | 机械通用制造机 | 3×3 | `assembling-machine` |
+| `er-shaft-corner` *(retired / hidden)* | 转角传动轴（已合并隐藏） | 1×1 | `simple-entity-with-owner` |
+| `er-shaft-junction` *(retired / hidden)* | 四通传动轴节（已合并隐藏） | 1×1 | `simple-entity-with-owner` |
+| `er-power-splitter` *(retired / hidden)* | 动力分配器（已退役隐藏） | 1×1 | `simple-entity-with-owner` |
 
 ### Pneumatic
 
@@ -54,8 +67,8 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 | --- | --- | --- | --- |
 | `er-blower` | 机械鼓风机 | 2×2 | `simple-entity-with-owner` |
 | `er-electric-fan` | 电动鼓风机 | 2×2 | `electric-energy-interface` |
-| `er-air-duct` | 导风管 | 1×1 | `simple-entity-with-owner` |
 | `er-cooling-fin` | 散热鳍片 | 1×1 | `heat-pipe` |
+| `er-air-duct` *(retired / hidden)* | 旧版导风管（已退役隐藏） | 1×1 | `simple-entity-with-owner` |
 
 ### Metallurgy
 
@@ -153,6 +166,31 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 
 The turret fires `er-steam-jet` using the `er-steam` ammo category. Its 4–19 tile attack consumes 1.8 steam per shot at a six-tick cooldown. The `er-condensation` sticker applies a 0.6 movement multiplier for 75 ticks. The pulse rocket uses `er-pulse-projectile` and `er-pulse-drag`. The `er-pulse-ring` script effect draws the impact. These helpers are outside the placement count.
 
+### Macro-transport
+
+[Prototypes](../../mod/prototypes/transport.lua) · [Runtime](../../mod/scripts/transport.lua) · [Schedule GUI](../../mod/scripts/ui/aircraft_schedule.lua)
+
+| ID | 中文 | Tiles | Type |
+| --- | --- | --- | --- |
+| `er-port` | 货运港口泊位 | 2×2 | `train-stop` |
+| `er-cargo-ship` | 远洋货运拖轮 | 2×6 | `locomotive` |
+| `er-cargo-barge` | 重载货运驳船 | 2×6 | `cargo-wagon` |
+| `er-tanker-barge` | 重载液货驳船 | 2×6 | `fluid-wagon` |
+| `er-airport` | 货运机场停机坪 | 6×6 | `constant-combinator` |
+| `er-cargo-aircraft` | 重型货运飞机 | 5×5 (`5.2×5.2` hull) | `car` |
+
+`er-shipping-lane` (`rail-planner`) places four buoy-marked water-rail prototypes (`er-water-straight-rail`, `er-water-half-diagonal-rail`, `er-water-curved-rail-a`, `er-water-curved-rail-b`) isolated from land rails by `er-waterway-layer` and `er-land-rail-layer`. Those four rail segments are outside the building placement count.
+
+### Terrain and natural resources
+
+[Resource roster](../../mod/prototypes/resource_defs.lua) · [Resource prototypes](../../mod/prototypes/resources.lua) · [Nauvis worldgen](../../mod/prototypes/worldgen.lua) · [Terrain tools](../../mod/prototypes/terrain_tools.lua) · [Runtime](../../mod/scripts/terrain.lua)
+
+| ID | 中文 | Tiles | Type |
+| --- | --- | --- | --- |
+| `er-rock-embankment` | 人工筑山岩体 | 2×2 | `simple-entity-with-owner` |
+
+All **34 natural resources** on Nauvis are finite and depletable (`infinite = false`), partitioned into **26 Independent deposits** (the 6 vanilla resources plus 16 new solid minerals, `er-groundwater-well` on `basic-fluid` yielding `water`, `er-natural-gas`, `er-subterranean-brine` and `er-geothermal-vent` on `er-geothermal`) and **8 Composite multi-mineral deposits** (`er-polymetal-sulfide`, `er-ferro-manganese-nodule`, `er-cupro-nickel-matte-ore`, `er-titanomagnetite-ore`, `er-rare-earth-bastnasite`, `er-pegmatite-lithium-crystal`, `er-phosphorite-evaporite` and `er-oil-sand`). Each of the 28 `er-*` deposits registers a matching `resource` entity and `autoplace-control` outside the placeable-building count, coupled to 10 regional Nauvis biome noise expressions and `WORLDGEN_PROFILES`.
+
 ### Existing buildings with ER behavior
 
 | Existing ID | Changes |
@@ -163,7 +201,7 @@ The turret fires `er-steam-jet` using the `er-steam` ammo category. Its 4–19 t
 
 ## Items and fluids
 
-[Industrial placement items and intermediates](../../mod/prototypes/items.lua) · [Fluids](../../mod/prototypes/fluids.lua) · [Turret and ammo](../../mod/prototypes/defense.lua)
+[Industrial placement items and intermediates](../../mod/prototypes/items.lua) · [Fluids](../../mod/prototypes/fluids.lua) · [Turret and ammo](../../mod/prototypes/defense.lua) · [Terrain tools](../../mod/prototypes/terrain_tools.lua)
 
 | ID | 中文 | Type |
 | --- | --- | --- |
@@ -173,29 +211,46 @@ The turret fires `er-steam-jet` using the `er-steam` ammo category. Its 4–19 t
 | `er-engineering-data` | 工程数据卡 | `tool` |
 | `er-induction-magazine` | 电磁脉冲弹匣 | `ammo` |
 | `er-pulse-rocket` | 电弧脉冲火箭弹 | `ammo` |
+| `er-canal-excavator-charge` | 运河开凿装药 | `capsule` |
+| `er-shipping-lane` | 水上航道浮标 | `rail-planner` |
+| `er-aviation-fuel` | 高能航空燃油 | `item` |
 | `er-molten-iron` | 熔融铁水 | `fluid` |
 | `er-molten-copper` | 熔融铜水 | `fluid` |
 | `er-molten-steel` | 熔融钢水 | `fluid` |
 | `er-thermal-coolant` | 宽温区热媒载冷剂 | `fluid` |
 | `er-reflux-vapor` | 塔顶回流蒸汽 | `fluid` |
+| `er-natural-gas` | 天然气 | `fluid` |
+| `er-subterranean-brine` | 地下矿物卤水 | `fluid` |
+| `er-mech-drive` *(hidden virtual)* | 机械耦合介质（内部隐藏） | `fluid` |
+
+In addition to the table above, [items.lua](../../mod/prototypes/items.lua) generates **24 solid resource items** from [`resource_defs.lua`](../../mod/prototypes/resource_defs.lua): 16 independent ores in subgroup `er-raw-resources` (`er-tin-ore`, `er-lead-ore`, `er-zinc-ore`, `er-bauxite-ore`, `er-nickel-ore`, `er-titanium-ore`, `er-tungsten-ore`, `er-chromium-ore`, `er-gold-ore`, `er-thorium-ore`, `er-quartz-sand`, `er-limestone`, `er-graphite-ore`, `er-sulfur-deposit`, `er-fluorite-ore`, `er-peat-lignite`) and 8 composite ores in subgroup `er-composite-resources` (`er-polymetal-sulfide`, `er-ferro-manganese-nodule`, `er-cupro-nickel-matte-ore`, `er-titanomagnetite-ore`, `er-rare-earth-bastnasite`, `er-pegmatite-lithium-crystal`, `er-phosphorite-evaporite`, `er-oil-sand`).
 
 ### Armor and grid equipment
 
 [Definitions](../../mod/prototypes/armor.lua) · [Grid tests](../../mod/scenarios/er-tests/armor.lua) · [Loadouts](../ARMOR.en.md)
 
-Suits have independent recipes. The six equipment items each point to an equipment prototype with the same ID and return that item on removal. Factorio owns the grid, fuel, charge and robots. The figures below use normal quality.
+Suits have independent recipes. Personal armors (`armor` + `er-engineering-grid`) and mobile engineering vehicles (`car` `6×6`, `tank` `8×6`, `locomotive` `8×6`, `er-cargo-ship` `8×6`, `er-cargo-aircraft` `8×6` with `er-engineering-grid` + `er-vehicle-grid`) share the 12 `"er-engineering-grid"` modules, while leg boots stay armor-only (`"armor"`) and drivetrain overdrives stay vehicle-only (`"er-vehicle-grid"`). The figures below use normal quality.
 
 | ID | 中文 | Prototype | Grid and effect |
 | --- | --- | --- | --- |
-| `er-work-suit` | 传动工装 | `armor` | 5×5, +5 inventory slots |
-| `er-mobility-armor` | 机动工程装甲 | `armor` | 6×8, +20 slots |
-| `er-engineering-exosuit` | 重载工程外骨骼 | `armor` | 10×10, +50 slots |
-| `er-thermal-pack` | 背负式热机 | `generator-equipment` | 2×2, 120 kW, chemical fuel |
-| `er-flywheel-cell` | 微型储能飞轮 | `battery-equipment` | 1×1, 3 MJ, 600 kW in and out |
-| `er-servo-boots` | 伺服助力靴 | `movement-bonus-equipment` | 1×2, +7% movement, 50 kW |
-| `er-field-roboport` | 野外施工机库 | `roboport-equipment` | 2×2, radius 24, six robots and two chargers |
-| `er-flux-shield` | 脉冲磁盾 | `energy-shield-equipment` | 2×2, 80 shield points, 25 kJ per point |
-| `er-solar-concentrator` | 聚光发电阵列 | `solar-panel-equipment` | 2×2, 200 kW peak |
+| `er-starter-suit` | 应急施工背心 | `armor` | 6×4, +10 inventory slots (tick-0 enabled; Freeplay auto-loadout) |
+| `er-work-suit` | 传动工装 | `armor` | 6×6, +10 inventory slots |
+| `er-mobility-armor` | 机动工程装甲 | `armor` | 8×8, +20 slots |
+| `er-engineering-exosuit` | 重载工程外骨骼 | `armor` | 10×12, +50 slots |
+| `er-thermal-pack` | 背负式热机 | `generator-equipment` | 2×2, 120 kW, chemical fuel (`er-engineering-grid`) |
+| `er-solar-concentrator` | 聚光发电阵列 | `solar-panel-equipment` | 2×2, 200 kW peak (`er-engineering-grid`) |
+| `er-portable-fusion-core` | 便携式聚变核心 | `generator-equipment` | 4×4, 1.2 MW continuous (`er-engineering-grid`) |
+| `er-flywheel-cell` | 微型储能飞轮 | `battery-equipment` | 1×1, 3 MJ, 600 kW in and out (`er-engineering-grid`) |
+| `er-supercapacitor-bank` | 超级电容模组 | `battery-equipment` | 2×2, 40 MJ, 4 MW burst (`er-engineering-grid`) |
+| `er-starter-roboport` | 便携应急机器人指令器 | `roboport-equipment` | 2×2, radius 18, 10 robots and 2 × 250 kW chargers (`er-engineering-grid`, tick-0 enabled) |
+| `er-field-roboport` | 野外施工机库 | `roboport-equipment` | 2×2, radius 24, 6 robots and 2 chargers (`er-engineering-grid`) |
+| `er-robo-fast-charger` | 工程无人机快充列 | `roboport-equipment` | 2×1, +4 × 800 kW high-current charging pads (`er-engineering-grid`) |
+| `er-servo-boots` | 伺服助力靴 | `movement-bonus-equipment` | 1×2, +7% personal movement, 50 kW (`armor` only) |
+| `er-vehicle-overdrive` | 载具传动超速器 | `movement-bonus-equipment` | 2×2, +25% vehicle speed/accel, 250 kW (`er-vehicle-grid` only) |
+| `er-flux-shield` | 脉冲磁盾 | `energy-shield-equipment` | 2×2, 80 shield points, 25 kJ per point (`er-engineering-grid`) |
+| `er-point-defense-turret` | 点防御激光拦截塔 | `active-defense-equipment` | 2×2, automatic 4 shots/s 18-tile optical interceptor (`er-engineering-grid`) |
+| `er-portable-radar-scanner` | 便携勘探雷达 | `active-defense-equipment` | 2×2, 120 kW chunk reveal and mineral survey (`er-engineering-grid`) |
+| `er-auto-repair-monitor` | 自动抢修与工况监控仪 | `active-defense-equipment` | 2×2, conserved repair-pack maintenance and fault alerts (`er-engineering-grid`) |
 
 ## Science cards
 
@@ -215,7 +270,7 @@ The card art also covers `space-science-pack` and, where installed, `metallurgic
 
 ## Recipes
 
-[recipes.lua](../../mod/prototypes/recipes.lua) supplies 103 recipes, including the 50 industrial buildings. [Defense](../../mod/prototypes/defense.lua) adds five and [armor](../../mod/prototypes/armor.lua) adds nine. The four initially enabled ER recipes are `er-waterwheel`, `er-mechanical-assembler`, `er-shaft` and `er-blower`.
+[recipes.lua](../../mod/prototypes/recipes.lua) supplies 115 active recipes (plus hidden internal `er-internal-combustion-cycle` and retired `er-air-duct`), [Defense](../../mod/prototypes/defense.lua) adds five, [armor](../../mod/prototypes/armor.lua) adds eighteen, [terrain_tools.lua](../../mod/prototypes/terrain_tools.lua) adds three and [transport.lua](../../mod/prototypes/transport.lua) adds eight (`149` active non-hidden ER recipes total across all domains). Initially enabled starter ER building recipes include `er-hand-crank`, `er-windmill`, `er-waterwheel`, `er-mechanical-assembler`, `er-shaft`, `er-blower`, `er-firebox`, `er-heat-pipe` and `er-basic-smelter` (plus `er-starter-suit`, `er-starter-roboport` and early wood/stone fallbacks).
 
 ### Three ways to make engineering data
 
@@ -245,6 +300,7 @@ Construction, suits, grid items and ammo use their item IDs. The following group
 | Optics | `er-optical-precision-frame`, `er-optical-advanced-circuit`, `er-optical-processing-unit` |
 | Electromagnetism | `er-mag-sort-iron`, `er-mag-sort-copper`, `er-mag-superconducting-wire`, `er-induct-steel` |
 | Particle processing | `er-beam-enrich-steel`, `er-beam-enrich-uranium`, `er-beam-high-energy-matrix` |
+| Terrain engineering | `er-rock-embankment`, `er-canal-excavator-charge`, `er-canal-excavator-charge-explosive` |
 | Joint trial | Nine `er-joint-trial-t{tier}-p{phase}` recipes and three combined `er-joint-trial-tier-{tier}` recipes. Both indices run from 1 to 3. Only the matching phase recipe is valid during [active settlement](ARCHITECTURE.md#joint-trials). |
 
 ## Research
@@ -296,6 +352,8 @@ The [base recipe and research snapshot](../../tools/balance/baseline.json) gives
 | `er-superconductivity` | 450 × 30 s · RGB | `er-cryogenics`, `er-electromagnetism` |
 | `er-cryo-reflux` | 100 × 20 s · RGB | `er-cryogenics`, `er-reflux-chemistry` |
 | `er-beam-isotopes` | 600 × 30 s · RGBE | `er-particle-acceleration`, `uranium-processing`, `electric-mining-drill` |
+| `er-maritime-shipping` | 90 × 20 s · RG | `railway`, `fluid-handling` |
+| `er-aviation-logistics` | 180 × 25 s · RGB | `er-maritime-shipping`, `er-precision-engineering`, `electric-engine`, `concrete` |
 
 `er-industrial-ventilation` unlocks the tower and wet scrubbing. Cryogenics adds heat rejection and condensation. Electromagnetism already unlocks wire production. The coil and its cooling recipe need superconductivity. A straight beamline can supply the trial without a ring.
 
@@ -307,12 +365,15 @@ The [base recipe and research snapshot](../../tools/balance/baseline.json) gives
 | `er-ammunition-rolling` | 80 × 20 s · RG | `er-continuous-metallurgy`, `military-2` | `er-roll-piercing-rounds` |
 | `er-induction-ammunition` | 300 × 25 s · RGBM | `er-electromagnetism`, `military-3` | `er-induction-magazine` |
 | `er-pulse-rocketry` | 600 × 30 s · RGBME | `er-particle-acceleration`, `rocketry` | `er-pulse-rocket` |
-| `er-work-suit` | 60 × 15 s · RG | `er-electrification` | Suit, thermal pack, flywheel cell and servo boots |
-| `er-mobility-armor` | 180 × 30 s · RGB | `er-work-suit`, `er-precision-engineering`, `battery` | Mobility armor |
-| `er-field-roboport` | 150 × 20 s · RGB | `er-mobility-armor`, `construction-robotics` | Field roboport |
-| `er-flux-shield` | 300 × 30 s · RGBE | `er-mobility-armor`, `er-superconductivity` | Flux shield |
+| `er-work-suit` | 60 × 15 s · RG | `er-electrification` | Suit (`6×6`), thermal pack, flywheel cell and servo boots |
+| `er-mobility-armor` | 180 × 30 s · RGB | `er-work-suit`, `er-precision-engineering`, `battery` | Mobility armor (`8×8`) |
+| `er-field-roboport` | 150 × 20 s · RGB | `er-mobility-armor`, `construction-robotics` | Field roboport, drone fast charger and auto-repair monitor |
+| `er-vehicle-engineering` | 120 × 20 s · RGB | `er-work-suit`, `automobilism`, `radar`, `electric-engine` | Vehicle drivetrain overdrive and portable radar scanner |
+| `er-flux-shield` | 300 × 30 s · RGBE | `er-mobility-armor`, `er-superconductivity` | Flux shield and 40 MJ supercapacitor bank |
 | `er-solar-concentrator` | 250 × 30 s · RGBE | `er-mobility-armor`, `er-industrial-optics` | Solar concentrator |
-| `er-engineering-exosuit` | 900 × 45 s · RGBYE | `er-mobility-armor`, `er-particle-acceleration`, `utility-science-pack` | Engineering exosuit |
+| `er-point-defense-turret` | 320 × 30 s · RGBE | `er-mobility-armor`, `er-industrial-optics`, `laser-turret` | Point-defense optical interceptor |
+| `er-engineering-exosuit` | 900 × 45 s · RGBYE | `er-mobility-armor`, `er-particle-acceleration`, `utility-science-pack` | Engineering exosuit (`10×12`) |
+| `er-portable-fusion-core` | 750 × 45 s · RGBYE | `er-engineering-exosuit`, `er-superconductivity` | 1.2 MW portable fusion core |
 | `er-field-commissioning` | Craft 1 `er-engineering-exosuit` | `er-engineering-exosuit` | Force gains +2 build and reach distance |
 | `er-field-engineering-1` | `1000 × 3^(L−1)` units, 45 s · RGBPYE | `er-field-commissioning`, `er-field-roboport`, `er-flux-shield`, `er-solar-concentrator`, `er-ground-joint-trial`, `production-science-pack` | Levels 1–3, each +1 build and reach distance and +20% handcrafting speed |
 

@@ -114,6 +114,7 @@ function M.register_vehicle(entity)
   if not (entity and entity.valid and entity.unit_number and entity.grid) then return end
   local st = eq_state()
   local uid = entity.unit_number
+  if st.vehicles[uid] == entity then return end
   st.vehicles[uid] = entity
   local reg = script.register_on_object_destroyed(entity)
   st.reg_to_unit[reg] = uid
@@ -123,9 +124,20 @@ function M.unregister_vehicle(unit_number)
   if not unit_number then return end
   local st = eq_state()
   st.vehicles[unit_number] = nil
+  st.alert_cooldowns[unit_number] = nil
   local key = "unit:" .. tostring(unit_number)
   st.scanner_state[key] = nil
   st.monitor_state[key] = nil
+end
+
+function M.on_removed(_entity, unit_number)
+  if unit_number then
+    local st = eq_state()
+    st.alert_cooldowns[unit_number] = nil
+    if st.vehicles[unit_number] then
+      M.unregister_vehicle(unit_number)
+    end
+  end
 end
 
 function M.on_object_destroyed(registration_number, useful_id)
@@ -183,7 +195,8 @@ local function inspect_entity_fault(entity)
   if not uid then return nil end
   local er = bus.storage.get()
   if not er.entities[uid] then return nil end
-  for _, mod in pairs(bus.modules) do
+  for _, entry in ipairs(bus.module_list or {}) do
+    local mod = entry.mod
     if mod ~= M and mod.get_inspector_data then
       local info = mod.get_inspector_data(uid)
       if info then
@@ -271,12 +284,16 @@ local function run_monitor(st, key, carrier, monitors, tick)
           local pack = find_repair_pack_stack(carrier)
           if pack then
             local missing = ent.max_health - ent.health
-            local heal = math.min(missing, REPAIR_HP_PER_STEP)
-            pack.drain_durability(heal * DURABILITY_PER_HP)
-            monitors[mon_idx].energy = math.max(0, monitors[mon_idx].energy - REPAIR_ACTION_J)
-            ent.health = math.min(ent.max_health, ent.health + heal)
-            repaired_count = repaired_count + 1
-            healed_hp = healed_hp + heal
+            local proto_dur = pack.prototype.get_durability(pack.quality) or 300
+            local avail_dur = ((pack.count - 1) * proto_dur) + (pack.durability or proto_dur)
+            local heal = math.min(missing, REPAIR_HP_PER_STEP, avail_dur / DURABILITY_PER_HP)
+            if heal > 0 then
+              pack.drain_durability(heal * DURABILITY_PER_HP)
+              monitors[mon_idx].energy = math.max(0, monitors[mon_idx].energy - REPAIR_ACTION_J)
+              ent.health = math.min(ent.max_health, ent.health + heal)
+              repaired_count = repaired_count + 1
+              healed_hp = healed_hp + heal
+            end
           end
         end
       end

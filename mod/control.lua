@@ -6,7 +6,7 @@ local grid = require("scripts.util.grid")
 local MODULE_NAMES = {
   "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy",
   "chemistry", "cryogenics", "electromagnetism", "optics", "highenergy",
-  "endgame", "milestones", "commissions", "equipment", "research", "motion", "gui"
+  "endgame", "terrain", "transport", "milestones", "commissions", "equipment", "research", "motion", "gui"
 }
 
 local modules, module_list = {}, {}
@@ -23,7 +23,7 @@ local function dispatch(method, ...)
   end
 end
 
-local runtime_bus = { modules = modules, storage = er_storage, grid = grid }
+local runtime_bus = { modules = modules, module_list = module_list, storage = er_storage, grid = grid }
 dispatch("bind", runtime_bus)
 local rescan = require("scripts.util.registry")(runtime_bus, dispatch)
 
@@ -49,11 +49,19 @@ end)
 
 for _, method in ipairs({
   "on_selected_entity_changed", "on_gui_opened", "on_gui_closed", "on_gui_click",
-  "on_gui_value_changed", "on_player_created", "on_player_joined_game", "on_player_removed",
+  "on_gui_value_changed", "on_gui_text_changed", "on_gui_selection_state_changed",
+  "on_gui_checked_state_changed", "on_gui_elem_changed", "on_gui_switch_state_changed",
+  "on_player_created", "on_player_joined_game", "on_player_removed",
   "on_player_changed_surface", "on_player_left_game", "on_runtime_mod_setting_changed",
   "on_script_trigger_effect", "on_forces_merged"
 }) do
   script.on_event(defines.events[method], function(event) dispatch(method, event) end)
+end
+
+if prototypes.custom_input["er-use-cliff-explosives"] then
+  script.on_event("er-use-cliff-explosives", function(event)
+    modules.terrain.on_use_cliff_explosives(event)
+  end)
 end
 
 -- Sample the power grid before allocating shaft power. Settle slower processes
@@ -71,7 +79,7 @@ end
 local processes = {
   {2, modules.thermal}, {3, modules.metallurgy}, {6, modules.chemistry},
   {9, modules.cryogenics}, {12, modules.electromagnetism}, {18, modules.optics},
-  {21, modules.highenergy}, {25, modules.motion}
+  {21, modules.highenergy}, {25, modules.motion}, {27, modules.transport}
 }
 local scheduled = {}
 for _, entry in ipairs(processes) do scheduled[entry[1]] = entry[2].update end
@@ -143,5 +151,51 @@ remote.add_interface("engineering_revolution", {
     return false
   end,
   equip_starter_loadout = modules.equipment.equip_starter_loadout,
-  get_equipment_carrier_state = modules.equipment.get_carrier_state
+  get_equipment_carrier_state = modules.equipment.get_carrier_state,
+  set_mechanical_control = function(unit_number, opts)
+    return modules.mechanical.set_control(unit_number, opts)
+  end,
+  get_mechanical_debug = function(unit_number)
+    return modules.mechanical.get_debug_snapshot(unit_number)
+  end,
+  get_airflow_at = function(surface_index, tx, ty)
+    return modules.pneumatic.get_airflow_at(surface_index, tx, ty)
+  end,
+  get_airflow_at_entity = function(entity)
+    return modules.pneumatic.get_airflow_at_entity(entity)
+  end,
+  get_wind_coupling_boost = function(entity)
+    return modules.pneumatic.get_wind_coupling_boost(entity)
+  end,
+  simulate_wind_coupling = function(emitter, receivers)
+    return modules.pneumatic.simulate_wind_coupling(emitter, receivers)
+  end,
+  get_temp_tier = function(temp_c)
+    return modules.thermal.get_temp_tier(temp_c)
+  end,
+  excavate_canal = function(surface, position, opts)
+    return modules.terrain.excavate_tile(surface, position, opts)
+  end,
+  blast_terrain = function(surface, position, opts)
+    return modules.terrain.blast_at(surface, position, opts)
+  end,
+  get_aircraft_schedule = function(unit_number)
+    return modules.transport.get_aircraft_schedule(unit_number)
+  end,
+  set_aircraft_schedule = function(unit_number, schedule_table)
+    return modules.transport.set_aircraft_schedule(unit_number, schedule_table)
+  end,
+  get_aircraft_state = function(unit_number)
+    return modules.transport.get_aircraft_state(unit_number)
+  end,
+  get_airport_config = function(unit_number)
+    return modules.transport.get_airport_config(unit_number)
+  end,
+  set_airport_config = function(unit_number, cfg)
+    return modules.transport.set_airport_config(unit_number, cfg)
+  end,
+  rescan = function()
+    rescan()
+    return true
+  end
 })

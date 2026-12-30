@@ -196,7 +196,10 @@ local function swap_loadouts(check, inv)
 end
 
 -- Verify bidirectional transfer of all 12 shared ER modules between personal armor and vehicles
--- (car 6x6, tank 8x6, locomotive 8x6) while keeping boots/exoskeletons armor-only and overdrive vehicle-only.
+-- (car 6x6, tank 8x6, locomotive 8x6, er-cargo-ship 8x6, er-cargo-aircraft 8x6) while keeping
+-- boots/exoskeletons armor-only and drivetrain overdrive vehicle-only.
+-- Placed in dedicated western corridor x in [-158, -116], y in [-24, 44] so zero coordinates
+-- overlap Suites 2..6 (x >= -100), PR-1b (x >= 88), PR-1a (x >= 160), or PR-1g (y <= -52).
 local SHARED_MODULES = {
   "er-thermal-pack", "er-solar-concentrator", "er-portable-fusion-core",
   "er-flywheel-cell", "er-supercapacitor-bank",
@@ -205,24 +208,59 @@ local SHARED_MODULES = {
   "er-portable-radar-scanner", "er-auto-repair-monitor"
 }
 
+local function ensure_armor_arena(s)
+  s.request_to_generate_chunks({ -138, 10 }, 2)
+  s.force_generate_chunk_requests()
+  local tiles = {}
+  for x = -158, -116 do
+    for y = -24, 44 do
+      tiles[#tiles + 1] = { name = "grass-1", position = { x, y } }
+    end
+  end
+  s.set_tiles(tiles)
+  for _, e in ipairs(s.find_entities({ { -158, -24 }, { -116, 44 } })) do
+    if e.type ~= "character" then e.destroy() end
+  end
+end
+
 local function check_vehicle_transfer(check, armor_slot)
   local s = game.surfaces[1]
+  ensure_armor_arena(s)
   local quality = prototypes.quality.rare and "rare" or "normal"
   armor_slot.set_stack({ name = "er-engineering-exosuit", quality = quality })
   local agrid = armor_slot.grid or armor_slot.create_grid()
 
-  for rx = 86, 102, 2 do
-    s.create_entity({ name = "straight-rail", position = { rx, -12 }, direction = defines.direction.east, force = "player" })
+  local water_tiles = {}
+  for wx = -152, -124 do
+    for wy = -22, -18 do
+      water_tiles[#water_tiles + 1] = { name = "water", position = { wx, wy } }
+    end
   end
-  local car = assert(s.create_entity({ name = "car", position = { 88, -6 }, force = "player", raise_built = true }))
-  local tank = assert(s.create_entity({ name = "tank", position = { 94, -6 }, force = "player", raise_built = true }))
-  local loco = assert(s.create_entity({ name = "locomotive", position = { 94, -12 }, direction = defines.direction.east, force = "player", raise_built = true }))
+  s.set_tiles(water_tiles)
+
+  for rx = -149, -127, 2 do
+    s.create_entity({ name = "straight-rail", position = { rx, -13 }, direction = defines.direction.east, force = "player" })
+    if prototypes.entity["er-water-straight-rail"] then
+      s.create_entity({ name = "er-water-straight-rail", position = { rx, -19 }, direction = defines.direction.east, force = "player" })
+    end
+  end
+  local car = assert(s.create_entity({ name = "car", position = { -146, -6 }, force = "player", raise_built = true }))
+  local tank = assert(s.create_entity({ name = "tank", position = { -138, -6 }, force = "player", raise_built = true }))
+  local loco = assert(s.create_entity({ name = "locomotive", position = { -138, -13 }, direction = defines.direction.east, force = "player", raise_built = true }))
 
   local vehicles = {
     { label = "car", ent = car, w = 6, h = 6 },
     { label = "tank", ent = tank, w = 8, h = 6 },
     { label = "locomotive", ent = loco, w = 8, h = 6 }
   }
+  if prototypes.entity["er-cargo-ship"] then
+    local ship = assert(s.create_entity({ name = "er-cargo-ship", position = { -138, -19 }, direction = defines.direction.east, force = "player", raise_built = true }))
+    vehicles[#vehicles + 1] = { label = "er-cargo-ship", ent = ship, w = 8, h = 6 }
+  end
+  if prototypes.entity["er-cargo-aircraft"] then
+    local plane = assert(s.create_entity({ name = "er-cargo-aircraft", position = { -126, -6 }, force = "player", raise_built = true }))
+    vehicles[#vehicles + 1] = { label = "er-cargo-aircraft", ent = plane, w = 8, h = 6 }
+  end
 
   for _, v in ipairs(vehicles) do
     local vg = v.ent.grid
@@ -256,12 +294,19 @@ local function check_vehicle_transfer(check, armor_slot)
       string.format("%s bidirectionally transfers all %d/%d shared modules with armor", v.label, transferred, #SHARED_MODULES))
   end
 
-  car.destroy({ raise_destroy = true })
-  tank.destroy({ raise_destroy = true })
-  loco.destroy({ raise_destroy = true })
-  for _, r in ipairs(s.find_entities_filtered({ name = "straight-rail", area = { { 84, -15 }, { 105, -9 } } })) do
-    r.destroy()
+  for _, v in ipairs(vehicles) do
+    if v.ent and v.ent.valid then v.ent.destroy({ raise_destroy = true }) end
   end
+  for _, r in ipairs(s.find_entities_filtered({ area = { { -154, -23 }, { -122, -10 } } })) do
+    if r.type ~= "character" then r.destroy() end
+  end
+  local restore_grass = {}
+  for wx = -152, -124 do
+    for wy = -22, -18 do
+      restore_grass[#restore_grass + 1] = { name = "grass-1", position = { wx, wy } }
+    end
+  end
+  s.set_tiles(restore_grass)
   armor_slot.clear()
 end
 
@@ -279,12 +324,12 @@ local function setup_live_field_trials(check)
     and p.character.get_main_inventory().get_item_count("construction-robot") >= 10
     and p.character.get_main_inventory().get_item_count("repair-pack") >= 10,
     "Starter loadout equips er-starter-suit with pre-charged 20 MJ battery, starter roboport, 10 bots and 10 repair packs")
-  p.teleport({ 86.5, 4.5 }, s)
+  p.teleport({ -126.5, 4.5 }, s)
   p.character.insert({ name = "wooden-chest", count = 2 })
-  assert(s.create_entity({ name = "entity-ghost", inner_name = "wooden-chest", position = { 89.5, 4.5 }, force = "player" }))
+  assert(s.create_entity({ name = "entity-ghost", inner_name = "wooden-chest", position = { -123.5, 4.5 }, force = "player" }))
 
   -- 2. Mobile construction car with fusion core + field roboport + fast charger + scanner + monitor + point defense!
-  local base_car = assert(s.create_entity({ name = "car", position = { 96, 22 }, direction = defines.direction.north, force = "player", raise_built = true }))
+  local base_car = assert(s.create_entity({ name = "car", position = { -140, 22 }, direction = defines.direction.north, force = "player", raise_built = true }))
   local cg = base_car.grid
   assert(cg.put({ name = "er-portable-fusion-core", position = { 0, 0 } }))
   local crp = assert(cg.put({ name = "er-field-roboport", position = { 4, 0 } }))
@@ -303,23 +348,23 @@ local function setup_live_field_trials(check)
   base_car.insert({ name = "steel-chest", count = 2 })
 
   -- Ghost chest for vehicle construction bots
-  assert(s.create_entity({ name = "entity-ghost", inner_name = "steel-chest", position = { 100.5, 22.5 }, force = "player" }))
+  assert(s.create_entity({ name = "entity-ghost", inner_name = "steel-chest", position = { -135.5, 22.5 }, force = "player" }))
   -- Damaged wall for field auto-repair
-  local damaged_wall = assert(s.create_entity({ name = "stone-wall", position = { 96.5, 26.5 }, force = "player" }))
+  local damaged_wall = assert(s.create_entity({ name = "stone-wall", position = { -139.5, 26.5 }, force = "player" }))
   damaged_wall.health = 100
   -- Stalled ER machine (< 2.0 T magnetic sorter -> status_level == "error") for engineering fault detection
-  local fault_sorter = assert(s.create_entity({ name = "er-magnetic-sorter", position = { 91.5, 26.5 }, force = "player", raise_built = true }))
+  local fault_sorter = assert(s.create_entity({ name = "er-magnetic-sorter", position = { -145.5, 26.5 }, force = "player", raise_built = true }))
   fault_sorter.set_recipe("er-mag-sort-iron")
-  -- Local ore patch + unchart chunk {3, 0} to prove portable radar scanner re-charts & surveys deposits
-  s.create_entity({ name = "iron-ore", position = { 98.5, 19.5 }, amount = 3200 })
-  p.force.unchart_chunk({ 3, 0 }, s)
+  -- Local ore patch + unchart chunk {-5, 0} (x in [-160, -129], y in [0, 31]) to prove portable radar scanner re-charts & surveys deposits
+  s.create_entity({ name = "iron-ore", position = { -137.5, 19.5 }, amount = 3200 })
+  p.force.unchart_chunk({ -5, 0 }, s)
   -- Stationary biter within 18-tile point-defense range
-  local biter = assert(s.create_entity({ name = "small-biter", position = { 102, 18 }, force = "enemy" }))
+  local biter = assert(s.create_entity({ name = "small-biter", position = { -134, 18 }, force = "enemy" }))
   biter.commandable.set_command({ type = defines.command.stop, distraction = defines.distraction.none })
 
-  -- 3. Drivetrain Overdrive live speed trial (two cars driving North across clear grass x=88 & x=92, y=0 -> -18)
-  local slow_car = assert(s.create_entity({ name = "car", position = { 88, 0 }, direction = defines.direction.north, force = "player", raise_built = true }))
-  local fast_car = assert(s.create_entity({ name = "car", position = { 92, 0 }, direction = defines.direction.north, force = "player", raise_built = true }))
+  -- 3. Drivetrain Overdrive live speed trial (two cars driving North across clear grass x=-150 & x=-146, y=0 -> -18)
+  local slow_car = assert(s.create_entity({ name = "car", position = { -150, 0 }, direction = defines.direction.north, force = "player", raise_built = true }))
+  local fast_car = assert(s.create_entity({ name = "car", position = { -146, 0 }, direction = defines.direction.north, force = "player", raise_built = true }))
   slow_car.insert({ name = "coal", count = 10 })
   fast_car.insert({ name = "coal", count = 10 })
   local fbat = assert(fast_car.grid.put({ name = "er-supercapacitor-bank", position = { 0, 0 } }))
@@ -362,10 +407,10 @@ function M.verify_live(check)
   local s = game.surfaces[1]
   local force = game.forces.player
 
-  local player_built = s.find_entity("wooden-chest", { 89.5, 4.5 })
+  local player_built = s.find_entity("wooden-chest", { -123.5, 4.5 })
   check(player_built ~= nil, "Starter suit personal construction bots built wooden-chest immediately from tick 1")
 
-  local car_built = s.find_entity("steel-chest", { 100.5, 22.5 })
+  local car_built = s.find_entity("steel-chest", { -135.5, 22.5 })
   check(car_built ~= nil, "Mobile construction car autonomously built distant steel-chest ghost")
 
   check(live.damaged_wall.valid and live.damaged_wall.health > 250,
@@ -377,7 +422,7 @@ function M.verify_live(check)
 
   local state_info = remote.call("engineering_revolution", "get_equipment_carrier_state", live.base_car.unit_number)
   check(state_info and state_info.scanner and (state_info.scanner.resources["iron-ore"] or 0) >= 3200
-    and force.is_chunk_charted(s, { 3, 0 }),
+    and force.is_chunk_charted(s, { -5, 0 }),
     "er-portable-radar-scanner charted surrounding chunks and surveyed local iron-ore deposit")
   check(state_info and state_info.monitor and (state_info.monitor.fault_count or 0) >= 1
     and state_info.monitor.last_fault_name == "er-magnetic-sorter",

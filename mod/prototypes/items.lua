@@ -2,6 +2,8 @@
 -- Strictly restrained custom item roster per ARCHITECTURE.md §2.2 & §2.3.
 
 local gfx = require("prototypes.sounds_and_sprites")
+local resource_defs = require("prototypes.resource_defs")
+local item_sounds = require("__base__.prototypes.item_sounds")
 
 local items = {}
 
@@ -19,7 +21,27 @@ local function add_entity_group(domain, subgroup, ids)
   end
 end
 
--- Domain 1: Thermal (6)
+local function marked_base_icon(base_icon, badge_id, domain)
+  local mark = table.deepcopy(gfx.icons(badge_id, domain)[1])
+  mark.scale = 0.28
+  mark.shift = { 8, 8 }
+  return {
+    { icon = base_icon, icon_size = 64 },
+    mark
+  }
+end
+
+-- Domain 1: Thermal (10)
+items[#items + 1] = {
+  type = "item",
+  name = "er-firebox",
+  icons = marked_base_icon("__base__/graphics/icons/stone-furnace.png", "er-heat-pipe", "thermal"),
+  subgroup = "er-thermal",
+  order = "00a[er-firebox]",
+  place_result = "er-firebox",
+  stack_size = 50
+}
+
 add_entity_group("thermal", "er-thermal", {
   "er-combustion-chamber",
   "er-heat-pipe",
@@ -29,27 +51,89 @@ add_entity_group("thermal", "er-thermal", {
   "er-waste-heat-recoverer"
 })
 
--- Domain 2: Mechanical (10)
+items[#items + 1] = {
+  type = "item",
+  name = "er-underground-heat-pipe",
+  icons = marked_base_icon("__base__/graphics/icons/pipe-to-ground.png", "er-heat-pipe", "thermal"),
+  subgroup = "er-thermal",
+  order = "02b[er-underground-heat-pipe]",
+  place_result = "er-underground-heat-pipe",
+  stack_size = 50
+}
+
+items[#items + 1] = {
+  type = "item",
+  name = "er-basic-smelter",
+  icons = marked_base_icon("__base__/graphics/icons/steel-furnace.png", "er-heat-pipe", "thermal"),
+  subgroup = "er-thermal",
+  order = "02c[er-basic-smelter]",
+  place_result = "er-basic-smelter",
+  stack_size = 50
+}
+
+items[#items + 1] = {
+  type = "item",
+  name = "er-geothermal-well",
+  icons = marked_base_icon("__base__/graphics/icons/pumpjack.png", "er-heat-pipe", "thermal"),
+  subgroup = "er-thermal",
+  order = "07[er-geothermal-well]",
+  place_result = "er-geothermal-well",
+  stack_size = 50
+}
+
+-- Domain 2: Mechanical (16 active + 3 deprecated legacy migration aliases)
 add_entity_group("mechanical", "er-mechanical", {
+  "er-hand-crank",
+  "er-windmill",
+  "er-large-windmill",
   "er-waterwheel",
-  "er-mechanical-assembler",
-  "er-mechanical-drill",
+  "er-combustion-engine",
   "er-steam-engine",
+  "er-high-pressure-turbine",
   "er-shaft",
-  "er-shaft-corner",
-  "er-shaft-junction",
+  "er-underground-shaft",
+  "er-gearbox",
   "er-clutch",
-  "er-power-splitter",
-  "er-flywheel"
+  "er-flywheel",
+  "er-mechanical-inserter",
+  "er-long-mechanical-inserter",
+  "er-mechanical-drill",
+  "er-mechanical-assembler"
 })
 
--- Domain 3: Pneumatic (4)
+-- Deprecated v0.1.0 shaft/splitter items (hidden from player UI; kept for save & sandbox compatibility)
+for idx, legacy_id in ipairs({ "er-shaft-corner", "er-shaft-junction", "er-power-splitter" }) do
+  items[#items + 1] = {
+    type = "item",
+    name = legacy_id,
+    icons = gfx.icons(legacy_id, "mechanical"),
+    subgroup = "er-mechanical",
+    order = string.format("z-legacy-%02d[%s]", idx, legacy_id),
+    place_result = legacy_id,
+    stack_size = 50,
+    hidden = true,
+    hidden_in_factoriopedia = true
+  }
+end
+
+-- Domain 3: Pneumatic (3 active + 1 retired hidden er-air-duct for migration safety)
 add_entity_group("pneumatic", "er-pneumatic", {
   "er-blower",
   "er-electric-fan",
-  "er-air-duct",
   "er-cooling-fin"
 })
+
+items[#items + 1] = {
+  type = "item",
+  name = "er-air-duct",
+  hidden = true,
+  hidden_in_factoriopedia = true,
+  icons = gfx.icons("er-air-duct", "pneumatic"),
+  subgroup = "er-pneumatic",
+  order = "99[er-air-duct]",
+  place_result = "er-air-duct",
+  stack_size = 50
+}
 
 -- Domain 4: Power (3)
 add_entity_group("power", "er-power", {
@@ -152,5 +236,66 @@ items[#items + 1] = {
   durability_description_value = "description.science-pack-remaining-amount-value",
   stack_size = 50
 }
+
+-- ============================================================================
+-- Natural Solid Mineral Items (24 = 16 New Independent + 8 Composite Deposits)
+-- ============================================================================
+local function make_ore_belt_pictures(spec)
+  local variations = {}
+  local suffixes = { "", "-1", "-2", "-3" }
+  local is_composite = (spec.deposit_class == "composite")
+  for i, suf in ipairs(suffixes) do
+    local base_pic = {
+      size = 64,
+      filename = "__base__/graphics/icons/" .. spec.base_sheet .. suf .. ".png",
+      scale = 0.5,
+      mipmap_count = 4,
+      tint = spec.tint
+    }
+    if is_composite then
+      local accent_suf = suffixes[((i + 1) % 4) + 1]
+      variations[i] = {
+        layers = {
+          base_pic,
+          {
+            size = 64,
+            filename = "__base__/graphics/icons/" .. (spec.accent_sheet or "stone") .. accent_suf .. ".png",
+            scale = 0.34,
+            mipmap_count = 4,
+            tint = spec.accent_tint
+          }
+        }
+      }
+    else
+      variations[i] = base_pic
+    end
+  end
+  return variations
+end
+
+for _, spec in ipairs(resource_defs.NEW_SOLID_SPECS) do
+  local is_composite = (spec.deposit_class == "composite")
+  local item_proto = {
+    type = "item",
+    name = spec.id,
+    icons = resource_defs.make_resource_icons(spec),
+    pictures = make_ore_belt_pictures(spec),
+    subgroup = is_composite and "er-composite-resources" or "er-raw-resources",
+    order = string.format("%s-%02d[%s]", is_composite and "b-comp" or "a-ind", spec.index, spec.id),
+    inventory_move_sound = item_sounds.resource_inventory_move,
+    pick_sound = item_sounds.resource_inventory_pickup,
+    drop_sound = item_sounds.resource_inventory_move,
+    stack_size = 50,
+    weight = 2 * kg
+  }
+  if spec.color_hint then
+    item_proto.color_hint = { text = spec.color_hint }
+  end
+  if spec.fuel_value then
+    item_proto.fuel_categories = { "chemical" }
+    item_proto.fuel_value = spec.fuel_value
+  end
+  items[#items + 1] = item_proto
+end
 
 data:extend(items)
