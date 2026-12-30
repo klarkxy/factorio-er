@@ -1,0 +1,2677 @@
+{
+  "mod": "engineering-revolution",
+  "factorio_version": "2.1.28",
+  "px_per_tile": 64,
+  "default_scale": 0.5,
+  "default_shift": [
+    0.0,
+    0.0
+  ],
+  "entities": {
+    "er-combustion-chamber": {
+      "domain": "thermal",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-combustion-chamber.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-combustion-chamber-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-combustion-chamber.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-heat-pipe": {
+      "domain": "thermal",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-heat-pipe.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-heat-pipe-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-heat-pipe.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-central-smelter": {
+      "domain": "thermal",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-central-smelter.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-central-smelter-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-central-smelter.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-heat-boiler": {
+      "domain": "thermal",
+      "tile_w": 3,
+      "tile_h": 2,
+      "width": 192,
+      "height": 128,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-heat-boiler.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-heat-boiler-shadow.png",
+        "width": 192,
+        "height": 128,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-heat-boiler.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-heat-boiler-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-heat-boiler-n-shadow.png",
+          "width": 192,
+          "height": 128,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-heat-boiler-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-heat-boiler-e-shadow.png",
+          "width": 128,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-heat-boiler-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-heat-boiler-s-shadow.png",
+          "width": 192,
+          "height": 128,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-heat-boiler-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-heat-boiler-w-shadow.png",
+          "width": 128,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-thermal-accumulator": {
+      "domain": "thermal",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-thermal-accumulator.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-thermal-accumulator-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-thermal-accumulator.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-waste-heat-recoverer": {
+      "domain": "thermal",
+      "tile_w": 2,
+      "tile_h": 2,
+      "width": 128,
+      "height": 128,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-waste-heat-recoverer.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-waste-heat-recoverer-shadow.png",
+        "width": 128,
+        "height": 128,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-waste-heat-recoverer.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-waterwheel": {
+      "domain": "mechanical",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-waterwheel.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-waterwheel-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-waterwheel.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-waterwheel-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-waterwheel-n-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-waterwheel-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-waterwheel-e-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-waterwheel-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-waterwheel-s-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-waterwheel-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-waterwheel-w-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-mechanical-assembler": {
+      "domain": "mechanical",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-mechanical-assembler.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-mechanical-assembler-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-mechanical-assembler.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-mechanical-drill": {
+      "domain": "mechanical",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-mechanical-drill.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-mechanical-drill-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-mechanical-drill.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-steam-engine": {
+      "domain": "mechanical",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-steam-engine.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-steam-engine-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-steam-engine.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-shaft": {
+      "domain": "mechanical",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-shaft-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-shaft.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-shaft-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-shaft-n-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-shaft-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-shaft-e-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-shaft-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-shaft-s-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-shaft-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-shaft-w-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-shaft-corner": {
+      "domain": "mechanical",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-corner.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-shaft-corner-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-shaft-corner.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-shaft-corner-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-shaft-corner-n-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-shaft-corner-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-shaft-corner-e-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-shaft-corner-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-shaft-corner-s-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-shaft-corner-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-shaft-corner-w-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-shaft-junction": {
+      "domain": "mechanical",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-shaft-junction.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-shaft-junction-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-shaft-junction.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-clutch": {
+      "domain": "mechanical",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-clutch.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-clutch-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-clutch.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-clutch-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-clutch-n-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-clutch-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-clutch-e-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-clutch-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-clutch-s-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-clutch-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-clutch-w-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-power-splitter": {
+      "domain": "mechanical",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-power-splitter.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-power-splitter-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-power-splitter.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-power-splitter-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-power-splitter-n-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-power-splitter-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-power-splitter-e-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-power-splitter-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-power-splitter-s-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-power-splitter-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-power-splitter-w-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-flywheel": {
+      "domain": "mechanical",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-flywheel.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-flywheel-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-flywheel.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-blower": {
+      "domain": "pneumatic",
+      "tile_w": 2,
+      "tile_h": 2,
+      "width": 128,
+      "height": 128,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-blower.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-blower-shadow.png",
+        "width": 128,
+        "height": 128,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-blower.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-blower-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-blower-n-shadow.png",
+          "width": 128,
+          "height": 128,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-blower-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-blower-e-shadow.png",
+          "width": 128,
+          "height": 128,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-blower-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-blower-s-shadow.png",
+          "width": 128,
+          "height": 128,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-blower-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-blower-w-shadow.png",
+          "width": 128,
+          "height": 128,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-electric-fan": {
+      "domain": "pneumatic",
+      "tile_w": 2,
+      "tile_h": 2,
+      "width": 128,
+      "height": 128,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-electric-fan.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-electric-fan-shadow.png",
+        "width": 128,
+        "height": 128,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-electric-fan.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-electric-fan-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-electric-fan-n-shadow.png",
+          "width": 128,
+          "height": 128,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-electric-fan-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-electric-fan-e-shadow.png",
+          "width": 128,
+          "height": 128,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-electric-fan-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-electric-fan-s-shadow.png",
+          "width": 128,
+          "height": 128,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-electric-fan-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-electric-fan-w-shadow.png",
+          "width": 128,
+          "height": 128,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-air-duct": {
+      "domain": "pneumatic",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-air-duct.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-air-duct-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-air-duct.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-air-duct-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-air-duct-n-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-air-duct-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-air-duct-e-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-air-duct-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-air-duct-s-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-air-duct-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-air-duct-w-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-cooling-fin": {
+      "domain": "pneumatic",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-cooling-fin.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-cooling-fin-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-cooling-fin.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-blast-furnace": {
+      "domain": "metallurgy",
+      "tile_w": 4,
+      "tile_h": 4,
+      "width": 256,
+      "height": 256,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-blast-furnace.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-blast-furnace-shadow.png",
+        "width": 256,
+        "height": 256,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-blast-furnace.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-molten-pool": {
+      "domain": "metallurgy",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-molten-pool.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-molten-pool-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-molten-pool.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-casting-machine": {
+      "domain": "metallurgy",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-casting-machine.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-casting-machine-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-casting-machine.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-rolling-mill": {
+      "domain": "metallurgy",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-rolling-mill.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-rolling-mill-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-rolling-mill.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-generator": {
+      "domain": "power",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-generator.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-generator-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-generator.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-electric-motor": {
+      "domain": "power",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-electric-motor.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-electric-motor-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-electric-motor.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-electric-heater": {
+      "domain": "power",
+      "tile_w": 2,
+      "tile_h": 2,
+      "width": 128,
+      "height": 128,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-electric-heater.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-electric-heater-shadow.png",
+        "width": 128,
+        "height": 128,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-electric-heater.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-distillation-stage": {
+      "domain": "chemistry",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-distillation-stage.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-distillation-stage-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-distillation-stage.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-reflux-condenser": {
+      "domain": "chemistry",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-reflux-condenser.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-reflux-condenser-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-reflux-condenser.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-heat-exchanger": {
+      "domain": "cryogenics",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-heat-exchanger.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-heat-exchanger-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-heat-exchanger.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-heat-pump": {
+      "domain": "cryogenics",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-heat-pump.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-heat-pump-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-heat-pump.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-cooling-tower": {
+      "domain": "cryogenics",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-cooling-tower.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-cooling-tower-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-cooling-tower.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-laser-emitter": {
+      "domain": "optics",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-laser-emitter.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-laser-emitter-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-laser-emitter.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-laser-emitter-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-laser-emitter-n-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-laser-emitter-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-laser-emitter-e-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-laser-emitter-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-laser-emitter-s-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-laser-emitter-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-laser-emitter-w-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-optical-mirror": {
+      "domain": "optics",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-optical-mirror.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-n-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-e-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-s-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-optical-mirror-w-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-beam-splitter": {
+      "domain": "optics",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-beam-splitter.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-n-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-e-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-s-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-beam-splitter-w-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-beam-combiner": {
+      "domain": "optics",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-beam-combiner.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-n-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-e-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-s-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-beam-combiner-w-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-focusing-lens": {
+      "domain": "optics",
+      "tile_w": 1,
+      "tile_h": 1,
+      "width": 64,
+      "height": 64,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-shadow.png",
+        "width": 64,
+        "height": 64,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-focusing-lens.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-n-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-e-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-s-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-focusing-lens-w-shadow.png",
+          "width": 64,
+          "height": 64,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-optical-absorber": {
+      "domain": "optics",
+      "tile_w": 2,
+      "tile_h": 2,
+      "width": 128,
+      "height": 128,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-absorber.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-optical-absorber-shadow.png",
+        "width": 128,
+        "height": 128,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-optical-absorber.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-optical-pv": {
+      "domain": "optics",
+      "tile_w": 2,
+      "tile_h": 2,
+      "width": 128,
+      "height": 128,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-pv.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-optical-pv-shadow.png",
+        "width": 128,
+        "height": 128,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-optical-pv.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-optical-processor": {
+      "domain": "optics",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-optical-processor.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-optical-processor-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-optical-processor.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-magnet-pole": {
+      "domain": "electromagnetism",
+      "tile_w": 2,
+      "tile_h": 2,
+      "width": 128,
+      "height": 128,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-magnet-pole.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-magnet-pole-shadow.png",
+        "width": 128,
+        "height": 128,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-magnet-pole.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-superconducting-coil": {
+      "domain": "electromagnetism",
+      "tile_w": 2,
+      "tile_h": 2,
+      "width": 128,
+      "height": 128,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-superconducting-coil.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-superconducting-coil-shadow.png",
+        "width": 128,
+        "height": 128,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-superconducting-coil.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-magnetic-sorter": {
+      "domain": "electromagnetism",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-magnetic-sorter.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-magnetic-sorter-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-magnetic-sorter.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-induction-heater": {
+      "domain": "electromagnetism",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-induction-heater.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-induction-heater-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-induction-heater.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-particle-injector": {
+      "domain": "highenergy",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-particle-injector.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-particle-injector-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-particle-injector.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-particle-injector-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-particle-injector-n-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-particle-injector-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-particle-injector-e-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-particle-injector-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-particle-injector-s-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-particle-injector-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-particle-injector-w-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-accelerator-cavity": {
+      "domain": "highenergy",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-accelerator-cavity.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-accelerator-cavity-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-accelerator-cavity.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-accelerator-cavity-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-accelerator-cavity-n-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-accelerator-cavity-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-accelerator-cavity-e-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-accelerator-cavity-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-accelerator-cavity-s-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-accelerator-cavity-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-accelerator-cavity-w-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-bending-magnet": {
+      "domain": "highenergy",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-bending-magnet.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-bending-magnet-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-bending-magnet.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-bending-magnet-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-bending-magnet-n-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-bending-magnet-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-bending-magnet-e-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-bending-magnet-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-bending-magnet-s-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-bending-magnet-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-bending-magnet-w-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-beam-extractor": {
+      "domain": "highenergy",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-beam-extractor.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-beam-extractor-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-beam-extractor.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-beam-extractor-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-beam-extractor-n-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-beam-extractor-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-beam-extractor-e-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-beam-extractor-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-beam-extractor-s-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-beam-extractor-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-beam-extractor-w-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-particle-target": {
+      "domain": "highenergy",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-particle-target.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-particle-target-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-particle-target.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-joint-trial-hub": {
+      "domain": "endgame",
+      "tile_w": 5,
+      "tile_h": 5,
+      "width": 320,
+      "height": 320,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-joint-trial-hub.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-joint-trial-hub-shadow.png",
+        "width": 320,
+        "height": 320,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-joint-trial-hub.png",
+      "icon_size": 64,
+      "directions": null
+    }
+  },
+  "icons": {
+    "er-combustion-chamber": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-combustion-chamber.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-heat-pipe": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-heat-pipe.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-central-smelter": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-central-smelter.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-heat-boiler": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-heat-boiler.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-thermal-accumulator": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-thermal-accumulator.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-waste-heat-recoverer": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-waste-heat-recoverer.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-waterwheel": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-waterwheel.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-mechanical-assembler": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-mechanical-assembler.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-mechanical-drill": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-mechanical-drill.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-steam-engine": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-steam-engine.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-shaft": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-shaft.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-shaft-corner": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-shaft-corner.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-shaft-junction": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-shaft-junction.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-clutch": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-clutch.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-power-splitter": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-power-splitter.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-flywheel": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-flywheel.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-blower": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-blower.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-electric-fan": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-electric-fan.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-air-duct": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-air-duct.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-cooling-fin": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-cooling-fin.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-blast-furnace": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-blast-furnace.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-molten-pool": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-molten-pool.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-casting-machine": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-casting-machine.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-rolling-mill": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-rolling-mill.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-generator": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-generator.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-electric-motor": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-electric-motor.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-electric-heater": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-electric-heater.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-distillation-stage": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-distillation-stage.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-reflux-condenser": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-reflux-condenser.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-heat-exchanger": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-heat-exchanger.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-heat-pump": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-heat-pump.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-cooling-tower": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-cooling-tower.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-laser-emitter": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-laser-emitter.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-optical-mirror": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-optical-mirror.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-beam-splitter": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-beam-splitter.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-beam-combiner": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-beam-combiner.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-focusing-lens": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-focusing-lens.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-optical-absorber": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-optical-absorber.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-optical-pv": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-optical-pv.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-optical-processor": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-optical-processor.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-magnet-pole": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-magnet-pole.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-superconducting-coil": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-superconducting-coil.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-magnetic-sorter": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-magnetic-sorter.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-induction-heater": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-induction-heater.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-particle-injector": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-particle-injector.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-accelerator-cavity": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-accelerator-cavity.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-bending-magnet": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-bending-magnet.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-beam-extractor": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-beam-extractor.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-particle-target": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-particle-target.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-joint-trial-hub": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-joint-trial-hub.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-precision-frame": {
+      "kind": "item",
+      "filename": "__engineering-revolution__/graphics/icons/er-precision-frame.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-superconducting-wire": {
+      "kind": "item",
+      "filename": "__engineering-revolution__/graphics/icons/er-superconducting-wire.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-high-energy-matrix": {
+      "kind": "item",
+      "filename": "__engineering-revolution__/graphics/icons/er-high-energy-matrix.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-engineering-data": {
+      "kind": "item",
+      "filename": "__engineering-revolution__/graphics/icons/er-engineering-data.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-molten-iron": {
+      "kind": "fluid",
+      "filename": "__engineering-revolution__/graphics/icons/er-molten-iron.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-molten-copper": {
+      "kind": "fluid",
+      "filename": "__engineering-revolution__/graphics/icons/er-molten-copper.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-molten-steel": {
+      "kind": "fluid",
+      "filename": "__engineering-revolution__/graphics/icons/er-molten-steel.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-thermal-coolant": {
+      "kind": "fluid",
+      "filename": "__engineering-revolution__/graphics/icons/er-thermal-coolant.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-reflux-vapor": {
+      "kind": "fluid",
+      "filename": "__engineering-revolution__/graphics/icons/er-reflux-vapor.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    }
+  },
+  "technologies": {
+    "er-tech-thermal": {
+      "filename": "__engineering-revolution__/graphics/technology/er-tech-thermal.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-tech-mechanical": {
+      "filename": "__engineering-revolution__/graphics/technology/er-tech-mechanical.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-tech-pneumatic": {
+      "filename": "__engineering-revolution__/graphics/technology/er-tech-pneumatic.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-tech-metallurgy": {
+      "filename": "__engineering-revolution__/graphics/technology/er-tech-metallurgy.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-tech-power": {
+      "filename": "__engineering-revolution__/graphics/technology/er-tech-power.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-tech-chemistry": {
+      "filename": "__engineering-revolution__/graphics/technology/er-tech-chemistry.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-tech-cryogenics": {
+      "filename": "__engineering-revolution__/graphics/technology/er-tech-cryogenics.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-tech-optics": {
+      "filename": "__engineering-revolution__/graphics/technology/er-tech-optics.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-tech-em": {
+      "filename": "__engineering-revolution__/graphics/technology/er-tech-em.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-tech-highenergy": {
+      "filename": "__engineering-revolution__/graphics/technology/er-tech-highenergy.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    },
+    "er-tech-endgame": {
+      "filename": "__engineering-revolution__/graphics/technology/er-tech-endgame.png",
+      "icon_size": 256,
+      "width": 256,
+      "height": 256
+    }
+  },
+  "effects": {
+    "er-beam-glow": {
+      "filename": "__engineering-revolution__/graphics/effects/er-beam-glow.png",
+      "width": 128,
+      "height": 64
+    },
+    "er-particle-pulse": {
+      "filename": "__engineering-revolution__/graphics/effects/er-particle-pulse.png",
+      "width": 64,
+      "height": 64
+    },
+    "er-airflow-chevron": {
+      "filename": "__engineering-revolution__/graphics/effects/er-airflow-chevron.png",
+      "width": 64,
+      "height": 64
+    },
+    "er-em-field-grid": {
+      "filename": "__engineering-revolution__/graphics/effects/er-em-field-grid.png",
+      "width": 128,
+      "height": 128
+    }
+  }
+}
