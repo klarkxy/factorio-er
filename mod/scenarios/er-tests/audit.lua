@@ -39,6 +39,10 @@ ALL_ENTITIES = {
   -- High-Energy (5)
   "er-particle-injector", "er-accelerator-cavity", "er-bending-magnet",
   "er-beam-extractor", "er-particle-target",
+  -- Control & Instrumentation (10)
+  "er-sensor-bridge", "er-analog-gauge", "er-signal-filter", "er-signal-delay",
+  "er-signal-timer", "er-pulse-counter", "er-memory-latch", "er-hysteresis-switch",
+  "er-signal-selector", "er-step-sequencer",
   -- Endgame, defense and terrain (3)
   "er-joint-trial-hub", "er-steam-turret", "er-rock-embankment",
   -- Macro-Transport (6)
@@ -108,12 +112,13 @@ local function audit(assert_true, tlog)
   for _, name in ipairs(loaded) do modules[name] = true end
   for _, name in ipairs({
     "quality_hopper", "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy", "chemistry", "cryogenics",
-    "electromagnetism", "optics", "highenergy", "endgame", "terrain", "transport", "milestones", "commissions", "equipment", "motion", "research", "gui"
+    "electromagnetism", "optics", "highenergy", "control_elements", "endgame", "terrain", "transport",
+    "milestones", "commissions", "equipment", "motion", "research", "gui"
   }) do
     assert_true(modules[name], "Active module: " .. name)
   end
 
-  -- 73 Active Placeable ER Entities (+ 3 deprecated mechanical migration aliases still loadable)
+  -- 83 Active Placeable ER Entities (+ 3 deprecated mechanical migration aliases still loadable)
   local ent_missing = {}
   for _, name in ipairs(ALL_ENTITIES) do
     if not prototypes.entity[name] then ent_missing[#ent_missing + 1] = name end
@@ -166,7 +171,7 @@ local function audit(assert_true, tlog)
     end
   end
   tlog("Auto-generated/retired ER recipes excluded: " .. tostring(#extra_recipes))
-  assert_true(er_recipe_count >= 180, string.format("Authored active ER recipes registered (actual=%d >= 180)", er_recipe_count))
+  assert_true(er_recipe_count >= 190, string.format("Authored active ER recipes registered (actual=%d >= 190)", er_recipe_count))
 
   -- 73 Active Cross-Disciplinary ER Technologies
   local tech_missing = {}

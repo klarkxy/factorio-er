@@ -18,6 +18,7 @@ data:extend({
   { type = "item-subgroup", name = "er-chemistry",           group = "engineering-revolution", order = "f-chemistry" },
   { type = "item-subgroup", name = "er-cryogenics",          group = "engineering-revolution", order = "g-cryogenics" },
   { type = "item-subgroup", name = "er-optics",              group = "engineering-revolution", order = "h-optics" },
+  { type = "item-subgroup", name = "er-control",             group = "engineering-revolution", order = "h2-control" },
   { type = "item-subgroup", name = "er-electromagnetism",    group = "engineering-revolution", order = "i-em" },
   { type = "item-subgroup", name = "er-highenergy",          group = "engineering-revolution", order = "j-highenergy" },
   { type = "item-subgroup", name = "er-endgame",             group = "engineering-revolution", order = "k-endgame" },

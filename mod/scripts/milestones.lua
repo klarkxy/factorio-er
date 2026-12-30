@@ -23,28 +23,6 @@ for _, entry in ipairs(milestones) do
   known[entry.id] = true
 end
 
-local FREEPLAY_STARTER_KIT = {
-  ["er-waterwheel"] = 1,
-  ["er-mechanical-assembler"] = 2,
-  ["er-shaft"] = 8,
-  ["iron-plate"] = 12,
-  ["er-blower"] = 1
-}
-
-local function configure_freeplay_starter_kit()
-  local iface = remote.interfaces.freeplay
-  if not (iface and iface.get_created_items and iface.set_created_items) then return end
-
-  -- Freeplay hands these to the character before the crash-site cutscene. Never
-  -- insert on join or respawn, or take over inventory management in a scenario.
-  local ok, items = pcall(remote.call, "freeplay", "get_created_items")
-  if not ok or type(items) ~= "table" then return end
-  for name, count in pairs(FREEPLAY_STARTER_KIT) do
-    items[name] = math.max(items[name] or 0, count)
-  end
-  remote.call("freeplay", "set_created_items", items)
-end
-
 local function resolve_force(force)
   if not force then return game.forces.player end
   if type(force) == "string" then return game.forces[force] end
@@ -104,7 +82,6 @@ function M.bind(runtime_bus)
 end
 
 local function setup()
-  configure_freeplay_starter_kit()
   local ms = bus.storage.get().milestones
   ms.welcomed_players = nil -- Old saves used a per-player chat greeting.
   for _, player in pairs(game.players) do

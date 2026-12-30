@@ -101,7 +101,7 @@ local ENTITY_SPECS = {
   },
   ["er-windmill"] = {
     role = "source", kind = "windmill", rpm0 = 90.0, tau = 15.0, continuous = true,
-    wake_radius = 4.5, rotor_anim = "er-windmill-rotor", ports = THREE_WAY_3X3_PORTS
+    wake_radius = 4.5, rotor_dir_prefix = "er-windmill-rotor-", rotor_frames = 24, ports = THREE_WAY_3X3_PORTS
   },
   ["er-large-windmill"] = {
     role = "source", kind = "large_windmill", rpm0 = 60.0, tau = 180.0, continuous = true,
@@ -109,7 +109,7 @@ local ENTITY_SPECS = {
   },
   ["er-waterwheel"] = {
     role = "source", kind = "waterwheel", rpm0 = 60.0, tau = 60.0, continuous = true,
-    ports = THREE_WAY_3X3_PORTS
+    rotor_dir_prefix = "er-waterwheel-rotor-", rotor_frames = 24, ports = THREE_WAY_3X3_PORTS
   },
   ["er-combustion-engine"] = {
     role = "source", kind = "combustion", rpm0 = 90.0, tau = 50.0, continuous = false,
@@ -306,12 +306,29 @@ local function get_world_ports(entity, spec, node)
   return out
 end
 
+local function resolve_node_rotor_anim(node, spec)
+  local ent = node and node.entity
+  if not (ent and ent.valid and spec) then return nil, ROTOR_FRAMES end
+  if node.name == "er-gearbox" then
+    local d = bus.grid.snap_cardinal(ent.direction)
+    return "er-gearbox-rotor-" .. (DIR_SUFFIX[d] or "n"), ROTOR_FRAMES
+  elseif spec.rotor_dir_prefix then
+    local d = bus.grid.snap_cardinal(ent.direction)
+    return spec.rotor_dir_prefix .. (DIR_SUFFIX[d] or "n"), (spec.rotor_frames or ROTOR_FRAMES)
+  elseif spec.rotor_anim then
+    return spec.rotor_anim, (spec.rotor_frames or ROTOR_FRAMES)
+  end
+  return nil, ROTOR_FRAMES
+end
+
 -- Sync a node's retained rotor animation with exact phase continuity:
 --   phi_new = ((tick * (s_old - s_new) + phi_old) % F + F) % F
-local function sync_node_rotor(node, anim_name, target_speed, shared_offset, tick)
+local function sync_node_rotor(node, anim_name, target_speed, shared_offset, tick, num_frames)
   local ent = node.entity
   if not (ent and ent.valid and anim_name) then return end
 
+  local frames = num_frames or node.rotor_frames or ROTOR_FRAMES
+  node.rotor_frames = frames
   local ro = node.rotor_render
   local cur_tick = tick or (game and game.tick) or 0
   local s_old = node.anim_speed or 0
@@ -321,7 +338,7 @@ local function sync_node_rotor(node, anim_name, target_speed, shared_offset, tic
   if shared_offset ~= nil then
     phi_new = shared_offset
   else
-    phi_new = ((cur_tick * (s_old - target_speed) + phi_old) % ROTOR_FRAMES + ROTOR_FRAMES) % ROTOR_FRAMES
+    phi_new = ((cur_tick * (s_old - target_speed) + phi_old) % frames + frames) % frames
   end
 
   if not (ro and ro.valid) then
@@ -1889,15 +1906,17 @@ function M.update(tick, dt_ticks)
           if sub then
             n.sub_rpm = sub.rpm
             if n.name == "er-shaft" then
-              sync_node_rotor(n, "er-shaft-rotor-" .. (n.shaft_mask or 0), sub.anim_speed, sub.anim_offset, tick)
+              sync_node_rotor(n, "er-shaft-rotor-" .. (n.shaft_mask or 0), sub.anim_speed, sub.anim_offset, tick, ROTOR_FRAMES)
             elseif n.name == "er-gearbox" then
-              local d = bus.grid.snap_cardinal(n.entity.direction)
-              local anim = "er-gearbox-rotor-" .. (DIR_SUFFIX[d] or "n")
+              local anim, nframes = resolve_node_rotor_anim(n, sp)
               local g_speed = math.max(sub.anim_speed, (n.sub_out and subshafts[n.sub_out].anim_speed) or 0)
-              sync_node_rotor(n, anim, g_speed, nil, tick)
-            elseif sp.rotor_anim then
-              local active_src = (n.last_rpm_out or 0) > 0.25
-              sync_node_rotor(n, sp.rotor_anim, active_src and sub.anim_speed or 0, nil, tick)
+              sync_node_rotor(n, anim, g_speed, nil, tick, nframes)
+            else
+              local anim, nframes = resolve_node_rotor_anim(n, sp)
+              if anim then
+                local active_src = (n.last_rpm_out or 0) > 0.25
+                sync_node_rotor(n, anim, active_src and sub.anim_speed or 0, nil, tick, nframes)
+              end
             end
           end
         end
@@ -2141,10 +2160,15 @@ function M.on_built(entity)
     }
   end
 
-  -- Immediate same-tick O(1) visual mask refresh for placed entity & adjacent er-shafts!
+  -- Immediate same-tick O(1) visual mask & rotor spawn for placed entity & adjacent er-shafts!
   local tick = (game and game.tick) or 0
   if entity.name == "er-shaft" then
     refresh_single_shaft_mask_immediate(node, tick)
+  else
+    local anim, nframes = resolve_node_rotor_anim(node, spec)
+    if anim then
+      sync_node_rotor(node, anim, 0, nil, tick, nframes)
+    end
   end
   local erec = bus.storage.get().entities[unit]
   if erec and erec.bounds then
@@ -2186,12 +2210,21 @@ end
 
 function M.on_rotated(entity, _prev_direction)
   if not (entity and entity.valid and entity.unit_number) then return end
-  if ENTITY_SPECS[entity.name] then
+  local spec = ENTITY_SPECS[entity.name]
+  if spec then
     local mech = get_mech()
     mech.dirty = true
+    local tick = (game and game.tick) or 0
+    local node = mech.nodes[entity.unit_number]
+    if node then
+      local anim, nframes = resolve_node_rotor_anim(node, spec)
+      if anim then
+        sync_node_rotor(node, anim, node.anim_speed or 0, nil, tick, nframes)
+      end
+    end
     local erec = bus.storage.get().entities[entity.unit_number]
     if erec and erec.bounds then
-      refresh_perimeter_shafts_around_bounds(entity.surface_index, erec.bounds, (game and game.tick) or 0)
+      refresh_perimeter_shafts_around_bounds(entity.surface_index, erec.bounds, tick)
     end
   end
 end
@@ -2343,6 +2376,10 @@ function M.get_debug_snapshot(unit_number)
     last_tau_out = node.last_tau_out or 0,
     shaft_mask = node.shaft_mask,
     ug_partner = node.ug_partner,
+    rotor_valid = (node.rotor_render ~= nil and node.rotor_render.valid),
+    anim_name = node.anim_name,
+    anim_speed = node.anim_speed or 0,
+    rotor_frames = node.rotor_frames or ROTOR_FRAMES,
     rpm = sub and sub.rpm or (node.sub_rpm or 0),
     rho = sub and sub.rho or 1.0,
     net_id = nid,

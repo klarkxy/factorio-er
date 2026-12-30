@@ -259,7 +259,7 @@ function M.apply()
         uses_module_effects = true,
         uses_beacon_effects = false,
         uses_surface_effects = true,
-        speed_limits = { low = -0.9999, high = 1000 }
+        speed_limits = { low = -0.98, high = 100 }
       }
     end
   end
@@ -398,8 +398,13 @@ function M.apply()
     end
   end
 
-  -- Make belts, underground belts, and splitters strictly unpowered (`0 W` even if SA sets heating/power)
-  -- (Vanilla belts already have 0 electric draw; keep normal Nauvis operation clean.)
+  -- Make belts, underground belts, and splitters strictly unpowered (`0 W`, no mechanical or electric draw)
+  for _, belt_bucket in ipairs({ "transport-belt", "underground-belt", "splitter" }) do
+    for _, bproto in pairs(data.raw[belt_bucket] or {}) do
+      bproto.energy_source = nil
+      bproto.heating_energy = nil
+    end
+  end
 
   -- 5. Refresh canonical 59-node `er-*` technology recipe unlocks (picks up recipes added after technologies.lua)
   for _, node in ipairs(catalog.NODES) do
@@ -535,49 +540,6 @@ function M.apply()
       }
     end
   end
-
-  -- 5. Zero-metal starter fallback recipes (`master_design_spec.md` §3.2):
-  --    Guarantees centralized heat smelting & shaft mining from `wood`, `stone`, and `coal` at tick 0
-  --    even with `stone-furnace` & `burner-mining-drill` hidden (yields automatically to PR-1a/PR-1b recipes).
-  local function ensure_starter_fallback(rname, product, energy, ings, subgroup, order)
-    if not data.raw.recipe[rname] and data.raw.item[product] then
-      data:extend({
-        {
-          type = "recipe",
-          name = rname,
-          categories = { "crafting" },
-          enabled = true,
-          energy_required = energy,
-          allow_decomposition = false,
-          auto_recycle = false,
-          ingredients = ings,
-          results = { { type = "item", name = product, amount = 1 } },
-          subgroup = subgroup,
-          order = order
-        }
-      })
-    end
-  end
-
-  ensure_starter_fallback("er-shaft-fallback", "er-shaft", 1.0, {
-    { type = "item", name = "wood", amount = 2 },
-    { type = "item", name = "stone", amount = 1 }
-  }, "er-mechanical", "a-bldg-05b[er-shaft-fallback]")
-
-  ensure_starter_fallback("er-waterwheel-fallback", "er-waterwheel", 5.0, {
-    { type = "item", name = "wood", amount = 12 },
-    { type = "item", name = "stone", amount = 10 }
-  }, "er-mechanical", "a-bldg-01b[er-waterwheel-fallback]")
-
-  ensure_starter_fallback("er-mechanical-drill-fallback", "er-mechanical-drill", 5.0, {
-    { type = "item", name = "wood", amount = 10 },
-    { type = "item", name = "stone", amount = 15 }
-  }, "er-mechanical", "a-bldg-03b[er-mechanical-drill-fallback]")
-
-  ensure_starter_fallback("er-heat-pipe-fallback", "er-heat-pipe", 1.5, {
-    { type = "item", name = "stone", amount = 4 },
-    { type = "item", name = "coal", amount = 1 }
-  }, "er-thermal", "a-bldg-02b[er-heat-pipe-fallback]")
 end
 
 M.apply()

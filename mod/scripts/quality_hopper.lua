@@ -288,6 +288,36 @@ local function resolve_furnace_recipe(ent, item_name)
   return nil
 end
 
+-- Throttle per-ingredient hopper slots once `hopper_inv` already holds `>= max(4 * ing.amount, 6)` items
+-- of that ingredient across all qualities, preventing a single inserter pulling from a shared multi-item
+-- chest/wagon from stuffing 300 of ingredient #1 and starving ingredient #2/#3 (mirrors native assembler
+-- overload multiplier with zero sentinel items ever inserted into the inventory!).
+local function sync_hopper_backpressure(rec)
+  local hopper = rec and rec.hopper
+  if not (hopper and hopper.valid) then return end
+  local hinv = hopper.get_inventory(defines.inventory.chest)
+  if not hinv then return end
+  local solid_ings = rec.solid_ings
+  if not solid_ings or #solid_ings == 0 then return end
+
+  local max_ings = math.floor(#hinv / SLOTS_PER_INGREDIENT)
+  local n_ings = math.min(#solid_ings, max_ings)
+  for k = 1, n_ings do
+    local ing = solid_ings[k]
+    local cap_limit = math.max(2 * ing.amount, 3)
+    local have = count_item_any_quality(hinv, ing.name)
+    local want_filter = (have >= cap_limit) and CAP_SENTINEL_ITEM or ing.name
+    local base_slot = (k - 1) * SLOTS_PER_INGREDIENT
+    for s = 1, SLOTS_PER_INGREDIENT do
+      local cur_f = hinv.get_filter(base_slot + s)
+      local cur_fname = cur_f and cur_f.name or nil
+      if cur_fname ~= want_filter then
+        hinv.set_filter(base_slot + s, { name = want_filter })
+      end
+    end
+  end
+end
+
 -- Configure `3` unfiltered-quality slots per solid ingredient (`set_bar(3 * n + 1)`) and evacuate any
 -- incompatible items when an assembling machine's recipe changes or clears (0 item loss / 0 duplication!).
 local function sync_assembler_filters(rec, target_inv)
@@ -302,6 +332,7 @@ local function sync_assembler_filters(rec, target_inv)
 
   if rec.recipe_name == rname and rec.filters_ready then
     compact_hopper_stacks(hinv, (rec.active_slots or 0))
+    sync_hopper_backpressure(rec)
     return
   end
 
@@ -372,6 +403,7 @@ local function sync_assembler_filters(rec, target_inv)
   rec.solid_ings = solid_ings
   rec.active_slots = active_slots
   rec.filters_ready = true
+  sync_hopper_backpressure(rec)
 end
 
 local function sync_furnace_filters(rec, locked_item_name)
@@ -608,6 +640,8 @@ local function try_feed_next_batch(unit, rec, from_crafted_event, cur_tick, targ
 
   if ent.type == "furnace" and hinv.is_empty() then
     sync_furnace_filters(rec, nil)
+  elseif ent.type ~= "furnace" then
+    sync_hopper_backpressure(rec)
   end
 
   return true

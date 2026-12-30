@@ -203,6 +203,20 @@ add_entity_group("endgame", "er-endgame", {
   "er-joint-trial-hub"
 })
 
+-- Domain 12: Control & Instrumentation (10 — Issue #30 ONI-style zero-code automation & gauges)
+add_entity_group("control", "er-control", {
+  "er-sensor-bridge",
+  "er-analog-gauge",
+  "er-signal-filter",
+  "er-signal-delay",
+  "er-signal-timer",
+  "er-pulse-counter",
+  "er-memory-latch",
+  "er-hysteresis-switch",
+  "er-signal-selector",
+  "er-step-sequencer"
+})
+
 -- ============================================================================
 -- Universal Reusable Intermediates (#24, #26 — zero single-use filler parts)
 -- ============================================================================

@@ -9,8 +9,8 @@ M.KAPPA = 100.0                        -- P_mech [W] = 100 * RPM * Torque [N*m] 
 M.KAPPA_WATTS_PER_RPM_NM = 100.0       -- Alias matching PR-1a mechanical.lua
 M.WATTS_PER_RPM = 5000.0               -- Bridge unit (1 eq RPM = 5 kW mechanical)
 M.BLOWER_RATED_TORQUE_NM = 20.0        -- 120 kW mechanical input @ 60 RPM
-M.MIN_SPEED_BONUS = -0.9999            -- Factorio 2.1 speed_limits.low floor
-M.MAX_SPEED_BONUS = 1000.0             -- Factorio 2.1 speed_limits.high ceiling
+M.MIN_SPEED_BONUS = -0.98              -- Clean 0.02 (-98%) floor; prevents 1e-04 (-99.99%) UI leak (#30, #004)
+M.MAX_SPEED_BONUS = 100.0              -- Factorio 2.1 speed_limits.high ceiling
 
 -- Canonical 5 Native HeatBuffer Temperature Tiers (Celsius, zero Lua ambient cooling)
 M.AMBIENT_TEMP_C = 15.0

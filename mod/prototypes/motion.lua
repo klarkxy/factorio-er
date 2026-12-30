@@ -51,7 +51,6 @@ local function lamp(name, width, height, colour)
 end
 
 data:extend{
-  rotor("paddles", 32, 43, 51, 9, true),
   rotor("rim", 32, 39, 39, 8),
   rotor("impeller", 24, 25, 25, 7),
   rotor("pinion", 16, 12, 12, 5),
