@@ -1,5 +1,10 @@
--- Engineering Revolution: Playable Interactive Sandbox Scenario
--- Showcases Playtests 1-3, all 10 Engineering Domains, and the Ground Joint-Run Trial Hub.
+-- Engineering Revolution · interactive workshop
+-- All supplies and outlets are real, removable entities, built once in this scenario.
+local defense = require("__engineering-revolution__/scripts/defense_lab")
+
+local N, E, S, W = defines.direction.north, defines.direction.east, defines.direction.south, defines.direction.west
+local COOLANT = "er-thermal-coolant"
+local HUB = { 18.5, 42.5 }
 
 local function place(surface, spec)
   spec.force = spec.force or "player"
@@ -7,279 +12,501 @@ local function place(surface, spec)
   return surface.create_entity(spec)
 end
 
+local function put(surface, name, x, y, direction, recipe)
+  local entity = place(surface, { name = name, position = { x, y }, direction = direction })
+  if recipe then entity.set_recipe(recipe) end
+  return entity
+end
+
 local function draw_sign(surface, text_key, x, y, color)
   rendering.draw_text{
-    text = { "er-sandbox." .. text_key },
-    surface = surface,
-    target = { x, y },
-    color = color or { r = 1.0, g = 0.92, b = 0.55 },
-    scale = 1.6,
-    alignment = "center"
+    text = { "er-sandbox." .. text_key }, surface = surface, target = { x, y },
+    color = color, scale = 1.25, alignment = "center"
   }
 end
 
-local function spawn_power_hub(surface, x, y)
-  local eei = surface.create_entity{ name = "electric-energy-interface", position = { x, y }, force = "player" }
-  if eei and eei.valid then
-    eei.electric_buffer_size = 1e9
-    eei.power_production = 2e8 / 60
-    eei.power_usage = 0
-    eei.energy = 1e9
-  end
-  surface.create_entity{ name = "substation", position = { x + 3, y }, force = "player" }
+local function spawn_power_hub(surface, x, y, pole_x, pole_y)
+  local eei = put(surface, "electric-energy-interface", x, y)
+  eei.electric_buffer_size = 1e9
+  eei.power_production = 2e8 / 60
+  eei.power_usage = 0
+  eei.energy = 1e9
+  put(surface, "substation", pole_x or x + 3, pole_y or y)
 end
 
-local function build_sandbox()
-  if storage.sandbox_built then return end
-  storage.sandbox_built = true
+-- The side always points away from the machine. Outlets keep a sample for the player.
+local SIDES = { [N] = { 0, -1, S }, [E] = { 1, 0, W }, [S] = { 0, 1, N }, [W] = { -1, 0, E } }
 
-  local surface = game.surfaces[1]
-  surface.always_day = true
-  surface.request_to_generate_chunks({ 0, 0 }, 4)
-  surface.force_generate_chunk_requests()
+local function stock(surface, x, y, item, outlet)
+  local chest = put(surface, "infinity-chest", x, y)
+  chest.set_infinity_container_filter(1, {
+    name = item, count = outlet and 20 or 200, mode = outlet and "at-most" or "at-least"
+  })
+end
 
-  -- Flat showcase ground + northern river shoreline (y in [-25, -20] = water)
-  local tiles = {}
-  for x = -72, 72 do
-    for y = -28, 60 do
-      local tname = (y >= -25 and y <= -20) and "water" or "refined-concrete"
-      if y > -20 and y < -17 then tname = "grass-1" end
-      tiles[#tiles + 1] = { name = tname, position = { x, y } }
-    end
+local function feed(surface, x, y, side, item, bulk)
+  local d = SIDES[side]
+  stock(surface, x + d[1], y + d[2], item, false)
+  put(surface, bulk and "bulk-inserter" or "fast-inserter", x, y, side)
+end
+
+local function collect(surface, x, y, side, item, bulk)
+  local d = SIDES[side]
+  stock(surface, x + d[1], y + d[2], item, true)
+  put(surface, bulk and "bulk-inserter" or "fast-inserter", x, y, d[3])
+end
+
+local function supply(surface, x, y, fluid, temperature)
+  put(surface, "infinity-pipe", x, y).set_infinity_pipe_filter{
+    name = fluid, temperature = temperature, mode = "at-least", percentage = 1
+  }
+end
+
+-- An overflow must match the hot fluid temperature or it empties the entire segment.
+local function drain(surface, x, y, fluid, level, temperature)
+  put(surface, "infinity-pipe", x, y).set_infinity_pipe_filter{
+    name = fluid, mode = "at-most", percentage = level or 0, temperature = temperature
+  }
+end
+
+local function build_row(surface)
+  draw_sign(surface, "zone-p1", -51, -25, { r = 1, g = 0.8, b = 0.35 })
+  spawn_power_hub(surface, -51, -13)
+  put(surface, "er-waterwheel", -55.5, -18.5, N)
+  for i, product in ipairs({ "iron-gear-wheel", "pipe", "transport-belt" }) do
+    local x = -52.5 + (i - 1) * 3
+    put(surface, "er-mechanical-assembler", x, -18.5, N, product)
+    feed(surface, x - 1, -20.5, N, "iron-plate")
+    if product == "transport-belt" then feed(surface, x, -20.5, N, "iron-gear-wheel") end
+    collect(surface, x + 1, -20.5, N, product)
   end
-  surface.set_tiles(tiles)
 
-  for _, e in ipairs(surface.find_entities({ { -72, -28 }, { 72, 60 } })) do
-    if e.type ~= "character" then
-      e.destroy()
-    end
+  put(surface, "er-shaft", -55.5, -16.5, N)
+  put(surface, "er-clutch", -55.5, -15.5, N)
+  put(surface, "er-power-splitter", -55.5, -14.5, W)
+  put(surface, "er-blower", -57, -14, N)
+  put(surface, "er-mechanical-assembler", -53.5, -14.5, N, "iron-gear-wheel")
+  feed(surface, -54.5, -12.5, S, "iron-plate")
+  collect(surface, -52.5, -12.5, S, "iron-gear-wheel")
+end
+
+local function build_steam(surface)
+  draw_sign(surface, "zone-p2", -9, -24, { r = 1, g = 0.62, b = 0.22 })
+  spawn_power_hub(surface, -7, -16, -7, -13)
+  put(surface, "er-waterwheel", -14.5, -18.5, N)
+  for sy = -16, -11 do put(surface, "er-shaft", -14.5, sy - 0.5, N) end
+  put(surface, "er-blower", -14, -10, S)
+  put(surface, "er-combustion-chamber", -14.5, -6.5)
+  feed(surface, -15.5, -4.5, S, "coal")
+  -- Preheat the buffer once. Two fins sit in the jet and four outside it, so
+  -- the chamber stays below its boost cutoff and turning the shaft matters.
+  local buffer = put(surface, "er-thermal-accumulator", -17.5, -6.5)
+  buffer.temperature = 280
+  put(surface, "er-heat-pipe", -14.5, -4.5)
+  for x = -13.5, -12.5 do
+    for y = -4.5, -2.5 do put(surface, "er-cooling-fin", x, y) end
   end
-
-  local force = game.forces["player"]
-  force.research_all_technologies()
-
-  -- ==========================================================================
-  -- ZONE 1 (NW): Playtest 1 — Same-Row 3 Products + Clutch + Power Splitter
-  -- ==========================================================================
-  draw_sign(surface, "zone-p1", -45, -22, { r = 0.95, g = 0.80, b = 0.35 })
-
-  place(surface, { name = "er-waterwheel", position = { -55.5, -18.5 }, direction = defines.direction.north })
-  local a1 = place(surface, { name = "er-mechanical-assembler", position = { -52.5, -18.5 } })
-  local a2 = place(surface, { name = "er-mechanical-assembler", position = { -49.5, -18.5 } })
-  local a3 = place(surface, { name = "er-mechanical-assembler", position = { -46.5, -18.5 } })
-  a1.set_recipe("iron-gear-wheel"); a1.insert({ name = "iron-plate", count = 500 })
-  a2.set_recipe("pipe");            a2.insert({ name = "iron-plate", count = 500 })
-  a3.set_recipe("transport-belt");  a3.insert({ name = "iron-plate", count = 500 }); a3.insert({ name = "iron-gear-wheel", count = 500 })
-
-  -- Clutch + Power Splitter demo branch south of the waterwheel
-  place(surface, { name = "er-shaft", position = { -55.5, -16.5 }, direction = defines.direction.north })
-  place(surface, { name = "er-clutch", position = { -55.5, -15.5 }, direction = defines.direction.north })
-  place(surface, { name = "er-power-splitter", position = { -55.5, -14.5 }, direction = defines.direction.west })
-  place(surface, { name = "er-blower", position = { -57.0, -14.0 }, direction = defines.direction.north })
-  local sa = place(surface, { name = "er-mechanical-assembler", position = { -53.5, -14.5 } })
-  sa.set_recipe("iron-gear-wheel"); sa.insert({ name = "iron-plate", count = 500 })
-
-  -- ==========================================================================
-  -- ZONE 2 (North): Playtest 2 — Blower + Combustion Chamber + Heat + Steam + Flywheel
-  -- ==========================================================================
-  draw_sign(surface, "zone-p2", -8, -22, { r = 1.00, g = 0.52, b = 0.18 })
-
-  place(surface, { name = "er-waterwheel", position = { -14.5, -18.5 }, direction = defines.direction.north })
-  for sy = -16, -11 do
-    place(surface, { name = "er-shaft", position = { -14.5, sy - 0.5 }, direction = defines.direction.north })
+  for hx = -12, -8 do put(surface, "er-heat-pipe", hx - 0.5, -6.5) end
+  put(surface, "er-heat-boiler", -10.5, -8, N)
+  supply(surface, -8.5, -7.5, "water", 15)
+  put(surface, "er-steam-engine", -10.5, -10.5, N)
+  -- The boiler can make twice what this engine consumes. Bleed only the surplus.
+  drain(surface, -10.5, -12.5, "steam", 0.5, 165)
+  put(surface, "er-flywheel", -7.5, -10.5, N)
+  for i = 0, 2 do
+    local x = -4.5 + i * 3
+    put(surface, "er-mechanical-assembler", x, -10.5, N, "iron-gear-wheel")
+    feed(surface, x - 1, -12.5, N, "iron-plate")
+    collect(surface, x, -12.5, N, "iron-gear-wheel")
   end
-  place(surface, { name = "er-blower", position = { -14.0, -10.0 }, direction = defines.direction.south })
-  local cc = place(surface, { name = "er-combustion-chamber", position = { -14.5, -6.5 } })
-  cc.insert({ name = "coal", count = 100 })
-  for hx = -12, -8 do
-    place(surface, { name = "er-heat-pipe", position = { hx - 0.5, -6.5 } })
-  end
-  place(surface, { name = "er-heat-boiler", position = { -10.5, -8.0 }, direction = defines.direction.north })
-  local wp = place(surface, { name = "infinity-pipe", position = { -8.5, -7.5 } })
-  wp.set_infinity_pipe_filter({ name = "water", percentage = 1.0, temperature = 15, mode = "at-least" })
-  place(surface, { name = "er-steam-engine", position = { -10.5, -10.5 }, direction = defines.direction.north })
-  place(surface, { name = "er-flywheel", position = { -7.5, -10.5 }, direction = defines.direction.north })
-  for i = 1, 3 do
-    local ma = place(surface, { name = "er-mechanical-assembler", position = { -4.5 + (i - 1) * 3, -10.5 } })
-    ma.set_recipe("iron-gear-wheel"); ma.insert({ name = "iron-plate", count = 500 })
-  end
-  local sm = place(surface, { name = "er-central-smelter", position = { -6.5, -6.5 } })
-  sm.insert({ name = "iron-ore", count = 500 })
-  place(surface, { name = "er-waste-heat-recoverer", position = { -6.0, -3.0 } })
-  place(surface, { name = "er-heat-pipe", position = { -5.5, -1.5 } })
-  place(surface, { name = "er-cooling-fin", position = { -5.5, -0.5 } })
+  put(surface, "er-central-smelter", -6.5, -6.5)
+  feed(surface, -4.5, -7.5, E, "iron-ore")
+  collect(surface, -4.5, -5.5, E, "iron-plate")
+  put(surface, "er-waste-heat-recoverer", -6, -3)
+  put(surface, "er-heat-pipe", -5.5, -1.5)
+  put(surface, "er-cooling-fin", -5.5, -0.5)
+end
 
-  -- ==========================================================================
-  -- ZONE 3 (NE): Playtest 3 — Demand-Driven Generator & Remote Motor Outpost
-  -- ==========================================================================
-  draw_sign(surface, "zone-p3", 32, -22, { r = 0.35, g = 0.78, b = 1.00 })
+local function build_power(surface)
+  draw_sign(surface, "zone-p3", 28, -24, { r = 0.35, g = 0.85, b = 1 })
+  put(surface, "er-waterwheel", 24.5, -18.5, N)
+  put(surface, "er-generator", 27.5, -18.5)
+  put(surface, "er-mechanical-assembler", 30.5, -18.5, N, "iron-gear-wheel")
+  feed(surface, 29.5, -16.5, S, "iron-plate")
+  collect(surface, 31.5, -16.5, S, "iron-gear-wheel")
 
-  place(surface, { name = "er-waterwheel", position = { 24.5, -18.5 }, direction = defines.direction.north })
-  place(surface, { name = "er-generator", position = { 27.5, -18.5 } })
-  local sib = place(surface, { name = "er-mechanical-assembler", position = { 30.5, -18.5 } })
-  sib.set_recipe("iron-gear-wheel"); sib.insert({ name = "iron-plate", count = 500 })
-  place(surface, { name = "small-electric-pole", position = { 27.5, -16.5 } })
-  place(surface, { name = "small-electric-pole", position = { 27.5, -11.5 } })
-  place(surface, { name = "small-electric-pole", position = { 27.5, -6.5 } })
+  -- Keep the mine off the workshop grid. The poles are too far apart to bypass the switch.
+  local source = put(surface, "small-electric-pole", 27.5, -16.5)
+  put(surface, "small-electric-pole", 30.5, -16.5)
+  local mine = put(surface, "small-electric-pole", 27.5, -6.5)
+  local switch = put(surface, "power-switch", 28, -11)
+  local wire = defines.wire_connector_id
+  local left = switch.get_wire_connector(wire.power_switch_left_copper, true)
+  local right = switch.get_wire_connector(wire.power_switch_right_copper, true)
+  source.get_wire_connector(wire.pole_copper, true).connect_to(left)
+  mine.get_wire_connector(wire.pole_copper, true).connect_to(right)
+  switch.power_switch_state = true
 
   for ox = 28, 34 do
     for oy = -6, -2 do
       surface.create_entity{ name = "iron-ore", position = { ox, oy }, amount = 50000 }
     end
   end
-  place(surface, { name = "er-electric-motor", position = { 27.5, -4.5 } })
-  place(surface, { name = "er-mechanical-drill", position = { 30.5, -4.5 }, direction = defines.direction.north })
-  place(surface, { name = "steel-chest", position = { 30.5, -6.5 } })
-
-  -- ==========================================================================
-  -- ZONE 4 (SW): Metallurgy + Reflux Chemistry + Counterflow Cryogenics
-  -- ==========================================================================
-  draw_sign(surface, "zone-ind", -32, 6, { r = 0.30, g = 0.88, b = 0.95 })
-  spawn_power_hub(surface, -52, 22)
-  spawn_power_hub(surface, -34, 22)
-  spawn_power_hub(surface, -16, 22)
-
-  -- Metallurgy
-  local bf = place(surface, { name = "er-blast-furnace", position = { -54.0, 16.0 } })
-  bf.set_recipe("er-melt-iron-ore"); bf.insert({ name = "iron-ore", count = 500 }); bf.temperature = 650
-  local bh = place(surface, { name = "er-electric-heater", position = { -54.0, 19.0 } }); bh.temperature = 700
-  place(surface, { name = "er-electric-fan", position = { -58.0, 16.0 }, direction = defines.direction.east })
-  place(surface, { name = "er-molten-pool", position = { -54.5, 12.5 } })
-  local cast = place(surface, { name = "er-casting-machine", position = { -51.5, 12.5 } })
-  cast.set_recipe("er-cast-iron-gear")
-  place(surface, { name = "er-electric-motor", position = { -43.5, 12.5 } })
-  local rm = place(surface, { name = "er-rolling-mill", position = { -46.5, 12.5 } })
-  rm.set_recipe("er-roll-steel-plate")
-  local sp_ms = place(surface, { name = "infinity-pipe", position = { -46.5, 10.5 } })
-  sp_ms.set_infinity_pipe_filter({ name = "er-molten-steel", percentage = 1.0, temperature = 1600, mode = "at-least" })
-
-  -- Reflux Chemistry (Distillation Stage + Chilled Reflux Condenser + Heat Source)
-  local ch_stage = place(surface, { name = "er-distillation-stage", position = { -36.5, 14.5 }, direction = defines.direction.north })
-  ch_stage.set_recipe("er-distill-crude-light-bias")
-  ch_stage.temperature = 400
-  place(surface, { name = "er-heat-pipe", position = { -35.5, 16.5 } })
-  local ch_heater = place(surface, { name = "er-electric-heater", position = { -34.0, 17.0 } })
-  ch_heater.temperature = 450
-  local ch_oil = place(surface, { name = "infinity-pipe", position = { -38.5, 14.5 } })
-  ch_oil.set_infinity_pipe_filter({ name = "crude-oil", percentage = 1.0, temperature = 25, mode = "at-least" })
-  for ox = -37.5, -35.5, 1 do
-    local vp = place(surface, { name = "infinity-pipe", position = { ox, 12.5 } })
-    vp.set_infinity_pipe_filter({ name = "water", percentage = 0.0, mode = "at-most" })
-  end
-  local ch_cond = place(surface, { name = "er-reflux-condenser", position = { -36.5, 17.5 }, direction = defines.direction.north })
-  ch_cond.set_recipe("er-condense-reflux-cryo")
-  local ch_loil = place(surface, { name = "infinity-pipe", position = { -36.5, 19.5 } })
-  ch_loil.set_infinity_pipe_filter({ name = "light-oil", percentage = 1.0, temperature = 25, mode = "at-least" })
-  local ch_cool = place(surface, { name = "infinity-pipe", position = { -38.5, 17.5 } })
-  ch_cool.set_infinity_pipe_filter({ name = "er-thermal-coolant", percentage = 1.0, temperature = -40, mode = "at-least" })
-
-  -- Counterflow Cryogenics (300C / 0C passive crossover)
-  place(surface, { name = "er-heat-exchanger", position = { -26.5, 14.5 }, direction = defines.direction.north })
-  place(surface, { name = "er-heat-exchanger", position = { -23.5, 14.5 }, direction = defines.direction.north })
-  local hi = place(surface, { name = "infinity-pipe", position = { -28.5, 13.5 } })
-  hi.set_infinity_pipe_filter({ name = "er-thermal-coolant", percentage = 1.0, temperature = 300, mode = "at-least" })
-  local ci = place(surface, { name = "infinity-pipe", position = { -21.5, 15.5 } })
-  ci.set_infinity_pipe_filter({ name = "er-thermal-coolant", percentage = 1.0, temperature = 0, mode = "at-least" })
-  place(surface, { name = "pipe", position = { -21.5, 13.5 } })
-  place(surface, { name = "pipe", position = { -28.5, 15.5 } })
-
-  -- Heat Pump + Cooling Tower
-  local hp = place(surface, { name = "er-heat-pump", position = { -14.5, 14.5 } })
-  hp.set_recipe("er-heat-pump-chill")
-  local hpi = place(surface, { name = "infinity-pipe", position = { -16.5, 13.5 } })
-  hpi.set_infinity_pipe_filter({ name = "er-thermal-coolant", percentage = 1.0, temperature = 15, mode = "at-least" })
-  local hpc = place(surface, { name = "infinity-pipe", position = { -12.5, 13.5 } })
-  hpc.set_infinity_pipe_filter({ name = "er-thermal-coolant", percentage = 0.0, mode = "at-most" })
-  local hph = place(surface, { name = "infinity-pipe", position = { -12.5, 15.5 } })
-  hph.set_infinity_pipe_filter({ name = "er-thermal-coolant", percentage = 0.0, mode = "at-most" })
-
-  -- ==========================================================================
-  -- ZONE 5 (SE): Optics + Electromagnetism + Accelerator Ring + Joint Trial Hub
-  -- ==========================================================================
-  draw_sign(surface, "zone-front", 28, 6, { r = 0.88, g = 0.38, b = 1.00 })
-  for px = 4, 58, 18 do
-    spawn_power_hub(surface, px, 22)
-    spawn_power_hub(surface, px, 40)
-  end
-  -- Ensure north superconducting coils & particle target (y = 9.5..11.0) have full substation coverage
-  surface.create_entity{ name = "substation", position = { 20, 11 }, force = "player" }
-  surface.create_entity{ name = "substation", position = { 45, 11 }, force = "player" }
-
-  -- Optics
-  place(surface, { name = "er-laser-emitter", position = { 4.5, 14.5 }, direction = defines.direction.east })
-  place(surface, { name = "er-optical-mirror", position = { 10.5, 14.5 }, direction = defines.direction.east })
-  place(surface, { name = "er-beam-splitter", position = { 10.5, 19.5 }, direction = defines.direction.south })
-  place(surface, { name = "er-focusing-lens", position = { 10.5, 22.5 }, direction = defines.direction.south })
-  local proc = place(surface, { name = "er-optical-processor", position = { 10.5, 27.5 } })
-  proc.set_recipe("er-optical-precision-frame")
-  proc.insert({ name = "steel-plate", count = 200 })
-  proc.insert({ name = "copper-plate", count = 200 })
-  proc.insert({ name = "advanced-circuit", count = 200 })
-  place(surface, { name = "er-optical-absorber", position = { 5.0, 19.0 } })
-  place(surface, { name = "er-heat-pipe", position = { 5.5, 20.5 } })
-
-  -- Superconducting Accelerator Ring (y = 14..28, x = 24..42)
-  place(surface, { name = "er-bending-magnet", position = { 24.5, 14.5 }, direction = defines.direction.east })
-  place(surface, { name = "er-particle-injector", position = { 28.5, 14.5 }, direction = defines.direction.east })
-  place(surface, { name = "er-accelerator-cavity", position = { 32.5, 14.5 }, direction = defines.direction.east })
-  place(surface, { name = "er-beam-extractor", position = { 36.5, 14.5 }, direction = defines.direction.north })
-  local tgt = place(surface, { name = "er-particle-target", position = { 36.5, 9.5 } })
-  tgt.set_recipe("er-beam-high-energy-matrix")
-  tgt.insert({ name = "er-precision-frame", count = 100 })
-  tgt.insert({ name = "er-superconducting-wire", count = 200 })
-  tgt.insert({ name = "processing-unit", count = 100 })
-  place(surface, { name = "er-bending-magnet", position = { 40.5, 14.5 }, direction = defines.direction.south })
-  place(surface, { name = "er-bending-magnet", position = { 40.5, 26.5 }, direction = defines.direction.west })
-  place(surface, { name = "er-accelerator-cavity", position = { 32.5, 26.5 }, direction = defines.direction.west })
-  place(surface, { name = "er-bending-magnet", position = { 24.5, 26.5 }, direction = defines.direction.north })
-  for _, pos in ipairs({ { 24.0, 11.0 }, { 40.0, 11.0 }, { 40.0, 30.0 }, { 24.0, 30.0 } }) do
-    local c = place(surface, { name = "er-superconducting-coil", position = pos })
-    c.set_recipe("er-cryo-coil-cooling")
-    local ip = place(surface, { name = "infinity-pipe", position = { pos[1] - 1.5, pos[2] + 0.5 } })
-    ip.set_infinity_pipe_filter({ name = "er-thermal-coolant", percentage = 1.0, temperature = -50, mode = "at-least" })
-    local op = place(surface, { name = "infinity-pipe", position = { pos[1] + 1.5, pos[2] + 0.5 } })
-    op.set_infinity_pipe_filter({ name = "er-thermal-coolant", percentage = 0.0, mode = "at-most" })
-  end
-
-  -- Ground Joint-Run Trial Hub (idle with NO recipe until player clicks "Start Trial Tier 1";
-  -- surrounded by stocked supply chests + bulk inserters so materials never drain while exploring!)
-  local hub = place(surface, { name = "er-joint-trial-hub", position = { 18.5, 42.5 } })
-  hub.set_recipe(nil)
-  local supply_items = {
-    { name = "iron-plate",            dx = -2, dy = -4, ins_dy = -3, dir = defines.direction.north },
-    { name = "copper-plate",          dx = -1, dy = -4, ins_dy = -3, dir = defines.direction.north },
-    { name = "steel-plate",           dx =  0, dy = -4, ins_dy = -3, dir = defines.direction.north },
-    { name = "iron-gear-wheel",       dx =  1, dy = -4, ins_dy = -3, dir = defines.direction.north },
-    { name = "er-precision-frame",    dx = -2, dy =  4, ins_dy =  3, dir = defines.direction.south },
-    { name = "processing-unit",       dx = -1, dy =  4, ins_dy =  3, dir = defines.direction.south },
-    { name = "er-high-energy-matrix", dx =  0, dy =  4, ins_dy =  3, dir = defines.direction.south },
-    { name = "er-engineering-data",   dx =  1, dy =  4, ins_dy =  3, dir = defines.direction.south }
-  }
-  for _, s in ipairs(supply_items) do
-    local chest = place(surface, { name = "infinity-chest", position = { 18.5 + s.dx, 42.5 + s.dy } })
-    chest.set_infinity_container_filter(1, { name = s.name, count = 200, mode = "at-least" })
-    place(surface, { name = "fast-inserter", position = { 18.5 + s.dx, 42.5 + s.ins_dy }, direction = s.dir })
-  end
-  local hst = place(surface, { name = "infinity-pipe", position = { 15.5, 41.5 } })
-  hst.set_infinity_pipe_filter({ name = "steam", percentage = 1.0, temperature = 165, mode = "at-least" })
-  local hcl = place(surface, { name = "infinity-pipe", position = { 21.5, 41.5 } })
-  hcl.set_infinity_pipe_filter({ name = "er-thermal-coolant", percentage = 1.0, temperature = 15, mode = "at-least" })
+  put(surface, "er-electric-motor", 27.5, -4.5)
+  put(surface, "er-mechanical-drill", 30.5, -4.5, N)
+  stock(surface, 30.5, -6.5, "iron-ore", true)
 end
+
+local function build_industry(surface)
+  draw_sign(surface, "zone-ind", -42, 5, { r = 0.30, g = 0.95, b = 1 })
+  spawn_power_hub(surface, -52, 22)
+  put(surface, "substation", -52, 7)
+  put(surface, "substation", -31, 22)
+  put(surface, "substation", -13, 22)
+
+  -- Two casting outlets can consume the full airflow-boosted melt rate.
+  local furnace = put(surface, "er-blast-furnace", -54, 16, N, "er-melt-iron-ore")
+  furnace.temperature = 650
+  feed(surface, -51.5, 16.5, E, "iron-ore")
+  local heater = put(surface, "er-electric-heater", -54, 19)
+  heater.temperature = 700
+  put(surface, "er-electric-fan", -58, 16, E)
+  put(surface, "er-molten-pool", -54.5, 12.5)
+  put(surface, "er-casting-machine", -51.5, 12.5, N, "er-cast-iron-gear")
+  collect(surface, -51.5, 10.5, N, "iron-gear-wheel")
+  put(surface, "er-casting-machine", -57.5, 12.5, N, "er-cast-iron-plate")
+  collect(surface, -57.5, 10.5, N, "iron-plate")
+  put(surface, "er-electric-motor", -43.5, 12.5)
+  put(surface, "er-rolling-mill", -46.5, 12.5, N, "er-roll-steel-plate")
+  supply(surface, -46.5, 10.5, "er-molten-steel", 1600)
+  collect(surface, -46.5, 14.5, S, "steel-plate", true)
+
+  local stage = put(surface, "er-distillation-stage", -36.5, 14.5, N, "er-distill-crude-light-bias")
+  stage.temperature = 400
+  put(surface, "er-heat-pipe", -35.5, 16.5)
+  local heat = put(surface, "er-electric-heater", -34, 17)
+  heat.temperature = 450
+  supply(surface, -38.5, 14.5, "crude-oil", 25)
+  -- Route the middle fraction underground so the three adjacent outlets never mix.
+  drain(surface, -37.5, 12.5, "heavy-oil")
+  put(surface, "pipe-to-ground", -36.5, 12.5, S)
+  put(surface, "pipe-to-ground", -36.5, 10.5, N)
+  drain(surface, -36.5, 9.5, "light-oil")
+  drain(surface, -35.5, 12.5, "petroleum-gas")
+
+  -- Leave a real tile between the vessels for the heat connection and reflux tee.
+  put(surface, "er-reflux-condenser", -36.5, 18.5, N, "er-condense-reflux-cryo")
+  put(surface, "pipe", -36.5, 16.5)
+  drain(surface, -37.5, 16.5, "er-reflux-vapor", 0.5, 220)
+  supply(surface, -36.5, 20.5, "light-oil", 25)
+  supply(surface, -38.5, 18.5, COOLANT, -40)
+  drain(surface, -34.5, 18.5, COOLANT)
+
+  put(surface, "er-heat-exchanger", -26.5, 14.5, N)
+  put(surface, "er-heat-exchanger", -23.5, 14.5, N)
+  supply(surface, -28.5, 13.5, COOLANT, 300)
+  supply(surface, -21.5, 15.5, COOLANT, 0)
+  drain(surface, -21.5, 13.5, COOLANT, 0.25)
+  drain(surface, -28.5, 15.5, COOLANT, 0.25)
+  put(surface, "er-heat-pump", -14.5, 14.5, N, "er-heat-pump-chill")
+  supply(surface, -16.5, 13.5, COOLANT, 15)
+  drain(surface, -12.5, 13.5, COOLANT)
+  drain(surface, -12.5, 15.5, COOLANT)
+end
+
+local function build_optics(surface)
+  draw_sign(surface, "zone-front", 14, 6, { r = 0.94, g = 0.65, b = 1 })
+  spawn_power_hub(surface, 4, 22)
+  spawn_power_hub(surface, 22, 40)
+  for _, pos in ipairs({ { 25, 22 }, { 43, 22 }, { 20, 11 }, { 31, 9 }, { 45, 11 } }) do
+    put(surface, "substation", pos[1], pos[2])
+  end
+
+  put(surface, "er-laser-emitter", 4.5, 14.5, E)
+  put(surface, "er-optical-mirror", 10.5, 14.5, E)
+  put(surface, "er-beam-splitter", 10.5, 19.5, S)
+  put(surface, "er-focusing-lens", 10.5, 22.5, S)
+  put(surface, "er-optical-processor", 10.5, 27.5, N, "er-optical-precision-frame")
+  for i, item in ipairs({ "steel-plate", "copper-plate", "advanced-circuit" }) do
+    feed(surface, 8.5 + i, 29.5, S, item)
+  end
+  collect(surface, 12.5, 27.5, E, "er-precision-frame")
+  put(surface, "er-optical-absorber", 5, 19)
+  put(surface, "er-heat-pipe", 5.5, 20.5)
+
+  put(surface, "er-bending-magnet", 24.5, 14.5, E)
+  put(surface, "er-particle-injector", 28.5, 14.5, E)
+  put(surface, "er-accelerator-cavity", 32.5, 14.5, E)
+  put(surface, "er-beam-extractor", 36.5, 14.5, N)
+  put(surface, "er-particle-target", 36.5, 9.5, N, "er-beam-high-energy-matrix")
+  for i, item in ipairs({ "er-precision-frame", "er-superconducting-wire", "processing-unit" }) do
+    feed(surface, 34.5 + i, 7.5, N, item)
+  end
+  collect(surface, 34.5, 9.5, W, "er-high-energy-matrix")
+  put(surface, "er-bending-magnet", 40.5, 14.5, S)
+  put(surface, "er-bending-magnet", 40.5, 26.5, W)
+  put(surface, "er-accelerator-cavity", 32.5, 26.5, W)
+  put(surface, "er-bending-magnet", 24.5, 26.5, N)
+  for _, pos in ipairs({ { 24, 11 }, { 40, 11 }, { 40, 30 }, { 24, 30 } }) do
+    put(surface, "er-superconducting-coil", pos[1], pos[2], N, "er-cryo-coil-cooling")
+    supply(surface, pos[1] - 1.5, pos[2] + 0.5, COOLANT, -50)
+    drain(surface, pos[1] + 1.5, pos[2] + 0.5, COOLANT)
+  end
+end
+
+local function build_trial(surface)
+  draw_sign(surface, "zone-trial", HUB[1], 35, { r = 0.66, g = 1, b = 0.65 })
+  local hub = place(surface, { name = "er-joint-trial-hub", position = HUB })
+  hub.set_recipe(nil)
+  local bulk = { "iron-plate", "copper-plate", "steel-plate", "iron-gear-wheel" }
+  local precision = { "er-precision-frame", "processing-unit", "er-high-energy-matrix", "er-engineering-data" }
+  for i = 1, 4 do
+    local x = HUB[1] + i - 3
+    -- The iron and copper feeds need four plates each in the very first second.
+    feed(surface, x, HUB[2] - 3, N, bulk[i], i <= 2)
+    feed(surface, x, HUB[2] + 3, S, precision[i])
+  end
+  supply(surface, HUB[1] - 3, HUB[2] - 1, "steam", 165)
+  supply(surface, HUB[1] + 3, HUB[2] - 1, COOLANT, 15)
+end
+
+local function build_sandbox()
+  if storage.sandbox_built then return end
+  storage.sandbox_built = true
+  local surface = game.surfaces[1]
+  surface.always_day = true
+  -- Keep the workshop peaceful without disabling deliberately spawned test targets.
+  surface.peaceful_mode = true
+  game.map_settings.enemy_expansion.enabled = false
+  surface.request_to_generate_chunks({ 0, 0 }, 4)
+  surface.force_generate_chunk_requests()
+  local tiles = {}
+  for x = -72, 120 do
+    for y = -28, 60 do
+      local pier = x >= -54 and x <= -46 and y >= -22
+      local tile = "refined-concrete"
+      if x < 68 and not pier then
+        if y >= -25 and y <= -20 then tile = "water" end
+        if y == -19 or y == -18 then tile = "grass-1" end
+      end
+      tiles[#tiles + 1] = { name = tile, position = { x, y } }
+    end
+  end
+  surface.set_tiles(tiles)
+  for _, e in ipairs(surface.find_entities({ { -72, -28 }, { 121, 61 } })) do
+    if e.valid and e.type ~= "character" then e.destroy() end
+  end
+
+  local force = game.forces.player
+  force.research_all_technologies()
+  build_row(surface)
+  build_steam(surface)
+  build_power(surface)
+  build_industry(surface)
+  build_optics(surface)
+  build_trial(surface)
+  defense.build(surface)
+end
+
+-- One entry per destination. A new stop only needs an id, a clear landing and
+-- go-<id> / hint-<id> locale keys. A focus and a live readout are optional.
+local STOPS = {
+  { id = "p1", landing = { -56.5, -11.5 }, focus = { "er-clutch", -55.5, -15.5 },
+    watch = { "er-mechanical-assembler", -52.5, -18.5 } },
+  { id = "p2", landing = { -12.5, -14.5 }, focus = { "er-shaft", -14.5, -13.5 },
+    watch = { "er-combustion-chamber", -14.5, -6.5 } },
+  { id = "p3", landing = { 30.5, -11.5 }, focus = { "power-switch", 28, -11 },
+    watch = { "er-generator", 27.5, -18.5 } },
+  { id = "ind", landing = { -58.5, 18.5 }, focus = { "er-electric-fan", -58, 16 },
+    watch = { "er-blast-furnace", -54, 16 } },
+  { id = "front", landing = { 12.5, 17.5 }, focus = { "er-optical-mirror", 10.5, 14.5 },
+    watch = { "er-optical-processor", 10.5, 27.5 } },
+  { id = "defense", landing = { 85.5, 7.5 }, focus = { "er-steam-turret", 86, 3.5 } },
+  { id = "trial", landing = { 14.5, 43.5 }, focus = { "er-joint-trial-hub", HUB[1], HUB[2] } }
+}
+
+local TOGGLE, GUIDE = "er_sandbox_toggle", "er_sandbox_guide"
+
+local function find(spec)
+  return game.surfaces[1].find_entity(spec[1], { spec[2], spec[3] })
+end
+
+-- The remote interface exposes stable English metric names, while each player
+-- sees their own locale. Look up the named row since trial rows change by phase.
+local function metric(info, label)
+  for _, entry in ipairs(info and info.metrics or {}) do
+    if entry.label == label then return entry.value end
+  end
+end
+
+local function readout(stop)
+  if stop.id == "defense" then
+    -- The landing and scrubber share a chunk. Leave controls and targets to the range.
+    if not game.map_settings.pollution.enabled then return nil end
+    local pollution = game.surfaces[1].get_pollution(stop.landing)
+    return { "er-sandbox.pollution", string.format("%.1f", pollution) }
+  end
+  if not stop.focus then return nil end
+  local machine = find(stop.watch or stop.focus)
+  if not machine or (stop.watch and not find(stop.focus)) then return { "er-sandbox.missing" } end
+
+  if stop.id == "p1" or stop.id == "p2" or stop.id == "trial" then
+    local info = remote.call("engineering_revolution", "get_entity_info", machine.unit_number)
+    if stop.id == "p1" then
+      return { "er-sandbox.speed-p1", metric(info, "Allocated RPM") or "–", machine.products_finished }
+    elseif stop.id == "p2" then
+      return { "er-sandbox.air", metric(info, "Airflow Boost") or "–", math.floor(machine.temperature) }
+    end
+    -- Use the real clock. A supply deficit can pause it or fail the trial.
+    local timer = metric(info, "Phase Progress")
+    if type(timer) == "string" then
+      local phase, elapsed, duration = timer:match("(%d+)/3.-(%d+)%s*/%s*(%d+)")
+      if phase then
+        if info.status_level == "error" then return { "er-sandbox.trial-failed", phase } end
+        if info.bottlenecks and info.bottlenecks[1] then
+          return { "er-sandbox.trial-paused", phase, metric(info, "Consecutive Deficit") or "–" }
+        end
+        return { "er-sandbox.phase", phase, elapsed, duration }
+      end
+    end
+    return { "er-sandbox.wins", metric(info, "Trials Completed") or 0 }
+  elseif stop.id == "p3" then
+    return { "er-sandbox.output", string.format("%.1f", machine.power_production * 60 / 1000) }
+  end
+
+  if stop.id ~= "ind" and stop.id ~= "front" then return nil end
+  local speed = machine.is_crafting() and not machine.disabled_by_script and machine.crafting_speed or 0
+  return { "er-sandbox.speed-" .. stop.id, string.format("%.2f", speed), machine.products_finished }
+end
+
+local function refresh(guide)
+  local stop = STOPS[guide.tags.stop]
+  local reading = stop and readout(stop)
+  guide.reading.visible = reading ~= nil
+  guide.reading.caption = reading or ""
+end
+
+local function ensure_guide(player)
+  local top, left = player.gui.top, player.gui.left
+  if not top[TOGGLE] then
+    top.add{ type = "button", name = TOGGLE, caption = { "er-sandbox.nav" }, tooltip = { "er-sandbox.nav-tip" } }
+  end
+  if left[GUIDE] then return left[GUIDE] end
+  local guide = left.add{ type = "frame", name = GUIDE, direction = "vertical" }
+  guide.style.padding = 6
+  local routes = guide.add{ type = "table", name = "routes", column_count = 3 }
+  routes.style.horizontal_spacing = 4
+  routes.style.vertical_spacing = 3
+  for i, stop in ipairs(STOPS) do
+    local row = stop.id == "trial" and guide or routes
+    local button = row.add{
+      type = "button", name = "jump_" .. stop.id, tags = { er_sandbox_stop = i },
+      caption = { "er-sandbox.go-" .. stop.id }, tooltip = { "er-sandbox.hint-" .. stop.id }
+    }
+    button.style.width = row == guide and 284 or 92
+    button.style.height = 28
+  end
+  local hint = guide.add{ type = "label", name = "hint", caption = { "er-sandbox.welcome-guide" } }
+  hint.style.single_line = false
+  hint.style.maximal_width = 284
+  local reading = guide.add{ type = "label", name = "reading", visible = false }
+  reading.style.font = "default-bold"
+  reading.style.font_color = { r = 0.55, g = 0.94, b = 1 }
+  reading.style.single_line = false
+  reading.style.maximal_width = 284
+  return guide
+end
+
+local function travel(player, index)
+  local stop = STOPS[index]
+  if not stop then return end
+  local character = player.character
+  if not character or player.vehicle or player.controller_type ~= defines.controllers.character then
+    player.print({ "er-sandbox.on-foot" })
+    return
+  end
+  local surface = game.surfaces[1]
+  local here = character.position
+  if character.surface ~= surface or here.x ~= stop.landing[1] or here.y ~= stop.landing[2] then
+    local pos = surface.find_non_colliding_position(character.name, stop.landing, 8, 0.5)
+    if not pos or not player.teleport(pos, surface) then
+      player.print({ "er-sandbox.blocked" })
+      return
+    end
+  end
+  local guide = ensure_guide(player)
+  local previous = guide.tags.marker and rendering.get_object_by_id(guide.tags.marker)
+  if previous and previous.valid then previous.destroy() end
+  guide.tags = { stop = index }
+  for i, route in ipairs(STOPS) do
+    local row = route.id == "trial" and guide or guide.routes
+    row["jump_" .. route.id].toggled = i == index
+  end
+  guide.hint.caption = { "er-sandbox.hint-" .. stop.id }
+  refresh(guide)
+
+  -- Show only this player's experiment target, briefly and without another map label.
+  local target = stop.focus and find(stop.focus)
+  if target then
+    local marker = rendering.draw_circle{
+      surface = surface, players = { player }, target = target, time_to_live = 300,
+      radius = target.prototype.tile_width * 0.5 + 0.25, width = 4,
+      color = { r = 1, g = 0.8, b = 0.16 }, filled = false
+    }
+    guide.tags = { stop = index, marker = marker.id }
+  end
+
+  -- Moving the character does not release an inspector pinned in the old workshop.
+  local er = remote.interfaces.engineering_revolution
+  if er and er.focus_inspector then
+    local unit = target and target.valid and target.unit_number or nil
+    local focused = remote.call("engineering_revolution", "focus_inspector", player.index, unit)
+    if unit and focused == false then
+      -- The vanilla power switch has no engineering panel of its own.
+      remote.call("engineering_revolution", "focus_inspector", player.index, nil)
+    end
+  end
+end
+
+script.on_event(defines.events.on_gui_click, function(event)
+  defense.on_gui_click(event)
+  local button = event.element
+  if not (button and button.valid) then return end
+  local player = game.get_player(event.player_index)
+  if not player then return end
+  if button == player.gui.top[TOGGLE] then
+    local guide = ensure_guide(player)
+    guide.visible = not guide.visible
+    if guide.visible then refresh(guide) end
+  elseif button.tags.er_sandbox_stop then
+    travel(player, button.tags.er_sandbox_stop)
+  end
+end)
 
 script.on_event(defines.events.on_tick, function(event)
   if not storage.sandbox_built and event.tick >= 1 then
     build_sandbox()
+    for _, player in pairs(game.players) do travel(player, 1) end
+  end
+  if event.tick % 30 == 0 then
+    for _, player in pairs(game.connected_players) do
+      local guide = player.gui.left[GUIDE]
+      if guide and guide.visible then refresh(guide) end
+    end
   end
 end)
 
+script.on_event(defines.events.on_player_joined_game, function(event)
+  local player = game.get_player(event.player_index)
+  if player then ensure_guide(player) end
+end)
+
 script.on_event(defines.events.on_player_created, function(event)
-  if game.tick >= 1 then
-    build_sandbox()
-  end
   local player = game.get_player(event.player_index)
   if not (player and player.valid) then return end
   player.cheat_mode = true
-  player.teleport({ 0, -4 }, game.surfaces[1])
+  if game.tick >= 1 then build_sandbox() end
+  if storage.sandbox_built then travel(player, 1) end
 
   local starter = {
     ["er-waterwheel"] = 5,
@@ -307,5 +534,4 @@ script.on_event(defines.events.on_player_created, function(event)
   end
 
   player.print({ "er-sandbox.welcome-title" })
-  player.print({ "er-sandbox.welcome-guide" })
 end)

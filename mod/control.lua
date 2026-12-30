@@ -6,7 +6,7 @@ local grid = require("scripts.util.grid")
 local MODULE_NAMES = {
   "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy",
   "chemistry", "cryogenics", "electromagnetism", "optics", "highenergy",
-  "endgame", "milestones", "commissions", "research", "gui"
+  "endgame", "milestones", "commissions", "research", "motion", "gui"
 }
 
 local modules, module_list = {}, {}
@@ -65,7 +65,7 @@ end
 local processes = {
   {2, modules.thermal}, {3, modules.metallurgy}, {6, modules.chemistry},
   {9, modules.cryogenics}, {12, modules.electromagnetism}, {18, modules.optics},
-  {21, modules.highenergy}
+  {21, modules.highenergy}, {25, modules.motion}
 }
 local scheduled = {}
 for _, entry in ipairs(processes) do scheduled[entry[1]] = entry[2].update end
