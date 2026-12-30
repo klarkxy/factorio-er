@@ -286,24 +286,32 @@ function M.update(tick, dt_ticks)
             local recipe = f_ent.get_recipe and f_ent.get_recipe() or nil
             local rname = recipe and recipe.name or nil
             local r_energy = (recipe and recipe.energy) or 3.2
+            local c_bonus = f_ent.consumption_bonus or 0
+            local cur_power_w = base_w * math.max(0.2, 1.0 + c_bonus)
+            local craft_speed = math.max(0.01, f_ent.crafting_speed or 1.0)
+            local cur_j_per_craft = cur_power_w * (r_energy / craft_speed)
 
             local prev = furnace_work[nu]
-            local active_sec = 0
+            local consumed_j = 0
             if prev and prev.recipe == rname and total_crafts >= prev.total_crafts then
               local delta_crafts = total_crafts - prev.total_crafts
               if delta_crafts > 0 then
-                local craft_speed = math.max(0.01, f_ent.crafting_speed or 1.0)
-                local craft_time_s = r_energy / craft_speed
-                active_sec = math.min(dt_sec, delta_crafts * craft_time_s)
+                -- Conservative min(prev, cur) prevents module-swapping mid-interval from crediting > 35%
+                local eff_power_w = math.min(prev.power_w or cur_power_w, cur_power_w)
+                local eff_j_per_craft = math.min(prev.j_per_craft or cur_j_per_craft, cur_j_per_craft)
+                consumed_j = math.min(eff_power_w * dt_sec, delta_crafts * eff_j_per_craft)
               end
             end
-            furnace_work[nu] = { total_crafts = total_crafts, recipe = rname }
+            furnace_work[nu] = {
+              total_crafts = total_crafts,
+              recipe = rname,
+              power_w = cur_power_w,
+              j_per_craft = cur_j_per_craft
+            }
 
-            if active_sec > 0 then
+            if consumed_j > 0 then
               active_sources = active_sources + 1
-              local c_bonus = f_ent.consumption_bonus or 0
-              local actual_w = base_w * math.max(0.2, 1.0 + c_bonus)
-              total_recovered_j = total_recovered_j + (actual_w * energy.WASTE_HEAT_RECOVERY_CAP * active_sec)
+              total_recovered_j = total_recovered_j + (consumed_j * energy.WASTE_HEAT_RECOVERY_CAP)
             end
           end
         end

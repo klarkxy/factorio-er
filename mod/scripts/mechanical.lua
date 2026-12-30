@@ -278,15 +278,24 @@ local function check_consumer_ready(entity, kind)
     local target = entity.mining_target
     if not (target and target.valid) then
       -- Freshly placed or script-disabled drills may have mining_target == nil until enabled;
-      -- inspect actual resource tiles under the drill radius!
+      -- inspect actual resource tiles matching this drill's resource_categories!
       local pos = entity.position
-      local r = (entity.prototype and entity.prototype.mining_drill_radius) or 2.49
+      local proto = entity.prototype
+      local r = (proto and proto.mining_drill_radius) or 2.49
+      local allowed_cats = proto and proto.resource_categories or { ["basic-solid"] = true }
       local res = entity.surface.find_entities_filtered({
         type = "resource",
-        area = { { pos.x - r, pos.y - r }, { pos.x + r, pos.y + r } },
-        limit = 1
+        area = { { pos.x - r, pos.y - r }, { pos.x + r, pos.y + r } }
       })
-      target = res[1]
+      for i = 1, #res do
+        local candidate = res[i]
+        local cproto = candidate and candidate.valid and candidate.prototype
+        local rcat = cproto and cproto.resource_category
+        if rcat and allowed_cats[rcat] then
+          target = candidate
+          break
+        end
+      end
     end
     if not (target and target.valid) then
       return false, "No minable resources"
@@ -552,6 +561,20 @@ local function eval_steam_engine(entity, node, dt_sec, has_demand)
     return 0, 0
   end
 
+  if dt_sec <= 0 then
+    -- Same-tick topology/UI refresh: avoid 0/0 NaN and preserve instantaneous rate without double-consuming steam
+    local pot = node.potential_rpm or 0
+    if pot <= 0 or pot ~= pot then
+      local est_w = math.min(fluid.amount, STEAM_MAX_PER_SEC) * delta_t * STEAM_SPECIFIC_HEAT * energy.STEAM_ENGINE_EFFICIENCY
+      pot = est_w / energy.WATTS_PER_RPM
+      node.potential_rpm = pot
+    end
+    if not has_demand then
+      return 0, pot
+    end
+    return math.min(node.last_rpm_out or 0, pot), pot
+  end
+
   local max_consume = STEAM_MAX_PER_SEC * dt_sec
   local avail_consume = math.min(fluid.amount, max_consume)
   local potential_w = (avail_consume / dt_sec) * delta_t * STEAM_SPECIFIC_HEAT * energy.STEAM_ENGINE_EFFICIENCY
@@ -562,11 +585,6 @@ local function eval_steam_engine(entity, node, dt_sec, has_demand)
     node.last_rpm_out = 0
     node.last_steam_rate = 0
     return 0, potential_rpm
-  end
-
-  if dt_sec <= 0 then
-    -- Same-tick topology/UI refresh: preserve instantaneous rate without double-consuming steam
-    return math.min(node.last_rpm_out or 0, potential_rpm), potential_rpm
   end
 
   local removed_fluid = entity.remove_fluid(1, avail_consume)
@@ -988,6 +1006,22 @@ function M.update(tick, dt_ticks)
           if fnode then fnode.last_delta_rpm = 0 end
         end
       end
+    elseif #net.flywheels > 0 then
+      -- Same-tick refresh (force_sync / toggle_clutch): preserve cached discharge/charge without double-stepping stored_rpm_s
+      local cached_delta = 0
+      for i = 1, #net.flywheels do
+        local fnode = nodes[net.flywheels[i]]
+        if fnode and fnode.entity and fnode.entity.valid then
+          local d = fnode.last_delta_rpm or 0
+          if d > 0 and (fnode.stored_rpm_s or 0) > 0.001 then
+            cached_delta = cached_delta + d
+          elseif d < 0 then
+            cached_delta = cached_delta + d
+          end
+        end
+      end
+      supply = math.max(0, supply + cached_delta)
+      fw_delta = cached_delta
     end
 
     net.flywheel_delta_rpm = fw_delta
