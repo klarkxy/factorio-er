@@ -58,10 +58,11 @@ Every engine assumption below was tested directly inside headless Factorio 2.1.2
 ### 1.3 Factorio 2.1.28 Runtime API Changes (MUST FOLLOW!)
 - **`storage` replaces `global`**: Always persist state via `scripts/util/storage.lua` (`storage.er.*`).
 - **`defines.inventory.crafter_input` / `crafter_output`**: `assembling_machine_input` and `furnace_source` DO NOT EXIST in 2.1! Use `defines.inventory.crafter_input`, `defines.inventory.crafter_output`, `defines.inventory.fuel`, `defines.inventory.burnt_result`, `defines.inventory.chest`.
-- **Fluid API (`entity.fluidbox` REMOVED in 2.1!)**: Do NOT index `entity.fluidbox[i]`. Use `LuaEntity` methods directly:
+- **Fluid API (`entity.fluidbox` REMOVED in 2.1!)**: Do NOT index `entity.fluidbox[i]`. Use `LuaEntity` methods directly (always guard `index <= (entity.fluids_count or 0)` since Factorio 2.1 dynamically shrinks `fluids_count` based on active recipe):
   - `entity.fluids_count`
-  - `entity.get_fluid(index)` / `entity.set_fluid(index, fluid)` / `entity.add_fluid(index, fluid)` / `entity.extract_fluid(index, amount)`
-  - `entity.get_fluid_count(name)` / `entity.get_fluid_contents()` / `entity.insert_fluid(fluid)` / `entity.remove_fluid{name=..., amount=...}` / `entity.get_fluid_capacity(index)`
+  - `entity.get_fluid(index)` / `entity.set_fluid(index, fluid)` / `entity.add_fluid(index, fluid)`
+  - `entity.remove_fluid(index, amount)` — **2 positional arguments** (`fluidbox_index`, `amount`), returns a `Fluid` table `{ name, amount, temperature }` (or `nil`)
+  - `entity.get_fluid_count(name)` / `entity.get_fluid_contents()` / `entity.insert_fluid(fluid)` / `entity.get_fluid_capacity(index)`
 - **16-way `defines.direction`**: `north = 0`, `east = 4`, `south = 8`, `west = 12`. Always use `scripts/util/grid.lua` helpers (`opposite`, `rotate_cw`, `rotate_ccw`, `rotate_offset`).
 - **Recipe Categories**: Vanilla base categories are `"crafting"`, `"advanced-crafting"`, `"smelting"`, `"chemistry"`, `"crafting-with-fluid"`, `"oil-processing"`, `"rocket-building"`, `"centrifuging"`, `"hand-crafting"` (there is NO `"basic-crafting"`).
 
