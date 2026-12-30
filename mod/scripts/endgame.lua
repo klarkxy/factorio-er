@@ -136,10 +136,10 @@ local function evaluate_phase_second(hub_rec, tick)
   hub_rec.last_total_work = total_work
 
   local tier_matches = (recipe_tier ~= nil and recipe_tier >= math.min(3, hub_rec.tier))
-  local min_delta_work = 0.15
+  local min_delta_work = 0.19
   if recipe and recipe.energy and recipe.energy > 0 and recipe_tier then
     local tier_ratio = tier_scale(hub_rec.tier) / tier_scale(recipe_tier)
-    min_delta_work = (1.0 / recipe.energy) * tier_ratio * 0.75
+    min_delta_work = (1.0 / recipe.energy) * tier_ratio * 0.95
   end
   local actively_advancing = tier_matches
     and (delta_work >= min_delta_work)
@@ -148,12 +148,13 @@ local function evaluate_phase_second(hub_rec, tick)
     and ent.status ~= defines.entity_status.fluid_ingredient_shortage
 
   if actively_advancing then
-    -- Always verify Phases 2 & 3 have live fluid supply (even on batch completion ticks)
+    -- Always verify Phases 2 & 3 maintain full per-second fluid reserves (even on batch completion ticks)
     if #phase_def.fluids > 0 then
       for _, fl in ipairs(phase_def.fluids) do
+        local need = fl.per_sec * scale
         local have = ent.get_fluid_count(fl.name)
-        if have < 1.0 then
-          missing[#missing + 1] = { kind = "fluid", name = fl.name, have = have, need = fl.per_sec * scale }
+        if have < need then
+          missing[#missing + 1] = { kind = "fluid", name = fl.name, have = have, need = need }
         end
       end
       if #missing > 0 then
@@ -249,6 +250,7 @@ function M.start_trial(unit_number, tier_or_opts, duration_override)
   rec.phase_duration = phase_dur
   rec.grace_window = grace_sec
   rec.deficit_streak = 0
+  rec.phase_deficit_total = 0
   rec.deficit_log = {}
   rec.last_failure = nil
   rec.started_tick = game.tick
@@ -276,6 +278,7 @@ function M.abort_trial(unit_number)
   end
   rec.status = "idle"
   rec.deficit_streak = 0
+  rec.phase_deficit_total = 0
   rec.tick_accum = 0
   rec.entity.custom_status = nil
   if rec.entity.force and rec.entity.force.valid then
@@ -324,6 +327,7 @@ function M.on_built(entity)
     phase_duration = DEFAULT_PHASE_SECONDS,
     grace_window = DEFAULT_GRACE_SECONDS,
     deficit_streak = 0,
+    phase_deficit_total = 0,
     deficit_log = {},
     last_failure = nil,
     last_products = entity.products_finished or 0,
@@ -361,6 +365,7 @@ function M.update(tick, _dt_ticks)
           if rec.phase_elapsed >= rec.phase_duration then
             rec.phase = rec.phase + 1
             rec.phase_elapsed = 0
+            rec.phase_deficit_total = 0
             if rec.phase > 3 then
               -- Trial Completed!
               rec.status = "completed"
@@ -403,6 +408,8 @@ function M.update(tick, _dt_ticks)
           end
         else
           rec.deficit_streak = (rec.deficit_streak or 0) + 1
+          rec.phase_deficit_total = (rec.phase_deficit_total or 0) + 1
+          local max_phase_deficit = (rec.grace_window or DEFAULT_GRACE_SECONDS) * 2
           local log_entry = {
             tick = tick,
             phase = rec.phase,
@@ -417,10 +424,11 @@ function M.update(tick, _dt_ticks)
 
           ent.custom_status = {
             diode = defines.entity_status_diode.yellow,
-            label = string.format("Deficit %d/%ds: %s", rec.deficit_streak, rec.grace_window, format_missing_list(missing))
+            label = string.format("Deficit %d/%ds (total %d/%ds): %s",
+              rec.deficit_streak, rec.grace_window, rec.phase_deficit_total, max_phase_deficit, format_missing_list(missing))
           }
 
-          if rec.deficit_streak >= rec.grace_window then
+          if rec.deficit_streak >= rec.grace_window or rec.phase_deficit_total >= max_phase_deficit then
             -- Clean non-destructive failure with full diagnostics
             rec.status = "failed"
             rec.last_failure = {
@@ -438,8 +446,10 @@ function M.update(tick, _dt_ticks)
             local force = ent.force
             if force and force.valid then
               force.print(string.format(
-                "[Engineering Revolution] Ground Joint-Run Trial (Tier %d) FAILED in Phase %d (%s) after %ds outage. Zero structures harmed. Deficits: %s",
-                rec.tier, rec.phase, PHASES[rec.phase].name, rec.grace_window, format_missing_list(missing)
+                "[Engineering Revolution] Ground Joint-Run Trial (Tier %d) FAILED in Phase %d (%s) (streak %d/%ds, phase total %d/%ds). Zero structures harmed. Deficits: %s",
+                rec.tier, rec.phase, PHASES[rec.phase].name,
+                rec.deficit_streak, rec.grace_window, rec.phase_deficit_total, max_phase_deficit,
+                format_missing_list(missing)
               ))
             end
           end
