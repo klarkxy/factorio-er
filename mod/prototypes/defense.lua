@@ -220,6 +220,9 @@ data:extend({
 
 -- Native emissions scale with actual energy use. Extra burner fuel consumed
 -- outside the engine and void-powered mechanical work are metered at runtime.
+if data.raw.furnace["er-basic-smelter"] then
+  data.raw.furnace["er-basic-smelter"].energy_source.emissions_per_minute = { pollution = 0.4 }
+end
 data.raw.furnace["er-central-smelter"].energy_source.emissions_per_minute = { pollution = 0.6 }
 data.raw["assembling-machine"]["er-blast-furnace"].energy_source.emissions_per_minute = { pollution = 5 }
 data.raw["assembling-machine"]["er-distillation-stage"].energy_source.emissions_per_minute = { pollution = 3 }

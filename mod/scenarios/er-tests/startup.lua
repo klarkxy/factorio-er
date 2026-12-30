@@ -44,6 +44,9 @@ function M.tick(t, check)
     local lab_wheel = build("er-waterwheel", -16.5, -4.5, W)
     local lab = build("er-research-center", -13.5, -4.5, 0)
     local idle_lab = build("er-research-center", -8.5, -4.5, 0)
+    lab.insert({ name = "er-card-mechanical", count = 12 })
+    idle_lab.insert({ name = "er-card-mechanical", count = 12 })
+    check(force.add_research("er-continuous-logistics"), "Can begin er-continuous-logistics research")
 
     check(force.recipes["er-card-mechanical"].enabled and force.recipes["er-iron-rod"].enabled,
       "Mechanical science card and iron rod start enabled at tick 0")
@@ -82,17 +85,18 @@ function M.tick(t, check)
       "Unpowered Research Center pauses at 0 RPM while shaft-connected Research Center runs")
   elseif t == 420 then
     check(r.gear.products_finished >= 5 and r.rod.products_finished >= 5, "Row delivered gears and iron rods")
-    check(force.add_research("er-continuous-logistics"), "Can begin er-continuous-logistics research")
-    r.lab.insert({ name = "er-card-mechanical", count = 12 })
     r.gear.set_recipe("er-card-mechanical")
     r.gear.insert({ name = "iron-gear-wheel", count = 20 })
     r.gear.insert({ name = "er-iron-rod", count = 10 })
 
-    -- Build centralized firebox/combustion-chamber + heat-pipe + central-smelter to fire er-practice-thermal naturally!
+    -- Build centralized combustion-chamber + heat-pipe + central-smelter (>=350C T3 tier) to fire er-practice-thermal naturally!
     local cc = assert(s.create_entity({ name = "er-combustion-chamber", position = { 4.5, 6.5 }, force = force, raise_built = true }))
     cc.insert({ name = "coal", count = 40 })
-    assert(s.create_entity({ name = "er-heat-pipe", position = { 6.5, 6.5 }, force = force, raise_built = true }))
+    cc.temperature = 520
+    local hp = assert(s.create_entity({ name = "er-heat-pipe", position = { 6.5, 6.5 }, force = force, raise_built = true }))
+    hp.temperature = 470
     local sm = assert(s.create_entity({ name = "er-central-smelter", position = { 8.5, 6.5 }, force = force, raise_built = true }))
+    sm.temperature = 420
     sm.insert({ name = "iron-ore", count = 30 })
     r.sm = sm
   elseif t == 1800 then

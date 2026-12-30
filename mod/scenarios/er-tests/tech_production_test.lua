@@ -109,9 +109,14 @@ local PRACTICE_CARD_UNLOCKS = {
   ["er-card-control"]    = "er-practice-control"
 }
 
+local OX = 70
+
 local function place(surface, spec, assert_true)
   spec.force = spec.force or "player"
   spec.raise_built = true
+  if spec.position then
+    spec.position = { spec.position[1] + OX, spec.position[2] }
+  end
   local ent = surface.create_entity(spec)
   if not (ent and ent.valid) then
     assert_true(false, string.format("tech_production_test failed to place %s at (%.1f, %.1f)",
@@ -377,21 +382,35 @@ function M.run_static_audit(assert_true, tlog)
 end
 
 -- ============================================================================
--- 2. Live Runtime Rigs (Virgin Arena Zone x in [82..114], y in [-25..32])
+-- 2. Live Runtime Rigs (Virgin Arena Zone x in [150..186], y in [-25..32], OX = 70)
 -- ============================================================================
 function M.setup_live_rigs(surface, assert_true)
   local rigs = {}
 
-  -- Power hubs covering [80..114, -18..30]
+  surface.request_to_generate_chunks({ 168, 4 }, 3)
+  surface.force_generate_chunk_requests()
+  local tiles = {}
+  for x = 78 + OX, 118 + OX do
+    for y = -28, 34 do
+      local tname = (y >= -25 and y <= -20) and "water" or "grass-1"
+      tiles[#tiles + 1] = { name = tname, position = { x, y } }
+    end
+  end
+  surface.set_tiles(tiles)
+  for _, e in ipairs(surface.find_entities({ { 78 + OX, -28 }, { 118 + OX, 34 } })) do
+    if e.type ~= "character" then e.destroy() end
+  end
+
+  -- Power hubs covering [150..186, -18..30]
   for _, pos in ipairs({ { 82, 10 }, { 92, -8 }, { 92, 10 }, { 108, 10 }, { 88, 22 }, { 102, 22 } }) do
-    local eei = surface.create_entity({ name = "electric-energy-interface", position = pos, force = "player" })
+    local eei = surface.create_entity({ name = "electric-energy-interface", position = { pos[1] + OX, pos[2] }, force = "player" })
     if eei and eei.valid then
       eei.electric_buffer_size = 1e9
       eei.power_production = 2e8 / 60
       eei.power_usage = 0
       eei.energy = 1e9
     end
-    surface.create_entity({ name = "substation", position = { pos[1] + 2, pos[2] }, force = "player" })
+    surface.create_entity({ name = "substation", position = { pos[1] + OX + 2, pos[2] }, force = "player" })
   end
 
   -- --------------------------------------------------------------------------
@@ -413,11 +432,11 @@ function M.setup_live_rigs(surface, assert_true)
   rigs.lab_idle = lab_idle
 
   -- Dedicated power substation for er_tech_prod_force when swapping to er-electric-motor at tick 240
-  local rf_eei = surface.create_entity({ name = "electric-energy-interface", position = { 83.5, -13.5 }, force = rf })
+  local rf_eei = surface.create_entity({ name = "electric-energy-interface", position = { 83.5 + OX, -13.5 }, force = rf })
   rf_eei.electric_buffer_size = 1e9
   rf_eei.power_production = 5e7 / 60
   rf_eei.energy = 1e9
-  surface.create_entity({ name = "substation", position = { 83.5, -15.5 }, force = rf })
+  surface.create_entity({ name = "substation", position = { 83.5 + OX, -15.5 }, force = rf })
 
   -- --------------------------------------------------------------------------
   -- RIG B: Native C++ `research_trigger` Unlocks on Fresh Trigger Force
@@ -429,11 +448,11 @@ function M.setup_live_rigs(surface, assert_true)
   }) do
     if tf.technologies[pre] then tf.technologies[pre].researched = true end
   end
-  local tf_eei = surface.create_entity({ name = "electric-energy-interface", position = { 105.5, -8.5 }, force = tf })
+  local tf_eei = surface.create_entity({ name = "electric-energy-interface", position = { 105.5 + OX, -8.5 }, force = tf })
   tf_eei.electric_buffer_size = 1e9
   tf_eei.power_production = 1e8 / 60
   tf_eei.energy = 1e9
-  surface.create_entity({ name = "substation", position = { 105.5, -11.5 }, force = tf })
+  surface.create_entity({ name = "substation", position = { 105.5 + OX, -11.5 }, force = tf })
 
   -- Smelters + Boiler heated by electric heater for Thermal (10 iron-plate), Material (5 steel-plate), Fluid (500 steam)
   local function add_speed_mods(ent)
@@ -441,35 +460,37 @@ function M.setup_live_rigs(surface, assert_true)
     if minv then minv.insert({ name = "speed-module-3", count = 2 }) end
   end
   local tf_htr = place(surface, { name = "er-electric-heater", position = { 104.0, -5.0 }, force = tf }, assert_true)
-  tf_htr.temperature = 950
-  place(surface, { name = "er-heat-pipe", position = { 105.5, -5.5 }, force = tf }, assert_true)
-  place(surface, { name = "er-heat-pipe", position = { 105.5, -4.5 }, force = tf }, assert_true)
-  place(surface, { name = "er-heat-pipe", position = { 105.5, -2.5 }, force = tf }, assert_true)
+  tf_htr.temperature = 845
+  place(surface, { name = "er-heat-pipe", position = { 105.5, -5.5 }, force = tf }, assert_true).temperature = 830
+  place(surface, { name = "er-heat-pipe", position = { 105.5, -4.5 }, force = tf }, assert_true).temperature = 830
+  place(surface, { name = "er-heat-pipe", position = { 105.5, -2.5 }, force = tf }, assert_true).temperature = 830
   local tf_sm_iron = place(surface, { name = "er-central-smelter", position = { 107.5, -5.5 }, force = tf }, assert_true)
-  tf_sm_iron.temperature = 900
+  tf_sm_iron.temperature = 820
   tf_sm_iron.insert({ name = "iron-ore", count = 50 })
   add_speed_mods(tf_sm_iron)
   local tf_sm_iron2 = place(surface, { name = "er-central-smelter", position = { 107.5, -2.5 }, force = tf }, assert_true)
-  tf_sm_iron2.temperature = 900
+  tf_sm_iron2.temperature = 820
   tf_sm_iron2.insert({ name = "iron-ore", count = 50 })
   add_speed_mods(tf_sm_iron2)
 
-  place(surface, { name = "er-heat-pipe", position = { 102.5, -5.5 }, force = tf }, assert_true)
-  place(surface, { name = "er-heat-pipe", position = { 102.5, -2.5 }, force = tf }, assert_true)
-  place(surface, { name = "er-heat-pipe", position = { 103.5, -2.5 }, force = tf }, assert_true)
+  -- Dedicated T4 (>=750C) electric-heater manifold for steel-plate smelting (isolated from the 3.6 MW steam boiler!)
+  local tf_htr_steel = place(surface, { name = "er-electric-heater", position = { 103.0, -2.0 }, force = tf }, assert_true)
+  tf_htr_steel.temperature = 845
+  local tf_htr_steel2 = place(surface, { name = "er-electric-heater", position = { 103.0, 1.0 }, force = tf }, assert_true)
+  tf_htr_steel2.temperature = 845
+  place(surface, { name = "er-heat-pipe", position = { 102.5, -5.5 }, force = tf }, assert_true).temperature = 835
+  place(surface, { name = "er-heat-pipe", position = { 102.5, -4.5 }, force = tf }, assert_true).temperature = 835
+  place(surface, { name = "er-heat-pipe", position = { 102.5, -3.5 }, force = tf }, assert_true).temperature = 835
   local tf_sm_steel = place(surface, { name = "er-central-smelter", position = { 100.5, -5.5 }, force = tf }, assert_true)
-  tf_sm_steel.temperature = 900
+  tf_sm_steel.temperature = 830
   tf_sm_steel.insert({ name = "iron-plate", count = 60 })
   add_speed_mods(tf_sm_steel)
   local tf_sm_steel2 = place(surface, { name = "er-central-smelter", position = { 100.5, -2.5 }, force = tf }, assert_true)
-  tf_sm_steel2.temperature = 900
+  tf_sm_steel2.temperature = 830
   tf_sm_steel2.insert({ name = "iron-plate", count = 60 })
   add_speed_mods(tf_sm_steel2)
-  place(surface, { name = "er-heat-pipe", position = { 102.5, 0.5 }, force = tf }, assert_true)
-  place(surface, { name = "er-heat-pipe", position = { 102.5, -0.5 }, force = tf }, assert_true)
-  place(surface, { name = "er-heat-pipe", position = { 102.5, -1.5 }, force = tf }, assert_true)
   local tf_sm_steel3 = place(surface, { name = "er-central-smelter", position = { 100.5, 0.5 }, force = tf }, assert_true)
-  tf_sm_steel3.temperature = 900
+  tf_sm_steel3.temperature = 830
   tf_sm_steel3.insert({ name = "iron-plate", count = 60 })
   add_speed_mods(tf_sm_steel3)
 
@@ -538,6 +559,7 @@ function M.setup_live_rigs(surface, assert_true)
     name = "er-mechanical-assembler", position = { 88.5, 4.5 }, direction = defines.direction.north
   }, assert_true)
   consumer_a.set_recipe("er-small-motor")
+  add_speed_mods(consumer_a)
   local chest_a = place(surface, { name = "steel-chest", position = { 88.5, 7.5 } }, assert_true)
   place(surface, { name = "fast-inserter", position = { 88.5, 6.5 }, direction = defines.direction.south }, assert_true)
 
@@ -558,16 +580,19 @@ function M.setup_live_rigs(surface, assert_true)
   local up_w1 = place(surface, { name = "er-mechanical-assembler", position = { 85.5, 7.5 }, direction = defines.direction.north }, assert_true)
   up_w1.set_recipe("er-iron-rod")
   up_w1.insert({ name = "iron-plate", count = 100 })
+  add_speed_mods(up_w1)
 
   local up_s1 = place(surface, { name = "er-mechanical-assembler", position = { 88.5, 10.5 }, direction = defines.direction.north }, assert_true)
   up_s1.set_recipe("er-bearing")
   up_s1.insert({ name = "er-steel-ball", count = 100 })
   up_s1.insert({ name = "iron-plate", count = 100 })
+  add_speed_mods(up_s1)
 
   local up_e1 = place(surface, { name = "er-mechanical-assembler", position = { 91.5, 7.5 }, direction = defines.direction.north }, assert_true)
   up_e1.set_recipe("er-electromagnetic-coil")
   up_e1.insert({ name = "er-iron-rod", count = 100 })
   up_e1.insert({ name = "copper-cable", count = 200 })
+  add_speed_mods(up_e1)
 
   rigs.swap_a = {
     consumer = consumer_a,
@@ -675,7 +700,7 @@ function M.on_tick(tick, surface, assert_true, tlog)
       }, assert_true)
       lab.insert({ name = "er-card-mechanical", count = 20 })
       local mod_inv = lab.get_module_inventory()
-      if mod_inv then mod_inv.insert({ name = "speed-module-2", count = 3 }) end
+      if mod_inv then mod_inv.insert({ name = "speed-module-3", count = 3 }) end
       labs[i] = lab
     end
     rigs.ww = ww

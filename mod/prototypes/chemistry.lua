@@ -37,10 +37,10 @@ data:extend({
     energy_usage = "600kW",
     energy_source = {
       type = "heat",
-      max_temperature = 1000,
-      specific_heat = "150kJ",
-      max_transfer = "100MW",
-      min_working_temperature = 250,
+      max_temperature = 1200,
+      specific_heat = "200kJ",
+      max_transfer = "24MW",
+      min_working_temperature = 165,
       default_temperature = 15,
       minimum_glow_temperature = 350,
       connections = {

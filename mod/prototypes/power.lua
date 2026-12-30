@@ -1,10 +1,13 @@
--- Engineering Revolution: Power Domain Prototypes (3 Entities)
--- Entities: er-generator, er-electric-motor, er-electric-heater
+-- Engineering Revolution / Factorio: Megastructures — Power Domain Prototypes (3 Entities)
+-- Entities:
+--   1. er-generator (3x3 shaft-driven alternator, primary-output, eta_gen = 0.85)
+--   2. er-electric-motor (3x3 industrial electric motor, secondary-input, eta_motor = 0.85, round-trip 0.7225 < 1.0)
+--   3. er-electric-heater (2x2 electric resistance heater, eta_heater = 0.92: 3.68 MW heat / 4.00 MW elec, T4 750+ °C)
 
 local gfx = require("prototypes.sounds_and_sprites")
 
 data:extend({
-  -- 1. ER Generator (3x3 demand-driven mechanical RPM -> electric primary-output, 85% eff, max 600 RPM = 2.55MW)
+  -- 1. ER Generator (3x3 demand-driven mechanical shaft -> electric primary-output, 85% eff)
   {
     type = "electric-energy-interface",
     name = "er-generator",
@@ -19,7 +22,7 @@ data:extend({
       type = "electric",
       usage_priority = "primary-output",
       buffer_capacity = "5MJ",
-      output_flow_limit = "3MW"
+      output_flow_limit = "3.2MW"
     },
     energy_production = "0W",
     energy_usage = "0W",
@@ -27,7 +30,7 @@ data:extend({
     working_sound = gfx.working_sound("power")
   },
 
-  -- 2. ER Electric Motor (3x3 electric secondary-input -> mechanical RPM up to 360 RPM at 85% eff)
+  -- 2. ER Electric Motor (3x3 electric secondary-input -> mechanical shaft drive at 85% eff)
   {
     type = "electric-energy-interface",
     name = "er-electric-motor",
@@ -50,7 +53,8 @@ data:extend({
     working_sound = gfx.working_sound("power")
   },
 
-  -- 3. ER Electric Heater (2x2 native electric reactor -> heat buffer, 3.8MW heat / 4.0MW total = 95% eff)
+  -- 3. ER Electric Heater (2x2 native electric reactor -> HeatBuffer, 3.68 MW heat / 4.00 MW elec = exact 92% eff)
+  --    max_temperature = 850 °C supplies T4 (750 °C) metallurgy across heat-pipe gradients while staying below T5 (1100 °C).
   {
     type = "reactor",
     name = "er-electric-heater",
@@ -60,18 +64,18 @@ data:extend({
     max_health = 300,
     collision_box = { { -0.8, -0.8 }, { 0.8, 0.8 } },
     selection_box = { { -1.0, -1.0 }, { 1.0, 1.0 } },
-    consumption = "3.8MW",
+    consumption = "3.68MW",
     neighbour_bonus = 0,
     scale_energy_usage = true,
     energy_source = {
       type = "electric",
       usage_priority = "secondary-input",
-      drain = "200kW"
+      drain = "320kW"
     },
     heat_buffer = {
-      max_temperature = 1000,
-      specific_heat = "150kJ",
-      max_transfer = "200MW",
+      max_temperature = 850,
+      specific_heat = "250kJ",
+      max_transfer = "30MW",
       default_temperature = 15,
       minimum_glow_temperature = 350,
       connections = {

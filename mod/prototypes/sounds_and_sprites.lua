@@ -97,6 +97,19 @@ M.ENTITY_SPECS = {
   ["er-joint-trial-hub"]      = { w = 5, h = 5, domain = "endgame",          directional = false }
 }
 
+-- PR-1a (#20, #21) Expanded Mechanical Entities
+M.MECH_V2_SPECS = {
+  ["er-hand-crank"]               = { w = 2, h = 2, domain = "mechanical", rot4 = true  },
+  ["er-windmill"]                 = { w = 3, h = 3, domain = "mechanical", rot4 = true  },
+  ["er-large-windmill"]           = { w = 5, h = 5, domain = "mechanical", rot4 = true  },
+  ["er-combustion-engine"]        = { w = 3, h = 3, domain = "mechanical", rot4 = true  },
+  ["er-high-pressure-turbine"]    = { w = 3, h = 5, domain = "mechanical", rot4 = true  },
+  ["er-underground-shaft"]        = { w = 1, h = 1, domain = "mechanical", rot4 = true  },
+  ["er-gearbox"]                  = { w = 1, h = 1, domain = "mechanical", rot4 = true  },
+  ["er-mechanical-inserter"]      = { w = 1, h = 1, domain = "mechanical", rot4 = false },
+  ["er-long-mechanical-inserter"] = { w = 1, h = 1, domain = "mechanical", rot4 = false }
+}
+
 -- PR-1c (#24) Unified Research Center & Shared Process Machines
 -- Kept in a separate table using `rot4` so ENTITY_SPECS stays at the 50 canonical v0.1.0 entries
 -- validated by tools/build_sprites.py and tools/test_visuals.py before full art redraw (#29).
@@ -176,7 +189,6 @@ for card_id, cspec in pairs(M.DISCIPLINE_CARDS) do
     { icon = cspec.badge, icon_size = 64, scale = 0.24, shift = { 8, 8 } }
   }
 end
-
 local FALLBACK_ICONS = {
   thermal          = "__base__/graphics/icons/nuclear-reactor.png",
   mechanical       = "__base__/graphics/icons/assembling-machine-1.png",
@@ -196,7 +208,7 @@ local FALLBACK_ICONS = {
 local FALLBACK_TECH_ICON = "__base__/graphics/technology/automation-1.png"
 
 local function resolve_spec(id, tile_w, tile_h, opts)
-  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or (M.MECH_V2_SPECS and M.MECH_V2_SPECS[id])
+  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id]
   local w = tile_w or (spec and spec.w) or 1
   local h = tile_h or (spec and spec.h) or 1
   local domain = (opts and opts.domain) or (spec and spec.domain) or "mechanical"
@@ -209,7 +221,7 @@ function M.icons(id, domain)
   if M.CUSTOM_ICONS and M.CUSTOM_ICONS[id] then
     return table.deepcopy(M.CUSTOM_ICONS[id])
   end
-  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or (M.MECH_V2_SPECS and M.MECH_V2_SPECS[id])
+  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id]
   local dom = domain or (spec and spec.domain) or "mechanical"
   if M.USE_CUSTOM_SPRITES then
     return {
@@ -335,9 +347,9 @@ function M.entity_sprite_4way(id, tile_w, tile_h, opts)
   if directional then
     return {
       north = make_custom_sprite(id, "-n", w, h, opts),
-      east  = make_custom_sprite(id, "-e", w, h, opts),
+      east  = make_custom_sprite(id, "-e", h, w, opts),
       south = make_custom_sprite(id, "-s", w, h, opts),
-      west  = make_custom_sprite(id, "-w", w, h, opts)
+      west  = make_custom_sprite(id, "-w", h, w, opts)
     }
   end
   local sp = make_custom_sprite(id, nil, w, h, opts)

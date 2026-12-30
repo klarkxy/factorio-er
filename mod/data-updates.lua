@@ -9,6 +9,7 @@ if mods["space-age"] then
   if ce_capsule then
     ce_capsule.default_import_location = "nauvis"
   end
+
   local ce_recipe = data.raw.recipe and data.raw.recipe["cliff-explosives"]
   if ce_recipe then
     ce_recipe.ingredients = {
@@ -17,6 +18,11 @@ if mods["space-age"] then
       { type = "item", name = "barrel", amount = 1 }
     }
     ce_recipe.surface_conditions = nil
+  end
+
+  local ce_tech = data.raw.technology and data.raw.technology["cliff-explosives"]
+  if ce_tech then
+    ce_tech.research_trigger = nil
   end
 end
 

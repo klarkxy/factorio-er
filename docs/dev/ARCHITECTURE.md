@@ -13,20 +13,22 @@ Start with the ID in the [prototype index](PROTOTYPES.md). [data.lua](../../mod/
 | Add a persistent operator choice | Domain state, [control tags](../../mod/scripts/util/controls.lua), [event routing](../../mod/scripts/util/registry.lua) | Cover new builds, blueprint overlays, ghosts, clones and settings paste. |
 | Change a reading or action | Domain inspector, [translation helper](../../mod/scripts/util/inspector.lua), [panel](../../mod/scripts/ui/panel.lua) and [overlays](../../mod/scripts/ui/panel_overlays.lua) | Keep remote metric names stable. Check both [Chinese](../../mod/locale/zh-CN/) and [English](../../mod/locale/en/) including the domain-specific CFG files. |
 | Change a demonstration | [Menu registry](../../mod/prototypes/menu_simulations.lua), [menu scenes](../../mod/menu-simulations/), [sandbox](../../mod/scenarios/er-sandbox/control.lua) and [range](../../mod/scripts/defense_lab.lua) | Keep scenario-only supplies, targets and navigation in the scenario. |
+| Add or tune resources, worldgen or terrain tools | [Resource roster](../../mod/prototypes/resource_defs.lua), [resources](../../mod/prototypes/resources.lua), [worldgen](../../mod/prototypes/worldgen.lua), [terrain tools](../../mod/prototypes/terrain_tools.lua), [DLC guards](../../mod/data-updates.lua), [terrain runtime](../../mod/scripts/terrain.lua) | Check [worldgen locale](../../mod/locale/en/er-worldgen.cfg), [Chinese locale](../../mod/locale/zh-CN/er-worldgen.cfg), [audit lists](../../mod/scenarios/er-tests/audit.lua) and [multi-seed worldgen tests](../../mod/scenarios/er-tests/worldgen_test.lua). |
+| Add or change shipping, ports, airports or flight schedules | [Transport prototypes](../../mod/prototypes/transport.lua), [transport runtime](../../mod/scripts/transport.lua), [schedule GUI](../../mod/scripts/ui/aircraft_schedule.lua), [control tags](../../mod/scripts/util/controls.lua) | Check [transport locale](../../mod/locale/en/er-transport.cfg), [Chinese locale](../../mod/locale/zh-CN/er-transport.cfg), [audit lists](../../mod/scenarios/er-tests/audit.lua) and [transport tests](../../mod/scenarios/er-tests/transport_test.lua). |
 
-The data stage requires every domain. It loads categories and graphics, then items, fluids and industrial prototypes, then recipes, [canonical cross-disciplinary technologies](../../mod/prototypes/tech_catalog.lua) ([technologies.lua](../../mod/prototypes/technologies.lua)) and [vanilla overrides](../../mod/prototypes/vanilla_overhaul.lua). [Defense](../../mod/prototypes/defense.lua) and [armor](../../mod/prototypes/armor.lua) add their own prototypes, recipes and research. [Cards](../../mod/prototypes/cards.lua) styles the 8 flat `er-card-*` discipline cards and shared-machine route badges. [Motion](../../mod/prototypes/motion.lua) and menu simulations load last, followed by [data-updates.lua](../../mod/data-updates.lua) to reconcile optional DLC (`? quality`, `? elevated-rails`, `? space-age`) tech/recipe overrides. A missing required module stops loading.
+The data stage requires every domain. It loads categories and graphics, then items, fluids, [finite resources](../../mod/prototypes/resources.lua), [Nauvis worldgen](../../mod/prototypes/worldgen.lua), [reversible terrain tools](../../mod/prototypes/terrain_tools.lua) and industrial prototypes, then recipes. [Defense](../../mod/prototypes/defense.lua), [armor](../../mod/prototypes/armor.lua) and [transport](../../mod/prototypes/transport.lua) add their own prototypes, recipes and equipment technologies, followed by [canonical cross-disciplinary technologies](../../mod/prototypes/tech_catalog.lua) ([technologies.lua](../../mod/prototypes/technologies.lua)) and [vanilla overrides](../../mod/prototypes/vanilla_overhaul.lua). [Cards](../../mod/prototypes/cards.lua) styles the 8 flat `er-card-*` discipline cards and shared-machine route badges. [Motion](../../mod/prototypes/motion.lua) and menu simulations load last, followed by [data-updates.lua](../../mod/data-updates.lua) to keep `cliff-explosives` locally craftable on Nauvis under Space Age and reconcile optional DLC (`? quality`, `? elevated-rails`, `? space-age`) tech/recipe overrides. A missing required module stops loading.
 
 ## Runtime lifecycle
 
-The **17 modules** below follow `MODULE_NAMES` order. The dispatcher requires all of them before it calls `bind(bus)`. The bus contains `modules` by name, [`storage`](../../mod/scripts/util/storage.lua) and [`grid`](../../mod/scripts/util/grid.lua). Module references are rebuilt when the code loads. Persistent world state lives in `storage.er`.
+The **20 modules** below follow `MODULE_NAMES` order. The dispatcher requires all of them before it calls `bind(bus)`. The bus contains `modules` by name, `module_list`, [`storage`](../../mod/scripts/util/storage.lua) and [`grid`](../../mod/scripts/util/grid.lua). Module references are rebuilt when the code loads. Persistent world state lives in `storage.er`.
 
 | # | Module | Responsibility |
 | ---: | --- | --- |
 | 1 | [defense](../../mod/scripts/defense.lua) | Pollution, wet scrubbing, radar, clutch interlocks, steam turret readings and pulse effects |
-| 2 | [pneumatic](../../mod/scripts/pneumatic.lua) | Blower and electric fan jets, ducts and tile airflow |
-| 3 | [thermal](../../mod/scripts/thermal.lua) | Fuels, furnace boost, heat storage, recovery and dissipation |
+| 2 | [pneumatic](../../mod/scripts/pneumatic.lua) | 4-way open blower and electric fan plumes, solid occlusion and conserved windwheel coupling |
+| 3 | [thermal](../../mod/scripts/thermal.lua) | 5-tier native `HeatBuffer` cores, underground heat spans, geothermal extraction, waste-heat recovery and dissipation |
 | 4 | [power](../../mod/scripts/power.lua) | Motor draw, generator demand and delivered power |
-| 5 | [mechanical](../../mod/scripts/mechanical.lua) | Shaft topology, readiness, splitters, flywheels and RPM allocation |
+| 5 | [mechanical](../../mod/scripts/mechanical.lua) | 2-stage dirty-flag BFS rigid-shaft RPM × torque solver, 16-mask auto-connecting `er-shaft`, underground spans, gearboxes, flywheels and pass-through inserter segments |
 | 6 | [metallurgy](../../mod/scripts/metallurgy.lua) | Blast furnace boost, melt handling and rolling |
 | 7 | [chemistry](../../mod/scripts/chemistry.lua) | Directed distillation links, reflux bias and chilled condensation |
 | 8 | [cryogenics](../../mod/scripts/cryogenics.lua) | Counterflow exchange, heat pumps, cooling towers and cooling coverage |
@@ -34,13 +36,16 @@ The **17 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | 10 | [optics](../../mod/scripts/optics.lua) | Beam paths, focus, processing, heat and photovoltaic conversion |
 | 11 | [highenergy](../../mod/scripts/highenergy.lua) | Beamlines, ring detection, extraction and targets |
 | 12 | [endgame](../../mod/scripts/endgame.lua) | Trial timing, per-force victories and [supply accounting](../../mod/scripts/util/trial_supply.lua) |
-| 13 | [milestones](../../mod/scripts/milestones.lua) | Freeplay starter kit, first occurrences and handbook |
-| 14 | [commissions](../../mod/scripts/commissions.lua) | Optional force jobs, production checks, records and player gauges |
-| 15 | [research](../../mod/scripts/research.lua) | Unified `er-research-center` shaft-RPM bridge & on-demand 8-card laboratory flow statistics |
-| 16 | [motion](../../mod/scripts/motion.lua) | Working indicators driven by sampled machine state |
-| 17 | [gui](../../mod/scripts/gui.lua) | Inspector selection, pinning, action dispatch and overlays |
+| 13 | [terrain](../../mod/scripts/terrain.lua) | Engineered rock embankments, cliff-explosives blasting and canal excavation with safety refunds |
+| 14 | [transport](../../mod/scripts/transport.lua) | Waterway shipping shoreline guards, generic ports and landing-pad airports, free-flight aircraft state machine and unified schedule/interrupt controller |
+| 15 | [milestones](../../mod/scripts/milestones.lua) | Freeplay starter kit, first occurrences and handbook |
+| 16 | [commissions](../../mod/scripts/commissions.lua) | Optional force jobs, production checks, records and player gauges |
+| 17 | [equipment](../../mod/scripts/equipment.lua) | Freeplay starter suit + personal bot loadout, 1 Hz portable radar survey and conserved field auto-repair/fault alerts across personal armors and mobile vehicles |
+| 18 | [research](../../mod/scripts/research.lua) | Unified `er-research-center` shaft-RPM inspector telemetry & on-demand 8-card laboratory flow statistics |
+| 19 | [motion](../../mod/scripts/motion.lua) | Working indicators driven by sampled machine state |
+| 20 | [gui](../../mod/scripts/gui.lua) | Inspector selection, pinning, action dispatch and overlays |
 
-[Campaign setup](../../mod/scripts/campaign.lua), the registry, UI helpers and scenario scripts are outside this list. Field equipment uses Factorio's native equipment grid. There is no armor tick loop.
+[Campaign setup](../../mod/scripts/campaign.lua), the registry, UI helpers and scenario scripts are outside this list. Most field equipment runs directly inside Factorio's native C++ equipment grid (`er-engineering-grid` / `er-vehicle-grid`), while `equipment.lua` executes once per 60 ticks only over active carriers equipped with `er-portable-radar-scanner` or `er-auto-repair-monitor`.
 
 1. **New game.** Create storage, run module `on_init` hooks, run campaign setup, then rescan existing entities.
 2. **Configuration change.** Migrate storage, run campaign migration and setup, dispatch `on_configuration_changed(data)`, then rescan. The campaign has a targeted legacy research migration. Check its source-version guard before adding mappings. Modules such as defense, commissions and motion initialize their own records.
@@ -49,7 +54,7 @@ The **17 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 
 ## Entity lifecycle and blueprints
 
-[registry.lua](../../mod/scripts/util/registry.lua) indexes the graphics registry plus `er-steam-turret`, `stone-furnace`, `steel-furnace`, `radar`, `lab` and `biolab` when available. The rescan prunes invalid or untracked records, repairs missing destruction registrations and visits all surfaces. An existing unit record suppresses duplicate registration.
+[registry.lua](../../mod/scripts/util/registry.lua) indexes the graphics registry plus `er-steam-turret`, `er-rock-embankment`, `stone-furnace`, `steel-furnace`, `radar`, `lab` and `biolab` when available. The rescan prunes invalid or untracked records, repairs missing destruction registrations and visits all surfaces. An existing unit record suppresses duplicate registration.
 
 - Building, robot placement, scripted build or revival and cloning register the entity, bounds and destruction token by unit number. The registry dispatches `on_built(entity)` before restoring controls. Scenario equipment needs `raise_built = true` or an equivalent raised event.
 - Rotation, flipping and `script_raised_teleported` replace the old grid entry before dispatching `on_rotated`. Deleting a surface removes its grid.
@@ -60,9 +65,11 @@ The **17 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | Entity | Fields |
 | --- | --- |
 | `er-clutch` | Boolean `enabled` and `mode` in `manual`, `air`, `alarm` |
-| `er-power-splitter` | `ratio` in `50/50`, `25/75`, `75/25`, `priority_north` |
+| `er-gearbox` | `ratio` in `torque_2_1`, `speed_1_2` |
+| `er-power-splitter` *(legacy)* | `ratio` in `50/50`, `25/75`, `75/25`, `priority_north` |
 | `er-distillation-stage` | `bias` in `low`, `balanced`, `high` |
 | `radar` | Boolean `watch` for alerts |
+| `er-airport` | `station_name`, `enabled`, `circuit_enable`, `circuit_condition`, `aircraft_limit`, `use_circuit_limit`, `limit_signal`, `priority`, `output_signals` |
 
 `on_player_setup_blueprint` maps entity indices to a writable blueprint record or stack. A new build or revived ghost restores tags after registration. A clone can read its source. **Overlaying an existing building** runs `on_blueprint_settings_pasted` without a build event. The registry checks the player's force when supplied, skips ghosts until revival and refreshes position and ports on a direction change or mirror. Otherwise it dispatches `on_controls_changed`. Ordinary same-force settings paste uses `on_entity_settings_pasted`, then the domain paste and control-change hooks. The tag excludes inventories, fuel, flywheel energy, sensor readings, trial progress, pins and entity references.
 
@@ -74,7 +81,7 @@ The **17 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 2. When `tick % 30 == 0`, run `defense.update(tick)` for scrub batches. Every 60 ticks the same call also handles shaft emissions, radar sweeps and interlocks.
 3. When `tick % interval == 0`, run pneumatic → power pre-pass → mechanical → power post-pass. The runtime-global `er-mechanical-update-interval` defaults to 15 ticks and accepts 1–60. Airflow reads the preceding shaft allocation. Motor supply and generator demand enter the new allocation before the generator receives its share.
 4. Look up `scheduled[tick % 30]`. If present, call that one process with `(tick, 30)`. Each process runs twice per game second at its own offset.
-5. When `tick % 60 == 0`, run milestones and handbook → commissions → GUI. Research statistics are read on demand.
+5. When `tick % 60 == 0`, run milestones and handbook → commissions → equipment → GUI. Research statistics are read on demand.
 
 | `tick % 30` | Scheduled module | What to observe |
 | ---: | --- | --- |
@@ -86,6 +93,7 @@ The **17 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | 18 | `optics` | Optical receivers and beam paths |
 | 21 | `highenergy` | Accelerator rings and targets |
 | 25 | `motion` | Machine indicators after the process samples |
+| 27 | `transport` | Parked aircraft wait/interrupt evaluation and airport circuit telemetry (`active_flights` steps every tick only while >= 1 aircraft is airborne) |
 
 For example, at default settings tick 60 runs the per-tick hooks, defense, the mechanical step and the three 60-tick updates. Thermal follows at tick 62 and metallurgy at tick 63. A change just after a process sample can take another 30 ticks to appear. Allow downstream offsets to pass before checking a chain in a test. `force_sync()` follows the separate path described [below](#inspector-and-remote-calls).
 
@@ -97,18 +105,20 @@ For example, at default settings tick 60 runs the per-tick hooks, defense, the m
 
 | North-facing entity | Local shaft ports |
 | --- | --- |
-| Waterwheel | West, east and south midpoints. The paddle overhang needs water and the body needs land. |
-| Assembler, drill, steam engine, motor, generator, flywheel, rolling mill, crusher-screener, precision lathe, unified research center | West and east midpoints at offsets (−1, 0) and (1, 0) |
-| Straight shaft and corner | North/south and north/east respectively |
-| Junction and clutch | All four sides. An open clutch exposes no ports. |
-| Splitter | All four sides. The protected forward port rotates with the device, including in `priority_north` mode. |
+| Waterwheel, windmill, large windmill | West, east and south midpoints. Waterwheel needs north water overhang; windmills apply wake spacing and conserved blower wind coupling. |
+| Hand crank | West and east edges across both 2×2 rows |
+| Assembler, drill, combustion engine, steam engine, high-pressure turbine, motor, generator, flywheel, rolling mill, crusher-screener, precision lathe, unified research center | West and east midpoints at offsets (−1, 0) and (1, 0) |
+| Auto-connecting `er-shaft` and `er-clutch` | All four sides. `er-shaft` auto-selects its 16-mask housing & phase-locked rotor; an open clutch exposes no ports. |
+| `er-underground-shaft` | Surface port on north side; underground span pairs up to 6 tiles southward with facing exit. |
+| `er-gearbox` | Input on north side, stepped output (`torque_2_1` or `speed_1_2`, 96% efficiency) on south side. |
+| `er-mechanical-inserter`, `er-long-mechanical-inserter` | West and east pass-through `er-shaft` couplings merged into one C++ `fluid_segment_id` per contiguous row. |
 | Blower | Both tiles on each of the west, east and south edges. The jet exits north. |
 
 ### Starting from rest
 
-Through-shaft machines can conduct while idle. The mechanical module rebuilds dirty networks, checks load readiness, allocates protected branches and divides available RPM among ready consumers. A blocked output, absent recipe, ingredient shortage or circuit stop releases a machine's share. A positive startup `er-rpm-cap` limits individual allocations. Zero means unlimited.
+Through-shaft machines conduct regardless of recipe state. The mechanical module runs a 2-stage dirty-flag BFS into rigid sub-shafts and gearbox-linked components, evaluates prime-mover drive torque minus shaft/underground drag and flywheel inertia ($E = \frac{1}{2}I\omega^2$), and solves a shared rigid sub-shaft RPM with proportional overload slowdown $\alpha = \min(1, \tau_{\text{drive}}/\tau_{\text{demand}})$. A blocked output, absent recipe, ingredient shortage or circuit stop sheds that machine's torque demand without breaking conduction. A positive startup `er-rpm-cap` limits individual speeds. Zero means unlimited.
 
-At zero RPM, `disabled_by_script` stops a ready machine while inserters can still fill it. Check its current craft, recipe, inputs and output space to resume. For drills check the mining target or nearby resources and drop capacity. At 60 RPM a machine runs at base speed. The additive local speed bonus is `rpm / 60 - 1` subject to the [energy helper's bounds](../../mod/scripts/util/energy.lua). Keep local effects enabled on the receiving prototype. Preserve orientation when changing between solid and fluid recipes.
+At zero RPM, `disabled_by_script` pauses a consumer with `local_effect = nil` (never applying `-99.99%` / `1e-04` speed penalties) while inserters can still load ingredients. On a spinning shaft, unready machines stay enabled at the shaft's true `rpm / 60 - 1` speed bonus so native status and clean speed readings appear.
 
 ## Internal interfaces
 
@@ -116,9 +126,9 @@ Use `bus.modules` for calls within the mod. A module supplies a record only for 
 
 | Provider | Calls and units |
 | --- | --- |
-| Mechanical | `get_machine_rpm(unit)`, `get_network_info(unit)`, `set_external_rpm_source(unit, rpm)`, `set_generator_rpm_demand(unit, rpm)`, `get_generator_allocated_rpm(unit)` |
-| Pneumatic | `get_airflow_at(surface_index, tx, ty)` samples a tile. `get_entity_airflow(entity)` takes the strongest overlap. |
-| Thermal and defense | `thermal.add_heat_joules(entity, joules, max_temp_override)` returns accepted joules. `defense.on_extra_fuel(entity, joules)` meters extra combustion emissions. |
+| Mechanical | `get_machine_rpm(unit)`, `get_shaft_state(unit)`, `get_network_info(unit)`, `set_external_source(unit, rpm0, tau)`, `set_external_rpm_source(unit, rpm)`, `set_generator_rpm_demand(unit, rpm)`, `set_dynamic_load(unit, tau)`, `get_generator_allocated_rpm(unit)` |
+| Pneumatic | `get_airflow_at(surface_index, tx, ty)` samples a tile. `get_entity_airflow(entity)` / `get_airflow_at_entity(entity)` returns `(strength, blocker)`. `get_wind_coupling_boost(windmill)` returns `(torque_nm, gain_w, air)` bounded by `<= 0.525 * P_in`. |
+| Thermal and defense | `thermal.add_heat_joules(entity, joules, max_temp_override)` returns accepted joules; `thermal.get_temp_tier(temp_c)` classifies `90/165/350/750/1100 °C`. `defense.on_extra_fuel(entity, joules)` meters extra combustion emissions. |
 | Cryogenics | `is_entity_cooled(entity)` returns a boolean and °C. Coils also check active cooling. |
 | Electromagnetism | `get_entity_field(entity)` and `get_entity_superconducting_field(entity)` return tesla. Bending uses the superconducting contribution. |
 | Optics and high energy | `optics.get_received_beam(unit)` returns watts and focus. `highenergy.get_target_beam(unit)` returns MeV, current and ring ID. |
@@ -127,9 +137,9 @@ Use `bus.modules` for calls within the mod. A module supplies a record only for 
 
 ### Energy checks
 
-[Conversion constants](../../mod/scripts/util/energy.lua) use 5 kW per RPM. Generating electricity and driving a motor each retain 85%, yielding 72.25% round trip. The laser and photovoltaic receiver retain 70% and 65%, yielding 45.5% before path losses. Check loops with a finite initial charge and external sources disconnected.
+[Conversion constants](../../mod/scripts/util/energy.lua) use 5 kW per RPM (`KAPPA = 100` W/(RPM·N·m)). Generating electricity and driving a motor each retain 85%, yielding 72.25% round trip; `er-electric-heater` converts electricity to heat at 92% (`3.68 MW / 4.00 MW`, `850 °C` max); `er-underground-heat-pipe` transfers across `<= 4` gap tiles at 92% (`8%` loss). The laser and photovoltaic receiver retain 70% and 65%, yielding 45.5% before path losses. Check loops with a finite initial charge and external sources disconnected.
 
-Combustion boost consumes fuel. Heat recovery is limited to 35% of consumption and 450 °C. The heat pump rejects extracted heat plus electrical work. Block its hot outlet when checking stalls. A recipe change can alter `entity.fluids_count`. Query it before `get_fluid(i)` or `remove_fluid(i, amount)`. For crafting inventories use `defines.inventory.crafter_input` and `crafter_output`.
+Combustion boost consumes fuel. Heat recovery is limited to 35% of consumption and 350 °C. Open airflow carries zero temperature, stops at opaque solid buildings, and couples to windwheels at `<= 52.5%` (`0.75 * 0.70 < 1.0`). The heat pump rejects extracted heat plus electrical work. Block its hot outlet when checking stalls. A recipe change can alter `entity.fluids_count`. Query it before `get_fluid(i)` or `remove_fluid(i, amount)`. For crafting inventories use `defines.inventory.crafter_input` and `crafter_output`.
 
 ## Defense and field equipment
 
@@ -161,17 +171,34 @@ The [hub](../../mod/prototypes/endgame.lua) is a 5×5 assembling machine. [Endga
 
 The GUI asks `get_inspector_data(unit, true)` for localized text, checking research and defense first. Remote inspection calls `get_inspector_data(unit)` in module order. Preserve the English labels and machine-readable values used by scenarios. A record includes `title`, `domain`, `status_level` (`ok`, `warn` or `error`), `status_text`, `metrics` with label/value pairs and optional `bottlenecks` and `actions`. A title may be a LocalisedString. A domain returns `nil` for unhandled units.
 
-[control.lua](../../mod/control.lua) registers seven methods on `engineering_revolution`.
+[control.lua](../../mod/control.lua) registers twenty-four methods on `engineering_revolution`.
 
 | Method | Contract |
 | --- | --- |
 | `get_loaded_modules()` | Returns names in dispatch order. |
 | `get_entity_info(unit)` | Returns the first matching inspector record or `nil`. |
-| `get_storage_summary()` | Returns `version` (storage schema), `entity_count` (tracked units), `mech_networks` and `trials_completed` (all forces). |
+| `get_storage_summary()` | Returns `version` (storage schema), `entity_count` (tracked units), `mech_networks`, `trials_completed` (all forces), `migration_count` and `migration_history`. |
 | `focus_inspector(player_index, unit)` | Focuses a tracked unit for a connected player on the same force and surface, subject to inspector mode. Returns a boolean. Pass `nil` to clear the old target. |
 | `open_guide(player_index, page_id)` | Opens the handbook for a valid player. A missing or unknown page resolves to `home`. Returns a boolean. |
 | `force_sync()` | Runs the mechanical step at the configured interval, all eight processes once in table order regardless of offset, then `endgame.update` at the current tick. It can change state. It skips the separate defense pass, milestones, commissions and GUI refresh. Endgame aliases `update` to `on_tick` and rejects duplicate samples. |
 | `start_joint_trial(unit, tier_or_opts)` | Defaults to tier 1 and returns success plus a message. A table may specify `tier` and the test override `duration_override` or `phase_duration` in seconds per phase. Invalid tiers and a second start on a running hub are rejected. |
+| `equip_starter_loadout(target)` | Equips `er-starter-suit` (`6×4` grid with `4×` solar panels, pre-charged `20 MJ` battery and `er-starter-roboport`) plus `10` construction robots and `10` repair packs on a player or character when the armor slot is empty. |
+| `get_equipment_carrier_state(target)` | Returns `scanner` (charted radius and surveyed resource totals) and `monitor` (repaired HP and fault count) state for a player or grid-equipped vehicle carrier. |
+| `set_mechanical_control(unit, opts)` | Updates `manual_engaged`, `gear_ratio_mode` (`torque_2_1` / `speed_1_2`) or `crank_until_tick` on tracked mechanical node `unit` and marks topology dirty. |
+| `get_mechanical_debug(unit)` | Returns a plain snapshot table of node, sub-shaft, network and pass-through inserter-segment telemetry for tracked mechanical node `unit`. |
+| `get_airflow_at(surface_index, tx, ty)` | Returns `(strength, direction)` of open-space airflow on tile `(tx, ty)`. |
+| `get_airflow_at_entity(entity)` | Returns `(strength, blocking_entity)` across `entity`'s tile bounds. |
+| `get_wind_coupling_boost(entity)` | Returns `(torque_boost_nm, gain_w, airflow)` for a windwheel in open airflow (`<= 0.525 * P_in`). |
+| `simulate_wind_coupling(emitter, receivers)` | Evaluates live plume wind-coupling watts and emitter input watts against candidate receiver entities. |
+| `get_temp_tier(temp_c)` | Returns `(tier_name, tier_index)` across the 5 canonical `90 / 165 / 350 / 750 / 1100 °C` tiers. |
+| `excavate_canal(surface, position, opts)` | Excavates an unoccupied ground tile into `water-shallow` (inland millrace) or navigable `water` (adjacent to open water or on a second charge), enforcing occupied-tile and anti-self-trap flood-fill safety checks. |
+| `blast_terrain(surface, position, opts)` | Destroys `er-rock-embankment` (and natural `cliff` entities unless `also_cliffs == false`) within `opts.radius` of `position`, refreshing spatial solver grids. |
+| `get_aircraft_schedule(unit)` | Returns a deep copy of the unified `ScheduleRecord` + `ScheduleInterrupt` table for `er-cargo-aircraft` `unit`, or `nil`. |
+| `set_aircraft_schedule(unit, schedule)` | Validates and applies a unified schedule + interrupt table to `er-cargo-aircraft` `unit`. |
+| `get_aircraft_state(unit)` | Returns current flight state (`PARKED`, `TAKING_OFF`, `CRUISING`, `LANDING`), altitude, parked/target station and record index. |
+| `get_airport_config(unit)` | Returns station name, manual/circuit enable state, aircraft limit, priority, reservation count and parked unit for `er-airport` `unit`. |
+| `set_airport_config(unit, cfg)` | Updates `er-airport` configuration fields and refreshes circuit telemetry signals. |
+| `rescan()` | Re-runs registry entity pruning and surface discovery across all active surfaces. |
 
 For example, a scenario can pin a newly selected device and explicitly clear the previous panel if the device has no inspector.
 

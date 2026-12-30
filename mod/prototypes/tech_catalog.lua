@@ -65,7 +65,7 @@ local NODES = {
     cards = "M", count = 15, time = 10,
     recipes = {
       "er-underground-shaft", "er-gearbox", "er-clutch",
-      "er-long-mechanical-inserter"
+      "er-long-mechanical-inserter", "er-canal-excavator-charge", "landfill"
     }
   },
   {
@@ -308,7 +308,8 @@ local NODES = {
       "er-chemical-reactor",
       "sulfuric-acid", "plastic-bar", "er-coal-gas-plastic",
       "lubricant", "er-lathe-lubricated-bearing",
-      "explosives", "cliff-explosives", "er-rock-embankment", "landfill"
+      "explosives", "cliff-explosives", "er-rock-embankment",
+      "er-canal-excavator-charge-explosive", "landfill"
     }
   },
   {
@@ -321,7 +322,7 @@ local NODES = {
       "er-electromagnetic-coil", "er-lathe-electromagnetic-coil",
       "er-small-motor",
       "er-generator", "er-electric-motor", "er-electric-heater",
-      "small-electric-pole", "electronic-circuit"
+      "small-electric-pole", "electronic-circuit", "radar"
     }
   },
   {
@@ -477,12 +478,12 @@ local NODES = {
   },
   {
     name = "er-aviation-logistics",
-    rank = 9, is_core = false,
+    rank = 10, is_core = false,
     icon_art = "er-tech-mechanical", domain = "mechanical",
-    prerequisites = { "er-electrochemistry", "er-catalytic-chemistry", "er-precision-machining" },
+    prerequisites = { "er-maritime-shipping", "er-industrial-electronics", "er-catalytic-chemistry", "er-precision-machining" },
     cards = "MAFH", count = 150, time = 25,
     recipes = {
-      "er-airport", "er-cargo-aircraft"
+      "er-airport", "er-cargo-aircraft", "er-aviation-fuel"
     }
   },
   {
