@@ -162,7 +162,8 @@ function M.update(_tick, _dt_ticks)
         if force and force.valid and not M.is_unlocked(force, "first_steam_loop") then
           local nid = mech.node_to_net and mech.node_to_net[unit]
           local net = nid and mech.networks and mech.networks[nid]
-          if net and (net.available_rpm or 0) > 0 and node.entity.get_fluid_count("steam") > 0 then
+          local own_rpm = node.last_rpm_out or node.last_rpm or 0
+          if own_rpm > 0 and net and (net.available_rpm or 0) > 0 and node.entity.get_fluid_count("steam") > 0 then
             M.trigger(force, "first_steam_loop")
           end
         end

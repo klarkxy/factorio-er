@@ -494,16 +494,45 @@ function M.bind(runtime_bus)
   bus = runtime_bus
 end
 
+local function prune_invalid_players(ui)
+  if not (ui and type(ui.players) == "table") then return end
+  for p_idx, ps in pairs(ui.players) do
+    local p = game.get_player(p_idx)
+    if not (p and p.valid) then
+      clear_player_overlays(ps)
+      ui.players[p_idx] = nil
+    end
+  end
+end
+
+local function can_player_control_unit(player, unit_number)
+  if not (player and player.valid and unit_number) then return false end
+  local ent = resolve_entity_by_unit(player, unit_number)
+  if not (ent and ent.valid) then return false end
+  return ent.force == player.force
+end
+
 function M.on_init()
   get_ui()
 end
 
 function M.on_configuration_changed(_data)
   local ui = get_ui()
+  prune_invalid_players(ui)
   for _, player in pairs(game.players) do
     local ps = ensure_player_state(ui, player.index)
     clear_player_overlays(ps)
     destroy_inspector_frame(player)
+  end
+end
+
+function M.on_player_removed(event)
+  if not (event and event.player_index) then return end
+  local ui = get_ui()
+  local ps = ui.players[event.player_index]
+  if ps then
+    clear_player_overlays(ps)
+    ui.players[event.player_index] = nil
   end
 end
 
@@ -597,6 +626,10 @@ function M.on_gui_click(event)
     local unit = tags.unit_number
     local action_id = tags.action_id
     local mod_name = tags.module_name
+    if not can_player_control_unit(player, unit) then
+      sync_player_view(player, true)
+      return
+    end
     local handled = false
 
     if mod_name and bus.modules[mod_name] and bus.modules[mod_name].on_gui_action then
@@ -622,6 +655,10 @@ function M.on_gui_value_changed(event)
   if type(tags) ~= "table" or not tags.er_gui_action then return end
   local player = game.get_player(event.player_index)
   if not (player and player.valid) then return end
+  if not can_player_control_unit(player, tags.unit_number) then
+    sync_player_view(player, true)
+    return
+  end
 
   local mod = tags.module_name and bus.modules[tags.module_name]
   if mod and mod.on_gui_action then
@@ -632,6 +669,7 @@ end
 
 function M.update(_tick, _dt_ticks)
   local ui = get_ui()
+  prune_invalid_players(ui)
   for _, player in pairs(game.connected_players) do
     local ps = ui.players[player.index]
     if ps and (ps.active_unit or ps.opened_unit or (player.selected and player.selected.valid)) then

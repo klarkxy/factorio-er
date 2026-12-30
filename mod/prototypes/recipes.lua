@@ -5,6 +5,14 @@
 
 local gfx = require("prototypes.sounds_and_sprites")
 
+-- Guarded dedicated cryogenic/cooling categories so 0 W passive heat exchangers
+-- cannot steal 1 MW heat-pump, cooling-tower, or superconducting-coil recipes.
+for _, cat in ipairs({ "er-heat-pump", "er-cooling-tower", "er-cryo-cooling" }) do
+  if not (data.raw["recipe-category"] and data.raw["recipe-category"][cat]) then
+    data:extend({ { type = "recipe-category", name = cat } })
+  end
+end
+
 local recipes = {}
 
 local function add_building_recipe(name, enabled, energy_required, ingredients, result_count, domain, order_idx)
@@ -761,7 +769,7 @@ local cryo_recipes = {
   {
     type = "recipe",
     name = "er-heat-pump-chill",
-    categories = { "er-cryo-exchange" },
+    categories = { "er-heat-pump" },
     enabled = false,
     energy_required = 3.6,
     allow_productivity = false,
@@ -770,7 +778,7 @@ local cryo_recipes = {
     subgroup = "er-cryogenics",
     order = "c-pump-01[chill]",
     ingredients = {
-      { type = "fluid", name = "er-thermal-coolant", amount = 40, maximum_temperature = 60, ignored_by_stats = 40 }
+      { type = "fluid", name = "er-thermal-coolant", amount = 40, minimum_temperature = 10, maximum_temperature = 60, ignored_by_stats = 40 }
     },
     results = {
       { type = "fluid", name = "er-thermal-coolant", amount = 20, temperature = -80, fluidbox_index = 1, ignored_by_productivity = 20, ignored_by_stats = 20 },
@@ -781,7 +789,7 @@ local cryo_recipes = {
   {
     type = "recipe",
     name = "er-heat-pump-steam",
-    categories = { "er-cryo-exchange" },
+    categories = { "er-heat-pump" },
     enabled = false,
     energy_required = 1.0,
     allow_productivity = false,
@@ -790,7 +798,7 @@ local cryo_recipes = {
     subgroup = "er-cryogenics",
     order = "c-pump-02[steam]",
     ingredients = {
-      { type = "fluid", name = "er-thermal-coolant", amount = 20, maximum_temperature = 60, fluidbox_index = 1, ignored_by_stats = 20 },
+      { type = "fluid", name = "er-thermal-coolant", amount = 20, minimum_temperature = 10, maximum_temperature = 60, fluidbox_index = 1, ignored_by_stats = 20 },
       { type = "fluid", name = "water", amount = 160, fluidbox_index = 2 }
     },
     results = {
@@ -812,7 +820,7 @@ local cryo_recipes = {
     order = "d-exch-01[counterflow]",
     ingredients = {
       { type = "fluid", name = "steam", amount = 100, minimum_temperature = 165, fluidbox_index = 1 },
-      { type = "fluid", name = "er-thermal-coolant", amount = 15, maximum_temperature = 30, fluidbox_index = 2, ignored_by_stats = 15 }
+      { type = "fluid", name = "er-thermal-coolant", amount = 15, minimum_temperature = 10, maximum_temperature = 30, fluidbox_index = 2, ignored_by_stats = 15 }
     },
     results = {
       { type = "fluid", name = "water", amount = 100, fluidbox_index = 1, ignored_by_productivity = 100 },
@@ -823,7 +831,7 @@ local cryo_recipes = {
   {
     type = "recipe",
     name = "er-cooling-tower-reject",
-    categories = { "er-cryo-exchange" },
+    categories = { "er-cooling-tower" },
     enabled = false,
     energy_required = 2.0,
     allow_productivity = false,
@@ -841,7 +849,7 @@ local cryo_recipes = {
   {
     type = "recipe",
     name = "er-cooling-tower-condense-steam",
-    categories = { "er-cryo-exchange" },
+    categories = { "er-cooling-tower" },
     enabled = false,
     energy_required = 2.0,
     allow_productivity = false,
@@ -860,7 +868,7 @@ local cryo_recipes = {
   {
     type = "recipe",
     name = "er-cryo-coil-cooling",
-    categories = { "er-cryo-exchange" },
+    categories = { "er-cryo-cooling" },
     enabled = false,
     energy_required = 4.0,
     allow_productivity = false,

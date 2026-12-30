@@ -378,7 +378,7 @@ data:extend({
     icons = gfx.tech_icons("er-tech-thermal", "thermal"),
     prerequisites = { "er-ground-joint-trial" },
     effects = {
-      { type = "mining-drill-productivity-bonus", modifier = 0.10 },
+      { type = "mining-drill-productivity-bonus", modifier = 0.05 },
       { type = "change-recipe-productivity", recipe = "er-melt-iron-ore", change = 0.10 },
       { type = "change-recipe-productivity", recipe = "er-melt-copper-ore", change = 0.10 },
       { type = "change-recipe-productivity", recipe = "er-melt-steel", change = 0.10 }
@@ -398,7 +398,7 @@ data:extend({
     icons = gfx.tech_icons("er-tech-optics", "optics"),
     prerequisites = { "er-ground-joint-trial" },
     effects = {
-      { type = "ammo-damage", ammo_category = "laser", modifier = 0.15 },
+      { type = "ammo-damage", ammo_category = "laser", modifier = 0.10 },
       { type = "change-recipe-productivity", recipe = "er-optical-precision-frame", change = 0.10 },
       { type = "change-recipe-productivity", recipe = "er-optical-advanced-circuit", change = 0.10 },
       { type = "change-recipe-productivity", recipe = "er-optical-processing-unit", change = 0.10 }
@@ -418,7 +418,7 @@ data:extend({
     icons = gfx.tech_icons("er-tech-highenergy", "highenergy"),
     prerequisites = { "er-ground-joint-trial" },
     effects = {
-      { type = "laboratory-speed", modifier = 0.15 },
+      { type = "laboratory-speed", modifier = 0.10 },
       { type = "change-recipe-productivity", recipe = "er-beam-high-energy-matrix", change = 0.10 },
       { type = "change-recipe-productivity", recipe = "er-beam-engineering-data", change = 0.10 }
     },
