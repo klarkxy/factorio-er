@@ -86,6 +86,7 @@ local trial_test = require("__engineering-revolution__/scenarios/er-tests/trial"
 local startup_test = require("__engineering-revolution__/scenarios/er-tests/startup")
 local defense_test = require("__engineering-revolution__/scenarios/er-tests/defense")
 local armor = require("__engineering-revolution__/scenarios/er-tests/armor")
+local transport_test = require("__engineering-revolution__/scenarios/er-tests/transport_test")
 
 -- Arena Builder (flat grass + long shoreline water strip at y in [-25, -20])
 -- ============================================================================
@@ -608,9 +609,12 @@ local function setup_all_rigs(surface)
   local eg_hub = place(surface, { name = "er-joint-trial-hub", position = { -10.5, 62.5 } })
   state.rigs.endgame = { hub = eg_hub }
 
-  -- 6E: GUI Inspector Smoke Test — Spawn one of every remaining ER entity not already placed so we check ALL 51!
+  -- 6F: Macro-Transport (#32) — Water-Rail Shipping, Intermodal Port<->Train & Free-Flight Aviation
+  state.rigs.transport = transport_test.setup(surface, assert_true, tlog)
+
+  -- 6E: GUI Inspector Smoke Test — Spawn one of every remaining ER entity not already placed so we check ALL 57!
   local placed_by_name = {}
-  for _, e in ipairs(surface.find_entities({ { -100, -30 }, { 90, 80 } })) do
+  for _, e in ipairs(surface.find_entities({ { -115, -150 }, { 115, 80 } })) do
     if e.valid and e.unit_number and e.name:sub(1, 3) == "er-" then
       placed_by_name[e.name] = e
     end
@@ -728,9 +732,25 @@ end
 -- ============================================================================
 script.on_event(defines.events.on_tick, function(event)
   local tick = event.tick
-  local mode = script.test_arg or ""
+  local mode = (script.test_arg and script.test_arg ~= "" and script.test_arg) or storage.saved_test_mode or ""
 
   if mode == "trial" then trial_test.tick(tick) return end
+  if mode == "transport" or mode == "transport_save" or mode == "transport_loaded" then
+    if transport_test.tick(tick, assert_true, tlog, mode == "transport_save") then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      if mode == "transport_loaded" then
+        if not state.failed then
+          tlog("SAVE-LOAD PERSISTENCE VERIFIED")
+        end
+        storage.saved_test_mode = "transport_done"
+        script.finish_test(not state.failed)
+      else
+        script.finish_test(not state.failed)
+      end
+    end
+    return
+  end
+  if mode == "transport_done" then return end
   if mode == "defense" or mode == "startup" then
     local suite = mode == "startup" and startup_test or defense_test
     if suite.tick(tick, assert_true) then
@@ -762,6 +782,10 @@ script.on_event(defines.events.on_tick, function(event)
     setup_all_rigs(surface)
     armor.run(assert_true)
     return
+  end
+
+  if tick > 1 then
+    transport_test.observe_tick(tick, assert_true, tlog)
   end
 
   -- Tick 120 (2s): Initial steady-state checks across Playtests 1, 3, Optics, EM, HE Linear & Uncooled Ring, Cryo Heat Pump Active, GUI Inspector

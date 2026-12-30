@@ -1,30 +1,47 @@
 -- Blueprints carry operator choices only. Never duplicate fuel, flywheel
 -- energy, trial progress, sensor readings, player pins or entity references.
+local util = require("util")
 local M = {}
 local TAG = "er-controls"
 local RATIOS = { ["50/50"]=true, ["25/75"]=true, ["75/25"]=true, priority_north=true }
 local MODES = { manual=true, air=true, alarm=true }
 local BIAS = { low=true, balanced=true, high=true }
+local COMPARATORS = { ["<"]=true, ["<="]=true, ["≤"]=true, ["="]=true, ["=="]=true, [">="]=true, ["≥"]=true, [">"]=true, ["!="]=true, ["≠"]=true }
 
 function M.read(er, entity)
   if not (entity and entity.valid and entity.unit_number) then return end
   local id = entity.unit_number
-  local node = er.mechanical.nodes[id]
+  local node = er.mechanical and er.mechanical.nodes and er.mechanical.nodes[id]
   if node and node.name == "er-clutch" then
     return { name = node.name, enabled = node.manual_engaged ~= false, mode = node.interlock or "manual" }
   elseif node and node.name == "er-power-splitter" then
     return { name = node.name, ratio = node.splitter_mode }
   end
-  local column = er.chemistry.stages[id]
+  local column = er.chemistry and er.chemistry.stages and er.chemistry.stages[id]
   if column then return { name = entity.name, bias = column.reflux_mode } end
-  local radar = er.defense.radars[id]
+  local radar = er.defense and er.defense.radars and er.defense.radars[id]
   if radar then return { name = entity.name, watch = radar.watch == true } end
+  local ap = er.transport and er.transport.airports and er.transport.airports[id]
+  if ap then
+    return {
+      name = "er-airport",
+      station_name = ap.station_name,
+      enabled = ap.enabled ~= false,
+      circuit_enable = ap.circuit_enable == true,
+      circuit_condition = ap.circuit_condition and table.deepcopy(ap.circuit_condition) or nil,
+      aircraft_limit = ap.aircraft_limit,
+      use_circuit_limit = ap.use_circuit_limit == true,
+      limit_signal = ap.limit_signal and table.deepcopy(ap.limit_signal) or nil,
+      priority = ap.priority or 50,
+      output_signals = ap.output_signals ~= false
+    }
+  end
 end
 
 function M.apply(er, entity, prefs)
   if type(prefs) ~= "table" or prefs.name ~= entity.name then return end
   local id = entity.unit_number
-  local node = er.mechanical.nodes[id]
+  local node = er.mechanical and er.mechanical.nodes and er.mechanical.nodes[id]
   if node and node.name == "er-clutch" then
     if type(prefs.enabled) == "boolean" then node.manual_engaged = prefs.enabled end
     if MODES[prefs.mode] and prefs.mode ~= (node.interlock or "manual") then
@@ -35,10 +52,34 @@ function M.apply(er, entity, prefs)
     er.mechanical.dirty = true
   elseif node and node.name == "er-power-splitter" and RATIOS[prefs.ratio] then
     node.splitter_mode = prefs.ratio
-  elseif er.chemistry.stages[id] and BIAS[prefs.bias] then
+  elseif er.chemistry and er.chemistry.stages and er.chemistry.stages[id] and BIAS[prefs.bias] then
     er.chemistry.stages[id].reflux_mode = prefs.bias
-  elseif er.defense.radars[id] and type(prefs.watch) == "boolean" then
+  elseif er.defense and er.defense.radars and er.defense.radars[id] and type(prefs.watch) == "boolean" then
     er.defense.radars[id].watch = prefs.watch
+  elseif er.transport and er.transport.airports and er.transport.airports[id] then
+    local ap = er.transport.airports[id]
+    if type(prefs.station_name) == "string" and prefs.station_name ~= "" then
+      ap.station_name = prefs.station_name
+    end
+    if type(prefs.enabled) == "boolean" then ap.enabled = prefs.enabled end
+    if type(prefs.circuit_enable) == "boolean" then ap.circuit_enable = prefs.circuit_enable end
+    if type(prefs.circuit_condition) == "table" and COMPARATORS[prefs.circuit_condition.comparator or ">"] then
+      ap.circuit_condition = table.deepcopy(prefs.circuit_condition)
+    end
+    if prefs.aircraft_limit == nil then
+      -- keep existing unless explicit clear flag or valid number
+      if prefs.clear_limit == true then ap.aircraft_limit = nil end
+    elseif type(prefs.aircraft_limit) == "number" and prefs.aircraft_limit >= 0 then
+      ap.aircraft_limit = math.floor(prefs.aircraft_limit)
+    end
+    if type(prefs.use_circuit_limit) == "boolean" then ap.use_circuit_limit = prefs.use_circuit_limit end
+    if type(prefs.limit_signal) == "table" and type(prefs.limit_signal.name) == "string" then
+      ap.limit_signal = table.deepcopy(prefs.limit_signal)
+    end
+    if type(prefs.priority) == "number" then
+      ap.priority = math.max(0, math.min(255, math.floor(prefs.priority)))
+    end
+    if type(prefs.output_signals) == "boolean" then ap.output_signals = prefs.output_signals end
   end
 end
 
