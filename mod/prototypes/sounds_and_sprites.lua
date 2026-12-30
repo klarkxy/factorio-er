@@ -136,6 +136,14 @@ M.TECH_PROD_SPECS = {
   ["er-research-center"]  = { w = 3, h = 3, domain = "mechanical", rot4 = false }
 }
 
+-- PR-2c (#26) Unconditional Byproduct Disposal Sinks & Mechanical Scrap Recycler
+M.MAT_BYPROD_SPECS = {
+  ["er-solid-incinerator"]   = { w = 2, h = 2, domain = "thermal",    rot4 = false },
+  ["er-flare-stack"]         = { w = 2, h = 2, domain = "chemistry",  rot4 = false },
+  ["er-effluent-evaporator"] = { w = 3, h = 3, domain = "cryogenics", rot4 = false },
+  ["er-scrap-recycler"]      = { w = 3, h = 3, domain = "metallurgy", rot4 = true  }
+}
+
 -- 8 Flat Tierless Discipline Science Card Palette & Codes (#24)
 M.DISCIPLINE_CARDS = {
   ["er-card-mechanical"] = { code = "M", order = "01[mechanical]", badge = "__base__/graphics/icons/iron-gear-wheel.png",       tint = { r = 0.96, g = 0.72, b = 0.24, a = 1.0 } },
@@ -207,6 +215,80 @@ M.CUSTOM_ICONS = {
   ["er-coal-gas"] = {
     { icon = "__base__/graphics/icons/fluid/petroleum-gas.png", icon_size = 64, tint = { r = 0.88, g = 0.76, b = 0.38, a = 1.0 } },
     { icon = "__base__/graphics/icons/coal.png", icon_size = 64, scale = 0.24, shift = { 8, 8 } }
+  },
+
+  -- PR-2c (#26) Unconditional Byproduct Disposal Buildings & Mechanical Scrap Recycler
+  ["er-solid-incinerator"] = {
+    { icon = "__base__/graphics/icons/steel-furnace.png", icon_size = 64, tint = { r = 0.74, g = 0.54, b = 0.44, a = 1.0 } },
+    { icon = "__base__/graphics/icons/coal.png", icon_size = 64, scale = 0.25, shift = { 8, 8 }, tint = { r = 1.00, g = 0.56, b = 0.22, a = 1.0 } }
+  },
+  ["er-flare-stack"] = {
+    { icon = "__engineering-revolution__/graphics/icons/er-waste-heat-recoverer.png", icon_size = 64, tint = { r = 0.94, g = 0.68, b = 0.34, a = 1.0 } },
+    { icon = "__base__/graphics/icons/fluid/petroleum-gas.png", icon_size = 64, scale = 0.25, shift = { 8, -8 } }
+  },
+  ["er-effluent-evaporator"] = {
+    { icon = "__engineering-revolution__/graphics/icons/er-cooling-tower.png", icon_size = 64, tint = { r = 0.72, g = 0.90, b = 0.78, a = 1.0 } },
+    { icon = "__base__/graphics/icons/fluid/water.png", icon_size = 64, scale = 0.25, shift = { 8, 8 }, tint = { r = 0.62, g = 0.74, b = 0.48, a = 1.0 } }
+  },
+  ["er-scrap-recycler"] = {
+    { icon = "__engineering-revolution__/graphics/icons/er-rolling-mill.png", icon_size = 64, tint = { r = 0.70, g = 0.76, b = 0.86, a = 1.0 } },
+    { icon = "__base__/graphics/icons/iron-gear-wheel.png", icon_size = 64, scale = 0.25, shift = { -8, 8 } }
+  },
+
+  -- PR-2c (#26) Solid & Liquid Industrial Byproducts
+  ["er-slag"] = {
+    { icon = "__base__/graphics/icons/stone.png", icon_size = 64, tint = { r = 0.44, g = 0.38, b = 0.34, a = 1.0 } }
+  },
+  ["er-mineral-tailings"] = {
+    { icon = "__base__/graphics/icons/stone.png", icon_size = 64, tint = { r = 0.68, g = 0.60, b = 0.48, a = 1.0 } }
+  },
+  ["er-ash"] = {
+    { icon = "__base__/graphics/icons/coal.png", icon_size = 64, tint = { r = 0.72, g = 0.72, b = 0.74, a = 1.0 } }
+  },
+  ["er-bio-waste"] = {
+    { icon = "__base__/graphics/icons/wood.png", icon_size = 64, tint = { r = 0.50, g = 0.62, b = 0.32, a = 1.0 } }
+  },
+  ["er-wastewater"] = {
+    { icon = "__base__/graphics/icons/fluid/water.png", icon_size = 64, tint = { r = 0.54, g = 0.64, b = 0.42, a = 1.0 } }
+  },
+  ["er-acid-effluent"] = {
+    { icon = "__base__/graphics/icons/fluid/sulfuric-acid.png", icon_size = 64, tint = { r = 0.68, g = 0.78, b = 0.28, a = 1.0 } }
+  },
+
+  -- PR-2c (#26) Fixed-Recipe Optional Specialty Alloys & Materials
+  ["er-bronze-plate"] = {
+    { icon = "__base__/graphics/icons/copper-plate.png", icon_size = 64, tint = { r = 0.88, g = 0.68, b = 0.36, a = 1.0 } }
+  },
+  ["er-brass-plate"] = {
+    { icon = "__base__/graphics/icons/copper-plate.png", icon_size = 64, tint = { r = 0.98, g = 0.86, b = 0.38, a = 1.0 } }
+  },
+  ["er-aluminum-plate"] = {
+    { icon = "__base__/graphics/icons/iron-plate.png", icon_size = 64, tint = { r = 0.92, g = 0.96, b = 1.00, a = 1.0 } }
+  },
+  ["er-invar-stainless-plate"] = {
+    { icon = "__base__/graphics/icons/steel-plate.png", icon_size = 64, tint = { r = 0.78, g = 0.88, b = 0.84, a = 1.0 } }
+  },
+  ["er-titanium-alloy"] = {
+    { icon = "__base__/graphics/icons/steel-plate.png", icon_size = 64, tint = { r = 0.82, g = 0.86, b = 1.00, a = 1.0 } }
+  },
+  ["er-tungsten-carbide"] = {
+    { icon = "__base__/graphics/icons/steel-plate.png", icon_size = 64, tint = { r = 0.56, g = 0.50, b = 0.72, a = 1.0 } }
+  },
+  ["er-superalloy-plate"] = {
+    { icon = "__base__/graphics/icons/steel-plate.png", icon_size = 64, tint = { r = 0.96, g = 0.72, b = 0.48, a = 1.0 } }
+  },
+  ["er-monocrystal-wafer"] = {
+    { icon = "__base__/graphics/icons/plastic-bar.png", icon_size = 64, tint = { r = 0.44, g = 0.62, b = 0.96, a = 1.0 } },
+    { icon = "__base__/graphics/icons/processing-unit.png", icon_size = 64, scale = 0.24, shift = { 8, 8 } }
+  },
+  ["er-rare-earth-oxide"] = {
+    { icon = "__base__/graphics/icons/sulfur.png", icon_size = 64, tint = { r = 0.94, g = 0.56, b = 0.78, a = 1.0 } }
+  },
+  ["er-raw-crystal"] = {
+    { icon = "__base__/graphics/icons/uranium-235.png", icon_size = 64, tint = { r = 0.68, g = 0.96, b = 0.98, a = 1.0 } }
+  },
+  ["er-catalyst-pellet"] = {
+    { icon = "__base__/graphics/icons/solid-fuel.png", icon_size = 64, tint = { r = 0.58, g = 0.88, b = 0.68, a = 1.0 } }
   }
 }
 
@@ -236,7 +318,7 @@ local FALLBACK_ICONS = {
 local FALLBACK_TECH_ICON = "__base__/graphics/technology/automation-1.png"
 
 local function resolve_spec(id, tile_w, tile_h, opts)
-  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id]
+  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id] or M.MAT_BYPROD_SPECS[id]
   local w = tile_w or (spec and spec.w) or 1
   local h = tile_h or (spec and spec.h) or 1
   local domain = (opts and opts.domain) or (spec and spec.domain) or "mechanical"
@@ -257,7 +339,7 @@ function M.icons(id, domain)
       }
     }
   end
-  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id]
+  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id] or M.MAT_BYPROD_SPECS[id]
   local dom = domain or (spec and spec.domain) or "mechanical"
   if M.USE_CUSTOM_SPRITES then
     return {

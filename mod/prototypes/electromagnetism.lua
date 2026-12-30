@@ -150,7 +150,7 @@ data:extend({
     crafting_categories = { "smelting", "er-central-smelting", "er-induction-smelting" },
     crafting_speed = 2.5,
     source_inventory_size = 1,
-    result_inventory_size = 1,
+    result_inventory_size = 2,
     energy_usage = "400kW",
     energy_source = {
       type = "electric",

@@ -15,10 +15,13 @@ local M = {}
 local bus = nil
 
 local OWNED = {
-  ["er-blast-furnace"]   = "furnaces",
-  ["er-molten-pool"]     = "pools",
-  ["er-casting-machine"] = "casters",
-  ["er-rolling-mill"]    = "mills"
+  ["er-blast-furnace"]       = "furnaces",
+  ["er-molten-pool"]         = "pools",
+  ["er-casting-machine"]     = "casters",
+  ["er-rolling-mill"]        = "mills",
+  ["er-solid-incinerator"]   = "sinks",
+  ["er-flare-stack"]         = "sinks",
+  ["er-effluent-evaporator"] = "sinks"
 }
 
 local BLAST_MIN_TEMP = 750.0
@@ -111,6 +114,12 @@ function M.on_built(entity)
       entity = entity,
       last_rpm = 0
     }
+  elseif bucket == "sinks" then
+    met.sinks = met.sinks or {}
+    met.sinks[unit] = {
+      entity = entity,
+      name = entity.name
+    }
   end
 end
 
@@ -120,6 +129,9 @@ function M.on_removed(entity, unit_number)
   met.pools[unit_number] = nil
   met.casters[unit_number] = nil
   met.mills[unit_number] = nil
+  if met.sinks then
+    met.sinks[unit_number] = nil
+  end
 end
 
 function M.on_rotated(entity)
@@ -206,6 +218,15 @@ function M.update(tick, dt_ticks)
           label = { "er-status.no-rpm" }
         }
         rec.stalled_no_mech = true
+      end
+    end
+  end
+
+  -- 5. Unconditional Byproduct Disposal Sinks: prune invalid handles
+  if met.sinks then
+    for unit, rec in pairs(met.sinks) do
+      if not (rec.entity and rec.entity.valid) then
+        met.sinks[unit] = nil
       end
     end
   end
@@ -384,6 +405,79 @@ function M.get_inspector_data(unit_number, localised)
       metrics = metrics,
       bottlenecks = { hint }
     }
+  end
+
+  local sink = met.sinks and met.sinks[unit_number]
+  if sink and sink.entity and sink.entity.valid then
+    local e = sink.entity
+    local st, label, level, hint = machine_state(e, T)
+    local recipe = e.get_recipe()
+    local rlabel = recipe and (localised and recipe.localised_name or recipe.name) or T("none", "None")
+    local speed = string.format("%.2fx", e.crafting_speed or 2.0)
+
+    if e.name == "er-solid-incinerator" then
+      local fuel_inv = e.get_inventory(defines.inventory.fuel)
+      local fuel_empty = (not fuel_inv or fuel_inv.is_empty()) and (not e.burner or (e.burner.remaining_burning_fuel or 0) <= 0)
+      if fuel_empty then
+        level = "warn"
+        hint = "Insert chemical fuel (coal, wood, peat, or solid fuel) to incinerate solid byproducts."
+      elseif st == S.no_recipe then
+        hint = "Select a solid byproduct disposal recipe (slag, tailings, ash, bio-waste, or excess ore/stone)."
+      end
+      return {
+        title = { "entity-name.er-solid-incinerator" },
+        domain = "thermal",
+        status_text = label,
+        status_level = level,
+        metrics = {
+          { label = T("recipe", "Recipe"), value = rlabel },
+          { label = T("speed", "Speed"), value = speed },
+          { label = "Disposed Batches", value = tostring(e.products_finished or 0) }
+        },
+        bottlenecks = hint and { hint } or {}
+      }
+    elseif e.name == "er-flare-stack" then
+      local f, cap = read_first_fluid(e, 1, e.fluids_count)
+      if st == S.no_recipe then
+        hint = "Select a gas flare or steam vent recipe to bleed excess gas pressure."
+      elseif st == S.fluid_ingredient_shortage then
+        hint = "Connect gas header to either pass-through flare port."
+      end
+      return {
+        title = { "entity-name.er-flare-stack" },
+        domain = "chemistry",
+        status_text = label,
+        status_level = level,
+        metrics = {
+          { label = T("recipe", "Recipe"), value = rlabel },
+          { label = T("fluid", "Fluid"), value = f and molten_level(f, cap, T, localised) or T("empty", "Empty") },
+          { label = "Flared Batches", value = tostring(e.products_finished or 0) }
+        },
+        bottlenecks = hint and { hint } or {}
+      }
+    elseif e.name == "er-effluent-evaporator" then
+      local temp = e.temperature or 15
+      local f, cap = read_first_fluid(e, 1, e.fluids_count)
+      if temp < 90.0 then
+        level = "error"
+        label = "Low Temperature (< 90°C)"
+        hint = "Connect N/S heat port to >= 90°C T1 waste heat (Firebox, Waste Heat Recoverer, or Heat Pipe)."
+      elseif st == S.no_recipe then
+        hint = "Select an effluent evaporation recipe (wastewater, acid effluent, brine, or surplus oil cut)."
+      end
+      return {
+        title = { "entity-name.er-effluent-evaporator" },
+        domain = "cryogenics",
+        status_text = label,
+        status_level = level,
+        metrics = {
+          { label = T("temperature", "Temperature"), value = T("min-temperature", "%s (min %s)", energy.format_temp(temp), "90°C") },
+          { label = T("recipe", "Recipe"), value = rlabel },
+          { label = T("fluid", "Fluid"), value = f and molten_level(f, cap, T, localised) or T("empty", "Empty") }
+        },
+        bottlenecks = hint and { hint } or {}
+      }
+    end
   end
 
   return nil

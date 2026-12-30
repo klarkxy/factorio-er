@@ -9,10 +9,10 @@ local ALL_ENTITIES, ALL_TECHS, ALL_ITEMS, ALL_FLUIDS
 -- Canonical Prototype Lists (industrial buildings, defense, terrain, resources, field equipment and science)
 -- ============================================================================
 ALL_ENTITIES = {
-  -- Thermal (10)
+  -- Thermal & Solid Disposal (11)
   "er-firebox", "er-combustion-chamber", "er-heat-pipe", "er-underground-heat-pipe",
   "er-basic-smelter", "er-central-smelter", "er-heat-boiler", "er-thermal-accumulator",
-  "er-waste-heat-recoverer", "er-geothermal-well",
+  "er-waste-heat-recoverer", "er-geothermal-well", "er-solid-incinerator",
   -- Mechanical, Shared Process & Unified Research (19 active; er-shaft-corner/junction/splitter retired to migration aliases)
   "er-hand-crank", "er-windmill", "er-large-windmill",
   "er-waterwheel", "er-combustion-engine", "er-steam-engine", "er-high-pressure-turbine",
@@ -24,12 +24,12 @@ ALL_ENTITIES = {
   "er-blower", "er-electric-fan", "er-cooling-fin",
   -- Power (3)
   "er-generator", "er-electric-motor", "er-electric-heater",
-  -- Metallurgy (4)
-  "er-blast-furnace", "er-molten-pool", "er-casting-machine", "er-rolling-mill",
-  -- Chemistry (2)
-  "er-distillation-stage", "er-reflux-condenser",
-  -- Cryogenics (3)
-  "er-heat-exchanger", "er-heat-pump", "er-cooling-tower",
+  -- Metallurgy & Scrap Reclamation (5)
+  "er-blast-furnace", "er-molten-pool", "er-casting-machine", "er-rolling-mill", "er-scrap-recycler",
+  -- Chemistry & Gas Flare Disposal (3)
+  "er-distillation-stage", "er-reflux-condenser", "er-flare-stack",
+  -- Cryogenics & Thermal Effluent Evaporation (4)
+  "er-heat-exchanger", "er-heat-pump", "er-cooling-tower", "er-effluent-evaporator",
   -- Optics (11)
   "er-laser-emitter", "er-solar-heliostat", "er-optical-mirror", "er-beam-splitter", "er-beam-combiner",
   "er-focusing-lens", "er-optical-shutter", "er-underground-optics",
@@ -77,13 +77,21 @@ ALL_ITEMS = {
   -- 8 Composite solid resource items
   "er-polymetal-sulfide", "er-ferro-manganese-nodule", "er-cupro-nickel-matte-ore",
   "er-titanomagnetite-ore", "er-rare-earth-bastnasite", "er-pegmatite-lithium-crystal",
-  "er-phosphorite-evaporite", "er-oil-sand"
+  "er-phosphorite-evaporite", "er-oil-sand",
+  -- 4 Solid industrial byproducts (#26)
+  "er-slag", "er-mineral-tailings", "er-ash", "er-bio-waste",
+  -- 11 Fixed-recipe optional specialty alloys & materials (#26)
+  "er-bronze-plate", "er-brass-plate", "er-invar-stainless-plate", "er-aluminum-plate",
+  "er-titanium-alloy", "er-tungsten-carbide", "er-superalloy-plate", "er-monocrystal-wafer",
+  "er-rare-earth-oxide", "er-raw-crystal", "er-catalyst-pellet"
 }
 
 ALL_FLUIDS = {
   "er-molten-iron", "er-molten-copper", "er-molten-steel",
   "er-thermal-coolant", "er-reflux-vapor", "er-coal-gas",
-  "er-natural-gas", "er-subterranean-brine", "er-mech-drive"
+  "er-natural-gas", "er-subterranean-brine",
+  "er-wastewater", "er-acid-effluent",
+  "er-mech-drive"
 }
 
 ALL_TECHS = {}
@@ -115,7 +123,7 @@ local function audit(assert_true, tlog)
     assert_true(modules[name], "Active module: " .. name)
   end
 
-  -- 83 Active Placeable ER Entities (+ 3 deprecated mechanical migration aliases still loadable)
+  -- 87 Active Placeable ER Entities (+ 3 deprecated mechanical migration aliases still loadable)
   local ent_missing = {}
   for _, name in ipairs(ALL_ENTITIES) do
     if not prototypes.entity[name] then ent_missing[#ent_missing + 1] = name end
@@ -148,7 +156,7 @@ local function audit(assert_true, tlog)
   assert_true(data_item ~= nil and data_item.type == "tool" and data_item.hidden == true,
     "er-engineering-data preserved safely as hidden type='tool'")
 
-  -- 9 Custom Fluids (8 process/natural fluids + hidden er-mech-drive coupling fluid)
+  -- 11 Custom Fluids (10 process/natural/byproduct fluids + hidden er-mech-drive coupling fluid)
   local fluid_missing = {}
   for _, name in ipairs(ALL_FLUIDS) do
     if not prototypes.fluid[name] then fluid_missing[#fluid_missing + 1] = name end
@@ -273,6 +281,120 @@ local function audit(assert_true, tlog)
   assert_true(rc_proto ~= nil and rc_inputs["er-card-mechanical"] and rc_inputs["er-card-control"]
     and rc_inputs["er-card-optical"] and rc_inputs["er-card-electrical"],
     "er-research-center accepts all 8 flat discipline science cards")
+
+  -- PR-2c (#26) Hard Invariant Audit: tech_rank(disposal) <= tech_rank(producer) for EVERY byproduct recipe
+  local tech_rank = {}
+  for tname in pairs(prototypes.technology) do
+    local cnode = catalog.BY_NAME[tname]
+    if cnode and cnode.rank then
+      tech_rank[tname] = cnode.rank
+    end
+  end
+  for _ = 1, 20 do
+    for tname, tproto in pairs(prototypes.technology) do
+      if not tech_rank[tname] and reachable[tname] then
+        local max_p = 0
+        local ready = true
+        for pname in pairs(tproto.prerequisites or {}) do
+          if not tech_rank[pname] then
+            ready = false
+            break
+          elseif tech_rank[pname] > max_p then
+            max_p = tech_rank[pname]
+          end
+        end
+        if ready then
+          tech_rank[tname] = max_p + 1
+        end
+      end
+    end
+  end
+
+  local recipe_min_rank = {}
+  for rname, rproto in pairs(prototypes.recipe) do
+    if not rproto.hidden and not rname:match("%-recycling$") and not rname:match("%-barrel$") then
+      if rproto.enabled then
+        recipe_min_rank[rname] = 0
+      end
+    end
+  end
+  for tname, tproto in pairs(prototypes.technology) do
+    local tr = tech_rank[tname]
+    if tr and reachable[tname] and not tproto.hidden then
+      for _, eff in ipairs(tproto.effects or {}) do
+        if eff.type == "unlock-recipe" and eff.recipe then
+          local cur = recipe_min_rank[eff.recipe]
+          if cur == nil or tr < cur then
+            recipe_min_rank[eff.recipe] = tr
+          end
+        end
+      end
+    end
+  end
+
+  local DISPOSAL_CATS = {
+    ["er-solid-disposal"] = true,
+    ["er-gas-disposal"] = true,
+    ["er-liquid-disposal"] = true
+  }
+  local disposal_rank = {}
+  for rname, rproto in pairs(prototypes.recipe) do
+    local rrank = recipe_min_rank[rname]
+    if rrank ~= nil and not rproto.hidden and table_size(rproto.products or {}) == 0 then
+      local is_disp = false
+      for k, v in pairs(rproto.categories or {}) do
+        local cname = type(k) == "string" and k or (type(v) == "string" and v or (v and v.name))
+        if cname and DISPOSAL_CATS[cname] then is_disp = true break end
+      end
+      if is_disp then
+        for _, ing in pairs(rproto.ingredients or {}) do
+          local cur = disposal_rank[ing.name]
+          if cur == nil or rrank < cur then
+            disposal_rank[ing.name] = rrank
+          end
+        end
+      end
+    end
+  end
+
+  local BYPRODUCT_IDS = {
+    "er-slag", "er-mineral-tailings", "er-ash", "er-bio-waste",
+    "er-wastewater", "er-acid-effluent",
+    "er-coal-gas", "petroleum-gas", "er-natural-gas", "er-reflux-vapor",
+    "heavy-oil", "light-oil", "er-subterranean-brine"
+  }
+  local missing_sinks = {}
+  for _, bid in ipairs(BYPRODUCT_IDS) do
+    if disposal_rank[bid] == nil then
+      missing_sinks[#missing_sinks + 1] = bid
+    end
+  end
+  assert_true(#missing_sinks == 0,
+    "Every solid/liquid/gas byproduct has an unconditional 0-output disposal recipe (missing=" .. table.concat(missing_sinks, ",") .. ")")
+
+  local BYPRODUCT_SET = {}
+  for _, bid in ipairs(BYPRODUCT_IDS) do BYPRODUCT_SET[bid] = true end
+  local rank_violations = {}
+  local checked_producers = 0
+  for rname, rproto in pairs(prototypes.recipe) do
+    local prank = recipe_min_rank[rname]
+    if prank ~= nil and not rproto.hidden and not rname:match("%-recycling$") and not rname:match("%-barrel$") then
+      local prods = rproto.products or {}
+      for _, prod in ipairs(prods) do
+        if BYPRODUCT_SET[prod.name] then
+          checked_producers = checked_producers + 1
+          local drank = disposal_rank[prod.name]
+          if drank == nil or drank > prank then
+            rank_violations[#rank_violations + 1] = string.format("%s(%s:disp=%s>prod=%d)",
+              rname, prod.name, tostring(drank), prank)
+          end
+        end
+      end
+    end
+  end
+  assert_true(checked_producers >= 35 and #rank_violations == 0,
+    string.format("All %d byproduct-producing recipes satisfy tech_rank(disposal) <= tech_rank(producer) (violations=%s)",
+      checked_producers, table.concat(rank_violations, ";")))
 end
 
 return { run = audit, entities = ALL_ENTITIES }
