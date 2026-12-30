@@ -40,6 +40,80 @@ function Normalize-FullPath([string]$PathValue) {
   return $full
 }
 
+function Resolve-LinkTargetPath([System.IO.FileSystemInfo]$Item) {
+  $parentDir = Split-Path -Parent $Item.FullName
+  if ([string]::IsNullOrWhiteSpace($parentDir)) {
+    $parentDir = [System.IO.Path]::GetPathRoot($Item.FullName)
+  }
+
+  $rawTarget = $null
+  if ($Item.PSObject.Methods.Name -contains "ResolveLinkTarget") {
+    try {
+      $resolved = $Item.ResolveLinkTarget($true)
+      if ($null -ne $resolved) {
+        $rawTarget = $resolved.FullName
+      }
+    } catch {
+      $rawTarget = $null
+    }
+  }
+
+  if ([string]::IsNullOrWhiteSpace($rawTarget) -and $Item.Target) {
+    $rawTarget = if ($Item.Target -is [array]) { [string]$Item.Target[0] } else { [string]$Item.Target }
+  }
+
+  if ([string]::IsNullOrWhiteSpace($rawTarget)) {
+    return $null
+  }
+
+  $clean = $rawTarget -replace '^\\\?\?\\', ''
+  if ([System.IO.Path]::IsPathRooted($clean)) {
+    return Normalize-FullPath $clean
+  }
+  return Normalize-FullPath ([System.IO.Path]::GetFullPath($clean, $parentDir))
+}
+
+function Resolve-CanonicalPath([string]$PathValue) {
+  $current = Normalize-FullPath $PathValue
+  $hops = 0
+
+  while ($hops -lt 16) {
+    $root = [System.IO.Path]::GetPathRoot($current)
+    $rel  = $current.Substring($root.Length).Trim('\', '/')
+    if ([string]::IsNullOrEmpty($rel)) {
+      return $current
+    }
+
+    $parts = $rel -split '[\\/]+'
+    $prefix = $root.TrimEnd('\')
+    $expanded = $false
+
+    for ($i = 0; $i -lt $parts.Length; $i++) {
+      $prefix = Join-Path ($prefix + '\') $parts[$i]
+      if (-not (Test-Path -LiteralPath $prefix)) {
+        break
+      }
+      $info = Get-Item -LiteralPath $prefix -Force
+      if ($info.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+        $linkDest = Resolve-LinkTargetPath $info
+        if (-not [string]::IsNullOrWhiteSpace($linkDest)) {
+          $tail = if ($i + 1 -lt $parts.Length) { ($parts[($i + 1)..($parts.Length - 1)] -join '\') } else { "" }
+          $current = if ([string]::IsNullOrEmpty($tail)) { $linkDest } else { Normalize-FullPath (Join-Path $linkDest $tail) }
+          $hops++
+          $expanded = $true
+          break
+        }
+      }
+    }
+
+    if (-not $expanded) {
+      return $current
+    }
+  }
+
+  throw "Reparse point resolution exceeded 16 hops for '$PathValue'."
+}
+
 function Test-PathEqualOrInside([string]$Candidate, [string]$Ancestor) {
   $cmp = [System.StringComparison]::OrdinalIgnoreCase
   if ($Candidate.Equals($Ancestor, $cmp)) { return $true }
@@ -48,9 +122,14 @@ function Test-PathEqualOrInside([string]$Candidate, [string]$Ancestor) {
 }
 
 function Remove-ReparsePointSafely([string]$PathValue) {
-  & cmd /c rmdir "$PathValue" | Out-Null
-  if ($LASTEXITCODE -ne 0) {
-    throw "Failed to remove junction '$PathValue' (rmdir exit code $LASTEXITCODE)."
+  $info = Get-Item -LiteralPath $PathValue -Force
+  if (-not ($info.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+    throw "Refusing to unlink non-reparse path '$PathValue'."
+  }
+  if ($info.PSIsContainer) {
+    [System.IO.Directory]::Delete($PathValue, $false)
+  } else {
+    [System.IO.File]::Delete($PathValue)
   }
 }
 
@@ -62,10 +141,15 @@ if ([string]::IsNullOrWhiteSpace($ModFolderName) -or
   throw "Invalid -ModFolderName '$ModFolderName'. Must be a single folder name matching '^[A-Za-z0-9._-]+$'."
 }
 
-# 2. Resolve & validate normalized paths (prevent deleting/overwriting repo or escaping ModsDir)
+# 2. Resolve PowerShell-relative paths & canonical real paths (never bypassable, even with -Force!)
+if ([string]::IsNullOrWhiteSpace($FactorioModsDir)) {
+  throw "-FactorioModsDir cannot be empty."
+}
+$modsProviderPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($FactorioModsDir)
+
 $RepoRoot  = Normalize-FullPath (Split-Path -Parent $PSScriptRoot)
 $SourceDir = Normalize-FullPath (Join-Path $RepoRoot "mod")
-$ModsDir   = Normalize-FullPath $FactorioModsDir
+$ModsDir   = Normalize-FullPath $modsProviderPath
 $TargetDir = Normalize-FullPath (Join-Path $ModsDir $ModFolderName)
 
 if (-not (Test-Path -LiteralPath (Join-Path $SourceDir "info.json"))) {
@@ -77,11 +161,17 @@ if (-not $targetParent.Equals($ModsDir, [System.StringComparison]::OrdinalIgnore
   throw "Refusing target '$TargetDir': must be a direct child of '$ModsDir'."
 }
 
-if ((Test-PathEqualOrInside $TargetDir $RepoRoot) -or
-    (Test-PathEqualOrInside $RepoRoot $TargetDir) -or
-    (Test-PathEqualOrInside $TargetDir $SourceDir) -or
-    (Test-PathEqualOrInside $SourceDir $TargetDir)) {
-  throw "Refusing target '$TargetDir': overlaps with repository '$RepoRoot'."
+$CanonicalRepoRoot  = Resolve-CanonicalPath $RepoRoot
+$CanonicalSourceDir = Resolve-CanonicalPath $SourceDir
+$CanonicalModsDir   = Resolve-CanonicalPath $ModsDir
+$CanonicalTargetDir = Normalize-FullPath (Join-Path $CanonicalModsDir $ModFolderName)
+
+foreach ($cand in @($TargetDir, $CanonicalTargetDir)) {
+  foreach ($protected in @($RepoRoot, $SourceDir, $CanonicalRepoRoot, $CanonicalSourceDir)) {
+    if ((Test-PathEqualOrInside $cand $protected) -or (Test-PathEqualOrInside $protected $cand)) {
+      throw "Refusing target '$TargetDir' (real '$CanonicalTargetDir'): overlaps with repository '$RepoRoot' (real '$CanonicalRepoRoot')."
+    }
+  }
 }
 
 function Assert-SafeToRemoveExisting([string]$ExistingPath) {
@@ -89,22 +179,19 @@ function Assert-SafeToRemoveExisting([string]$ExistingPath) {
   $isReparse = [bool]($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)
 
   if ($isReparse) {
-    $rawTarget = $null
-    if ($item.Target) {
-      $rawTarget = if ($item.Target -is [array]) { $item.Target[0] } else { [string]$item.Target }
-    }
+    $resolvedLink = Resolve-LinkTargetPath $item
     $matchesSource = $false
-    if (-not [string]::IsNullOrWhiteSpace($rawTarget)) {
-      $cleanTarget = $rawTarget -replace '^\\\?\?\\', ''
+    if (-not [string]::IsNullOrWhiteSpace($resolvedLink)) {
       try {
-        $normLinkTarget = Normalize-FullPath $cleanTarget
-        $matchesSource = $normLinkTarget.Equals($SourceDir, [System.StringComparison]::OrdinalIgnoreCase)
+        $canonLink = Resolve-CanonicalPath $resolvedLink
+        $matchesSource = $canonLink.Equals($CanonicalSourceDir, [System.StringComparison]::OrdinalIgnoreCase) -or
+                         $resolvedLink.Equals($SourceDir, [System.StringComparison]::OrdinalIgnoreCase)
       } catch {
         $matchesSource = $false
       }
     }
     if (-not $matchesSource -and -not $Force) {
-      throw "Refusing to remove existing junction '$ExistingPath' (points to '$rawTarget', not '$SourceDir'). Re-run with -Force to override."
+      throw "Refusing to remove existing junction/symlink '$ExistingPath' (points to '$resolvedLink', not '$CanonicalSourceDir'). Re-run with -Force to override."
     }
     return "reparse"
   }
@@ -127,7 +214,7 @@ function Remove-ExistingTarget([string]$ExistingPath, [string]$Kind) {
   if ($Kind -eq "reparse") {
     Remove-ReparsePointSafely $ExistingPath
   } elseif ($Kind -eq "file") {
-    Remove-Item -LiteralPath $ExistingPath -Force
+    [System.IO.File]::Delete($ExistingPath)
   } else {
     Remove-Item -LiteralPath $ExistingPath -Recurse -Force
   }
@@ -169,12 +256,18 @@ if ($Copy) {
     } elseif ($null -ne $existingKind) {
       Move-Item -LiteralPath $TargetDir -Destination $backupDir -Force
       $movedOld = $true
+      # Re-verify ownership on the moved backup BEFORE swapping/deleting (closes TOCTOU window)
+      $backupKind = Assert-SafeToRemoveExisting $backupDir
+      if ($backupKind -eq "reparse") {
+        throw "Refusing unexpected reparse point swapped into '$backupDir'."
+      }
     }
 
     Move-Item -LiteralPath $stageDir -Destination $TargetDir -Force
 
     if ($movedOld -and (Test-Path -LiteralPath $backupDir)) {
-      Remove-Item -LiteralPath $backupDir -Recurse -Force
+      $finalBackupKind = Assert-SafeToRemoveExisting $backupDir
+      Remove-ExistingTarget $backupDir $finalBackupKind
     }
   } catch {
     if (Test-Path -LiteralPath $stageDir) {
