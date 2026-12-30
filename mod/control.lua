@@ -150,6 +150,9 @@ remote.add_interface("engineering_revolution", {
   get_wind_coupling_boost = function(entity)
     return modules.pneumatic.get_wind_coupling_boost(entity)
   end,
+  simulate_wind_coupling = function(emitter, receivers)
+    return modules.pneumatic.simulate_wind_coupling(emitter, receivers)
+  end,
   get_temp_tier = function(temp_c)
     return modules.thermal.get_temp_tier(temp_c)
   end

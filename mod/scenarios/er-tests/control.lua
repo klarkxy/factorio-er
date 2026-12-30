@@ -267,9 +267,9 @@ local function setup_all_rigs(surface)
   p2_blower = place(surface, { name = "er-blower", position = { -14.0, -10.0 }, direction = defines.direction.south })
   p2_chamber = place(surface, { name = "er-combustion-chamber", position = { -14.5, -6.5 } }) -- covers x={-16,-15,-14}, y={-8,-7,-6}
   p2_chamber.insert({ name = "coal", count = 80 })
-  p2_chamber.temperature = 420
+  p2_chamber.temperature = 520
   for hx = -12, -8 do
-    place(surface, { name = "er-heat-pipe", position = { hx - 0.5, -6.5 } }).temperature = 390
+    place(surface, { name = "er-heat-pipe", position = { hx - 0.5, -6.5 } }).temperature = 460
   end
   -- Heat pipe at hx=-10 -> (-10.5, -6.5) = tile (-11, -7).
   -- Boiler at (-10.5, -8.0) facing NORTH covers x={-12,-11,-10}, y={-9,-8}; South heat port at tile (-11, -8) exits S to (-11, -7)!
@@ -291,6 +291,7 @@ local function setup_all_rigs(surface)
   -- Central Smelter East of heat pipe hx=-8 (-8.5, -6.5 = tile -9, -7) -> at (-6.5, -6.5) West heat port (-8, -7) exits W to (-9, -7)!
   p2_smelter = place(surface, { name = "er-central-smelter", position = { -6.5, -6.5 } })
   p2_smelter.insert({ name = "iron-ore", count = 300 })
+  p2_smelter.temperature = 380
   -- Waste Heat Recoverer 1 air tile South of Central Smelter (within 2-tile scan radius, zero direct heat-pipe conduction!)
   p2_recov = place(surface, { name = "er-waste-heat-recoverer", position = { -6.0, -3.0 } })
   p2_recov_pipe = place(surface, { name = "er-heat-pipe", position = { -5.5, -1.5 } })
@@ -1109,9 +1110,9 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
-  -- Tick 1140 (19s): Check P2 Warmed-Up Steam Loop, Shared Thermal Smelter & Waste Heat Recoverer -> Trigger Cutoff!
-  if tick == 1140 then
-    tlog("=== TICK 1140: P2 Steam Loop Peak, Central Smelter & Waste Heat Recoverer -> Cutoff ===")
+  -- Tick 960 (16s): Check P2 Warmed-Up Steam Loop, Shared Thermal Smelter & Waste Heat Recoverer -> Trigger Cutoff!
+  if tick == 960 then
+    tlog("=== TICK 960: P2 Steam Loop Peak, Central Smelter & Waste Heat Recoverer -> Cutoff ===")
     local p2 = state.rigs.p2
     assert_true(p2.asms[1].crafting_speed > 0.85,
       string.format("P2 Steam Loop: 3 assemblers driven by steam engine + flywheel run faster than direct WW (%.2fx > 0.67x)", p2.asms[1].crafting_speed))
@@ -1126,6 +1127,7 @@ script.on_event(defines.events.on_tick, function(event)
     p2.chamber.get_inventory(defines.inventory.fuel).clear()
     if p2.chamber.burner then p2.chamber.burner.remaining_burning_fuel = 0 end
     p2.water_src.set_infinity_pipe_filter({ name = "water", percentage = 0.0, mode = "at-most" })
+    for idx = 1, (p2.water_src.fluids_count or 0) do p2.water_src.remove_fluid(idx, 1000) end
     for idx = 1, (p2.boiler.fluids_count or 0) do p2.boiler.remove_fluid(idx, 1000) end
     for idx = 1, (p2.steam.fluids_count or 0) do p2.steam.remove_fluid(idx, 1000) end
     return
@@ -1140,9 +1142,9 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
-  -- Tick 1560 (26s): Check P2 Spin-Down & Recoverer Passive Decay -> Refill Coal/Water for Autonomous Recovery!
-  if tick == 1560 then
-    tlog("=== TICK 1560: P2 Cutoff Spin-Down & Recoverer Decay -> Refill for Cold-Start Recovery ===")
+  -- Tick 1680 (28s): Check P2 Spin-Down & Recoverer Passive Decay -> Refill Coal/Water for Autonomous Recovery!
+  if tick == 1680 then
+    tlog("=== TICK 1680: P2 Cutoff Spin-Down & Recoverer Decay -> Refill for Cold-Start Recovery ===")
     local p2 = state.rigs.p2
     assert_true(p2.asms[1].disabled_by_script == true or p2.asms[1].crafting_speed < 0.05,
       string.format("P2 Cutoff: steam loop spun down smoothly after coal/water cutoff (disabled=%s, speed=%.3fx)",
@@ -1159,9 +1161,9 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
-  -- Tick 1980 (33s): Check P2 Autonomous Recovery & Endgame Tier 1 Victory!
-  if tick == 1980 then
-    tlog("=== TICK 1980: P2 Autonomous Cold-Start Recovery & Endgame Tier 1 Victory ===")
+  -- Tick 2160 (36s): Check P2 Autonomous Recovery & Endgame Tier 1 Victory!
+  if tick == 2160 then
+    tlog("=== TICK 2160: P2 Autonomous Cold-Start Recovery & Endgame Tier 1 Victory ===")
     local p2 = state.rigs.p2
     assert_true((not p2.asms[1].disabled_by_script) and p2.asms[1].products_finished > p2.products_at_refill,
       string.format("P2 Autonomous Recovery: coal/water refill autonomously restarted steam loop & assemblers (+%d gears)",

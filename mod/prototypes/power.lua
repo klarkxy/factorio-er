@@ -54,7 +54,7 @@ data:extend({
   },
 
   -- 3. ER Electric Heater (2x2 native electric reactor -> HeatBuffer, 3.68 MW heat / 4.00 MW elec = exact 92% eff)
-  --    max_temperature = 800 °C supplies T4 (750 °C) metallurgy across heat-pipe gradients while staying below T5 (1100 °C).
+  --    max_temperature = 850 °C supplies T4 (750 °C) metallurgy across heat-pipe gradients while staying below T5 (1100 °C).
   {
     type = "reactor",
     name = "er-electric-heater",
@@ -73,7 +73,7 @@ data:extend({
       drain = "320kW"
     },
     heat_buffer = {
-      max_temperature = 800,
+      max_temperature = 850,
       specific_heat = "250kJ",
       max_transfer = "30MW",
       default_temperature = 15,

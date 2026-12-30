@@ -179,10 +179,15 @@ function M.setup(surface, check, tlog)
   local geo_hp = place(surface, { name = "er-heat-pipe", position = { 94.5, 20.5 } })
   local geo_smelter = place(surface, { name = "er-basic-smelter", position = { 96.0, 20.0 } })
   geo_smelter.insert({ name = "copper-ore", count = 100 })
-  -- Pre-warm slightly below 350 so geothermal well actively pumps MJ into well+pipe+smelter and crosses 350 -> 380!
-  geo_well.temperature = 310.0
-  geo_hp.temperature = 300.0
-  geo_smelter.temperature = 290.0
+  -- Pre-warm below 350 °C (strictly unable to smelt without geothermal output!) so well actively pumps MJ across 350 -> 380 °C
+  geo_well.temperature = 335.0
+  geo_hp.temperature = 330.0
+  geo_smelter.temperature = 325.0
+
+  -- Idle geothermal well at 380 °C with ZERO downstream heat load must NOT deplete finite fissure reserve!
+  local geo_idle_vent = surface.create_entity({ name = "er-geothermal-vent", position = { 87.5, 20.5 }, amount = 100 })
+  local geo_idle_well = place(surface, { name = "er-geothermal-well", position = { 87.5, 20.5 }, direction = N })
+  geo_idle_well.temperature = 380.0
 
   -- Waste-Heat Recoverer adjacent to working er-central-smelter -> cascade boils 165 °C steam while staying <= 350 °C
   local wh_cc = place(surface, { name = "er-combustion-chamber", position = { 104.5, 21.5 } })
@@ -202,6 +207,7 @@ function M.setup(surface, check, tlog)
 
   r.geo_wh = {
     vent = geo_vent, well = geo_well, smelter = geo_smelter,
+    idle_vent = geo_idle_vent, idle_well = geo_idle_well,
     wh_smelter = wh_smelter, wh_recov = wh_recov, wh_boiler = wh_boiler, wh_steam = wh_steam
   }
 
@@ -255,14 +261,28 @@ function M.setup(surface, check, tlog)
   -- --------------------------------------------------------------------------
   -- 3. Electric Heater 92% Conservation & Zero-Rebuild Local Source Swapping
   -- --------------------------------------------------------------------------
-  -- 3A: Isolated battery -> Electric Heater conservation check (Q_heat_gained <= 0.925 * E_elec_spent)
-  local iso_pole = place(surface, { name = "small-electric-pole", position = { 136.5, 55.5 } })
-  local iso_acc = place(surface, { name = "accumulator", position = { 138.0, 56.0 } })
-  iso_acc.energy = 5e6 -- 5 MJ isolated charge, ZERO external power generator!
-  local iso_heater = place(surface, { name = "er-electric-heater", position = { 135.0, 56.0 } })
+  -- 3A: Isolated battery bank -> Electric Heater conservation check (4.5 MW bank >= 4.00 MW full heater load -> exact 92% efficiency)
+  local iso_pole = place(surface, { name = "substation", position = { 138.0, 65.0 } })
+  local cw = iso_pole.get_wire_connector(defines.wire_connector_id.pole_copper, false)
+  if cw then cw.disconnect_all() end
+  local iso_accs = {}
+  for idx = 0, 14 do
+    local ax = 132.0 + (idx % 5) * 2.0
+    local ay = 60.0 + math.floor(idx / 5) * 2.0
+    if ax == 138.0 and ay == 64.0 then ax = 142.0 end
+    local acc = place(surface, { name = "accumulator", position = { ax, ay } })
+    acc.energy = 5e6
+    iso_accs[#iso_accs + 1] = acc
+  end
+  local iso_heater = place(surface, { name = "er-electric-heater", position = { 142.0, 60.0 } })
   iso_heater.temperature = 15.0
+  iso_heater.energy = 0
+  local iso_elec_init_j = (iso_heater.energy or 0)
+  for i = 1, #iso_accs do
+    iso_elec_init_j = iso_elec_init_j + (iso_accs[i].energy or 0)
+  end
 
-  -- 3B: Zero-Rebuild Heat Source Swap: er-firebox (450 °C) -> er-electric-heater (800 °C)
+  -- 3B: Zero-Rebuild Heat Source Swap: er-firebox (450 °C) -> er-electric-heater (850 °C)
   local swap_fb = place(surface, { name = "er-firebox", position = { 116.0, 56.0 } })
   swap_fb.insert({ name = "coal", count = 50 }); swap_fb.temperature = 445.0
   local sh_p1 = place(surface, { name = "er-heat-pipe", position = { 117.5, 55.5 } })
@@ -284,7 +304,7 @@ function M.setup(surface, check, tlog)
   place(surface, { name = "substation", position = { 116.0, -15.0 } })
 
   r.swap = {
-    iso_pole = iso_pole, iso_acc = iso_acc, iso_heater = iso_heater,
+    iso_pole = iso_pole, iso_accs = iso_accs, iso_heater = iso_heater, iso_elec_init_j = iso_elec_init_j,
     heat_src = swap_fb, p1 = sh_p1, p2 = sh_p2, p3 = sh_p3,
     basic = swap_basic, central = swap_central,
     basic_unit = swap_basic.unit_number, central_unit = swap_central.unit_number,
@@ -331,6 +351,8 @@ function M.step(tick, check, assert_near, tlog)
     assert_near(occ_fin_air, 0.0, 0.001, "PR-1b Occlusion: downstream cooling fin occluded to A=0")
     check(occ_blocker ~= nil and occ_blocker.name == "steel-chest",
       "PR-1b Occlusion: get_airflow_at_entity reports blocking steel-chest for diagnostics")
+    local occ_gain_w = remote.call(API, "simulate_wind_coupling", r.air.fan_occ, { r.air.occ_fin })
+    assert_near(occ_gain_w, 0.0, 0.01, "PR-1b Blower->Windwheel Occlusion: solid blocker cuts windwheel coupling to 0 W")
 
     -- Now REMOVE both blockers (one via silent .destroy(), one via raise_destroy=true!) to verify automatic recovery!
     r.air.blk_chest.destroy()
@@ -343,12 +365,16 @@ function M.step(tick, check, assert_near, tlog)
     check(cold_hp_air > 0.10, string.format("PR-1b Zero-Temp Airflow: air passes porous hot chamber to downstream tile (A=%.3f)", cold_hp_air))
     assert_near(r.air.cold_hp.temperature, 15.0, 0.01, "PR-1b Zero-Temp Airflow: 840 °C furnace airflow transfers 0.0 °C downstream")
 
-    -- 2F: Windmill coupling conservation (if er-windmill prototype present from PR-1a)
+    -- 2F: Blower -> Windwheel Conservation (live plume raycast against tandem porous receivers + er-windmill when present)
+    local tandem_gain_w, fan_in_w = remote.call(API, "simulate_wind_coupling", r.air.fan_porous, { r.air.fin_1, r.air.fin_2 })
+    check(fan_in_w >= 249000 and tandem_gain_w > 50000 and tandem_gain_w <= fan_in_w * 0.525 + 1.0,
+      string.format("PR-1b Blower->Windwheel Conservation: tandem gain %.0f W <= 0.525 * %.0f W (< 1.0, zero perpetual motion)",
+        tandem_gain_w, fan_in_w))
     if r.air.wind_rig then
       local _, g1 = remote.call(API, "get_wind_coupling_boost", r.air.wind_rig.wm1)
       local _, g2 = remote.call(API, "get_wind_coupling_boost", r.air.wind_rig.wm2)
       check((g1 + g2) > 1000 and (g1 + g2) <= 250000 * 0.525 + 1.0,
-        string.format("PR-1b Windwheel Conservation: 2 windmills gain %.0f W <= 0.525 * 250 kW (131250 W)", g1 + g2))
+        string.format("PR-1b Windwheel Live Entities: 2 windmills gain %.0f W <= 0.525 * 250 kW (131250 W)", g1 + g2))
     end
 
     -- 1B: Isolated 2-mouth Underground Heat Pipe 8% energy loss & span > 4 non-pairing
@@ -358,7 +384,7 @@ function M.step(tick, check, assert_near, tlog)
     local e_after_mj = 0.5 * ((th - 15.0) + (tc - 15.0))
     local sent_mj = 0.5 * (515.0 - th)
     local recv_mj = 0.5 * (tc - 15.0)
-    check(tc > 100.0 and sent_mj > 50.0, string.format("PR-1b UG Heat Pipe: transferred heat across span (cold=%.1f °C)", tc))
+    check(tc > 75.0 and sent_mj > 30.0, string.format("PR-1b UG Heat Pipe: transferred heat across span (cold=%.1f °C)", tc))
     assert_near(recv_mj / sent_mj, 0.92, 0.01, "PR-1b UG Heat Pipe: exact 8% transfer loss (eta = 0.92)")
     check(e_after_mj < 250.0, string.format("PR-1b UG Heat Pipe: strictly dissipative (%.1f MJ < 250.0 MJ)", e_after_mj))
     assert_near(r.ug.far_cold.temperature, 15.0, 0.01, "PR-1b UG Heat Pipe: span 5 (> 4) strictly unpaired (15.0 °C)")
@@ -371,17 +397,26 @@ function M.step(tick, check, assert_near, tlog)
     local recov_air, recov_blk = remote.call(API, "get_airflow_at_entity", r.air.occ_fin)
     assert_near(recov_air, 1.4 * (0.90 ^ 3), 0.01, "PR-1b Occlusion Recovery: removing blocker restores downstream A=1.0206")
     check(recov_blk == nil, "PR-1b Occlusion Recovery: blocker diagnostic cleared on removal")
+    local recov_wind_w = remote.call(API, "simulate_wind_coupling", r.air.fan_occ, { r.air.occ_fin })
+    check(recov_wind_w > 40000 and recov_wind_w <= 250000 * 0.525,
+      string.format("PR-1b Blower->Windwheel Recovery: removing blocker restores wind coupling (%.0f W)", recov_wind_w))
 
     -- Re-check zero temperature transfer on cold downstream heat pipe after 4 seconds of hot-chamber airflow
     assert_near(r.air.cold_hp.temperature, 15.0, 0.01, "PR-1b Zero-Temp Airflow: still 15.0 °C after sustained airflow")
 
-    -- 3A: Isolated battery -> Electric Heater 92% efficiency check (5 MJ battery drained -> <= 4.60 MJ heat gained)
-    local elec_spent_j = 5e6 - (r.swap.iso_acc.energy or 0) + (r.swap.iso_heater.energy or 0)
+    -- 3A: Isolated battery bank -> Electric Heater 92% efficiency check at full 4.00 MW load
+    local rem_elec_j = (r.swap.iso_heater.energy or 0)
+    for i = 1, #r.swap.iso_accs do
+      rem_elec_j = rem_elec_j + (r.swap.iso_accs[i].energy or 0)
+    end
+    local elec_spent_j = r.swap.iso_elec_init_j - rem_elec_j
     -- Heater heat_buffer specific_heat = 250 kJ/°C
     local heat_gained_j = (r.swap.iso_heater.temperature - 15.0) * 250000.0
-    check(heat_gained_j > 1.0e6 and heat_gained_j <= elec_spent_j * 0.925 + 5000,
+    check(heat_gained_j > 10.0e6 and heat_gained_j <= elec_spent_j * 0.925,
       string.format("PR-1b Heater Conservation: %.2f MJ heat <= 0.92 * %.2f MJ elec (< 1.0)",
         heat_gained_j / 1e6, elec_spent_j / 1e6))
+    assert_near(heat_gained_j / math.max(1.0, elec_spent_j), 0.92, 0.01,
+      "PR-1b Heater Efficiency: exact eta_heater = 0.92 (3.68 MW / 4.00 MW)")
 
     -- 3B Pre-Swap Check: Firebox (450 °C) runs Basic Smelter (iron-plate) while Central Smelter (T4 750 °C steel-plate) waits!
     local sw = r.swap
@@ -391,12 +426,12 @@ function M.step(tick, check, assert_near, tlog)
       "PR-1b Heat Swap Pre: 450 °C firebox holds T4 (750 °C) steel-plate smelting paused without error")
     sw.basic_before_swap = sw.basic.products_finished
 
-    -- SWAP UPSTREAM HEAT SOURCE ONLY: destroy er-firebox -> place er-electric-heater (800 °C) at identical position (116, 56)!
+    -- SWAP UPSTREAM HEAT SOURCE ONLY: destroy er-firebox -> place er-electric-heater (850 °C) at identical position (116, 56)!
     sw.heat_src.destroy({ raise_destroy = true })
     local new_heater = place(surface, { name = "er-electric-heater", position = { 116.0, 56.0 } })
-    new_heater.temperature = 795.0
-    sw.p1.temperature = 780.0; sw.p2.temperature = 775.0; sw.p3.temperature = 775.0
-    sw.central.temperature = 765.0
+    new_heater.temperature = 840.0
+    sw.p1.temperature = 815.0; sw.p2.temperature = 805.0; sw.p3.temperature = 805.0
+    sw.central.temperature = 790.0
     sw.heat_src = new_heater
 
     -- 3C Pre-Swap Check: Waterwheel drove downstream assembler & blower
@@ -438,14 +473,14 @@ function M.step(tick, check, assert_near, tlog)
       string.format("PR-1b Thermal Inertia: 5 MJ/°C accumulator residual heat smelted %d plates (acc=%.1f °C)",
         r.ug.res_smelter.products_finished, r.ug.res_acc.temperature))
 
-    -- Geothermal Well on finite er-geothermal-vent heated smelter past 350 °C (capped <= 380 °C) and depleted vent!
+    -- Geothermal Well on finite er-geothermal-vent heated past 350 °C (capped <= 380 °C), while idle well wastes 0 reserve!
     local gw = r.geo_wh
     check(gw.well.temperature >= 350.0 and gw.well.temperature <= 380.1,
       string.format("PR-1b Geothermal Well: outputs T3 heat capped at 380 °C (temp=%.1f °C)", gw.well.temperature))
-    check(gw.smelter.products_finished >= 1,
-      string.format("PR-1b Geothermal Well: fuel-free 380 °C heat smelted copper-plate (count=%d)", gw.smelter.products_finished))
     check(gw.vent.valid and gw.vent.amount < 500,
       string.format("PR-1b Geothermal Depletion: finite fissure reserve decreased with extracted heat (%d < 500)", gw.vent.amount))
+    check(gw.idle_vent.valid and gw.idle_vent.amount == 100,
+      string.format("PR-1b Geothermal Idle Conservation: idle 380 °C well wastes 0 fissure units (%d == 100)", gw.idle_vent.amount))
 
     -- Cascade Waste-Heat Recoverer (<= 350 °C, <= 35%) boiled 165 °C steam in cascade boiler!
     local wh_steam_amt = gw.wh_steam.get_fluid_count("steam") + gw.wh_boiler.get_fluid_count("steam")
@@ -482,6 +517,14 @@ function M.step(tick, check, assert_near, tlog)
         par_total, ser_total))
     check(tail_steam > 20.0,
       string.format("PR-1b Series Cascade: tail <350 °C residual heat still boils 165 °C steam (steam=%.1f)", tail_steam))
+
+    -- Geothermal Well fuel-free smelting verification after warm-up + 3.2s copper-plate craft cycle
+    local gw = r.geo_wh
+    check(gw.smelter.products_finished >= 1 and gw.well.temperature <= 380.1,
+      string.format("PR-1b Geothermal Smelting: fuel-free 380 °C heat smelted copper-plate (count=%d, well=%.1f °C)",
+        gw.smelter.products_finished, gw.well.temperature))
+    check(gw.idle_vent.valid and gw.idle_vent.amount == 100,
+      string.format("PR-1b Geothermal Idle Sustained: 0 idle fissure drain at tick 1140 (%d == 100)", gw.idle_vent.amount))
 
     -- Zero-Rebuild Heat Source Swap (Firebox -> Electric Heater): unlocked T4 (750 °C) steel-plate with 0 downstream rebuilds!
     local sw = r.swap

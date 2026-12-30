@@ -21,13 +21,13 @@ local bus = nil
 
 -- Firebox (T3 starter burner core)
 local FIREBOX_BASE_W = 1.5e6             -- 1.5 MW base thermal output
-local FIREBOX_SPECIFIC_HEAT = 300000.0   -- 300 kJ / °C
+local FIREBOX_SPECIFIC_HEAT = 200000.0   -- 200 kJ / °C
 local FIREBOX_MAX_TEMP = 450.0
 local FIREBOX_BOOST_CEIL = 445.0
 
 -- Forced-Draft Combustion Chamber (T4 industrial burner core)
 local CHAMBER_BASE_W = 4.5e6             -- 4.5 MW base thermal output
-local CHAMBER_SPECIFIC_HEAT = 400000.0   -- 400 kJ / °C
+local CHAMBER_SPECIFIC_HEAT = 250000.0   -- 250 kJ / °C
 local CHAMBER_MAX_TEMP = 850.0
 local CHAMBER_BOOST_CEIL = 845.0
 
@@ -38,7 +38,7 @@ local UG_PIPE_MAX_TRANSFER_W = 18.0e6    -- 18 MW max underground thermal transf
 local UG_PIPE_EFFICIENCY = energy.UNDERGROUND_HEAT_PIPE_EFFICIENCY -- 0.92 (8% transfer loss)
 
 -- Geothermal Heat Well (380 °C T3 geothermal output on finite er-geothermal-vent)
-local GEO_WELL_SPECIFIC_HEAT = 600000.0  -- 600 kJ / °C
+local GEO_WELL_SPECIFIC_HEAT = 250000.0  -- 250 kJ / °C
 local GEO_WELL_MAX_TEMP = 380.0
 local GEO_WELL_MAX_POWER_W = 3.0e6       -- 3.0 MW rated geothermal draw
 local GEO_JOULES_PER_VENT_UNIT = 2.0e6   -- 2.0 MJ extracted per unit of er-geothermal-vent amount
@@ -960,7 +960,7 @@ function M.get_inspector_data(unit_number, localised)
       status_level = temp >= 165 and "ok" or "warn",
       metrics = {
         { label = T("temperature", "Temperature"), value = energy.format_temp(temp) },
-        { label = T("heat-capacity", "Heat Capacity"), value = T("pipe-capacity", "200 kJ / °C (12 MW max transfer)") }
+        { label = T("heat-capacity", "Heat Capacity"), value = T("pipe-capacity", "100 kJ / °C (24 MW max transfer)") }
       }
     }
 

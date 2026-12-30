@@ -2,7 +2,7 @@
 -- Confirmed Design Contract (Issue #22 / master_design_spec.md §1.2F, §5.1, §5.2):
 --   1. er-generator: demand-driven mechanical -> electric at eta_gen = 0.85 (0 shaft draw when electric grid idle!)
 --   2. er-electric-motor: metered electric -> mechanical at eta_motor = 0.85 (round-trip = 0.7225 < 1.0!)
---   3. er-electric-heater: native electric reactor -> HeatBuffer at eta_heater = 0.92 (3.68 MW heat / 4.00 MW elec, T4 800 °C max)
+--   3. er-electric-heater: native electric reactor -> HeatBuffer at eta_heater = 0.92 (3.68 MW heat / 4.00 MW elec, T4 850 °C max)
 -- Strictly energy-conserving across BOTH v0.1.0 RPM-share mechanical.lua AND PR-1a rigid-shaft torque mechanical.lua.
 
 local energy = require("scripts.util.energy")
@@ -24,7 +24,7 @@ local MOTOR_NOMINAL_RPM = 120.0
 local MOTOR_MAX_TORQUE_NM = 85.0
 local MOTOR_TORQUE_MAX_ELEC_W = energy.mech_watts(MOTOR_NOMINAL_RPM, MOTOR_MAX_TORQUE_NM) / energy.MOTOR_EFFICIENCY -- 1.20 MW
 
-local HEATER_MAX_TEMP = 800.0
+local HEATER_MAX_TEMP = 850.0
 
 -- ============================================================================
 -- Helpers
@@ -336,7 +336,7 @@ function M.get_inspector_data(unit_number, localised)
       status_text = label,
       status_level = level,
       metrics = {
-        { label = T("temperature", "Temperature"), value = string.format("%s / 800 °C", energy.format_temp(temp)) },
+        { label = T("temperature", "Temperature"), value = string.format("%s / 850 °C", energy.format_temp(temp)) },
         { label = T("rating", "Rated Output"), value = T("heater-rating", "3.68 MW Heat / 4.00 MW Elec (92% eff)") }
       },
       bottlenecks = hint and { hint } or nil

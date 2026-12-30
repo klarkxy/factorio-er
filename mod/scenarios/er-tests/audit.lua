@@ -109,7 +109,7 @@ local function audit(assert_true, tlog)
 
   -- Finite Geothermal Fissure resource & retired piped er-air-duct contract
   local geo_vent = prototypes.entity["er-geothermal-vent"]
-  assert_true(geo_vent ~= nil and geo_vent.type == "resource" and not geo_vent.infinite,
+  assert_true(geo_vent ~= nil and geo_vent.type == "resource" and not geo_vent.infinite_resource,
     "er-geothermal-vent registered as finite resource")
   local duct_rec = prototypes.recipe["er-air-duct"]
   assert_true(duct_rec ~= nil and duct_rec.hidden and not duct_rec.enabled,

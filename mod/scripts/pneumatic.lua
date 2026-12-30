@@ -248,7 +248,7 @@ end
 
 -- Build per-tile occlusion map for a single blower's 2xRange corridor.
 -- Called ONLY during dirty topology rebuilds or read-only overlay previews.
-local function build_corridor_occlusion(entity, origins, dir, range, register_watch)
+local function build_corridor_occlusion(entity, origins, dir, range, register_watch, wind_override)
   local grid = bus.grid
   local surface = entity.surface
   local sidx = entity.surface_index
@@ -290,6 +290,7 @@ local function build_corridor_occlusion(entity, origins, dir, range, register_wa
       local cx2 = math.min(max_x, bx2)
       local cy2 = math.min(max_y, by2)
       local is_wind = WINDMILL_NAMES[obs.name] == true
+        or (wind_override ~= nil and obs.unit_number ~= nil and wind_override[obs.unit_number] == true)
       local is_porous = (tau > 0 and tau < 1.0)
 
       for tx = cx1, cx2 do
@@ -747,6 +748,32 @@ function M.get_wind_coupling_boost(windmill)
   end
   local torque_boost_nm = gain_w / (energy.KAPPA * energy.BASE_RPM)
   return torque_boost_nm, gain_w, air
+end
+
+-- Evaluates live plume raycast wind-coupling gain (Watts) and input power (Watts) against candidate receivers
+function M.simulate_wind_coupling(emitter, receivers)
+  if not (emitter and emitter.valid and emitter.unit_number) then return 0, 0 end
+  local pneu = get_pneu()
+  local rec = pneu.blowers[emitter.unit_number]
+  if not rec then return 0, 0 end
+  local override = {}
+  for i = 1, #(receivers or {}) do
+    local r = receivers[i]
+    if r and r.valid and r.unit_number then
+      override[r.unit_number] = true
+    end
+  end
+  local origins, dir = get_outlet_origins(emitter)
+  local range = rec.range or BLOWER_RANGE
+  local strength = rec.last_strength or 0
+  local input_w = rec.last_input_w or 0
+  local occ = build_corridor_occlusion(emitter, origins, dir, range, false, override)
+  local _, _, _, _, _, wind_gains = trace_emitter_plume(emitter, strength, input_w, range, occ)
+  local total_gain_w = 0
+  for _, gw in pairs(wind_gains) do
+    total_gain_w = total_gain_w + gw
+  end
+  return total_gain_w, input_w, wind_gains
 end
 
 -- ============================================================================
