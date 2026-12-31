@@ -92,6 +92,8 @@ local POROUS_NAMES = {
   ["er-bioreactor"] = true,
   ["er-cryo-air-separator"] = true,
   ["er-optical-processor"] = true,
+  ["er-induction-heater"] = true,
+  ["er-particle-target"] = true,
   ["flamethrower-turret"] = true,
   ["er-steam-turret"] = true
 }
@@ -193,6 +195,9 @@ local function classify_entity_occlusion(entity, emitter_unit)
   if IGNORED_TYPES[etype] then return nil end
 
   local ename = entity.name
+  if ename:sub(1, 17) == "er-quality-hopper" then
+    return nil
+  end
   if POROUS_NAMES[ename] then
     return POROUS_TAU
   end
@@ -449,8 +454,10 @@ function M.update(tick, dt_ticks)
       local strength = 0
       local input_power_w = 0
       local range = BLOWER_RANGE
-      local m_speed = math.max(0.2, 1.0 + (ent.speed_bonus or 0))
+      local s_bonus = ent.speed_bonus or 0
+      local m_speed = math.max(0.2, 1.0 + s_bonus)
       local m_cons = math.max(0.2, 1.0 + (ent.consumption_bonus or 0))
+      local extra_range = math.max(0, math.min(4, math.floor(3.0 * math.max(0, s_bonus) + 0.5)))
 
       if rec.name == "er-blower" then
         local rpm = (not ent.disabled_by_control_behavior)
@@ -460,20 +467,27 @@ function M.update(tick, dt_ticks)
           strength = math.min(BLOWER_MAX_STRENGTH, rpm / energy.BASE_RPM) * m_speed
           input_power_w = energy.mech_power_watts(rpm, energy.BLOWER_RATED_TORQUE_NM) * m_cons
         end
-        range = BLOWER_RANGE
+        range = BLOWER_RANGE + extra_range
       elseif rec.name == "er-electric-fan" then
         local avail_e = ent.energy or 0
+        local buf_cap = ent.electric_buffer_size or FAN_FULL_INTERVAL_J
+        local ref_j = math.max(1.0, math.min(FAN_FULL_INTERVAL_J * m_cons, buf_cap * 0.85))
         local elec_ratio = (not ent.disabled_by_control_behavior)
-          and math.min(1.0, math.max(0.0, avail_e / FAN_FULL_INTERVAL_J)) or 0.0
+          and math.min(1.0, math.max(0.0, avail_e / ref_j)) or 0.0
         rec.last_powered = (elec_ratio >= 0.05)
         rec.last_elec_ratio = elec_ratio
         if rec.last_powered then
           strength = FAN_BASE_STRENGTH * elec_ratio * m_speed
           input_power_w = FAN_RATED_ELEC_W * elec_ratio * m_cons
         end
-        range = FAN_RANGE
+        range = FAN_RANGE + extra_range
       end
 
+      if rec.range and rec.range ~= range then
+        rec.corridor_occ = nil
+        topology_dirty = true
+        any_strength_changed = true
+      end
       rec.next_strength = strength
       rec.next_input_w = input_power_w
       rec.range = range
@@ -609,7 +623,7 @@ end
 
 function M.on_spatial_entity_changed(entity)
   if not (entity and entity.valid) then return end
-  if IGNORED_TYPES[entity.type] then return end
+  if IGNORED_TYPES[entity.type] or entity.name:sub(1, 17) == "er-quality-hopper" then return end
   local pneu = get_pneu()
   if pneu.dirty then return end
   local swatched = pneu.watched_tiles[entity.surface_index]
@@ -864,7 +878,8 @@ function M.get_inspector_data(unit_number, localised)
     local strength = string.format("%.2f", str)
     metrics[#metrics + 1] = { label = T("strength", "Airflow Strength"),
       value = blower and T("blower-max", "%s (max 2.00)", strength) or strength }
-    local size = "2 × " .. tostring(blower and BLOWER_RANGE or FAN_RANGE)
+    local reach = (brec and brec.range) or (blower and BLOWER_RANGE or FAN_RANGE)
+    local size = "2 × " .. tostring(reach)
     metrics[#metrics + 1] = { label = T("cone", "Airflow Reach"),
       value = T("cone-size", "%s open corridor %s", size, localised and dir or "") }
     return {
@@ -933,7 +948,7 @@ function M.get_selection_overlay(entity)
   local rec = pneu.blowers[entity.unit_number]
   local live_str = rec and rec.last_strength or 0
   local preview_str = (live_str > 0) and live_str or ((name == "er-electric-fan") and FAN_BASE_STRENGTH or 1.0)
-  local range = (name == "er-electric-fan") and FAN_RANGE or BLOWER_RANGE
+  local range = (rec and rec.range) or ((name == "er-electric-fan") and FAN_RANGE or BLOWER_RANGE)
   local origins, dir = get_outlet_origins(entity)
   local occ = (rec and rec.cached_dir == dir and rec.corridor_occ)
     or build_corridor_occlusion(entity, origins, dir, range, false)

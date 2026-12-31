@@ -6,6 +6,7 @@
 -- entity tooltip is dynamically suppressed.
 
 local gfx = require("prototypes.sounds_and_sprites")
+local protection = require("scripts.util.protection")
 local M = {}
 
 local ROOT = "er_inspector_frame"
@@ -513,17 +514,13 @@ end
 
 -- Harmonize status badge across protection trips, overload slowdowns, power cuts, and waits
 local function resolve_unified_status(entity, info)
-  local er = storage and storage.er
   local unit = entity.unit_number
-  local pstate = unit and er and er.protection and er.protection.states and er.protection.states[unit]
-  if pstate then
-    if pstate.tripped then
-      local pct = math.max(0, math.min(100, ((1.0 - (pstate.u or 1.0)) / 0.75) * 100.0))
-      return "error", { "er-panel.status-tripped", string.format("%.0f%%", pct) }
-    elseif (pstate.u or 0) >= 0.50 then
-      return "warn", { "er-panel.status-stress-warn", string.format("%.0f%%", (pstate.u or 0) * 100.0) }
-    end
+  local pblk = unit and protection.format_inspector_block(unit, true)
+  if pblk and pblk.status_text then
+    return pblk.status_level, pblk.status_text
   end
+
+  local er = storage and storage.er
 
   -- Promote mechanical overload slowdown (alpha < 0.95 while spinning) to explicit Overload Slowdown badge!
   if unit and er and er.mechanical and er.mechanical.nodes then
@@ -560,14 +557,18 @@ local function set_details(pane, entity, info, width)
       value = sanitize_display_value(raw_metrics[i].value)
     }
   end
-  local er = storage and storage.er
-  local pstate = entity.unit_number and er and er.protection and er.protection.states
-    and er.protection.states[entity.unit_number]
-  if pstate then
+  local pblk = entity.unit_number and protection.format_inspector_block(entity.unit_number, true)
+  if pblk then
     metrics[#metrics + 1] = {
       label = { "er-panel.metric-stability" },
-      value = string.format("%.0f%%", math.max(0, (1.0 - (pstate.u or 0)) * 100.0))
+      value = pblk.stability_str
     }
+    if pblk.tripped or (pblk.u or 0) > 0.01 then
+      metrics[#metrics + 1] = {
+        label = pblk.state_label,
+        value = pblk.state_value
+      }
+    end
   end
 
   local phys_sec = pane.physics_block
@@ -593,6 +594,19 @@ local function set_details(pane, entity, info, width)
   local entries = pane.notes.entries
   local raw_tips = info.bottlenecks or {}
   local tips = {}
+  if pblk and pblk.remedy then
+    local rem_line = serpent.line(pblk.remedy)
+    local already_present = false
+    for i = 1, #raw_tips do
+      if serpent.line(raw_tips[i]) == rem_line then
+        already_present = true
+        break
+      end
+    end
+    if not already_present then
+      tips[#tips + 1] = pblk.remedy
+    end
+  end
   for i = 1, #raw_tips do
     if raw_tips[i] ~= nil and raw_tips[i] ~= "" then
       tips[#tips + 1] = sanitize_display_value(raw_tips[i])

@@ -143,6 +143,17 @@ Send hot coolant to a cooling tower or steam to a consumer. Separate the streams
 
 </details>
 
+## Protective trips and auto-recovery
+
+<details>
+<summary>A machine shows Protected Trip or Derated — will it take damage or explode?</summary>
+
+Internal operating-envelope breaches **never lose HP, never explode, and never involve random wear or routine maintenance**. Dead-headed forced-draft combustion chambers, hot-blocked heat pumps, superheated unrefluxed distillation stages, uncooled high-field induction furnaces, browned-out RF accelerator cavities, and uncooled high-current 500 MeV particle targets follow a deterministic stress accumulator through **Envelope Warning** (50%–79%), **Derated** throttling (80%–99%), and **Protected Trip** (100% safe pause with zero fuel waste).
+
+Read the exact cause and recovery remedy in the left-side inspector; adjacent Sensor Bridges emit `signal-S` (`0–100`) and Analog Gauges deflect smoothly across their 16 needle positions. Protective trips pause only the faulted core while keeping cooling towers, heat pipes, cooling fins, fans, and reflux condensers active — once heat rejection, reflux, cooling airflow, or grid power is restored, stress decays across the hysteresis band and production **resumes automatically**.
+
+</details>
+
 ## Light, fields and beams
 
 <details>
@@ -176,7 +187,26 @@ Stuck at 100 MeV? Check the **superconducting field** at every bend. Each corner
 
 </details>
 
-## Tenders and trials
+## Launch complex and tenders
+
+<details>
+<summary>Stages are arriving at the launch pad, so why is integration held or paused?</summary>
+
+Check **Launch Control Link** and propellant supply in the Engineering Inspector:
+1. **24-tile control interlock**: A powered **Launch Control & Telemetry Center** (not held by a circuit condition) must stand within 24 tiles of the **Modular Heavy Launch Pad**. Losing control power safely holds integration with zero loss of already-assembled stages.
+2. **Piped conditioned propellant**: The launch pad does not burn solid rocket fuel directly. Condition rocket fuel with water (or sub-zero coolant) in a **Propellant Umbilical Tower** and pipe **Conditioned Rocket Propellant** into the pad’s South, West, or East flange (100 propellant per stage across 20 stages).
+
+</details>
+
+<details>
+<summary>Will mixed-quality ingredients clog machines when Quality is enabled? Where are beacons?</summary>
+
+Mixed qualities will not clog your lines. When the official Quality mod is active, solid-ingredient non-burner Megastructures crafting, machining, and smelting machines (such as Mechanical Assemblers, Precision Lathes, Crusher-Screeners, Heat Smelters, Blast Furnaces, Rolling Mills, Distillation Stages, Laser Processors, and Magnetic/Particle stations; vanilla chemical plants, refineries, centrifuges, and burner fuel chambers keep standard Factorio input rules) accept all item qualities (`normal` through `legendary`) together without locking recipes to a single quality tier:
+- Each craft consumes available ingredients **lowest quality first**. Base output quality equals the **lowest quality** consumed in that batch; installing **In-Line Precision Metrology Rigs** rolls probabilistic quality uplift starting from that batch baseline, so you can actively sort upgraded products onto high-quality branches with filtered inserters or splitters.
+- Changing recipes or mining/deconstructing a machine returns 100% of buffered mixed-quality ingredients with zero loss.
+- Aura beacons are completely removed. Instead of broadcasting invisible spatial bonuses, install High-Speed Ceramic Bearings, Refractory Ceramic Thermal Liners, and Precision Metrology Rigs directly into production machines or into upstream public facilities (**Inertia Flywheels, Large Wind Turbines, Blowers, Electric Fans, Shaft-Driven Generators, Thermal Storage Blocks, Optical Condenser Lenses, and Industrial Heat Pumps**) — their gains travel strictly along real shafts, open airflow plumes, heat pipes, fluid pipes, and optical beams.
+
+</details>
 
 <details>
 <summary>Both quotas are full. Why hasn’t the next batch started?</summary>
@@ -186,8 +216,8 @@ Read the outstanding equipment check. Each batch needs a fresh reading from your
 </details>
 
 <details>
-<summary>A supplied trial stalls, or a higher tier finishes without a victory</summary>
+<summary>Does the legacy Joint Trial Hub from older saves still trigger victory?</summary>
 
-Read the current shortages in the inspector. Check power, item quality and both fluid ports. The first phase uses no fluids. Supply steam and room-temperature coolant before the second phase. A chemical plant can make the coolant. Choose tier 1 to win. Tiers 2 and 3 are extra challenges. [Check supplies by phase](TRIAL.en.md).
+Ground victory is now earned by launching your first rocket from the **Modular Heavy Launch Pad**. Any legacy Joint Trial Hub preserved from older saves remains available as an optional stress-test facility without gating victory; if running it, verify power, item quality, and separate steam and ambient coolant lines. [Check legacy trial supplies](TRIAL.en.md).
 
 </details>

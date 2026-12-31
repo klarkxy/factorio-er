@@ -2,8 +2,8 @@
 -- Lightweight Native Biter Archetypes Verification Suite (Issue #34 / PR-3c)
 --
 -- Runs both standalone (`--test-arg defense`) and embedded inside default `er-tests`
--- in an isolated sub-arena (`x in [172, 326], y in [-148, -32]`) outside the main
--- industrial rigs (`[-100..192] x [-28..76]`).
+-- in an isolated sub-arena (`x in [170, 328], y in [-290, -170]`) disjoint from all
+-- other industrial & v2 test rigs.
 --
 -- Verifies:
 --   (a) `er-mechanical-turret` W/E shaft-powered firing, pass-through conduction,
@@ -21,6 +21,10 @@
 
 local M = {}
 
+-- Shift sub-arena North to `y in [-290, -170]` so it is 100% disjoint from
+-- `mechanical_v2` (`y in [-72, -29]`), `transport_test` (`y in [-148, -52]`), and main rigs.
+local OY = -140
+
 local function info(ent)
   return remote.call("engineering_revolution", "get_entity_info", ent.unit_number)
 end
@@ -28,7 +32,7 @@ end
 local function put(s, name, x, y, prefs, side, dir)
   local ent = assert(s.create_entity{
     name = name,
-    position = { x, y },
+    position = { x, y + OY },
     force = side or "player",
     direction = dir or defines.direction.north
   }, "Failed to spawn " .. tostring(name))
@@ -53,11 +57,11 @@ local function stationary(s, x, y, unit_name)
 end
 
 local function power_hub(s, x, y)
-  local p = s.create_entity{ name = "electric-energy-interface", position = { x, y }, force = "player" }
+  local p = s.create_entity{ name = "electric-energy-interface", position = { x, y + OY }, force = "player" }
   p.electric_buffer_size = 1e9
   p.power_production = 5e7 / 60 -- 50 MW
   p.energy = 1e9
-  s.create_entity{ name = "substation", position = { x + 2, y }, force = "player" }
+  s.create_entity{ name = "substation", position = { x + 2, y + OY }, force = "player" }
   return p
 end
 
@@ -187,7 +191,7 @@ local function order_move(s, unit_name, x1, y1, x2, y2)
   if u.commandable then
     u.commandable.set_command{
       type = defines.command.go_to_location,
-      destination = { x2, y2 },
+      destination = { x2, y2 + OY },
       radius = 0.25,
       distraction = defines.distraction.none
     }
@@ -199,7 +203,7 @@ function M.on_path_finished(_)
 end
 
 -- ============================================================================
--- Arena & Rig Construction (`x in [172, 326], y in [-148, -32]`)
+-- Arena & Rig Construction (`x in [170, 328], y in [-290, -170]` via `OY = -140`)
 -- ============================================================================
 local function prepare(s, check)
   local force = game.forces.player
@@ -222,15 +226,15 @@ local function prepare(s, check)
     run_static_biter_and_peaceful_audit(check)
   end
 
-  s.request_to_generate_chunks({ 250, -90 }, 6)
+  s.request_to_generate_chunks({ 250, -90 + OY }, 6)
   s.force_generate_chunk_requests()
 
-  -- Clear any wild mapgen enemy nests/biters within 64-tile radar ALERT_RADIUS of `(312.5, -118.5)`
-  for _, entity in pairs(s.find_entities_filtered{ force = "enemy", area = { { 150, -200 }, { 400, -20 } } }) do
+  -- Clear any wild mapgen enemy nests/biters within 64-tile radar ALERT_RADIUS of `(312.5, -118.5 + OY)`
+  for _, entity in pairs(s.find_entities_filtered{ force = "enemy", area = { { 150, -200 + OY }, { 400, -22 + OY } } }) do
     entity.destroy()
   end
 
-  for _, entity in pairs(s.find_entities{ { 170, -150 }, { 328, -30 } }) do
+  for _, entity in pairs(s.find_entities{ { 170, -150 + OY }, { 328, -30 + OY } }) do
     if entity.type ~= "character" then
       entity.destroy()
     end
@@ -238,7 +242,7 @@ local function prepare(s, check)
 
   local tiles = {}
   for x = 170, 328 do
-    for y = -150, -30 do
+    for y = -150 + OY, -30 + OY do
       tiles[#tiles + 1] = { name = "refined-concrete", position = { x, y } }
     end
   end
@@ -315,8 +319,8 @@ local function prepare(s, check)
   power_hub(s, 220, -55)
   power_hub(s, 254, -55)
   power_hub(s, 288, -55)
-  s.create_entity{ name = "substation", position = { 254, -64 }, force = "player" }
-  s.create_entity{ name = "substation", position = { 288, -64 }, force = "player" }
+  s.create_entity{ name = "substation", position = { 254, -64 + OY }, force = "player" }
+  s.create_entity{ name = "substation", position = { 288, -64 + OY }, force = "player" }
 
   -- B1: Single 1.4 MW Laser -> Prism Tower (facing NORTH) -> Optical Absorber (tests idle relay!)
   r.pt_em_s1 = put(s, "er-laser-emitter", 219.5, -59.5, nil, "player", defines.direction.north)
@@ -358,7 +362,7 @@ local function prepare(s, check)
   --     So initially FCC has 0 radars within 128 tiles -> artillery MUST start `disabled_by_script`!
   -- --------------------------------------------------------------------------
   r.art_power_eei = power_hub(s, 173, -118)
-  s.create_entity{ name = "substation", position = { 181, -112 }, force = "player" }
+  s.create_entity{ name = "substation", position = { 181, -112 + OY }, force = "player" }
   r.fcc = put(s, "er-fire-control-center", 179.5, -112.5)
   r.fcc_comb = put(s, "constant-combinator", 179.5, -109.5)
   do
@@ -388,27 +392,27 @@ local function prepare(s, check)
   local path_tiles = {}
   -- Cell F1: Closed navigable `"water"` canal ring `[216..222] x [-143..-137]` around `(219.5, -139.5)`
   for wx = 216, 222 do
-    path_tiles[#path_tiles + 1] = { name = "water", position = { wx, -143 } }
-    path_tiles[#path_tiles + 1] = { name = "water", position = { wx, -137 } }
+    path_tiles[#path_tiles + 1] = { name = "water", position = { wx, -143 + OY } }
+    path_tiles[#path_tiles + 1] = { name = "water", position = { wx, -137 + OY } }
   end
-  for wy = -142, -138 do
+  for wy = -142 + OY, -138 + OY do
     path_tiles[#path_tiles + 1] = { name = "water", position = { 216, wy } }
     path_tiles[#path_tiles + 1] = { name = "water", position = { 222, wy } }
   end
 
   -- Cell F2: Closed `"deepwater"` deep-ocean ring `[232..238] x [-143..-137]` around `(235.5, -139.5)`
   for wx = 232, 238 do
-    path_tiles[#path_tiles + 1] = { name = "deepwater", position = { wx, -143 } }
-    path_tiles[#path_tiles + 1] = { name = "deepwater", position = { wx, -137 } }
+    path_tiles[#path_tiles + 1] = { name = "deepwater", position = { wx, -143 + OY } }
+    path_tiles[#path_tiles + 1] = { name = "deepwater", position = { wx, -137 + OY } }
   end
-  for wy = -142, -138 do
+  for wy = -142 + OY, -138 + OY do
     path_tiles[#path_tiles + 1] = { name = "deepwater", position = { 232, wy } }
     path_tiles[#path_tiles + 1] = { name = "deepwater", position = { 238, wy } }
   end
   s.set_tiles(path_tiles, false)
 
   -- Cell F3a: Natural `"cliff"` wall at `x = 252, y in [-144..-136]`
-  for cy = -144, -136, 4 do
+  for cy = -144 + OY, -136 + OY, 4 do
     s.create_entity{
       name = "cliff",
       position = { 252.0, cy },
@@ -437,10 +441,10 @@ local function prepare(s, check)
   -- Cell F5: Second sealed `"water"` canal ring `[300..306] x [-143..-137]` testing standard `medium-biter` blockade
   local std_canal_tiles = {}
   for wx = 300, 306 do
-    std_canal_tiles[#std_canal_tiles + 1] = { name = "water", position = { wx, -143 } }
-    std_canal_tiles[#std_canal_tiles + 1] = { name = "water", position = { wx, -137 } }
+    std_canal_tiles[#std_canal_tiles + 1] = { name = "water", position = { wx, -143 + OY } }
+    std_canal_tiles[#std_canal_tiles + 1] = { name = "water", position = { wx, -137 + OY } }
   end
-  for wy = -142, -138 do
+  for wy = -142 + OY, -138 + OY do
     std_canal_tiles[#std_canal_tiles + 1] = { name = "water", position = { 300, wy } }
     std_canal_tiles[#std_canal_tiles + 1] = { name = "water", position = { 306, wy } }
   end
@@ -490,40 +494,40 @@ local function run_step(t, check)
   -- Track live C++ unit trajectories during ticks 2..65, and snapshot inside/outside cell arrival!
   if t <= 65 then
     if r.u_skirm_cliff and r.u_skirm_cliff.valid then
-      local d = math.abs(r.u_skirm_cliff.position.y - (-140.0))
+      local d = math.abs(r.u_skirm_cliff.position.y - (-140.0 + OY))
       if d > (r.skirm_cliff_max_dev or 0) then r.skirm_cliff_max_dev = d end
     end
     if r.u_skirm_embank and r.u_skirm_embank.valid then
-      local d = math.abs(r.u_skirm_embank.position.y - (-140.0))
+      local d = math.abs(r.u_skirm_embank.position.y - (-140.0 + OY))
       if d > (r.skirm_embank_max_dev or 0) then r.skirm_embank_max_dev = d end
     end
     if r.u_amp_canal and r.u_amp_canal.valid then
       local p = r.u_amp_canal.position
-      if p.x > 217.2 and p.x < 221.8 and p.y > -142.2 and p.y < -137.8 then
+      if p.x > 217.2 and p.x < 221.8 and p.y > -142.2 + OY and p.y < -137.8 + OY then
         r.amp_entered_canal = true
       end
     end
     if r.u_fly_sealed and r.u_fly_sealed.valid then
       local p = r.u_fly_sealed.position
-      if p.x > 285.2 and p.x < 288.0 and p.y > -141.8 and p.y < -138.0 then
+      if p.x > 285.2 and p.x < 288.0 and p.y > -141.8 + OY and p.y < -138.0 + OY then
         r.fly_entered_sealed = true
       end
     end
     if r.u_std_canal and r.u_std_canal.valid then
       local p = r.u_std_canal.position
-      if p.x > 301.2 and p.x < 305.8 and p.y > -142.2 and p.y < -137.8 then
+      if p.x > 301.2 and p.x < 305.8 and p.y > -142.2 + OY and p.y < -137.8 + OY then
         r.std_entered_canal = true
       end
     end
     if r.u_amp_ocean and r.u_amp_ocean.valid then
       local p = r.u_amp_ocean.position
-      if p.x > 233.2 and p.x < 237.8 and p.y > -142.2 and p.y < -137.8 then
+      if p.x > 233.2 and p.x < 237.8 and p.y > -142.2 + OY and p.y < -137.8 + OY then
         r.amp_entered_ocean = true
       end
     end
     if r.u_amp_walls and r.u_amp_walls.valid then
       local p = r.u_amp_walls.position
-      if p.x > 315.2 and p.x < 318.0 and p.y > -141.8 and p.y < -138.0 then
+      if p.x > 315.2 and p.x < 318.0 and p.y > -141.8 + OY and p.y < -138.0 + OY then
         r.amp_entered_walls = true
       end
     end
@@ -641,7 +645,7 @@ local function run_step(t, check)
     check(is_open(r.air), "Dirty air trips clutch")
     check(r.test.valid and r.test.health < r.control.health, "Steam causes real damage")
     check(r.control.health == r.control.max_health, "Dry turret does not fire")
-    check(r.wall.health == r.wall.max_health and s.count_entities_filtered{ type = "fire", area = { { 170, -150 }, { 328, -30 } } } == 0,
+    check(r.wall.health == r.wall.max_health and s.count_entities_filtered{ type = "fire", area = { { 170, -150 + OY }, { 328, -30 + OY } } } == 0,
       "Steam neither hits allies nor starts fires")
     r.test.destroy()
     r.control.destroy()
@@ -826,8 +830,8 @@ local function run_step(t, check)
     s.create_entity{
       name = "er-pulse-projectile",
       force = "player",
-      position = { 292.0, -127.0 },
-      target = { 292.0, -120.0 },
+      position = { 292.0, -127.0 + OY },
+      target = { 292.0, -120.0 + OY },
       speed = 1
     }
 

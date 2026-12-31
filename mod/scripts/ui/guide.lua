@@ -62,7 +62,7 @@ topic("electromagnetism", "er-magnetic-sorter", "er-electromagnetism")
 topic("superconductivity", "er-superconducting-coil", "er-superconductivity")
 topic("highenergy", "er-particle-injector", "er-particle-acceleration")
 topic("ring", "er-bending-magnet", "er-particle-acceleration")
-topic("endgame", "er-joint-trial-hub", "er-ground-joint-trial")
+topic("endgame", "er-launch-pad", "er-launch-complex")
 
 function M.bind(entries, read_records)
   milestones, force_records = entries, read_records
@@ -135,7 +135,7 @@ local function snapshot(player)
     end
   end
   for _, entry in ipairs(milestones) do
-    if records[entry.id] ~= nil then
+    if records[entry.id] ~= nil or (entry.id == "first_rocket_launch" and records.first_joint_trial_victory ~= nil) then
       state.count = state.count + 1
       state.done[entry.page] = true
       signature[#signature + 1] = entry.id

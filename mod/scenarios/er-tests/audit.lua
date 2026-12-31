@@ -43,8 +43,9 @@ ALL_ENTITIES = {
   "er-sensor-bridge", "er-analog-gauge", "er-signal-filter", "er-signal-delay",
   "er-signal-timer", "er-pulse-counter", "er-memory-latch", "er-hysteresis-switch",
   "er-signal-selector", "er-step-sequencer",
-  -- Endgame, modular defense and terrain (7)
-  "er-joint-trial-hub", "er-steam-turret", "er-prism-tower", "er-cryo-turret",
+  -- Aerospace Launch Complex, modular defense and terrain (10 active; er-joint-trial-hub retired to hidden migration prototype)
+  "er-rocket-assembly-bay", "er-propellant-umbilical", "er-launch-control-station", "er-launch-pad",
+  "er-steam-turret", "er-prism-tower", "er-cryo-turret",
   "er-fire-control-center", "er-heavy-artillery", "er-rock-embankment",
   -- Macro-Transport (6)
   "er-port", "er-cargo-ship", "er-cargo-barge", "er-tanker-barge",
@@ -52,15 +53,19 @@ ALL_ENTITIES = {
 }
 
 ALL_ITEMS = {
-  -- 8 Flat Discipline Science Cards + hidden legacy tool
+  -- 8 Flat Discipline Science Cards + hidden legacy tool + aerospace modular hardware (#38)
   "er-card-mechanical", "er-card-material", "er-card-thermal", "er-card-fluid",
   "er-card-chemical", "er-card-electrical", "er-card-optical", "er-card-control",
   "er-engineering-data",
+  "er-rocket-stage", "er-orbital-payload", "er-orbital-telemetry",
   -- Universal Reusable Intermediates (note: er-quartz-sand is also in the 16 solid resource items below)
   "er-iron-rod", "er-steel-ball", "er-bearing",
   "er-electromagnetic-coil", "er-small-motor", "er-precision-frame",
   "er-glass-sheet", "er-optical-glass",
   "er-superconducting-wire", "er-high-energy-matrix",
+  -- 5 Industrial-Identity Engineering Modules (#27)
+  "er-mod-high-speed-bearing", "er-mod-carbide-tooling", "er-mod-thermal-insulation",
+  "er-mod-catalyst-bed", "er-mod-precision-metrology",
   -- Ordnance, Terrain, Transport & Field Equipment
   "er-induction-magazine", "er-pulse-rocket",
   "er-starter-suit", "er-work-suit", "er-mobility-armor", "er-engineering-exosuit",
@@ -92,6 +97,7 @@ ALL_FLUIDS = {
   "er-thermal-coolant", "er-reflux-vapor", "er-coal-gas",
   "er-natural-gas", "er-subterranean-brine",
   "er-wastewater", "er-acid-effluent",
+  "er-conditioned-propellant",
   "er-mech-drive"
 }
 
@@ -117,7 +123,7 @@ local function audit(assert_true, tlog)
   local modules = {}
   for _, name in ipairs(loaded) do modules[name] = true end
   for _, name in ipairs({
-    "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy", "chemistry", "cryogenics",
+    "quality_hopper", "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy", "chemistry", "cryogenics",
     "electromagnetism", "optics", "highenergy", "control_elements", "endgame", "terrain", "transport",
     "milestones", "commissions", "equipment", "motion", "research", "gui"
   }) do
@@ -134,6 +140,11 @@ local function audit(assert_true, tlog)
     assert_true(prototypes.entity[legacy_id] ~= nil and prototypes.recipe[legacy_id] == nil,
       "Legacy " .. legacy_id .. " retired from active recipes while preserving entity migration safety")
   end
+  local legacy_hub_ent = prototypes.entity["er-joint-trial-hub"]
+  local legacy_hub_rec = prototypes.recipe["er-joint-trial-hub"]
+  assert_true(legacy_hub_ent ~= nil and legacy_hub_ent.hidden
+    and legacy_hub_rec ~= nil and legacy_hub_rec.hidden and not legacy_hub_rec.enabled,
+    "Legacy er-joint-trial-hub retired to hidden migration-safe prototype (superseded by er-launch-pad complex)")
 
   -- Finite Geothermal Fissure resource & retired piped er-air-duct contract
   local geo_vent = prototypes.entity["er-geothermal-vent"]

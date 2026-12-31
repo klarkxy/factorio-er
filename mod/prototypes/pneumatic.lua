@@ -8,6 +8,24 @@
 
 local gfx = require("prototypes.sounds_and_sprites")
 
+local FULL_EFFECTS = { "speed", "consumption", "productivity", "pollution", "quality" }
+
+local function make_effect_receiver()
+  return {
+    uses_local_effects = true,
+    uses_module_effects = true,
+    uses_beacon_effects = false,
+    uses_surface_effects = true,
+    speed_limits = { low = -0.98, high = 100 }
+  }
+end
+
+for _, cat in ipairs({ "er-passive-facility-drive", "er-electric-fan-drive" }) do
+  if not (data.raw["recipe-category"] and data.raw["recipe-category"][cat]) then
+    data:extend({ { type = "recipe-category", name = cat } })
+  end
+end
+
 local function tint_sprite_tree(node, tint)
   if type(node) ~= "table" then return end
   if node.filename then
@@ -80,40 +98,57 @@ else
 end
 
 data:extend({
-  -- 1. ER Blower (2x2 RPM-driven open 4-way airflow plume 2x6)
+  -- 1. ER Blower (2x2 RPM-driven open 4-way airflow plume 2x6, 2 module slots)
   {
-    type = "simple-entity-with-owner",
+    type = "assembling-machine",
     name = "er-blower",
     icons = gfx.icons("er-blower", "pneumatic"),
-    flags = { "placeable-neutral", "placeable-player", "player-creation" },
+    flags = { "placeable-neutral", "placeable-player", "player-creation", "no-automated-item-insertion", "no-automated-item-removal" },
     minable = { mining_time = 0.2, result = "er-blower" },
     max_health = 200,
     collision_box = { { -0.8, -0.8 }, { 0.8, 0.8 } },
     selection_box = { { -1.0, -1.0 }, { 1.0, 1.0 } },
-    picture = gfx.entity_sprite_4way("er-blower", 2, 2),
+    crafting_categories = { "er-passive-facility-drive" },
+    fixed_recipe = "er-passive-facility-cycle",
+    show_recipe_icon = false,
+    show_recipe_icon_on_map = false,
+    crafting_speed = 1.0,
+    module_slots = 2,
+    energy_usage = "1W",
+    energy_source = { type = "void" },
+    allowed_effects = FULL_EFFECTS,
+    effect_receiver = make_effect_receiver(),
+    vector_to_place_result = { 0, -1.35 },
+    graphics_set = gfx.crafting_graphics_set("er-blower", 2, 2),
     working_sound = gfx.working_sound("pneumatic")
   },
 
-  -- 2. ER Electric Fan (2x2 electric 250kW open 4-way airflow plume 2x8, base strength 1.4)
+  -- 2. ER Electric Fan (2x2 electric 250kW open 4-way airflow plume 2x8, base strength 1.4, 2 module slots)
   {
-    type = "electric-energy-interface",
+    type = "assembling-machine",
     name = "er-electric-fan",
     icons = gfx.icons("er-electric-fan", "pneumatic"),
-    flags = { "placeable-neutral", "placeable-player", "player-creation" },
+    flags = { "placeable-neutral", "placeable-player", "player-creation", "no-automated-item-insertion", "no-automated-item-removal" },
     minable = { mining_time = 0.2, result = "er-electric-fan" },
     max_health = 200,
-    gui_mode = "none",
     collision_box = { { -0.8, -0.8 }, { 0.8, 0.8 } },
     selection_box = { { -1.0, -1.0 }, { 1.0, 1.0 } },
+    crafting_categories = { "er-electric-fan-drive" },
+    fixed_recipe = "er-electric-fan-cycle",
+    show_recipe_icon = false,
+    show_recipe_icon_on_map = false,
+    crafting_speed = 1.0,
+    module_slots = 2,
+    energy_usage = "250kW",
     energy_source = {
       type = "electric",
       usage_priority = "secondary-input",
-      buffer_capacity = "500kJ",
-      input_flow_limit = "500kW"
+      buffer_capacity = "500kJ"
     },
-    energy_production = "0W",
-    energy_usage = "250kW",
-    pictures = gfx.entity_sprite_4way("er-electric-fan", 2, 2),
+    allowed_effects = FULL_EFFECTS,
+    effect_receiver = make_effect_receiver(),
+    vector_to_place_result = { 0, -1.35 },
+    graphics_set = gfx.crafting_graphics_set("er-electric-fan", 2, 2),
     working_sound = gfx.working_sound("pneumatic")
   },
 

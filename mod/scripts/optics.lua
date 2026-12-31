@@ -114,6 +114,8 @@ local LOW_PROFILE_NAMES = {
   ["er-underground-heat-pipe"] = true,
   ["er-cooling-fin"]           = true,
   ["er-quality-hopper"]        = true,
+  ["er-quality-hopper-2"]      = true,
+  ["er-quality-hopper-4"]      = true,
   ["small-lamp"]               = true
 }
 
@@ -395,16 +397,24 @@ local function get_lens_module_multiplier(entity)
       for i = 1, #inv do
         local st = inv[i]
         if st and st.valid_for_read then
-          local eff = st.prototype and st.prototype.module_effects
-          if eff then
-            local sp = (eff.speed and eff.speed > 0) and eff.speed or 0
-            local pr = (eff.productivity and eff.productivity > 0) and (eff.productivity * 1.5) or 0
-            local ql = (eff.quality and eff.quality > 0) and (eff.quality * 3.0) or 0
-            local m_add = sp + pr + ql
-            if m_add <= 0 then m_add = 0.25 end
-            bonus = bonus + m_add
+          local qname = (st.quality and st.quality.name) or "normal"
+          local qproto = prototypes and prototypes.quality and prototypes.quality[qname]
+          local qmult = (qproto and qproto.default_multiplier) or 1.0
+          if st.name == "er-mod-precision-metrology" then
+            -- Precision Metrology Rig aligns lens optics up to 4.0x multiplier (2.0 * 4.0 = 8.0x focus ceiling!)
+            bonus = bonus + (1.50 * qmult) * st.count
           else
-            bonus = bonus + 0.35
+            local eff = st.prototype and st.prototype.module_effects
+            if eff then
+              local sp = (eff.speed and eff.speed > 0) and (eff.speed * qmult) or 0
+              local pr = (eff.productivity and eff.productivity > 0) and (eff.productivity * 1.5 * qmult) or 0
+              local ql = (eff.quality and eff.quality > 0) and (eff.quality * 15.0 * qmult) or 0
+              local m_add = sp + pr + ql
+              if m_add <= 0 then m_add = 0.25 end
+              bonus = bonus + m_add * st.count
+            else
+              bonus = bonus + 0.35 * st.count
+            end
           end
         end
       end
@@ -413,10 +423,10 @@ local function get_lens_module_multiplier(entity)
   if bonus <= 0 and entity.effects then
     local sp = math.max(0, entity.effects.speed or 0)
     local pr = math.max(0, (entity.effects.productivity or 0) * 1.5)
-    local ql = math.max(0, (entity.effects.quality or 0) * 3.0)
+    local ql = math.max(0, (entity.effects.quality or 0) * 15.0)
     bonus = sp + pr + ql
   end
-  return math.min(2.0, 1.0 + bonus)
+  return math.min(4.0, 1.0 + bonus)
 end
 
 -- Attainable thermal absorber ceiling: T_max(I) = min(1200, 150 + 0.35 * sqrt(I [W]))

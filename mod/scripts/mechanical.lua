@@ -19,6 +19,7 @@
 
 local energy = require("scripts.util.energy")
 local inspect = require("scripts.util.inspector")
+local fmods = require("scripts.util.facility_modules")
 
 local M = {}
 
@@ -1311,7 +1312,20 @@ function M.update(tick, dt_ticks)
             ready_consumers[#ready_consumers + 1] = u
             has_any_consumer_work = true
             local sub = subshafts[n.sub_id]
-            sub_work_ideal[n.sub_id] = (sub_work_ideal[n.sub_id] or 0) + (sp.tau or 15.0) * sub.rho
+            local m_tau = 1.0
+            if sp.kind == "blower" then
+              m_tau = math.max(0.2, 1.0 + (ent.consumption_bonus or 0))
+            elseif ent.get_module_inventory then
+              local fx = fmods.get_effects(ent, u)
+              local er_cons = 0.40 * (fx.by_name["er-mod-high-speed-bearing"] or 0)
+                + 0.50 * (fx.by_name["er-mod-carbide-tooling"] or 0)
+                - 0.30 * (fx.by_name["er-mod-thermal-insulation"] or 0)
+                + 0.30 * (fx.by_name["er-mod-catalyst-bed"] or 0)
+              if math.abs(er_cons) > 1e-4 then
+                m_tau = math.max(0.2, 1.0 + er_cons)
+              end
+            end
+            sub_work_ideal[n.sub_id] = (sub_work_ideal[n.sub_id] or 0) + (sp.tau or 15.0) * m_tau * sub.rho
           end
         end
       end
@@ -1405,24 +1419,38 @@ function M.update(tick, dt_ticks)
         end
       end
 
-      -- Survey Flywheels
+      -- Survey Flywheels (module-scaled kinetic capacity & torque rate along real shaft connections!)
       local fw_total_j = 0
-      local fw_cap_j = #net.flywheels * FLYWHEEL_MAX_JOULES
+      local fw_cap_j = 0
+      local fw_max_dis_sum_nm = 0
       local fw_needs_charge = false
       for i = 1, #net.flywheels do
-        local fn = nodes[net.flywheels[i]]
+        local f_unit = net.flywheels[i]
+        local fn = nodes[f_unit]
         if fn and fn.entity.valid then
+          local fx = fmods.get_effects(fn.entity, f_unit)
+          local m_cap = math.max(0.5, 1.0 + math.max(0, fx.speed or 0))
+          local m_rate = math.max(0.5, 1.0 + (fx.speed or 0))
+          local m_bleed = math.max(0.2, 1.0 + math.min(0, fx.consumption or 0))
+          local max_j = FLYWHEEL_MAX_JOULES * m_cap
+          fn.max_joules = max_j
+          fn.max_chg_nm = FLYWHEEL_MAX_CHG_NM * m_rate
+          fn.max_dis_nm = FLYWHEEL_MAX_DIS_NM * m_rate
+          fw_cap_j = fw_cap_j + max_j
+          fw_max_dis_sum_nm = fw_max_dis_sum_nm + fn.max_dis_nm
+          -- 1st-Law kinetic energy conservation: if bearings are removed while charged above new `max_j`,
+          -- do NOT destroy stored Joules — block further charging (`sj >= max_j`) and let excess discharge!
           if sim_dt_sec > 0 then
             fn.last_delta_rpm = 0
             fn.last_delta_w = 0
             -- Passive bearing bleed when spinning
             if (fn.stored_joules or 0) > 0 then
-              fn.stored_joules = math.max(0, fn.stored_joules - FLYWHEEL_BLEED_W * sim_dt_sec)
+              fn.stored_joules = math.max(0, fn.stored_joules - (FLYWHEEL_BLEED_W * m_bleed) * sim_dt_sec)
             end
           end
           local sj = fn.stored_joules or 0
           fw_total_j = fw_total_j + sj
-          if sj < FLYWHEEL_MAX_JOULES - 500.0 then
+          if sj < max_j - 500.0 then
             fw_needs_charge = true
           end
         end
@@ -1480,7 +1508,12 @@ function M.update(tick, dt_ticks)
 
           elseif sp.kind == "windmill" or sp.kind == "large_windmill" then
             local wake_mult = n.in_wake and 0.50 or 1.0
-            local base_tau = sp.tau * wake_mult
+            local m_wind = 1.0
+            if sp.kind == "large_windmill" then
+              local fx = fmods.get_effects(ent, u)
+              m_wind = math.max(0.5, 1.0 + 0.5 * (fx.speed or 0))
+            end
+            local base_tau = sp.tau * wake_mult * m_wind
             local air_tau = 0
             if pneumatic and pneumatic.get_wind_coupling_boost then
               local _, gain_w = pneumatic.get_wind_coupling_boost(ent)
@@ -1609,7 +1642,8 @@ function M.update(tick, dt_ticks)
           local fn = nodes[net.flywheels[i]]
           local sub = fn and subshafts[fn.sub_id]
           if fn and sub and (fn.stored_joules or 0) > 100.0 then
-            local fw_local_rpm = FLYWHEEL_REF_RPM * math.sqrt(math.min(1.0, fn.stored_joules / FLYWHEEL_MAX_JOULES))
+            local max_j = fn.max_joules or FLYWHEEL_MAX_JOULES
+            local fw_local_rpm = FLYWHEEL_REF_RPM * math.sqrt(math.min(1.0, fn.stored_joules / max_j))
             nom_root_rpm = math.max(nom_root_rpm, fw_local_rpm / sub.rho)
           end
         end
@@ -1625,15 +1659,16 @@ function M.update(tick, dt_ticks)
         if gn and gn.entity.valid then
           local sub = subshafts[gn.sub_id]
           local eff_pow = GEAR_EFF ^ (sub.gear_hops or 0)
+          local gen_tau_cap = gn.gen_max_tau or 150.0
           local g_tau = 0
           if (gn.gen_demand_tau_override or 0) > 0 then
-            g_tau = math.min(150.0, gn.gen_demand_tau_override)
+            g_tau = math.min(gen_tau_cap, gn.gen_demand_tau_override)
           elseif (gn.gen_demand_rpm or 0) > 0 and nom_root_rpm > 0.5 then
             local req_mech_w = gn.gen_demand_rpm * energy.WATTS_PER_RPM
             local est_local_rpm = math.max(15.0, nom_root_rpm * sub.rho)
-            local max_drive_ref = prelim_avail_ref + ((fw_total_j > 100.0) and (FLYWHEEL_MAX_DIS_NM * sub.rho) or 0)
+            local max_drive_ref = prelim_avail_ref + ((fw_total_j > 100.0) and (math.max(FLYWHEEL_MAX_DIS_NM, fw_max_dis_sum_nm) * sub.rho) or 0)
             local gov_cap_local = (max_drive_ref > 0) and (0.85 * max_drive_ref * eff_pow / sub.rho) or 0
-            g_tau = math.min(150.0, gov_cap_local, req_mech_w / (KAPPA * est_local_rpm))
+            g_tau = math.min(gen_tau_cap, gov_cap_local, req_mech_w / (KAPPA * est_local_rpm))
           end
           if g_tau > 0 then
             local g_ideal = g_tau * sub.rho
@@ -1690,12 +1725,14 @@ function M.update(tick, dt_ticks)
               if fn and fn.entity.valid and sub then
                 local eff_pow = GEAR_EFF ^ (sub.gear_hops or 0)
                 local local_nom_rpm = nom_root_rpm * sub.rho
-                local target_j = FLYWHEEL_MAX_JOULES * math.min(1.0, (local_nom_rpm / FLYWHEEL_REF_RPM) ^ 2)
+                local max_j = fn.max_joules or FLYWHEEL_MAX_JOULES
+                local max_chg_nm = fn.max_chg_nm or FLYWHEEL_MAX_CHG_NM
+                local target_j = max_j * math.min(1.0, (local_nom_rpm / FLYWHEEL_REF_RPM) ^ 2)
                 local cur_j = fn.stored_joules or 0
                 if target_j > cur_j + 10.0 then
                   local room_j = target_j - cur_j
                   local max_tau_local = math.min(
-                    FLYWHEEL_MAX_CHG_NM,
+                    max_chg_nm,
                     room_j / (FW_EFF * KAPPA * math.max(1.0, local_nom_rpm) * sim_dt_sec)
                   )
                   local max_tau_ref = (max_tau_local * sub.rho) / eff_pow
@@ -1703,7 +1740,7 @@ function M.update(tick, dt_ticks)
                   if take_ref > 1e-4 then
                     local mech_in_w = KAPPA * nom_root_rpm * take_ref * eff_pow
                     local added_j = mech_in_w * FW_EFF * sim_dt_sec
-                    fn.stored_joules = math.min(FLYWHEEL_MAX_JOULES, cur_j + added_j)
+                    fn.stored_joules = math.min(max_j, cur_j + added_j)
                     fn.last_delta_w = -mech_in_w
                     fn.last_delta_rpm = -mech_in_w / energy.WATTS_PER_RPM
                     surplus_ref = surplus_ref - take_ref
@@ -1725,9 +1762,10 @@ function M.update(tick, dt_ticks)
                 if fn and fn.entity.valid and sub and (fn.stored_joules or 0) > 50.0 then
                   local eff_pow = GEAR_EFF ^ (sub.gear_hops or 0)
                   local cur_j = fn.stored_joules
+                  local max_dis_nm = fn.max_dis_nm or FLYWHEEL_MAX_DIS_NM
                   local max_out_w = (cur_j * FW_EFF) / sim_dt_sec
                   local max_tau_ref_energy = (max_out_w * eff_pow) / (KAPPA * nom_root_rpm)
-                  local max_tau_ref_cap = FLYWHEEL_MAX_DIS_NM * sub.rho * eff_pow
+                  local max_tau_ref_cap = max_dis_nm * sub.rho * eff_pow
                   local give_ref = math.min(deficit_ref, max_tau_ref_energy, max_tau_ref_cap)
                   if give_ref > 1e-4 then
                     local delivered_w = (KAPPA * nom_root_rpm * give_ref) / eff_pow
@@ -1752,8 +1790,9 @@ function M.update(tick, dt_ticks)
       for i = 1, #net.flywheels do
         local fn = nodes[net.flywheels[i]]
         local sj = (fn and fn.stored_joules) or 0
+        local max_j = (fn and fn.max_joules) or FLYWHEEL_MAX_JOULES
         fw_total_j = fw_total_j + sj
-        if sj < FLYWHEEL_MAX_JOULES - 500.0 then fw_needs_charge = true end
+        if sj < max_j - 500.0 then fw_needs_charge = true end
       end
 
       -- ----------------------------------------------------------------------
@@ -2281,6 +2320,14 @@ function M.set_generator_rpm_demand(unit_number, rpm)
   end
 end
 
+function M.set_generator_max_tau(unit_number, max_tau)
+  local mech = get_mech()
+  local node = mech.nodes[unit_number]
+  if node then
+    node.gen_max_tau = math.max(10.0, max_tau or 150.0)
+  end
+end
+
 function M.set_dynamic_load(unit_number, tau_demand)
   local mech = get_mech()
   local node = mech.nodes[unit_number]
@@ -2338,6 +2385,9 @@ function M.get_debug_snapshot(unit_number)
     manual_engaged = node.manual_engaged,
     gear_ratio_mode = node.gear_ratio_mode,
     stored_joules = node.stored_joules or 0,
+    max_joules = node.max_joules or FLYWHEEL_MAX_JOULES,
+    max_dis_nm = node.max_dis_nm or FLYWHEEL_MAX_DIS_NM,
+    last_tau_out = node.last_tau_out or 0,
     shaft_mask = node.shaft_mask,
     ug_partner = node.ug_partner,
     rotor_valid = (node.rotor_render ~= nil and node.rotor_render.valid),
@@ -2595,11 +2645,12 @@ function M.get_inspector_data(unit_number, localised)
 
   elseif node.kind == "flywheel" then
     local sj = node.stored_joules or 0
-    local pct = (sj / FLYWHEEL_MAX_JOULES) * 100.0
+    local max_j = node.max_joules or FLYWHEEL_MAX_JOULES
+    local pct = math.min(160.0, (sj / math.max(1.0, max_j)) * 100.0)
     local dw = node.last_delta_w or 0
     metrics[#metrics + 1] = {
       label = T("stored-energy", "Stored Kinetic Energy"),
-      value = string.format("%.2f / %.2f MJ (%.0f%%)", sj / 1e6, FLYWHEEL_MAX_JOULES / 1e6, pct)
+      value = string.format("%.2f / %.2f MJ (%.0f%%)", sj / 1e6, max_j / 1e6, pct)
     }
     if dw > 500 then
       status_text, status_level = T("discharging", "Discharging (+%s)", energy.format_watts(dw)), "warn"

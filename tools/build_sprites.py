@@ -196,6 +196,9 @@ STATIC_ENTITIES: list[tuple[str, str, int, int]] = [
     ("er-step-sequencer", "control", 2, 2),
     ("er-prism-tower", "optics", 2, 2),
     ("er-fire-control-center", "control", 3, 3),
+    ("er-rocket-assembly-bay", "endgame", 5, 5),
+    ("er-propellant-umbilical", "endgame", 3, 3),
+    ("er-launch-control-station", "endgame", 3, 3),
 ]
 
 OPTICS_8WAY_VARIATION_ENTITIES: list[tuple[str, int, int]] = [
@@ -832,10 +835,11 @@ def build_all() -> dict[str, Any]:
             "height": 256,
         }
 
-    # 5. Register procedural 3D orthographic 8-way optical & 10 control entities
+    # 5. Register procedural 3D orthographic 8-way optical, 10 control & aerospace launch complex entities
     subprocess.run([sys.executable, "tools/art/build_optics_sprites.py"], cwd=REPO_ROOT, check=True)
     subprocess.run([sys.executable, "tools/art/build_control_sprites.py"], cwd=REPO_ROOT, check=True)
     subprocess.run([sys.executable, "tools/art/build_defense_sprites.py"], cwd=REPO_ROOT, check=True)
+    subprocess.run([sys.executable, "tools/art/build_aerospace_sprites.py"], cwd=REPO_ROOT, check=True)
     for entity_id, domain, tile_w, tile_h in STATIC_ENTITIES:
         out_w = tile_w * PX_PER_TILE
         out_h = tile_h * PX_PER_TILE
@@ -874,6 +878,11 @@ def build_all() -> dict[str, Any]:
         for section in ("icons", "technologies", "misc"):
             for k, v in (prev.get(section) or {}).items():
                 manifest[section].setdefault(k, v)
+    # Re-apply directional/icon manifest metadata for control & aerospace entities
+    MANIFEST_PATH.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+    subprocess.run([sys.executable, "tools/art/build_control_sprites.py"], cwd=REPO_ROOT, check=True)
+    subprocess.run([sys.executable, "tools/art/build_aerospace_sprites.py"], cwd=REPO_ROOT, check=True)
+    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
 
     return manifest
 

@@ -141,10 +141,16 @@ function M.ensure(default_version)
   local prot = ensure_table(er, "protection")
   ensure_table(prot, "states")
 
-  -- Endgame Joint-Run domain
+  -- Endgame Aerospace Launch Complex & Legacy Joint-Run Migration domain (#38)
   local eg = ensure_table(er, "endgame")
   ensure_table(eg, "hubs")
+  ensure_table(eg, "bays")
+  ensure_table(eg, "umbilicals")
+  ensure_table(eg, "control_stations")
+  ensure_table(eg, "pads")
+  ensure_table(eg, "launches_by_force")
   if eg.trials_completed == nil then eg.trials_completed = 0 end
+  if eg.rockets_launched == nil then eg.rockets_launched = 0 end
 
   -- Terrain domain (#25)
   local terrain = ensure_table(er, "terrain")
@@ -185,6 +191,14 @@ function M.ensure(default_version)
   ensure_table(eq, "monitor_state")
   ensure_table(eq, "alert_cooldowns")
   ensure_table(er, "ui")
+
+  -- Issue #27: Mixed-Quality Input Hoppers (populated only when `quality` mod is active)
+  -- and 2-slot Public-Facility Module Proxies (`er-generator`, `er-thermal-accumulator`)
+  local qh = ensure_table(er, "quality_hoppers")
+  ensure_table(qh, "by_machine")
+  ensure_table(qh, "starved")
+  ensure_table(qh, "pending_quality")
+  ensure_table(er, "facility_modules")
 
   return er
 end

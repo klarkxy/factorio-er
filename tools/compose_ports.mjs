@@ -63,8 +63,13 @@ function fitting(side, offset, kind, w, h, behind) {
 const entityDir = 'mod/graphics/entity'
 const png = (file, ...args) => execFileSync('magick', [...args, '-strip', '-depth', '8', 'PNG32:'+file])
 const specs = JSON.parse(readFileSync(0, 'utf8'))
+const aerospaceStatic = new Set([
+  'er-rocket-assembly-bay',
+  'er-propellant-umbilical',
+  'er-launch-control-station',
+])
 for (const [id, spec] of Object.entries(specs)) {
-  if (spec.domain === 'control') continue
+  if (spec.domain === 'control' || aerospaceStatic.has(id)) continue
   const key = id.slice(3)
   const base = entityDir+'/'+id
   const source = 'tools/art/bodies/'+id+'.png'

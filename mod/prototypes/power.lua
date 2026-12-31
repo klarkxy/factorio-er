@@ -21,8 +21,8 @@ data:extend({
     energy_source = {
       type = "electric",
       usage_priority = "primary-output",
-      buffer_capacity = "5MJ",
-      output_flow_limit = "3.2MW"
+      buffer_capacity = "8MJ",
+      output_flow_limit = "8MW"
     },
     energy_production = "0W",
     energy_usage = "0W",

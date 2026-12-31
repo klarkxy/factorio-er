@@ -11,6 +11,7 @@
 local er_storage = require("scripts.util.storage")
 local energy = require("scripts.util.energy")
 local inspect = require("scripts.util.inspector")
+local protection = require("scripts.util.protection")
 
 local M = {}
 
@@ -55,6 +56,76 @@ local function collect_fluidbox_links(entity, index, seg_set, direct_units)
         end
         if nb.index and nb.index >= 1 and nb.index <= (ne.fluids_count or 0) and ne.has_fluid_segment(nb.index) then
           seg_set[ne.get_fluid_segment_id(nb.index)] = true
+        end
+      end
+    end
+  end
+end
+
+-- Port-verified fallback for Input #2 (South reflux port {0, +1} in North frame) when a 1-fluid
+-- recipe (e.g. er-distill-crude-balanced) leaves fluidbox #2 unassigned or omitted from fluids_count.
+-- Strictly verifies coaxial port-tile alignment (zero lateral bounding-box overlap matches).
+local function reflux_outward_step(dir)
+  if dir == defines.direction.east then
+    return -1.0, 0.0, defines.direction.west, defines.direction.east
+  elseif dir == defines.direction.south then
+    return 0.0, -1.0, defines.direction.north, defines.direction.south
+  elseif dir == defines.direction.west then
+    return 1.0, 0.0, defines.direction.east, defines.direction.west
+  end
+  return 0.0, 1.0, defines.direction.south, defines.direction.north
+end
+
+local function collect_reflux_port_links(entity, index, seg_set, direct_units)
+  if index and index >= 1 and index <= (entity.fluids_count or 0) then
+    collect_fluidbox_links(entity, index, seg_set, direct_units)
+  end
+  if next(seg_set) ~= nil or next(direct_units) ~= nil then
+    return
+  end
+  if not (entity and entity.valid) then return end
+  local ux, uy, _, into_stage_dir = reflux_outward_step(entity.direction)
+  local sx, sy = entity.position.x, entity.position.y
+  local port_tile_x, port_tile_y = sx + ux * 2.0, sy + uy * 2.0
+  local cond_x, cond_y = sx + ux * 3.0, sy + uy * 3.0
+
+  local hits = entity.surface.find_entities_filtered({
+    area = {
+      { math.min(port_tile_x, cond_x) - 0.35, math.min(port_tile_y, cond_y) - 0.35 },
+      { math.max(port_tile_x, cond_x) + 0.35, math.max(port_tile_y, cond_y) + 0.35 }
+    },
+    force = entity.force
+  })
+  for i = 1, #hits do
+    local ne = hits[i]
+    if ne and ne.valid and ne ~= entity then
+      if ne.name == "er-reflux-condenser"
+        and ne.direction == entity.direction
+        and math.abs(ne.position.x - cond_x) < 0.2
+        and math.abs(ne.position.y - cond_y) < 0.2
+        and ne.unit_number then
+        direct_units[ne.unit_number] = true
+      elseif ne.type == "pipe"
+        and math.abs(ne.position.x - port_tile_x) < 0.2
+        and math.abs(ne.position.y - port_tile_y) < 0.2
+        and (ne.fluids_count or 0) >= 1 and ne.has_fluid_segment(1) then
+        seg_set[ne.get_fluid_segment_id(1)] = true
+      elseif ne.type == "pipe-to-ground"
+        and ne.direction == into_stage_dir
+        and math.abs(ne.position.x - port_tile_x) < 0.2
+        and math.abs(ne.position.y - port_tile_y) < 0.2
+        and (ne.fluids_count or 0) >= 1 and ne.has_fluid_segment(1) then
+        seg_set[ne.get_fluid_segment_id(1)] = true
+      elseif ne.type == "pump"
+        and ne.direction == into_stage_dir
+        and math.abs(ne.position.x - (sx + ux * 2.5)) < 0.2
+        and math.abs(ne.position.y - (sy + uy * 2.5)) < 0.2
+        and (ne.fluids_count or 0) >= 1 then
+        local out_idx = ne.fluids_count
+        if ne.has_fluid_segment(out_idx) then
+          seg_set[ne.get_fluid_segment_id(out_idx)] = true
+        elseif ne.has_fluid_segment(1) then
+          seg_set[ne.get_fluid_segment_id(1)] = true
         end
       end
     end
@@ -293,6 +364,25 @@ function M.update(tick, dt_ticks)
             found_reflux_out = true
             local direct_targets = {}
             collect_fluidbox_links(entity, idx, active_reflux_segs[sidx], direct_targets)
+            -- Also register exact coaxial direct-touching Distillation Stage when its 1-fluid recipe omits Input #2
+            local _, _, _, out_dir = reflux_outward_step(entity.direction)
+            local ox, oy = 0.0, -3.0
+            if out_dir == defines.direction.east then ox, oy = 3.0, 0.0
+            elseif out_dir == defines.direction.south then ox, oy = 0.0, 3.0
+            elseif out_dir == defines.direction.west then ox, oy = -3.0, 0.0 end
+            local tx, ty = entity.position.x + ox, entity.position.y + oy
+            local near_stages = entity.surface.find_entities_filtered({
+              name = "er-distillation-stage",
+              area = { { tx - 0.25, ty - 0.25 }, { tx + 0.25, ty + 0.25 } },
+              force = entity.force
+            })
+            for k = 1, #near_stages do
+              local st = near_stages[k]
+              if st and st.valid and st.direction == entity.direction and st.unit_number
+                and math.abs(st.position.x - tx) < 0.2 and math.abs(st.position.y - ty) < 0.2 then
+                direct_targets[st.unit_number] = true
+              end
+            end
             if next(direct_targets) ~= nil then
               active_reflux_condensers[sidx][unit] = direct_targets
             end
@@ -341,9 +431,12 @@ function M.update(tick, dt_ticks)
             collect_fluidbox_links(entity, i, feed_in_segs, feed_in_units)
           else
             -- Input #2 (South port {0, 1}) is the dedicated reflux input port
-            collect_fluidbox_links(entity, i, reflux_in_segs, reflux_in_units)
+            collect_reflux_port_links(entity, i, reflux_in_segs, reflux_in_units)
           end
         end
+      end
+      if in_ordinal < 2 then
+        collect_reflux_port_links(entity, 0, reflux_in_segs, reflux_in_units)
       end
 
       for sid in pairs(all_in_segs) do
@@ -540,22 +633,63 @@ function M.update(tick, dt_ticks)
       rec.has_reflux = has_ref
       rec.effective_stages = effective_stages
 
+      -- Issue #35 Column Thermal Cracking / Reflux Starvation Protection Envelope:
+      -- Safe jacket window is [165 °C, 520 °C] standard (460 °C on reflux-cracking cuts without reflux;
+      -- 620 °C when active overhead reflux vapor cools the column).
+      local cur_t = entity.temperature or 15.0
+      local recipe = entity.get_recipe()
+      local rname = recipe and recipe.name or nil
+      local needs_reflux_cut = (rname == "er-distill-crude-light-bias" or rname == "er-distill-heavy-cut")
+      local safe_ceil = has_ref and 620.0 or (needs_reflux_cut and 460.0 or 520.0)
+      local deficit = -1.0
+      if recipe and cur_t > safe_ceil then
+        deficit = math.min(1.0, 0.35 + (cur_t - safe_ceil) / 100.0)
+      elseif recipe and cur_t > (safe_ceil - 25.0) and not has_ref then
+        deficit = -0.25
+      end
+
+      local p_state, derate_mult, p_rec = protection.step_unit(entity, {
+        deficit = deficit,
+        k_up = 1.0 / 15.0,
+        k_down = 0.75 / 12.0,
+        reason_key = "distill-overdrive",
+        recovery_key = "distill-restore-reflux",
+        reason_arg = string.format("%.0f °C", cur_t),
+        manage_disable = true
+      })
+
+      if p_rec and p_rec.tripped and cur_t > 450.0 then
+        -- Column relief vent prevents runaway above safe_ceil + 4 °C without reflux, and cools to 450 °C once refluxed
+        local relief_floor = has_ref and 450.0 or (safe_ceil + 4.0)
+        if cur_t > relief_floor then
+          local cool_step = has_ref and 18.0 or 6.0
+          entity.temperature = math.max(relief_floor, cur_t - cool_step)
+        end
+      end
+
       local mode_cfg = REFLUX_MODES[rec.reflux_mode] or REFLUX_MODES.balanced
+      local base_prod = 0
+      local base_speed = 0
       if effective_stages > 0 then
         local reflux_ratio = has_ref and mode_cfg.ratio or 0
-        local prod_bonus = math.min(0.50, 0.15 * effective_stages + 0.20 * reflux_ratio)
-        local speed_bonus = math.max(-0.50, 0.15 * effective_stages + (has_ref and mode_cfg.speed_mod or 0))
+        base_prod = math.min(0.50, 0.15 * effective_stages + 0.20 * reflux_ratio)
+        base_speed = math.max(-0.50, 0.15 * effective_stages + (has_ref and mode_cfg.speed_mod or 0))
+      end
+      local eff_speed = (p_state == "derated" and not (p_rec and p_rec.tripped))
+        and math.max(energy.MIN_SPEED_BONUS, ((1.0 + base_speed) * derate_mult) - 1.0)
+        or base_speed
 
-        rec.prod_bonus = prod_bonus
-        rec.speed_bonus = speed_bonus
+      if not (p_rec and p_rec.tripped) and (effective_stages > 0 or p_state == "derated") then
+        rec.prod_bonus = base_prod
+        rec.speed_bonus = eff_speed
         entity.local_effect = {
-          productivity = prod_bonus,
-          speed = speed_bonus
+          productivity = base_prod,
+          speed = eff_speed
         }
         rec.had_effect = true
       else
-        rec.prod_bonus = 0
-        rec.speed_bonus = 0
+        rec.prod_bonus = (p_rec and p_rec.tripped) and 0 or base_prod
+        rec.speed_bonus = (p_rec and p_rec.tripped) and 0 or base_speed
         if rec.had_effect then
           entity.local_effect = nil
           rec.had_effect = false
@@ -673,7 +807,7 @@ function M.get_inspector_data(unit_number, localised)
     local prod = string.format("+%.0f%%", (st.prod_bonus or 0) * 100)
     local speed = string.format("%+.0f%%", (st.speed_bonus or 0) * 100)
     local reflux = st.has_reflux and T("active", "Active") or T("no-reflux", "None")
-    return {
+    return protection.augment_inspector_data(unit_number, {
       title = { "entity-name.er-distillation-stage" },
       domain = "chemistry",
       status_text = localised and level ~= "ok" and label or T("stage-state", "%s (%s prod, %s speed)", label, prod, speed),
@@ -688,7 +822,7 @@ function M.get_inspector_data(unit_number, localised)
       actions = {
         { id = "cycle_reflux_bias", caption = T("cycle-bias", "Cycle Reflux Bias (25% / 50% / 75%)") }
       }
-    }
+    }, localised)
   end
 
   local cd = chem.condensers[unit_number]

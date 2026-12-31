@@ -2,9 +2,11 @@
 local campaign = require("scripts.campaign")
 local er_storage = require("scripts.util.storage")
 local grid = require("scripts.util.grid")
+local fmods = require("scripts.util.facility_modules")
+local protection = require("scripts.util.protection")
 
 local MODULE_NAMES = {
-  "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy",
+  "quality_hopper", "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy",
   "chemistry", "cryogenics", "electromagnetism", "optics", "highenergy",
   "control_elements", "endgame", "terrain", "transport", "milestones",
   "commissions", "equipment", "research", "motion", "gui"
@@ -24,7 +26,14 @@ local function dispatch(method, ...)
   end
 end
 
-local runtime_bus = { modules = modules, module_list = module_list, storage = er_storage, grid = grid }
+local runtime_bus = {
+  modules = modules,
+  module_list = module_list,
+  storage = er_storage,
+  grid = grid,
+  protection = protection
+}
+modules.protection = protection
 dispatch("bind", runtime_bus)
 local rescan = require("scripts.util.registry")(runtime_bus, dispatch)
 
@@ -54,7 +63,8 @@ for _, method in ipairs({
   "on_gui_checked_state_changed", "on_gui_elem_changed", "on_gui_switch_state_changed",
   "on_player_created", "on_player_joined_game", "on_player_removed",
   "on_player_changed_surface", "on_player_left_game", "on_runtime_mod_setting_changed",
-  "on_script_trigger_effect", "on_forces_merged", "on_player_cursor_stack_changed", "on_pre_build"
+  "on_script_trigger_effect", "on_forces_merged", "on_player_cursor_stack_changed",
+  "on_pre_build", "on_rocket_launched"
 }) do
   script.on_event(defines.events[method], function(event) dispatch(method, event) end)
 end
@@ -91,6 +101,9 @@ script.on_event(
 -- Sample the power grid before allocating shaft power. Settle slower processes
 -- after the corresponding shaft state and update the UI last.
 local function mechanical_step(tick, interval)
+  if modules.quality_hopper and modules.quality_hopper.update_starved then
+    modules.quality_hopper.update_starved(tick)
+  end
   modules.pneumatic.update(tick, interval)
   modules.power.update_pre_mechanical(tick, interval)
   modules.mechanical.update(tick, interval)
@@ -103,8 +116,8 @@ end
 local processes = {
   {2, modules.thermal}, {3, modules.metallurgy}, {6, modules.chemistry},
   {9, modules.cryogenics}, {12, modules.electromagnetism}, {15, modules.control_elements},
-  {18, modules.optics}, {21, modules.highenergy}, {25, modules.motion},
-  {27, modules.transport}, {29, modules.control_elements}
+  {18, modules.optics}, {21, modules.highenergy}, {23, modules.endgame},
+  {25, modules.motion}, {27, modules.transport}, {29, modules.control_elements}
 }
 local scheduled = {}
 for _, entry in ipairs(processes) do scheduled[entry[1]] = entry[2].update end
@@ -150,29 +163,43 @@ remote.add_interface("engineering_revolution", {
     return names
   end,
   get_entity_info = function(unit_number)
+    local info = nil
     if modules.research and modules.research.get_inspector_data then
-      local rinfo = modules.research.get_inspector_data(unit_number)
-      if rinfo then return rinfo end
+      info = modules.research.get_inspector_data(unit_number)
     end
-    for _, entry in ipairs(module_list) do
-      if entry.mod.get_inspector_data then
-        local info = entry.mod.get_inspector_data(unit_number)
-        if info then return info end
+    if not info then
+      for _, entry in ipairs(module_list) do
+        if entry.mod.get_inspector_data then
+          info = entry.mod.get_inspector_data(unit_number)
+          if info then break end
+        end
       end
     end
-    return nil
+    if info and modules.quality_hopper and modules.quality_hopper.enrich_inspector_info then
+      info = modules.quality_hopper.enrich_inspector_info(unit_number, info, false)
+    end
+    return info
   end,
   get_storage_summary = function()
     local er = er_storage.get()
     local history = er.migration_history or {}
+    local pforce = er.endgame and er.endgame.launches_by_force and er.endgame.launches_by_force.player or nil
     return {
       version = er.version,
       entity_count = table_size(er.entities),
       mech_networks = table_size(er.mechanical.networks),
       trials_completed = er.endgame.trials_completed,
+      rockets_launched = er.endgame.rockets_launched or 0,
+      ground_victory = (pforce and pforce.victory == true) or false,
       migration_count = #history,
       migration_history = history
     }
+  end,
+  get_aerospace_state = function(unit_or_force)
+    if modules.endgame and modules.endgame.get_aerospace_state then
+      return modules.endgame.get_aerospace_state(unit_or_force)
+    end
+    return nil
   end,
   force_sync = function()
     local tick = game.tick
@@ -305,8 +332,44 @@ remote.add_interface("engineering_revolution", {
     end
     return false
   end,
+  get_protection_state = function(unit_number)
+    return protection.get_snapshot(unit_number)
+  end,
+  step_protection_unit = function(unit_number, opts)
+    local rec = er_storage.get().entities[unit_number]
+    if rec and rec.entity and rec.entity.valid then
+      protection.step_unit(rec.entity, opts or {})
+      return protection.get_snapshot(unit_number)
+    end
+    return nil
+  end,
   rescan = function()
     rescan()
     return true
+  end,
+  get_hopper_state = function(unit_number)
+    return modules.quality_hopper and modules.quality_hopper.get_hopper_state(unit_number) or nil
+  end,
+  get_hopper_count = function()
+    return modules.quality_hopper and modules.quality_hopper.get_hopper_count() or 0
+  end,
+  install_facility_module = function(unit_number, module_name, count, quality_name)
+    local rec = er_storage.get().entities[unit_number]
+    if not (rec and rec.entity and rec.entity.valid) then return 0 end
+    return fmods.install_module(rec.entity, module_name, count, quality_name)
+  end,
+  eject_facility_modules = function(unit_number)
+    local rec = er_storage.get().entities[unit_number]
+    local surf = rec and rec.surface_index and game.surfaces[rec.surface_index] or nil
+    local b = rec and rec.bounds or nil
+    local pos = (rec and rec.position)
+      or (b and b.x1 and { x = (b.x1 + b.x2 + 1) * 0.5, y = (b.y1 + b.y2 + 1) * 0.5 })
+      or nil
+    return fmods.eject_modules(rec and rec.entity or nil, unit_number, nil, surf, pos)
+  end,
+  get_facility_modules = function(unit_number)
+    local rec = er_storage.get().entities[unit_number]
+    if not (rec and rec.entity and rec.entity.valid) then return nil end
+    return fmods.get_effects(rec.entity, unit_number)
   end
 })
