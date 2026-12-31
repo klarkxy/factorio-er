@@ -472,6 +472,55 @@ local er_central_smelter = {
   working_sound = gfx.working_sound("thermal")
 }
 
+  -- ==========================================================================
+  -- 11. ER Industrial Fission Reactor (5x5 nuclear reactor, 40 MW base, +100% neighbor bonus)
+  --     Zero destructive meltdown: over-temperature triggers #35 deterministic SCRAM pause!
+  -- ==========================================================================
+local er_fission_reactor = table.deepcopy(data.raw.reactor["nuclear-reactor"])
+er_fission_reactor.name = "er-fission-reactor"
+er_fission_reactor.icons = gfx.icons("er-fission-reactor", "thermal")
+er_fission_reactor.icon = nil
+er_fission_reactor.icon_size = nil
+er_fission_reactor.minable = { mining_time = 0.8, result = "er-fission-reactor" }
+er_fission_reactor.max_health = 800
+er_fission_reactor.consumption = "40MW"
+er_fission_reactor.neighbour_bonus = 1.0
+er_fission_reactor.scale_energy_usage = false
+er_fission_reactor.meltdown_action = nil
+er_fission_reactor.factoriopedia_simulation = nil
+er_fission_reactor.fast_replaceable_group = nil
+er_fission_reactor.next_upgrade = nil
+er_fission_reactor.energy_source = {
+  type = "burner",
+  fuel_categories = { "nuclear" },
+  effectivity = 1.0,
+  fuel_inventory_size = 1,
+  burnt_inventory_size = 1,
+  emissions_per_minute = { pollution = 0 }
+}
+er_fission_reactor.heat_buffer = {
+  max_temperature = 1000,
+  specific_heat = "10MJ",
+  max_transfer = "10GW",
+  default_temperature = 15,
+  minimum_glow_temperature = 350,
+  connections = {
+    { position = { -2, -2 }, direction = defines.direction.north },
+    { position = {  0, -2 }, direction = defines.direction.north },
+    { position = {  2, -2 }, direction = defines.direction.north },
+    { position = {  2, -2 }, direction = defines.direction.east  },
+    { position = {  2,  0 }, direction = defines.direction.east  },
+    { position = {  2,  2 }, direction = defines.direction.east  },
+    { position = {  2,  2 }, direction = defines.direction.south },
+    { position = {  0,  2 }, direction = defines.direction.south },
+    { position = { -2,  2 }, direction = defines.direction.south },
+    { position = { -2,  2 }, direction = defines.direction.west  },
+    { position = { -2,  0 }, direction = defines.direction.west  },
+    { position = { -2, -2 }, direction = defines.direction.west  }
+  }
+}
+tint_sprite_tree(er_fission_reactor.picture, { r = 0.88, g = 0.94, b = 0.86, a = 1.0 })
+
 data:extend({
   er_firebox,
   er_combustion_chamber,
@@ -482,7 +531,8 @@ data:extend({
   er_waste_heat_recoverer,
   er_geothermal_well,
   er_basic_smelter,
-  er_central_smelter
+  er_central_smelter,
+  er_fission_reactor
 })
 
 if not (data.raw.resource and data.raw.resource["er-geothermal-vent"]) then

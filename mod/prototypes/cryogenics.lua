@@ -18,7 +18,7 @@ local function make_effect_receiver()
 end
 
 -- Dedicated recipe categories so 0W er-heat-exchanger cannot craft 1MW heat-pump or cooling-tower recipes
-for _, cat in ipairs({ "er-heat-pump", "er-cooling-tower" }) do
+for _, cat in ipairs({ "er-heat-pump", "er-cooling-tower", "er-fusion-cycle" }) do
   if not data.raw["recipe-category"][cat] then
     data:extend({ { type = "recipe-category", name = cat } })
   end
@@ -199,6 +199,118 @@ data:extend({
     module_slots = 2,
     working_sound = gfx.working_sound("cryogenics"),
     graphics_set = gfx.crafting_graphics_set("er-cooling-tower", 3, 3)
+  },
+
+  -- ==========================================================================
+  -- 4. er-fusion-reactor (5x5 assembling-machine, 10 MW electric magnetic confinement)
+  --    Consumes brine + water + sub-zero chilled coolant (<= -20°C) and exports
+  --    500°C high-pressure steam + 320°C hot coolant return.
+  --    Zero meltdown: cryo loss, hot-return block or brownout triggers #35 quench trip.
+  -- ==========================================================================
+  {
+    type = "assembling-machine",
+    name = "er-fusion-reactor",
+    icons = gfx.icons("er-fusion-reactor", "cryogenics"),
+    flags = { "placeable-neutral", "placeable-player", "player-creation" },
+    minable = { mining_time = 1.0, result = "er-fusion-reactor" },
+    max_health = 1200,
+    corpse = "big-remnants",
+    collision_box = { { -2.2, -2.2 }, { 2.2, 2.2 } },
+    selection_box = { { -2.5, -2.5 }, { 2.5, 2.5 } },
+    crafting_categories = { "er-fusion-cycle" },
+    crafting_speed = 1.0,
+    energy_usage = "10MW",
+    energy_source = {
+      type = "electric",
+      usage_priority = "secondary-input",
+      emissions_per_minute = { pollution = 0 }
+    },
+    fluid_boxes = {
+      -- Index 1 (Input #1): Subterranean Brine feedstock (West-South, 1-tile gap from cryo inlet)
+      {
+        production_type = "input",
+        volume = 1000,
+        pipe_connections = {
+          { flow_direction = "input", direction = defines.direction.west, position = { -2, 1 } }
+        }
+      },
+      -- Index 2 (Input #2): Feedwater for 500°C steam blanket (South dual ports)
+      {
+        production_type = "input",
+        volume = 3000,
+        pipe_connections = {
+          { flow_direction = "input", direction = defines.direction.south, position = { -1, 2 } },
+          { flow_direction = "input", direction = defines.direction.south, position = {  1, 2 } }
+        }
+      },
+      -- Index 3 (Input #3): Cryogenic Confinement Coolant <= -20°C (West-North)
+      {
+        production_type = "input",
+        volume = 1000,
+        pipe_connections = {
+          { flow_direction = "input", direction = defines.direction.west, position = { -2, -1 } }
+        }
+      },
+      -- Index 4 (Output #1): 500°C Superheated Steam OUT (North dual ports)
+      {
+        production_type = "output",
+        volume = 3000,
+        pipe_connections = {
+          { flow_direction = "output", direction = defines.direction.north, position = { -1, -2 } },
+          { flow_direction = "output", direction = defines.direction.north, position = {  1, -2 } }
+        }
+      },
+      -- Index 5 (Output #2): 320°C Hot Cryo-Blanket Coolant Return OUT (East center)
+      {
+        production_type = "output",
+        volume = 1000,
+        pipe_connections = {
+          { flow_direction = "output", direction = defines.direction.east, position = { 2, 0 } }
+        }
+      }
+    },
+    allowed_effects = FULL_ALLOWED_EFFECTS,
+    effect_receiver = make_effect_receiver(),
+    module_slots = 2,
+    working_sound = gfx.working_sound("highenergy"),
+    graphics_set = {
+      animation = {
+        layers = {
+          {
+            filename = "__base__/graphics/entity/nuclear-reactor/reactor.png",
+            priority = "high",
+            width = 302,
+            height = 318,
+            scale = 0.5,
+            shift = { -0.03, -0.18 },
+            tint = { r = 0.45, g = 0.86, b = 1.00, a = 1.0 }
+          },
+          {
+            filename = "__base__/graphics/entity/nuclear-reactor/reactor-shadow.png",
+            priority = "high",
+            width = 525,
+            height = 323,
+            scale = 0.5,
+            shift = { 1.62, 0.0 },
+            draw_as_shadow = true
+          }
+        }
+      },
+      working_visualisations = {
+        {
+          animation = {
+            filename = "__base__/graphics/entity/nuclear-reactor/reactor-lights-color.png",
+            priority = "high",
+            width = 320,
+            height = 320,
+            scale = 0.5,
+            shift = { -0.03, -0.18 },
+            draw_as_glow = true,
+            tint = { r = 0.25, g = 0.85, b = 1.00, a = 0.9 }
+          }
+        }
+      }
+    }
   }
 })
 

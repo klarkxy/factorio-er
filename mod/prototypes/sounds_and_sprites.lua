@@ -164,6 +164,12 @@ M.AEROSPACE_SPECS = {
   ["er-launch-pad"] = { w = 9, h = 9, domain = "endgame", rot4 = false }
 }
 
+-- Issue #36 Nuclear & Cryogenic Megastructure Reactors
+M.NUCLEAR_SPECS = {
+  ["er-fission-reactor"] = { w = 5, h = 5, domain = "thermal",    rot4 = false },
+  ["er-fusion-reactor"]  = { w = 5, h = 5, domain = "cryogenics", rot4 = false }
+}
+
 -- 8 Flat Tierless Discipline Science Card Palette & Codes (#24)
 M.DISCIPLINE_CARDS = {
   ["er-card-mechanical"] = { code = "M", order = "01[mechanical]", badge = "__base__/graphics/icons/iron-gear-wheel.png",       tint = { r = 0.96, g = 0.72, b = 0.24, a = 1.0 } },
@@ -307,6 +313,15 @@ M.CUSTOM_ICONS = {
   },
   ["er-catalyst-pellet"] = {
     { icon = "__base__/graphics/icons/solid-fuel.png", icon_size = 64, tint = { r = 0.58, g = 0.88, b = 0.68, a = 1.0 } }
+  },
+  -- Issue #36 Nuclear Fission & Cryogenic Fusion Reactors
+  ["er-fission-reactor"] = {
+    { icon = "__base__/graphics/icons/nuclear-reactor.png", icon_size = 64, tint = { r = 0.86, g = 0.94, b = 0.82, a = 1.0 } },
+    { icon = "__engineering-revolution__/graphics/icons/er-heat-pipe.png", icon_size = 64, scale = 0.25, shift = { 8, 8 } }
+  },
+  ["er-fusion-reactor"] = {
+    { icon = "__base__/graphics/icons/nuclear-reactor.png", icon_size = 64, tint = { r = 0.42, g = 0.86, b = 1.00, a = 1.0 } },
+    { icon = "__engineering-revolution__/graphics/icons/er-superconducting-coil.png", icon_size = 64, scale = 0.25, shift = { 8, 8 } }
   }
 }
 
@@ -336,7 +351,7 @@ local FALLBACK_ICONS = {
 local FALLBACK_TECH_ICON = "__base__/graphics/technology/automation-1.png"
 
 local function resolve_spec(id, tile_w, tile_h, opts)
-  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id] or M.MAT_BYPROD_SPECS[id] or (M.DEFENSE_SPECS and M.DEFENSE_SPECS[id]) or (M.AEROSPACE_SPECS and M.AEROSPACE_SPECS[id])
+  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id] or M.MAT_BYPROD_SPECS[id] or (M.DEFENSE_SPECS and M.DEFENSE_SPECS[id]) or (M.AEROSPACE_SPECS and M.AEROSPACE_SPECS[id]) or (M.NUCLEAR_SPECS and M.NUCLEAR_SPECS[id])
   local w = tile_w or (spec and spec.w) or 1
   local h = tile_h or (spec and spec.h) or 1
   local domain = (opts and opts.domain) or (spec and spec.domain) or "mechanical"
@@ -351,7 +366,7 @@ function M.icons(id, domain)
   if M.CUSTOM_ICONS and M.CUSTOM_ICONS[id] then
     return table.deepcopy(M.CUSTOM_ICONS[id])
   end
-  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id] or M.MAT_BYPROD_SPECS[id] or (M.DEFENSE_SPECS and M.DEFENSE_SPECS[id]) or (M.AEROSPACE_SPECS and M.AEROSPACE_SPECS[id])
+  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id] or M.MAT_BYPROD_SPECS[id] or (M.DEFENSE_SPECS and M.DEFENSE_SPECS[id]) or (M.AEROSPACE_SPECS and M.AEROSPACE_SPECS[id]) or (M.NUCLEAR_SPECS and M.NUCLEAR_SPECS[id])
   local dom = domain or (spec and spec.domain) or "mechanical"
   if M.USE_CUSTOM_SPRITES then
     return {

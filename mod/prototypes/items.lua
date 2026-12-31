@@ -48,7 +48,8 @@ add_entity_group("thermal", "er-thermal", {
   "er-central-smelter",
   "er-heat-boiler",
   "er-thermal-accumulator",
-  "er-waste-heat-recoverer"
+  "er-waste-heat-recoverer",
+  "er-fission-reactor"
 })
 
 items[#items + 1] = {
@@ -172,12 +173,13 @@ add_entity_group("chemistry", "er-chemistry", {
   "er-flare-stack"
 })
 
--- Domain 7: Cryogenics & Thermal Evaporation (4)
+-- Domain 7: Cryogenics & Thermal Evaporation (5)
 add_entity_group("cryogenics", "er-cryogenics", {
   "er-heat-exchanger",
   "er-heat-pump",
   "er-cooling-tower",
-  "er-effluent-evaporator"
+  "er-effluent-evaporator",
+  "er-fusion-reactor"
 })
 
 -- Domain 8: Optics (11)

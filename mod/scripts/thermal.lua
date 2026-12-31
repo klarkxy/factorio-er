@@ -35,6 +35,13 @@ local CHAMBER_SPECIFIC_HEAT = 250000.0   -- 250 kJ / °C
 local CHAMBER_MAX_TEMP = 850.0
 local CHAMBER_BOOST_CEIL = 845.0
 
+-- Industrial Fission Reactor (#36, 5x5 nuclear reactor, 40 MW base + 100% neighbor bonus, 1000 °C max)
+local FISSION_BASE_W = 40.0e6            -- 40 MW base thermal output per reactor
+local FISSION_SPECIFIC_HEAT = 10.0e6     -- 10 MJ / °C native HeatBuffer thermal mass
+local FISSION_MAX_TEMP = 1000.0
+local FISSION_OVERTEMP_C = 940.0         -- >= 940 °C with fuel accumulates #35 SCRAM stress
+local FISSION_RECOVER_C = 910.0          -- <= 910 °C clears SCRAM deterministically
+
 -- Underground Insulated Heat Pipe (span <= 4 intervening tiles, 8% transfer loss)
 local UG_PIPE_SPECIFIC_HEAT = 500000.0   -- 500 kJ / °C
 local UG_PIPE_MAX_GAP_TILES = 4          -- up to 4 obstacle tiles between mouths (center-to-center dist 1..5)
@@ -88,6 +95,7 @@ local function get_thermal()
   local thermal = bus.storage.get().thermal
   if type(thermal.fireboxes) ~= "table" then thermal.fireboxes = {} end
   if type(thermal.chambers) ~= "table" then thermal.chambers = {} end
+  if type(thermal.fission_reactors) ~= "table" then thermal.fission_reactors = {} end
   if type(thermal.ug_pipes) ~= "table" then thermal.ug_pipes = {} end
   if type(thermal.ug_pairs) ~= "table" then thermal.ug_pairs = {} end
   if type(thermal.smelters) ~= "table" then thermal.smelters = {} end
@@ -472,6 +480,49 @@ function M.update(tick, dt_ticks)
     end
   end
 
+  -- 3C. Industrial Fission Reactor (#36, 5x5, 40 MW base + neighbor bonus, 1000 °C max)
+  --     Deterministic #35 Non-Destructive SCRAM Protection when heat export stalls (>= 940 °C)
+  for unit, rec in pairs(thermal.fission_reactors) do
+    local ent = rec.entity
+    if ent and ent.valid then
+      local temp = ent.temperature or 15.0
+      local burner = ent.burner
+      local has_fuel = burner and ((burner.remaining_burning_fuel or 0) > 0 or (burner.inventory and not burner.inventory.is_empty()))
+      local ok_nb, nb = pcall(function() return ent.neighbour_bonus end)
+      local nb_bonus = (ok_nb and type(nb) == "number") and nb or 0.0
+      rec.neighbour_bonus = nb_bonus
+      rec.rated_w = FISSION_BASE_W * (1.0 + nb_bonus)
+
+      local prev_p = protection.get_state(unit)
+      local deficit = -1.0
+      if temp >= FISSION_OVERTEMP_C and (has_fuel or (prev_p and prev_p.tripped)) then
+        deficit = math.min(1.0, math.max(0.65, (temp - (FISSION_OVERTEMP_C - 5.0)) / 25.0))
+      elseif temp > FISSION_RECOVER_C and (has_fuel or (prev_p and prev_p.tripped)) then
+        deficit = (prev_p and prev_p.tripped) and 0.0 or -0.20
+      end
+
+      local _, _, pstate = protection.step_unit(ent, {
+        deficit = deficit,
+        k_up = 1.0 / 15.0,     -- 15 s sustained uncooled over-temp to deterministic SCRAM pause
+        k_down = 0.75 / 12.0,  -- ~12 s deterministic recovery once heat export cools core <= 910 °C
+        dt_sec = dt_sec,
+        reason_key = "fission-overtemp",
+        recovery_key = "fission-export-heat",
+        reason_arg = string.format("%.0f °C", temp),
+        manage_disable = true
+      })
+
+      if pstate and pstate.tripped and temp > (FISSION_OVERTEMP_C + 5.0) then
+        -- Non-destructive SCRAM emergency condenser cools core safely down to <= 945 °C (never explodes)
+        local cool_dt = (180.0e6 * dt_sec) / FISSION_SPECIFIC_HEAT
+        ent.temperature = math.max(FISSION_OVERTEMP_C + 5.0, temp - cool_dt)
+      end
+      rec.active_w = (has_fuel and not (pstate and pstate.tripped) and ent.status == defines.entity_status.working) and rec.rated_w or 0.0
+    else
+      thermal.fission_reactors[unit] = nil
+    end
+  end
+
   -- 4. Underground Insulated Heat Pipes (paired cardinal span <= 4, exact 8% transfer loss)
   for _, rec in pairs(thermal.ug_pipes) do
     rec.last_transfer_w = 0
@@ -814,6 +865,8 @@ function M.on_built(entity)
     thermal.fireboxes[unit] = { entity = entity, last_airflow = 0, last_boost_w = 0 }
   elseif name == "er-combustion-chamber" then
     thermal.chambers[unit] = { entity = entity, last_airflow = 0, last_boost_w = 0 }
+  elseif name == "er-fission-reactor" then
+    thermal.fission_reactors[unit] = { entity = entity, neighbour_bonus = 0, rated_w = FISSION_BASE_W, active_w = 0 }
   elseif name == "er-basic-smelter" or name == "er-central-smelter" then
     thermal.smelters[unit] = { entity = entity, name = name, gated_750 = false }
   elseif name == "er-underground-heat-pipe" then
@@ -857,6 +910,7 @@ function M.on_removed(entity, unit_number)
   local thermal = get_thermal()
   thermal.fireboxes[unit_number] = nil
   thermal.chambers[unit_number] = nil
+  thermal.fission_reactors[unit_number] = nil
   thermal.smelters[unit_number] = nil
   if thermal.ug_pipes[unit_number] then
     thermal.ug_pipes[unit_number] = nil
@@ -968,6 +1022,44 @@ function M.get_inspector_data(unit_number, localised)
   elseif name == "er-combustion-chamber" then
     local rec = thermal.chambers[unit_number] or {}
     local info = inspect_reactor_core(ent, rec, CHAMBER_BASE_W, CHAMBER_MAX_TEMP, CHAMBER_BOOST_CEIL, T)
+    return protection.augment_inspector_data(unit_number, info, localised)
+
+  elseif name == "er-fission-reactor" then
+    local rec = thermal.fission_reactors[unit_number] or {}
+    local temp = ent.temperature or 15.0
+    local burner = ent.burner
+    local has_fuel = burner and ((burner.remaining_burning_fuel or 0) > 0 or (burner.inventory and not burner.inventory.is_empty()))
+    local ok_nb, nb = pcall(function() return ent.neighbour_bonus end)
+    local nb_bonus = (ok_nb and type(nb) == "number") and nb or (rec.neighbour_bonus or 0.0)
+    local rated_w = FISSION_BASE_W * (1.0 + nb_bonus)
+    local active = has_fuel and (ent.status == S.working)
+    local label, level, hint
+    if not has_fuel then
+      label, level = T("no-fuel", "Out of Fuel"), "error"
+      hint = T("fission-fuel", "Insert Uranium or Thorium-derived fuel cells.")
+    elseif ent.status == S.disabled_by_control_behavior then
+      label, level = T("circuit", "Disabled by circuit network"), "warn"
+      hint = T("check-circuit", "Check the enable condition and signal.")
+    elseif active then
+      label, level = T("fission-active", "Critical (%s · %s)", energy.format_temp(temp), energy.format_watts(rated_w)), "ok"
+      if temp >= FISSION_OVERTEMP_C - 20.0 then
+        hint = T("fission-heat-tip", "Core approaching 940 °C SCRAM threshold — add heat pipes, heat exchangers or accumulators.")
+      end
+    else
+      label, level = T("idle", "Idle"), "warn"
+    end
+    local info = {
+      title = { "entity-name.er-fission-reactor" },
+      domain = "thermal",
+      status_text = label,
+      status_level = level,
+      metrics = {
+        { label = T("temperature", "Core Temperature"), value = string.format("%s / %.0f °C", energy.format_temp(temp), FISSION_MAX_TEMP) },
+        { label = T("fission-neighbor", "Neighbor Bonus"), value = string.format("+%.0f%% (%s)", nb_bonus * 100.0, energy.format_watts(rated_w)) },
+        { label = T("thermal-output", "Live Thermal Output"), value = energy.format_watts(active and rated_w or 0) }
+      },
+      bottlenecks = hint and { hint } or nil
+    }
     return protection.augment_inspector_data(unit_number, info, localised)
 
   elseif name == "er-basic-smelter" or name == "er-central-smelter" then

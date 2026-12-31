@@ -48,6 +48,7 @@ function M.ensure(default_version)
   -- Thermal domain
   local thermal = ensure_table(er, "thermal")
   ensure_table(thermal, "chambers")
+  ensure_table(thermal, "fission_reactors")
   ensure_table(thermal, "smelters")
   ensure_table(thermal, "recoverers")
   ensure_table(thermal, "accumulators")
@@ -95,6 +96,7 @@ function M.ensure(default_version)
   ensure_table(cryo, "exchangers")
   ensure_table(cryo, "pumps")
   ensure_table(cryo, "towers")
+  ensure_table(cryo, "fusion_reactors")
 
   -- Optics domain
   local opt = ensure_table(er, "optics")

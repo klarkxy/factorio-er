@@ -738,7 +738,7 @@ local NODES = {
     prerequisites = { "er-nuclear-fission", "er-superconductivity" },
     cards = "ATFE", count = 500, time = 45,
     recipes = {
-      "er-fusion-reactor"
+      "er-fusion-reactor", "er-fusion-confinement-cycle"
     }
   },
 
