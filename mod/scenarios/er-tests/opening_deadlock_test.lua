@@ -679,19 +679,15 @@ function M.step(tick, assert_true, tlog)
     elseif shortfall > 0 then
       assert(eng.insert({ name = "iron-plate", count = shortfall }) == shortfall)
     end
-    -- Factorio's hand-crafting queue recursively makes the nine missing
-    -- gears from 18 of these plates. The shafts come from the starter batch.
+    -- Observe the intermediate stock itself here. The separate freeplay
+    -- industrial.lua test exercises the native recursive queue from plates.
     local before_fe, before_shafts = inv.get_item_count("iron-plate"), inv.get_item_count("er-shaft")
     assert_true(inv.get_item_count("iron-gear-wheel") == 0 and before_shafts >= 3,
       string.format("Logistics inputs: 0 ready gears, %d plates and %d hand-crafted shafts", before_fe, before_shafts))
-    local b_q = eng.begin_crafting({ count = 6, recipe = "transport-belt" })
-    local i_q = eng.begin_crafting({ count = 3, recipe = "er-mechanical-inserter" })
-    assert_true(b_q == 6 and i_q == 3,
-      "PR-3a Unlocked Logistics Crafting: character queued belts and mechanical inserters")
-    local debited = before_fe - inv.get_item_count("iron-plate")
-    local shafts = before_shafts - inv.get_item_count("er-shaft")
-    assert_true(debited == 27 and shafts == 3,
-      string.format("Native recursive crafting reserved %d plates (9 gears + 9 direct) and %d shafts", debited, shafts))
+    st.logistics_stock = { plates=before_fe, shafts=before_shafts }
+    local gears = eng.begin_crafting({count=9, recipe="iron-gear-wheel"})
+    assert_true(gears == 9 and before_fe - inv.get_item_count("iron-plate") == 18,
+      "Craft nine gears for logistics from eighteen plates")
 
     -- Proof A: Unpowered belt + underground-belt + splitter transport items with ZERO power!
     assert(s.create_entity({ name = "transport-belt", position = { -16.5, 18.5 }, direction = E, force = rf }))
@@ -792,6 +788,20 @@ function M.step(tick, assert_true, tlog)
   -- Phase 5: Check Active Automated Line, Swing Torque Load, Unpowered Belts,
   --                      Pilot Waterwheel/Gearbox/Assembler Motion -> Trigger Overload!
   -- --------------------------------------------------------------------------
+  if tick == at.automate + (cold and 300 or 30) then
+    local inv = eng.get_main_inventory()
+    local ready = inv.get_item_count("iron-gear-wheel")
+    assert_true(ready == 9, string.format("Logistics hand-crafted intermediate stock: %d gears", ready))
+    local b_q = eng.begin_crafting({count=6, recipe="transport-belt"})
+    local i_q = eng.begin_crafting({count=3, recipe="er-mechanical-inserter"})
+    assert_true(b_q == 6 and i_q == 3 and inv.get_item_count("iron-gear-wheel") == 0,
+      "Logistics consumes six gears for belts and three for inserters")
+    local debited = st.logistics_stock.plates - inv.get_item_count("iron-plate")
+    local shafts = st.logistics_stock.shafts - inv.get_item_count("er-shaft")
+    assert_true(debited == 27 and shafts == 3,
+      string.format("Hand crafting reserved %d plates and %d shafts in total", debited, shafts))
+  end
+
   if tick > at.automate and tick <= at.automate + 270 and tick % 15 == 0 then
     local auto = st.auto
     local dbg = remote.call(API, "get_mechanical_debug", auto.ins_load.unit_number)

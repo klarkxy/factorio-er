@@ -39,7 +39,7 @@ python -B tools/tests/shaft_check.py @common --layout grid --cells 720 --runs 2 
 
 - [测试入口](../../tools/tests/line_check.py)用单独的验证模组加载原生自由模式。旧档参数指向受影响的 0.1.0 源码目录，如提交 `d7f8ce8` 中的 `mod/`。Space Age 的 `space_finish_script.get_no_victory()` 在升级前为真，升级后和新档均为假。本体仍由模组接管首次发射。
 - [航天](../../tools/tests/line/orbit.lua)在本体和仅品质上运行。2.1.28 的 `--test-save` 不会写出所请求的自动存档，测试只在本机回环地址启动临时存档进程，关闭公开与局域网可见性，用新进程逐次重载。不要在正常玩家目录运行存档探针。
-- [开局](../../tools/tests/line/industrial.lua)和[沙盒](../../tools/tests/line/tour.lua)分别检查手采过渡、供热恢复和演示航天。核心回归用 [run_tests.ps1](../../tools/run_tests.ps1)，默认用例本体 1,229、仅品质 1,245、Space Age 1,249 项通过。开局专项 133，旧试车 1,516，热力气流 56，控制与面板 86，品质插件 73，防御 65。
+- [开局](../../tools/tests/line/industrial.lua)和[沙盒](../../tools/tests/line/tour.lua)分别检查手采过渡、供热恢复和演示航天。核心回归用 [run_tests.ps1](../../tools/run_tests.ps1)，默认用例本体 1,231、仅品质 1,247、Space Age 1,251 项通过。开局专项 135，旧试车 1,516，热力气流 56，控制与面板 86，品质插件 73，防御 65。
 - 桌面图形客户端运行 `python -B tools/tests/line_check.py @common --mode capture --movie`。另加 `--shot orbit` 录制末段总装与升空。使用 `profile/script-output/ground/clip/%04d.png`，每两刻一帧，按每秒 30 帧合成。正常 1 倍缩放取 `overview-*.png`。截图中关闭 GUI 和实体信息。飞行镜头从第 19 段开始，菜单从 17 段开始，自动供料检查从 0 开始。
 - 旧版测试快照见 [0.1.0](VERIFICATION_REPORT.md)。客户端实测包括可见运动、按负载变速和停机，尚未覆盖真人多人、所有方向的鼠标操作、完整深空胜利及自然整局通关。当前数据不能用于承诺 20 或 100 小时的通关时长。
 
@@ -47,45 +47,48 @@ python -B tools/tests/shaft_check.py @common --layout grid --cells 720 --runs 2 
 
 - 在受影响的 0.1.0 副本预先放好两台破碎筛分机（`er-crusher-screener`），分别选铁矿和铜矿尾矿再选配方并各放入一块非常见品质矿石。升级前料斗只有 3 个矿槽，不能接收尾矿。回归用例在未修复的升级包上报错，修复后两者均为 6 槽，原矿保留，能收入 4 份尾矿。该检查随 `--old-mod` 和品质或太空时代组合运行。
 - 加注塔的低温配方只计算输入端冷却剂。实测 15°C 回流不能消除入口的 0 / 30 缺口。若从入口送入 15°C，面板给出实测温度和 ≤ −20°C 的上限。输入 −20°C 后机器恢复。
-- 开局专项要求入队前有 0 个预制齿轮、至少 3 根手作传动轴。本次两轮实测均有 8 根，见下方引擎日志。原生队列递归制作 9 个齿轮，总计预扣 27 张铁板、3 根轴。最终背包里有 12 条传送带和 3 台机械臂。
+- 开局专项要求入队前有 0 个预制齿轮、至少 3 根手作传动轴。本次两轮实测均有 8 根，见下方引擎日志。先手作并点验 9 个齿轮，再制作物流设备，合计扣除 27 张铁板、3 根轴。最终背包里有 12 条传送带和 3 台机械臂。
 - 鼓风机的南边和东西边各有两个传动轴口。图集校验按实际朝向检查全部 24 个接座的中心像素。
 
 ### 引擎原始输出 · Native hand-crafting evidence
 
-在 `1c8ead9` 对应的模组与测试源码上运行以下两条命令。此后只更改离线图集检查和这份说明。默认场景允许补足铁板，冷启动从实际矿石炼出全部铁板。两者均未直接补发齿轮。下方是运行日志节选，分别核对入队前库存、原生队列预扣、有形产出和引擎完成标记。
+0.1.1 的开局专项先手作九个齿轮，等它们出现在背包后再分别制作传送带、机械臂。单独的自由模式测试 [industrial.lua](../../tools/tests/line/industrial.lua) 仍使用原生队列从铁板递归合成中间材料。两条路径都不直接补发齿轮。以下为本体下默认和冷启动的真实引擎输出节选。
 
 ```powershell
-pwsh -File tools/run_tests.ps1 -WorkTag margo-fixed-base
-pwsh -File tools/run_tests.ps1 -WorkTag margo-fixed-start -TestArg startup
+pwsh -File tools/run_tests.ps1 -WorkTag gears-proof-base
+pwsh -File tools/run_tests.ps1 -WorkTag gears-proof-start -TestArg startup
 ```
 
 Default, base only
 
 ```text
-   0.000 2026-12-31 19:28:55; Factorio 2.1.28 (build 88205, linux64, headless, space-age)
-   0.988 Checksum of engineering-revolution: 2408171119
-   2.361 Checksum for script __level__/control.lua: 2465808658
-  11.567 Script @__level__/control.lua:16: [ER-TEST] PASS: Logistics inputs: 0 ready gears, 27 plates and 8 hand-crafted shafts
-  11.567 Script @__level__/control.lua:16: [ER-TEST] PASS: PR-3a Unlocked Logistics Crafting: character queued belts and mechanical inserters
-  11.567 Script @__level__/control.lua:16: [ER-TEST] PASS: Native recursive crafting reserved 27 plates (9 gears + 9 direct) and 3 shafts
-  18.033 Script @__level__/control.lua:16: [ER-TEST] PASS: PR-3a Unlocked recipe queue produced twelve belts and three inserters
-  18.124 Script @__level__/control.lua:16: [ER-TEST] SUMMARY: 1229 PASSED, 0 FAILED
-  18.143 Info RunTest.cpp:105: Test passed at tick 2161
+   0.000 2026-12-31 20:09:23; Factorio 2.1.28 (build 88205, linux64, headless, space-age)
+   0.895 Checksum of engineering-revolution: 2408171119
+   1.968 Checksum for script __level__/control.lua: 641538263
+   9.006 Script @__level__/control.lua:16: [ER-TEST] PASS: Logistics inputs: 0 ready gears, 27 plates and 8 hand-crafted shafts
+   9.006 Script @__level__/control.lua:16: [ER-TEST] PASS: Craft nine gears for logistics from eighteen plates
+   9.091 Script @__level__/control.lua:16: [ER-TEST] PASS: Logistics hand-crafted intermediate stock: 9 gears
+   9.092 Script @__level__/control.lua:16: [ER-TEST] PASS: Logistics consumes six gears for belts and three for inserters
+   9.092 Script @__level__/control.lua:16: [ER-TEST] PASS: Hand crafting reserved 27 plates and 3 shafts in total
+  10.539 Script @__level__/control.lua:16: [ER-TEST] PASS: PR-3a Unlocked recipe queue produced twelve belts and three inserters
+  10.566 Script @__level__/control.lua:16: [ER-TEST] SUMMARY: 1231 PASSED, 0 FAILED
+  10.573 Info RunTest.cpp:105: Test passed at tick 2161
 ```
 
 Cold startup, base only
 
 ```text
-   0.000 2026-12-31 19:30:30; Factorio 2.1.28 (build 88205, linux64, headless, space-age)
-   1.475 Checksum of engineering-revolution: 2408171119
-   2.952 Checksum for script __level__/control.lua: 2465808658
-  53.916 Script @__level__/control.lua:16: [ER-TEST] PASS: Logistics inputs: 0 ready gears, 45 plates and 8 hand-crafted shafts
-  53.916 Script @__level__/control.lua:16: [ER-TEST] PASS: PR-3a Unlocked Logistics Crafting: character queued belts and mechanical inserters
-  53.917 Script @__level__/control.lua:16: [ER-TEST] PASS: Native recursive crafting reserved 27 plates (9 gears + 9 direct) and 3 shafts
-  63.865 Script @__level__/control.lua:16: [ER-TEST] PASS: PR-3a Unlocked recipe queue produced twelve belts and three inserters
-  63.865 Script @__engineering-revolution__/scenarios/er-tests/startup.lua:96: [ER-STARTUP] Cold-start opening fixtures complete
-  67.046 Script @__level__/control.lua:16: [ER-TEST] SUMMARY: 133 PASSED, 0 FAILED
-  67.050 Info RunTest.cpp:105: Test passed at tick 42001
+   0.000 2026-12-31 20:09:35; Factorio 2.1.28 (build 88205, linux64, headless, space-age)
+   0.856 Checksum of engineering-revolution: 2408171119
+   1.904 Checksum for script __level__/control.lua: 641538263
+  42.420 Script @__level__/control.lua:16: [ER-TEST] PASS: Logistics inputs: 0 ready gears, 45 plates and 8 hand-crafted shafts
+  42.420 Script @__level__/control.lua:16: [ER-TEST] PASS: Craft nine gears for logistics from eighteen plates
+  42.733 Script @__level__/control.lua:16: [ER-TEST] PASS: Logistics hand-crafted intermediate stock: 9 gears
+  42.733 Script @__level__/control.lua:16: [ER-TEST] PASS: Logistics consumes six gears for belts and three for inserters
+  42.733 Script @__level__/control.lua:16: [ER-TEST] PASS: Hand crafting reserved 27 plates and 3 shafts in total
+  49.742 Script @__level__/control.lua:16: [ER-TEST] PASS: PR-3a Unlocked recipe queue produced twelve belts and three inserters
+  51.914 Script @__level__/control.lua:16: [ER-TEST] SUMMARY: 135 PASSED, 0 FAILED
+  51.917 Info RunTest.cpp:105: Test passed at tick 42001
 ```
 
 ## 稳定网络性能 · Performance
