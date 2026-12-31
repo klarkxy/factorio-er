@@ -93,8 +93,8 @@ By default only the base game and Engineering Revolution are enabled. Append `-S
 <details>
 <summary>Content list and late-game guides (spoilers)</summary>
 
-The 51 placeable installations include 50 industrial machines and components plus the steam jet turret. The four core production items are the precision structural frame, superconducting wire, high-energy material matrix and engineering data card. There are also five fluids, two ammunition types, three suits and six types of grid equipment.
+The ground endgame centers on a **four-building modular launch complex**: the **Rocket Stage Assembly Bay** (`5×5`, manufacturing modular rocket stages and orbital science payloads from common `[CORE]` materials, with optional aluminum and titanium-superalloy high-yield routes), **Propellant Umbilical Tower** (`3×3`, conditioning rocket fuel into piped conditioned propellant, with an optional sub-zero coolant route), **Launch Control & Telemetry Center** (`3×3`, standing powered within 24 tiles to arm the pad while receiving and decoding orbital telemetry packages into multi-discipline science cards), and **Modular Heavy Launch Pad** (`9×9`, integrating 20 rocket stages and 2,000 conditioned propellant).
 
-Pass the tier 1 joint trial to win. A rocket launch, purple and yellow cards, and military research are optional. [Resource and time estimates](BALANCE.en.md) explain the planning assumptions. See [Joint trial supplies](TRIAL.en.md) for each phase’s requirements.
+Your **first successful rocket launch** from the Modular Heavy Launch Pad wins the ground campaign (optics, circuit/ONI control, cryogenics, specialty alloys, and particle acceleration remain completely optional; when Space Age is enabled, the launch pad dispatches directly to orbital platforms without overriding Space Age’s end-of-game victory). After winning, sustain automated repeatable launches and feed the five multi-discipline infinite technologies to benchmark long-term megastructure throughput. [Resource and time estimates](BALANCE.en.md) explain the planning assumptions.
 
 </details>

@@ -97,11 +97,17 @@ local function simulate_core(check, allow_crude_oil, label)
   for name in pairs(main) do if not done[name] then missing[#missing + 1] = name end end
   check(#missing == 0, label .. " [CORE] route is 100% self-sufficient. Unreachable: " .. table.concat(missing, ", "))
 
-  for _, name in ipairs({
+  local required_deliverables = {
     "er-research-center", "er-card-mechanical", "er-card-thermal", "er-card-material",
     "er-card-fluid", "er-card-chemical", "er-card-electrical",
-    "steam", "low-density-structure", "rocket-fuel", "processing-unit", "rocket-silo", "rocket-part"
-  }) do
+    "steam", "lubricant", "low-density-structure", "rocket-fuel", "processing-unit",
+    "er-rocket-assembly-bay", "er-propellant-umbilical", "er-launch-control-station", "er-launch-pad",
+    "er-rocket-stage", "er-conditioned-propellant", "er-orbital-payload"
+  }
+  if script.active_mods and script.active_mods["space-age"] then
+    required_deliverables[#required_deliverables + 1] = "space-platform-starter-pack"
+  end
+  for _, name in ipairs(required_deliverables) do
     check(stock[name], label .. " required rocket-victory deliverable available without side research: " .. name)
   end
   check(not stock["er-card-optical"] and not stock["er-card-control"],

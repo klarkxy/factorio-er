@@ -187,7 +187,16 @@ Stuck at 100 MeV? Check the **superconducting field** at every bend. Each corner
 
 </details>
 
-## Tenders and trials
+## Launch complex and tenders
+
+<details>
+<summary>Stages are arriving at the launch pad, so why is integration held or paused?</summary>
+
+Check **Launch Control Link** and propellant supply in the Engineering Inspector:
+1. **24-tile control interlock**: A powered **Launch Control & Telemetry Center** (not held by a circuit condition) must stand within 24 tiles of the **Modular Heavy Launch Pad**. Losing control power safely holds integration with zero loss of already-assembled stages.
+2. **Piped conditioned propellant**: The launch pad does not burn solid rocket fuel directly. Condition rocket fuel with water (or sub-zero coolant) in a **Propellant Umbilical Tower** and pipe **Conditioned Rocket Propellant** into the pad’s South, West, or East flange (100 propellant per stage across 20 stages).
+
+</details>
 
 <details>
 <summary>Will mixed-quality ingredients clog machines when Quality is enabled? Where are beacons?</summary>
@@ -207,8 +216,8 @@ Read the outstanding equipment check. Each batch needs a fresh reading from your
 </details>
 
 <details>
-<summary>A supplied trial stalls, or a higher tier finishes without a victory</summary>
+<summary>Does the legacy Joint Trial Hub from older saves still trigger victory?</summary>
 
-Read the current shortages in the inspector. Check power, item quality and both fluid ports. The first phase uses no fluids. Supply steam and room-temperature coolant before the second phase. A chemical plant can make the coolant. Choose tier 1 to win. Tiers 2 and 3 are extra challenges. [Check supplies by phase](TRIAL.en.md).
+Ground victory is now earned by launching your first rocket from the **Modular Heavy Launch Pad**. Any legacy Joint Trial Hub preserved from older saves remains available as an optional stress-test facility without gating victory; if running it, verify power, item quality, and separate steam and ambient coolant lines. [Check legacy trial supplies](TRIAL.en.md).
 
 </details>

@@ -186,5 +186,19 @@ data:extend({
     base_color = { r = 0.54, g = 0.62, b = 0.18 },
     flow_color = { r = 0.78, g = 0.88, b = 0.34 },
     auto_barrel = false
+  },
+  {
+    -- Conditioned Bipropellant for Modular Heavy Launch Pad (#38)
+    type = "fluid",
+    name = "er-conditioned-propellant",
+    subgroup = "er-fluids",
+    order = "j[er-conditioned-propellant]",
+    icons = gfx.icons("er-conditioned-propellant", "fluids"),
+    default_temperature = -40,
+    max_temperature = 100,
+    heat_capacity = "1.5kJ",
+    base_color = { r = 0.22, g = 0.72, b = 0.96 },
+    flow_color = { r = 0.65, g = 0.92, b = 1.00 },
+    auto_barrel = false
   }
 })

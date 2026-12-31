@@ -10,7 +10,7 @@ Start on a riverbank. Connect two assemblers to one waterwheel and make gears in
 
 ## Where to start
 
-- **Build your own factory.** Start a new Freeplay game. The book button at the top left opens the Engineering Handbook with a suggested next step and example layouts. Pass the ground joint trial to win.
+- **Build your own factory.** Start a new Freeplay game. The book button at the top left opens the Engineering Handbook with a suggested next step and example layouts. Build the modular ground launch complex and launch your first rocket to win, then sustain repeatable launches and multi-discipline infinite research (with Space Age enabled, launches connect directly to orbital platforms without overriding Space Age’s end-of-game victory).
 - **Try a working line.** In the [Interactive Sandbox](docs/PLAYER_GUIDE.en.md#interactive-sandbox), choose **Shafts** in the Workshop guide. Disengage and re-engage the clutch and watch the gear assembler’s RPM. The sandbox includes late-game equipment.
 
 ## Install

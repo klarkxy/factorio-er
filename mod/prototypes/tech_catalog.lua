@@ -610,7 +610,7 @@ local NODES = {
     prerequisites = { "er-aerospace-structures", "er-fluid-handling" },
     cards = "MTFH", count = 180, time = 30,
     recipes = {
-      "rocket-fuel", "er-catalytic-rocket-fuel", "er-propellant-umbilical"
+      "rocket-fuel", "er-catalytic-rocket-fuel", "er-propellant-umbilical", "er-condition-propellant"
     }
   },
   {
@@ -621,7 +621,7 @@ local NODES = {
     cards = "MATFHE", count = 250, time = 30,
     recipes = {
       "er-launch-control-station", "er-launch-pad", "er-orbital-payload",
-      "rocket-silo", "rocket-part", "satellite",
+      "er-rocket-stage-aluminum", "er-decode-orbital-telemetry", "er-telemetry-hardware-recovery",
       "cargo-landing-pad", "space-platform-starter-pack", "space-platform-foundation"
     }
   },
@@ -641,7 +641,8 @@ local NODES = {
       "er-heat-pump", "er-heat-pump-chill", "er-heat-pump-steam",
       "er-cryo-air-separator",
       "er-cooling-tower", "er-cooling-tower-reject", "er-cooling-tower-condense-steam", "er-wet-scrubbing",
-      "er-condense-reflux-cryo", "er-card-fluid-coolant", "er-cryo-turret"
+      "er-condense-reflux-cryo", "er-card-fluid-coolant", "er-cryo-turret",
+      "er-condition-propellant-cryo"
     }
   },
   {
@@ -667,7 +668,8 @@ local NODES = {
       "er-tungsten-carbide", "er-induct-tungsten-carbide",
       "er-carbide-ap-ammo", "er-carbide-lathe-gear",
       "er-superalloy-plate", "er-induct-superalloy",
-      "er-superalloy-frame", "er-superalloy-engine"
+      "er-superalloy-frame", "er-superalloy-engine",
+      "er-rocket-stage-titanium"
     }
   },
   {
@@ -778,7 +780,8 @@ local NODES = {
       { type = "change-recipe-productivity", recipe = "er-distill-crude-balanced", change = 0.10 },
       { type = "change-recipe-productivity", recipe = "er-distill-coal-tar", change = 0.10 },
       { type = "change-recipe-productivity", recipe = "plastic-bar", change = 0.10 },
-      { type = "change-recipe-productivity", recipe = "rocket-fuel", change = 0.10 }
+      { type = "change-recipe-productivity", recipe = "rocket-fuel", change = 0.10 },
+      { type = "change-recipe-productivity", recipe = "er-condition-propellant", change = 0.10 }
     }
   },
   {

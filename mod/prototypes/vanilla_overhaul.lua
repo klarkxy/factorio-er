@@ -353,6 +353,19 @@ function M.apply()
     end
   end
 
+  -- Replace monolithic vanilla `rocket-silo` / `rocket-part` / `satellite` with the 4-building
+  -- Modular Launch Complex (`er-launch-pad` + `er-rocket-assembly-bay` + `er-propellant-umbilical`
+  -- + `er-launch-control-station`), while preserving prototypes in `data.raw` for DLCs (#38, #40).
+  hide_recipe_and_item("rocket-silo", true)
+  hidden_recipes["rocket-silo"] = true
+  hidden_entities["rocket-silo"] = true
+  hide_recipe_and_item("rocket-part", false)
+  hidden_recipes["rocket-part"] = true
+  if not is_sa then
+    hide_recipe_and_item("satellite", true)
+    hidden_recipes["satellite"] = true
+  end
+
   -- Space Age recipe ingredient swaps so SA entities don't demand hidden `lab` or `boiler`
   if is_sa and data.raw.recipe then
     local biolab_rec = data.raw.recipe["biolab"]

@@ -3013,6 +3013,132 @@
       "icon": "__engineering-revolution__/graphics/icons/er-step-sequencer.png",
       "icon_size": 64,
       "directions": null
+    },
+    "er-rocket-assembly-bay": {
+      "domain": "endgame",
+      "tile_w": 5,
+      "tile_h": 5,
+      "width": 320,
+      "height": 320,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-rocket-assembly-bay.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-rocket-assembly-bay-shadow.png",
+        "width": 320,
+        "height": 320,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-rocket-assembly-bay.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-propellant-umbilical": {
+      "domain": "endgame",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-propellant-umbilical.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-propellant-umbilical-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-propellant-umbilical.png",
+      "icon_size": 64,
+      "directions": {
+        "n": {
+          "filename": "__engineering-revolution__/graphics/entity/er-propellant-umbilical-n.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-propellant-umbilical-n-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "e": {
+          "filename": "__engineering-revolution__/graphics/entity/er-propellant-umbilical-e.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-propellant-umbilical-e-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "s": {
+          "filename": "__engineering-revolution__/graphics/entity/er-propellant-umbilical-s.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-propellant-umbilical-s-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        },
+        "w": {
+          "filename": "__engineering-revolution__/graphics/entity/er-propellant-umbilical-w.png",
+          "shadow_filename": "__engineering-revolution__/graphics/entity/er-propellant-umbilical-w-shadow.png",
+          "width": 192,
+          "height": 192,
+          "scale": 0.5,
+          "shift": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "er-launch-control-station": {
+      "domain": "endgame",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-launch-control-station.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-launch-control-station-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-launch-control-station.png",
+      "icon_size": 64,
+      "directions": null
     }
   },
   "icons": {
@@ -3642,6 +3768,62 @@
     "er-step-sequencer": {
       "kind": "entity",
       "filename": "__engineering-revolution__/graphics/icons/er-step-sequencer.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-rocket-assembly-bay": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-rocket-assembly-bay.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-propellant-umbilical": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-propellant-umbilical.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-launch-control-station": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-launch-control-station.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-launch-pad": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-launch-pad.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-rocket-stage": {
+      "kind": "item",
+      "filename": "__engineering-revolution__/graphics/icons/er-rocket-stage.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-orbital-payload": {
+      "kind": "item",
+      "filename": "__engineering-revolution__/graphics/icons/er-orbital-payload.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-orbital-telemetry": {
+      "kind": "item",
+      "filename": "__engineering-revolution__/graphics/icons/er-orbital-telemetry.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-conditioned-propellant": {
+      "kind": "fluid",
+      "filename": "__engineering-revolution__/graphics/icons/er-conditioned-propellant.png",
       "icon_size": 64,
       "width": 64,
       "height": 64

@@ -211,10 +211,97 @@ add_entity_group("highenergy", "er-highenergy", {
   "er-particle-target"
 })
 
--- Domain 11: Endgame (1)
-add_entity_group("endgame", "er-endgame", {
-  "er-joint-trial-hub"
-})
+-- Domain 11: Aerospace Launch Complex (4 active buildings — #38; legacy er-joint-trial-hub hidden below)
+items[#items + 1] = {
+  type = "item",
+  name = "er-rocket-assembly-bay",
+  icons = gfx.icons("er-rocket-assembly-bay", "endgame"),
+  subgroup = "er-endgame",
+  order = "01[er-rocket-assembly-bay]",
+  place_result = "er-rocket-assembly-bay",
+  stack_size = 10
+}
+items[#items + 1] = {
+  type = "item",
+  name = "er-propellant-umbilical",
+  icons = gfx.icons("er-propellant-umbilical", "endgame"),
+  subgroup = "er-endgame",
+  order = "02[er-propellant-umbilical]",
+  place_result = "er-propellant-umbilical",
+  stack_size = 20
+}
+items[#items + 1] = {
+  type = "item",
+  name = "er-launch-control-station",
+  icons = gfx.icons("er-launch-control-station", "endgame"),
+  subgroup = "er-endgame",
+  order = "03[er-launch-control-station]",
+  place_result = "er-launch-control-station",
+  stack_size = 20
+}
+items[#items + 1] = {
+  type = "item",
+  name = "er-launch-pad",
+  icons = gfx.icons("er-launch-pad", "endgame"),
+  subgroup = "er-endgame",
+  order = "04[er-launch-pad]",
+  place_result = "er-launch-pad",
+  stack_size = 5
+}
+items[#items + 1] = {
+  type = "item",
+  name = "er-rocket-stage",
+  icons = gfx.icons("er-rocket-stage", "endgame"),
+  subgroup = "er-endgame",
+  order = "05[er-rocket-stage]",
+  stack_size = 10,
+  weight = 100 * 1000
+}
+items[#items + 1] = {
+  type = "item",
+  name = "er-orbital-payload",
+  icons = gfx.icons("er-orbital-payload", "endgame"),
+  subgroup = "er-endgame",
+  order = "06[er-orbital-payload]",
+  stack_size = 1,
+  weight = 1000 * 1000,
+  send_to_orbit_mode = "automated",
+  rocket_launch_products = {
+    { type = "item", name = "er-orbital-telemetry", amount = 10 }
+  }
+}
+items[#items + 1] = {
+  type = "item",
+  name = "er-orbital-telemetry",
+  icons = gfx.icons("er-orbital-telemetry", "endgame"),
+  subgroup = "er-endgame",
+  order = "07[er-orbital-telemetry]",
+  stack_size = 50,
+  weight = 10 * 1000
+}
+items[#items + 1] = {
+  type = "item",
+  name = "er-launch-pad-part",
+  icons = gfx.icons("er-rocket-stage", "endgame"),
+  subgroup = "er-endgame",
+  order = "z-internal[er-launch-pad-part]",
+  stack_size = 5,
+  hidden = true,
+  hidden_in_factoriopedia = true,
+  auto_recycle = false
+}
+items[#items + 1] = {
+  type = "item",
+  name = "er-joint-trial-hub",
+  icons = gfx.icons("er-joint-trial-hub", "endgame"),
+  subgroup = "er-endgame",
+  order = "z-legacy[er-joint-trial-hub]",
+  place_result = "er-joint-trial-hub",
+  stack_size = 50,
+  hidden = true,
+  hidden_in_factoriopedia = true,
+  auto_recycle = false
+}
 
 -- Domain 12: Control & Instrumentation (10 — Issue #30 ONI-style zero-code automation & gauges)
 add_entity_group("control", "er-control", {

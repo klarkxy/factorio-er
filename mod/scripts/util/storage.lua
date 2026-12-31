@@ -141,10 +141,16 @@ function M.ensure(default_version)
   local prot = ensure_table(er, "protection")
   ensure_table(prot, "states")
 
-  -- Endgame Joint-Run domain
+  -- Endgame Aerospace Launch Complex & Legacy Joint-Run Migration domain (#38)
   local eg = ensure_table(er, "endgame")
   ensure_table(eg, "hubs")
+  ensure_table(eg, "bays")
+  ensure_table(eg, "umbilicals")
+  ensure_table(eg, "control_stations")
+  ensure_table(eg, "pads")
+  ensure_table(eg, "launches_by_force")
   if eg.trials_completed == nil then eg.trials_completed = 0 end
+  if eg.rockets_launched == nil then eg.rockets_launched = 0 end
 
   -- Terrain domain (#25)
   local terrain = ensure_table(er, "terrain")
