@@ -652,7 +652,8 @@ local NODES = {
     prerequisites = { "er-practice-chemical", "er-fluid-handling" },
     cards = "TFH", count = 120, time = 25,
     recipes = {
-      "er-bioreactor", "er-algae-photobioreactor", "er-compost-bio-waste"
+      "er-bioreactor", "er-bio-algae-biomass", "er-bio-remediate-wastewater",
+      "er-bio-methane-fermentation", "er-bio-lubricant-synthesis", "er-compost-bio-waste"
     }
   },
   {
@@ -679,7 +680,8 @@ local NODES = {
     prerequisites = { "er-catalytic-chemistry" },
     cards = "THF", count = 180, time = 30,
     recipes = {
-      "er-polymerizer", "er-card-chemical-catalytic", "er-catalytic-plastic-high"
+      "er-card-chemical-catalytic", "er-catalytic-plastic-high",
+      "er-catalytic-lubricant-high", "er-catalytic-sulfur-high"
     }
   },
   {

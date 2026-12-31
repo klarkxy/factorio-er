@@ -1496,8 +1496,24 @@ local function apply_receivers(opt, tick, dt_ticks)
           rec.prod_bonus = 0
         else
           local speed_mult = watts / PROCESSOR_BASE_W
-          local speed_bonus = math.max(energy.MIN_SPEED_BONUS, math.min(energy.MAX_SPEED_BONUS, speed_mult - 1.0))
           local prod_bonus = (focus >= 2.0) and 0.25 or 0.0
+          -- Issue #37 Semiconductor Precision Lithography Thermal Stability Bonus:
+          -- Active cryogenic or forced-airflow cooling on a focused (>=2.0x) lithography stage boosts speed +15%.
+          if focus >= 2.0 then
+            local cryo = bus and bus.modules and bus.modules.cryogenics
+            local pneu = bus and bus.modules and bus.modules.pneumatic
+            local cooled = (cryo and cryo.is_entity_cooled and select(1, cryo.is_entity_cooled(ent)))
+              or ((pneu and pneu.get_entity_airflow and (pneu.get_entity_airflow(ent) or 0) >= 0.25))
+            if cooled then
+              speed_mult = speed_mult * 1.15
+              rec.litho_cooled = true
+            else
+              rec.litho_cooled = false
+            end
+          else
+            rec.litho_cooled = false
+          end
+          local speed_bonus = math.max(energy.MIN_SPEED_BONUS, math.min(energy.MAX_SPEED_BONUS, speed_mult - 1.0))
           ent.disabled_by_script = false
           ent.custom_status = nil
           ent.local_effect = {
