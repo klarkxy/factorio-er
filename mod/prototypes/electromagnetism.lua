@@ -110,7 +110,7 @@ data:extend({
     },
     allowed_effects = ALLOWED_EFFECTS,
     effect_receiver = standard_effect_receiver(),
-    graphics_set = gfx.crafting_graphics_set("er-superconducting-coil", 2, 2),
+    graphics_set = works.machine("er-superconducting-coil", .48),
     working_sound = gfx.working_sound("electromagnetism")
   },
 
@@ -162,7 +162,7 @@ data:extend({
     },
     allowed_effects = ALLOWED_EFFECTS,
     effect_receiver = standard_effect_receiver(),
-    graphics_set = gfx.crafting_graphics_set("er-induction-heater", 3, 3),
+    graphics_set = works.machine("er-induction-heater", .48),
     working_sound = gfx.working_sound("electromagnetism")
   }
 })

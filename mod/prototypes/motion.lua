@@ -50,6 +50,8 @@ local function lamp(name, width, height, colour)
   }
 end
 
+local works = require("prototypes.works")
+
 data:extend{
   rotor("rim", 32, 39, 39, 8),
   rotor("impeller", 24, 25, 25, 7),
@@ -57,5 +59,8 @@ data:extend{
   rotor("roller", 16, 12, 5, 5),
   lamp("running", 4, 4, { 0.18, 0.92, 0.54, 1 }),
   lamp("waiting", 5, 2, { 0.98, 0.66, 0.18, 1 }),
-  lamp("starved", 3, 6, { 1.0, 0.25, 0.14, 1 })
+  lamp("starved", 3, 6, { 1.0, 0.25, 0.14, 1 }),
+  works.rotor("er-particle-injector", "er-particle-injector-rotor"),
+  works.rotor("er-accelerator-cavity", "er-accelerator-cavity-rotor"),
+  works.rotor("er-laser-emitter", "er-laser-emitter-rotor")
 }

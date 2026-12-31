@@ -26,7 +26,16 @@ local machines = {
   ["er-blower"]               = mount("blower",     0,  40),
   ["er-electric-fan"]         = mount("fan",       32,  31),
   ["er-generator"]            = mount("generator", 45,  59),
-  ["er-electric-motor"]       = mount("motor",    -48,  62)
+  ["er-electric-motor"]       = mount("motor",    -48,  62),
+  ["er-particle-injector"]    = mount("eei_rotor", 46,  54),
+  ["er-accelerator-cavity"]   = mount("eei_rotor", 46,  54),
+  ["er-laser-emitter"]        = mount("eei_rotor", 46,  54)
+}
+
+local EEI_ROTORS = {
+  ["er-particle-injector"]  = { anim = "er-particle-injector-rotor",  frames = 24, speed = 0.48 },
+  ["er-accelerator-cavity"] = { anim = "er-accelerator-cavity-rotor", frames = 24, speed = 0.50 },
+  ["er-laser-emitter"]      = { anim = "er-laser-emitter-rotor",      frames = 24, speed = 0.44 }
 }
 
 local RUN, WAIT, STOP = "er-motion-running", "er-motion-waiting", "er-motion-starved"
@@ -66,6 +75,9 @@ local function condition(er, unit, e, kind)
     local gen = er.power.generators[unit]
     if not gen or gen.last_demand_w <= 0 then return WAIT end
     return gen.last_prod_w > 0 and RUN or STOP
+  elseif kind == "eei_rotor" then
+    if e.disabled_by_script or e.disabled_by_control_behavior then return WAIT end
+    return (e.energy or 0) > 0 and RUN or STOP
   end
 
   local node = mech.nodes[unit]
@@ -112,15 +124,18 @@ local function refresh(er, unit, record, audit)
   end
   record.state = state
 
-  if spec.kind == "station" or spec.kind == "fan" then
+  if spec.kind == "station" or spec.kind == "fan" or spec.kind == "eei_rotor" then
+    local eei = EEI_ROTORS[record.name]
     local station = spec.kind == "station"
-    local frames = station and 48 or 24
+    local frames = eei and eei.frames or (station and 48 or 24)
+    local anim_name = eei and eei.anim or (station and "er-range-dish" or "er-electric-fan-rotor")
+    local run_speed = eei and eei.speed or (station and .31 or .79)
     -- Hold the last visible azimuth on a power cut, then resume at that angle.
-    local speed = state == RUN and (station and .31 or .79) or 0
+    local speed = state == RUN and run_speed or 0
     local rotor = record.mechanism
     if not (rotor and rotor.valid) then
       record.mechanism = rendering.draw_animation{
-        animation=station and "er-range-dish" or "er-electric-fan-rotor", target=e, surface=e.surface, render_layer="object",
+        animation=anim_name, target=e, surface=e.surface, render_layer="object",
         animation_offset=unit % frames, animation_speed=speed
       }
     elseif math.abs(rotor.animation_speed - speed) > .0001 then
@@ -155,9 +170,9 @@ function M.on_built(entity)
   if old then destroy(old) end
   local record = { name = entity.name, entity = entity, surface = entity.surface_index }
   records[unit] = record
-  -- The radio dish and fan blades are part of the silhouette even at rest.
+  -- The radio dish, fan blades and powered EEI rotors are part of the silhouette even at rest.
   local kind = machines[record.name].kind
-  if kind == "station" or kind == "fan" then refresh(er, unit, record, -1) end
+  if kind == "station" or kind == "fan" or kind == "eei_rotor" then refresh(er, unit, record, -1) end
 end
 
 function M.on_removed(_, unit)

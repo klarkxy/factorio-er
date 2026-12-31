@@ -519,7 +519,14 @@ er_fission_reactor.heat_buffer = {
     { position = { -2, -2 }, direction = defines.direction.west  }
   }
 }
-tint_sprite_tree(er_fission_reactor.picture, { r = 0.88, g = 0.94, b = 0.86, a = 1.0 })
+er_fission_reactor.lower_layer_picture = nil
+er_fission_reactor.heat_lower_layer_picture = nil
+er_fission_reactor.connection_patches_connected = nil
+er_fission_reactor.connection_patches_disconnected = nil
+er_fission_reactor.heat_connection_patches_connected = nil
+er_fission_reactor.heat_connection_patches_disconnected = nil
+er_fission_reactor.picture = works.still("er-fission-reactor")
+er_fission_reactor.working_light_picture = works.burner("er-fission-reactor")
 
 data:extend({
   er_firebox,

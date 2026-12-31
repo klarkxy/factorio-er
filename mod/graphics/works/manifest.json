@@ -1,4 +1,42 @@
 {
+  "accelerator-cavity": {
+    "activity": {
+      "changed": 985,
+      "median_step": 182,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        384,
+        384,
+        "388514698216a084a642"
+      ],
+      "icon": [
+        64,
+        64,
+        "09cbad1f2fdc75fd5ebe"
+      ],
+      "motion": [
+        640,
+        252,
+        "cc7e17462526b82d0ab8"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "19313d5280d3ec315fa3"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      80,
+      84,
+      0,
+      -72
+    ],
+    "size": 384,
+    "variants": 1
+  },
   "basic-smelter": {
     "activity": {
       "changed": 1219,
@@ -35,6 +73,216 @@
       -45
     ],
     "size": 320,
+    "variants": 1
+  },
+  "beam-extractor": {
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "7194c017148a18b16cda"
+      ],
+      "base-n": [
+        384,
+        384,
+        "51d68646df04f905fa91"
+      ],
+      "base-s": [
+        384,
+        384,
+        "53a634f7ca8f2002b6b6"
+      ],
+      "base-w": [
+        384,
+        384,
+        "9f7afb64f84482044d7f"
+      ],
+      "icon": [
+        64,
+        64,
+        "9ec348cf1ea64ddb0676"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "1a43db19f6f124174c74"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "1a43db19f6f124174c74"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "1a43db19f6f124174c74"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "1a43db19f6f124174c74"
+      ]
+    },
+    "frames": 0,
+    "size": 384,
+    "variants": 4
+  },
+  "bending-magnet": {
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "077eb22533eb8d72db0e"
+      ],
+      "base-n": [
+        384,
+        384,
+        "7de92c5722e10235608f"
+      ],
+      "base-s": [
+        384,
+        384,
+        "7de92c5722e10235608f"
+      ],
+      "base-w": [
+        384,
+        384,
+        "077eb22533eb8d72db0e"
+      ],
+      "icon": [
+        64,
+        64,
+        "6aa1d02c39e314aa8538"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "ed72cd950a6d034dfd07"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "ed72cd950a6d034dfd07"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "ed72cd950a6d034dfd07"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "ed72cd950a6d034dfd07"
+      ]
+    },
+    "frames": 0,
+    "size": 384,
+    "variants": 4
+  },
+  "bioreactor": {
+    "activity": {
+      "changed": 1374,
+      "median_step": 416,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "202b844a692e4289c9c5"
+      ],
+      "base-n": [
+        384,
+        384,
+        "bfdc711855adbeaa803c"
+      ],
+      "base-s": [
+        384,
+        384,
+        "a2e3cd388cc46d0f58b6"
+      ],
+      "base-w": [
+        384,
+        384,
+        "d3292678df429d39ef86"
+      ],
+      "icon": [
+        64,
+        64,
+        "12d3aebfae07bd36cebd"
+      ],
+      "motion": [
+        1088,
+        204,
+        "df7c76e99264bdaee23b"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "f3d6e8f5e898060a1965"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "2819ae8d22a78519dc99"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "1bb058f77779a1efb53f"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "cf6ae5f1ca685f1475aa"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      136,
+      68,
+      0,
+      -70
+    ],
+    "size": 384,
+    "variants": 4
+  },
+  "blast-furnace": {
+    "activity": {
+      "changed": 2028,
+      "median_step": 656,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        448,
+        448,
+        "e0df6a464029f07746ef"
+      ],
+      "icon": [
+        64,
+        64,
+        "cc31145316d8c9c539f6"
+      ],
+      "motion": [
+        896,
+        360,
+        "851920a15b06e717142b"
+      ],
+      "shadow-n": [
+        448,
+        448,
+        "0e4f17581bf9f9508c13"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      112,
+      120,
+      0,
+      -110
+    ],
+    "size": 448,
     "variants": 1
   },
   "blower": {
@@ -103,6 +351,74 @@
       -22
     ],
     "size": 320,
+    "variants": 4
+  },
+  "casting-machine": {
+    "activity": {
+      "changed": 2385,
+      "median_step": 653,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "9620c6814a56c6ee6a5c"
+      ],
+      "base-n": [
+        384,
+        384,
+        "e053bd005fb61954f817"
+      ],
+      "base-s": [
+        384,
+        384,
+        "b337dde3dd9116927adb"
+      ],
+      "base-w": [
+        384,
+        384,
+        "f9cef04f9239c3339fdb"
+      ],
+      "icon": [
+        64,
+        64,
+        "1ef66455f3ad049aad73"
+      ],
+      "motion": [
+        1056,
+        258,
+        "b79f5e48917d851dc48d"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "3e4036d5225b635f0162"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "cc99d0fcdbd25807d516"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "cc99d0fcdbd25807d516"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "3e4036d5225b635f0162"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      132,
+      86,
+      0,
+      -13
+    ],
+    "size": 384,
     "variants": 4
   },
   "central-smelter": {
@@ -292,6 +608,74 @@
     "frames": 0,
     "size": 256,
     "variants": 1
+  },
+  "cooling-tower": {
+    "activity": {
+      "changed": 2118,
+      "median_step": 574,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "1e2decd123336424eb5f"
+      ],
+      "base-n": [
+        384,
+        384,
+        "bdf9d9ae127516e0f777"
+      ],
+      "base-s": [
+        384,
+        384,
+        "eca0072864daf6274543"
+      ],
+      "base-w": [
+        384,
+        384,
+        "12eacb4016422a459e0f"
+      ],
+      "icon": [
+        64,
+        64,
+        "2e0ef9b406a35c96b100"
+      ],
+      "motion": [
+        896,
+        342,
+        "027aaf853878fc9f50b7"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "f2cd0cbe01682e7c8324"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "3e57f3771b59383c379d"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "18875f392701e8175b74"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "143b49294f7b92ea8b79"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      112,
+      114,
+      0,
+      -89
+    ],
+    "size": 384,
+    "variants": 4
   },
   "crusher-screener": {
     "activity": {
@@ -689,6 +1073,44 @@
     "size": 320,
     "variants": 1
   },
+  "fission-reactor": {
+    "activity": {
+      "changed": 2446,
+      "median_step": 565,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        512,
+        512,
+        "9b17f1fa187b38ea2776"
+      ],
+      "icon": [
+        64,
+        64,
+        "2e01bd1a40c1aa6e90a9"
+      ],
+      "motion": [
+        896,
+        438,
+        "718f9e9bc391e1f35532"
+      ],
+      "shadow-n": [
+        512,
+        512,
+        "4cb0631387b71215303d"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      112,
+      146,
+      0,
+      -111
+    ],
+    "size": 512,
+    "variants": 1
+  },
   "flare-stack": {
     "activity": {
       "changed": 307,
@@ -804,6 +1226,44 @@
     ],
     "size": 384,
     "variants": 2
+  },
+  "fusion-reactor": {
+    "activity": {
+      "changed": 3809,
+      "median_step": 951,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        512,
+        512,
+        "cad87eb09b86b179efcf"
+      ],
+      "icon": [
+        64,
+        64,
+        "3bb55c8c0548d5c7a97d"
+      ],
+      "motion": [
+        1408,
+        552,
+        "8188c14244d5eb74ae42"
+      ],
+      "shadow-n": [
+        512,
+        512,
+        "a5fb9b3e8a41d086893c"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      176,
+      184,
+      0,
+      -76
+    ],
+    "size": 512,
+    "variants": 1
   },
   "gearbox": {
     "activity": {
@@ -1085,6 +1545,74 @@
     "size": 384,
     "variants": 4
   },
+  "heat-pump": {
+    "activity": {
+      "changed": 1210,
+      "median_step": 407,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "3cbad8bfd56a97704b18"
+      ],
+      "base-n": [
+        384,
+        384,
+        "d76e938cf61ec631dc06"
+      ],
+      "base-s": [
+        384,
+        384,
+        "013a63bd3a8397e49510"
+      ],
+      "base-w": [
+        384,
+        384,
+        "e655706071c5df68b56a"
+      ],
+      "icon": [
+        64,
+        64,
+        "03290ca609902ce83664"
+      ],
+      "motion": [
+        864,
+        492,
+        "27beb226ab85b8a4cec3"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "7ea07fc952a1a431f321"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "a7437ed32de2ba0b84a9"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "12b56782f30e59469dd7"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "5bb5309fec64ef216661"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      108,
+      164,
+      0,
+      -28
+    ],
+    "size": 384,
+    "variants": 4
+  },
   "high-pressure-turbine": {
     "activity": {
       "changed": 1879,
@@ -1152,6 +1680,44 @@
     ],
     "size": 512,
     "variants": 4
+  },
+  "induction-heater": {
+    "activity": {
+      "changed": 1293,
+      "median_step": 279,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        384,
+        384,
+        "1b7701ec17b8f1f3fccf"
+      ],
+      "icon": [
+        64,
+        64,
+        "f51346416f11c20630d1"
+      ],
+      "motion": [
+        736,
+        276,
+        "d85266b880a42c31399e"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "05e1bfb0e4cdacd73a46"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      92,
+      92,
+      0,
+      -68
+    ],
+    "size": 384,
+    "variants": 1
   },
   "large-windmill": {
     "activity": {
@@ -1230,6 +1796,74 @@
       88
     ],
     "size": 512,
+    "variants": 4
+  },
+  "laser-emitter": {
+    "activity": {
+      "changed": 955,
+      "median_step": 324,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "c254a6d9c193af7b7230"
+      ],
+      "base-n": [
+        384,
+        384,
+        "c254a6d9c193af7b7230"
+      ],
+      "base-s": [
+        384,
+        384,
+        "822bab24260e1274c6a0"
+      ],
+      "base-w": [
+        384,
+        384,
+        "d4abc05c726457410057"
+      ],
+      "icon": [
+        64,
+        64,
+        "39c03f56acc9c650cd44"
+      ],
+      "motion": [
+        624,
+        240,
+        "ceff3f9e6480f8697ac8"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "2663d7777064ff3013c7"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "2663d7777064ff3013c7"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "2663d7777064ff3013c7"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "2663d7777064ff3013c7"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      78,
+      80,
+      -1,
+      -86
+    ],
+    "size": 384,
     "variants": 4
   },
   "launch-control-station": {
@@ -1519,6 +2153,216 @@
     "frames": 0,
     "size": 256,
     "variants": 2
+  },
+  "molten-pool": {
+    "files": {
+      "base-n": [
+        384,
+        384,
+        "a41be2204616c402610c"
+      ],
+      "icon": [
+        64,
+        64,
+        "c118fb1633ea63c72da7"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "e71d7bc78da71bc89b4e"
+      ]
+    },
+    "frames": 0,
+    "size": 384,
+    "variants": 1
+  },
+  "optical-absorber": {
+    "files": {
+      "base-n": [
+        320,
+        320,
+        "0cf7ddac8c5ceabd78c2"
+      ],
+      "icon": [
+        64,
+        64,
+        "c02147474af389463491"
+      ],
+      "shadow-n": [
+        320,
+        320,
+        "b0974259e7dceac39722"
+      ]
+    },
+    "frames": 0,
+    "size": 320,
+    "variants": 1
+  },
+  "optical-processor": {
+    "activity": {
+      "changed": 3964,
+      "median_step": 1233,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        384,
+        384,
+        "8b6a278ab46d7a244b04"
+      ],
+      "icon": [
+        64,
+        64,
+        "d066aff5960819729dc9"
+      ],
+      "motion": [
+        1152,
+        402,
+        "ea4af1221260d58a325b"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "1d230621eb1f7248044e"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      144,
+      134,
+      0,
+      -69
+    ],
+    "size": 384,
+    "variants": 1
+  },
+  "optical-pv": {
+    "files": {
+      "base-n": [
+        320,
+        320,
+        "e2242cb7b21a9fff94a5"
+      ],
+      "icon": [
+        64,
+        64,
+        "6875b64752c6e86ad6e4"
+      ],
+      "shadow-n": [
+        320,
+        320,
+        "03eb74b2565be5fc114b"
+      ]
+    },
+    "frames": 0,
+    "size": 320,
+    "variants": 1
+  },
+  "particle-injector": {
+    "activity": {
+      "changed": 846,
+      "median_step": 259,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "f6545382b4da728b1b45"
+      ],
+      "base-n": [
+        384,
+        384,
+        "c4e7521f976a89862a47"
+      ],
+      "base-s": [
+        384,
+        384,
+        "f6545382b4da728b1b45"
+      ],
+      "base-w": [
+        384,
+        384,
+        "3ac1b982891187c0585a"
+      ],
+      "icon": [
+        64,
+        64,
+        "2a8b26f562cd77141cc8"
+      ],
+      "motion": [
+        576,
+        234,
+        "e29b3e6a88a5b6a78239"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "7c0449d9a4c310973ad9"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "7c0449d9a4c310973ad9"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "7c0449d9a4c310973ad9"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "7c0449d9a4c310973ad9"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      72,
+      78,
+      0,
+      -89
+    ],
+    "size": 384,
+    "variants": 4
+  },
+  "particle-target": {
+    "activity": {
+      "changed": 1362,
+      "median_step": 491,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        384,
+        384,
+        "d225bb11da53270e8ff5"
+      ],
+      "icon": [
+        64,
+        64,
+        "605a8fe0777db08213ff"
+      ],
+      "motion": [
+        768,
+        300,
+        "a2dfa5977e915d0b975e"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "9f8e58e7ebe5164373f3"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      96,
+      100,
+      0,
+      -70
+    ],
+    "size": 384,
+    "variants": 1
   },
   "precision-lathe": {
     "activity": {
@@ -2524,6 +3368,44 @@
     "size": 256,
     "variants": 1
   },
+  "solar-heliostat": {
+    "activity": {
+      "changed": 2566,
+      "median_step": 516,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        320,
+        320,
+        "bfca23c77cd4baf5dcb4"
+      ],
+      "icon": [
+        64,
+        64,
+        "f8382665554333d209d4"
+      ],
+      "motion": [
+        896,
+        372,
+        "88f3ed880274589df1b7"
+      ],
+      "shadow-n": [
+        320,
+        320,
+        "117f519d4eb6dd5df63c"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      112,
+      124,
+      0,
+      -56
+    ],
+    "size": 320,
+    "variants": 1
+  },
   "solid-incinerator": {
     "activity": {
       "changed": 1013,
@@ -2609,6 +3491,44 @@
     ],
     "size": 384,
     "variants": 2
+  },
+  "superconducting-coil": {
+    "activity": {
+      "changed": 684,
+      "median_step": 108,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        320,
+        320,
+        "f42cc4c7062e6ea1d85b"
+      ],
+      "icon": [
+        64,
+        64,
+        "2d79aebda134ad29eb64"
+      ],
+      "motion": [
+        512,
+        210,
+        "785cc1f9c70dded11d2d"
+      ],
+      "shadow-n": [
+        320,
+        320,
+        "26a4e75610ed7269e2f1"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      64,
+      70,
+      0,
+      -65
+    ],
+    "size": 320,
+    "variants": 1
   },
   "thermal-accumulator": {
     "files": {

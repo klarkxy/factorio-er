@@ -4,6 +4,7 @@
 -- Note: Placeable item prototypes are created in prototypes/items.lua.
 
 local gfx = require("prototypes.sounds_and_sprites")
+local works = require("prototypes.works")
 
 local STANDARD_FLAGS = { "placeable-neutral", "placeable-player", "player-creation" }
 
@@ -66,7 +67,7 @@ data:extend({
     energy_usage = "2MW",
     energy_production = "0W",
     gui_mode = "none",
-    pictures = gfx.entity_sprite_4way("er-particle-injector", 3, 3)
+    pictures = works.picture("er-particle-injector")
   },
 
   -- 2. Accelerator Cavity (3x3 EEI, 3 MW -> adds +25 MeV per beam pass)
@@ -89,7 +90,7 @@ data:extend({
     energy_usage = "3MW",
     energy_production = "0W",
     gui_mode = "none",
-    pictures = gfx.entity_sprite_4way("er-accelerator-cavity", 3, 3)
+    pictures = works.picture("er-accelerator-cavity")
   },
 
   -- 3. Bending Magnet (3x3 EEI, 1 MW -> 90-degree beam deflection; 100 MeV base, 500 MeV at >= 8T)
@@ -112,7 +113,7 @@ data:extend({
     energy_usage = "1MW",
     energy_production = "0W",
     gui_mode = "none",
-    pictures = gfx.entity_sprite_4way("er-bending-magnet", 3, 3)
+    pictures = works.picture("er-bending-magnet")
   },
 
   -- 4. Beam Extractor (3x3 simple-entity-with-owner, taps CW 90-degree branch while passing main beam straight)
@@ -125,7 +126,7 @@ data:extend({
     max_health = 400,
     collision_box = { { -1.2, -1.2 }, { 1.2, 1.2 } },
     selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
-    picture = gfx.entity_sprite_4way("er-beam-extractor", 3, 3)
+    picture = works.picture("er-beam-extractor")
   },
 
   -- 5. Particle Target (3x3 void assembling-machine driven by extracted particle beam MeV & current)
@@ -145,7 +146,7 @@ data:extend({
     energy_source = { type = "void" },
     allowed_effects = ALLOWED_EFFECTS,
     effect_receiver = standard_effect_receiver(),
-    graphics_set = gfx.crafting_graphics_set("er-particle-target", 3, 3),
+    graphics_set = works.machine("er-particle-target", .48),
     working_sound = gfx.working_sound("highenergy")
   }
 })
