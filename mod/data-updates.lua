@@ -383,3 +383,6 @@ if mods["quality"] then
     end
   end
 end
+
+-- 4. Unify active vanilla building art style with our Blender 5.2 Cycles industrial aesthetic
+require("prototypes.vanilla_style")

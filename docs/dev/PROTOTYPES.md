@@ -6,10 +6,10 @@ The [prototype audit](../../mod/scenarios/er-tests/audit.lua) defines the invent
 
 | Class | Count | Scope |
 | --- | ---: | --- |
-| Placeable ER entities | 95 | 73 active industrial, shared-process, 4-building modular aerospace launch complex (`er-rocket-assembly-bay`, `er-propellant-umbilical`, `er-launch-control-station`, `er-launch-pad`), 8-way optics, unconditional byproduct-disposal (`er-solid-incinerator`, `er-flare-stack`, `er-effluent-evaporator`), scrap-shredding (`er-scrap-recycler`), shaft-driven defense (`er-mechanical-turret`) & research buildings (retired `er-air-duct`, `er-shaft-corner`, `er-shaft-junction`, `er-power-splitter`, `er-joint-trial-hub` hidden for migration safety), 10 ONI-style zero-code control and instrumentation entities, 6 macro-transport stations and vehicles, 5 modular defense installations (`er-steam-turret`, `er-prism-tower`, `er-cryo-turret`, `er-fire-control-center`, `er-heavy-artillery`), plus the engineered rock embankment |
-| ER inventory items | 184 | 95 active placement items (+5 hidden retired migration items), 3 modular aerospace & orbital items (`er-rocket-stage`, `er-orbital-payload`, `er-orbital-telemetry`, +1 hidden internal `er-launch-pad-part`), 8 flat discipline science cards (+1 hidden legacy `er-engineering-data`), 10 non-mineral universal intermediates, 5 industrial engineering modules (`er-mod-*`), 11 fixed-recipe optional specialty alloys & materials, 4 solid byproducts (`er-slag`, `er-mineral-tailings`, `er-ash`, `er-bio-waste`), 24 solid raw and composite resource items (including `er-quartz-sand`), 1 terrain excavation capsule, 1 water-rail planner (`er-shipping-lane`), 1 aviation fuel, 2 ammunition items, 4 suits and 14 equipment items |
+| Placeable ER entities | 98 | 76 active industrial, shared-process, nuclear/fusion (`er-fission-reactor`, `er-fusion-reactor`), bio-industry (`er-bioreactor`), 4-building modular aerospace launch complex (`er-rocket-assembly-bay`, `er-propellant-umbilical`, `er-launch-control-station`, `er-launch-pad`), 8-way optics, unconditional byproduct-disposal (`er-solid-incinerator`, `er-flare-stack`, `er-effluent-evaporator`), scrap-shredding (`er-scrap-recycler`), shaft-driven defense (`er-mechanical-turret`) & research buildings (retired `er-air-duct`, `er-shaft-corner`, `er-shaft-junction`, `er-power-splitter`, `er-joint-trial-hub` hidden for migration safety), 10 ONI-style zero-code control and instrumentation entities, 6 macro-transport stations and vehicles, 5 modular defense installations (`er-steam-turret`, `er-prism-tower`, `er-cryo-turret`, `er-fire-control-center`, `er-heavy-artillery`), plus the engineered rock embankment |
+| ER inventory items | 187 | 98 active placement items (+5 hidden retired migration items), 3 modular aerospace & orbital items (`er-rocket-stage`, `er-orbital-payload`, `er-orbital-telemetry`, +1 hidden internal `er-launch-pad-part`), 8 flat discipline science cards (+1 hidden legacy `er-engineering-data`), 10 non-mineral universal intermediates, 5 industrial engineering modules (`er-mod-*`), 11 fixed-recipe optional specialty alloys & materials, 4 solid byproducts (`er-slag`, `er-mineral-tailings`, `er-ash`, `er-bio-waste`), 24 solid raw and composite resource items (including `er-quartz-sand`), 1 terrain excavation capsule, 1 water-rail planner (`er-shipping-lane`), 1 aviation fuel, 2 ammunition items, 4 suits and 14 equipment items |
 | Fluids | 12 | Three melts, coolant, conditioned rocket propellant (`er-conditioned-propellant`), reflux vapor, coal gas (`er-coal-gas`), natural gas, mineral brine, industrial wastewater (`er-wastewater`), acid leach effluent (`er-acid-effluent`), plus hidden virtual `er-mech-drive` |
-| Authored recipes | 305+ | Active multi-route industrial, aerospace launch complex, modular defense, composite-mineral, byproduct-disposal, closed-loop recycling, specialty-alloy, industrial-module, card, control, terrain, transport & equipment recipes (+ hidden deprecated migration stubs), excluding generated `-recycling` and `-barrel` suffixes |
+| Authored recipes | 325 | Active multi-route industrial, nuclear/fusion, bio-industry, catalytic fine chemistry, aerospace launch complex, modular defense, composite-mineral, byproduct-disposal, closed-loop recycling, specialty-alloy, industrial-module, card, control, terrain, transport & equipment recipes (+ hidden deprecated migration stubs), excluding generated `-recycling` and `-barrel` suffixes |
 | Active ER technologies | 73 | 59 canonical cross-disciplinary DAG nodes in [tech_catalog.lua](../../mod/prototypes/tech_catalog.lua) & [technologies.lua](../../mod/prototypes/technologies.lua) (including `er-oni-automation`, `er-sequence-control`, `er-maritime-shipping` & `er-aviation-logistics`), 3 ordnance nodes in [defense.lua](../../mod/prototypes/defense.lua), 11 field & vehicle gear nodes in [armor.lua](../../mod/prototypes/armor.lua) (+16 hidden zero-edge v0.1.0 migration stubs) |
 
 ## Entities
@@ -32,6 +32,7 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 | `er-thermal-accumulator` | 工业蓄热体 | 3×3 | `heat-pipe` |
 | `er-waste-heat-recoverer` | 余热回收器 | 2×2 | `heat-interface` |
 | `er-geothermal-well` | 地热取热井 | 3×3 | `mining-drill` |
+| `er-fission-reactor` | 工业核裂变反应堆 | 5×5 | `reactor` *(40 MW +100% neighbor bonus, non-destructive SCRAM at ≥ 940 °C)* |
 | `er-solid-incinerator` | 固体废料焚烧窑 | 2×2 | `assembling-machine` |
 
 ### Mechanical
@@ -106,6 +107,7 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 | `er-distillation-stage` | 精馏分离级 | 3×3 | `assembling-machine` |
 | `er-reflux-condenser` | 塔顶回流冷凝器 | 3×3 | `assembling-machine` |
 | `er-flare-stack` | 工业火炬放空塔 | 2×2 | `assembling-machine` |
+| `er-bioreactor` | 工业生物反应器 | 3×3 | `assembling-machine` *(120 kW, −6 pollution/min, 25–75 °C warm boost 2×/+25%, > 80 °C safe trip)* |
 
 ### Cryogenics
 
@@ -117,6 +119,7 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 | `er-heat-pump` | 工业热泵 | 3×3 | `assembling-machine` |
 | `er-cooling-tower` | 鼓风冷却塔 | 3×3 | `assembling-machine` |
 | `er-effluent-evaporator` | 余热废液蒸发池 | 3×3 | `assembling-machine` |
+| `er-fusion-reactor` | 磁约束低温聚变反应堆 | 5×5 | `assembling-machine` *(10 MW + brine + water + ≤ −20 °C cryo → 500 °C steam + 320 °C return, safe quench)* |
 
 ### Optics
 
@@ -356,8 +359,9 @@ Construction, suits, grid items and ammo use their item IDs. The following group
 | Rolling | `er-roll-steel-plate`, `er-roll-rail`, `er-roll-precision-frame`, `er-roll-piercing-rounds`. The last produces vanilla `piercing-rounds-magazine`. |
 | Distillation | `er-distill-crude-balanced`, `er-distill-crude-light-bias`, `er-distill-crude-heavy-bias`, `er-distill-heavy-cut`, `er-distill-light-cut` |
 | Reflux | `er-condense-reflux-vapor`, `er-condense-reflux-cryo` |
-| Cooling and scrubbing | `er-heat-pump-chill`, `er-heat-pump-steam`, `er-counterflow-cool`, `er-cooling-tower-reject`, `er-cooling-tower-condense-steam`, `er-cryo-coil-cooling`, `er-wet-scrubbing` |
-| Optics | `er-optical-precision-frame`, `er-optical-advanced-circuit`, `er-optical-processing-unit` |
+| Cooling, nuclear and scrubbing | `er-heat-pump-chill`, `er-heat-pump-steam`, `er-counterflow-cool`, `er-cooling-tower-reject`, `er-cooling-tower-condense-steam`, `er-cryo-coil-cooling`, `er-fusion-confinement-cycle`, `er-wet-scrubbing` |
+| Bio-industry & catalytic fine chemistry | `er-bio-algae-biomass`, `er-bio-remediate-wastewater`, `er-bio-methane-fermentation`, `er-bio-lubricant-synthesis`, `er-catalytic-lubricant-high`, `er-catalytic-sulfur-high`, `er-catalytic-plastic-high` |
+| Optics | `er-optical-precision-frame`, `er-optical-advanced-circuit`, `er-optical-processing-unit` *(+15% thermal-stability speed bonus when focused ≥ 2.0× and actively cooled via cryogenics or airflow)* |
 | Electromagnetism | `er-mag-sort-iron`, `er-mag-sort-copper`, `er-mag-superconducting-wire`, `er-induct-steel` |
 | Particle processing | `er-beam-enrich-steel`, `er-beam-enrich-uranium`, `er-beam-high-energy-matrix` |
 | Terrain engineering | `er-rock-embankment`, `er-canal-excavator-charge`, `er-canal-excavator-charge-explosive` |

@@ -16,7 +16,7 @@ python -B tools/test_visuals.py
 
 For a subset pass the same `--targets generator,electric-motor` to both scripts. Render previews with `--preview` or refresh shadows with `--shadows-only`. A full pack reads the rendered PNGs, preserves 64 source pixels per tile and writes the PNGs, pixel manifest and Lua offsets together. Individual rebuilds retain other entries. Device, Blender version and sampling can change grain. Do not treat pixel digests across different renders as a determinism test.
 
-- 共 46 种模型，其中一套传动轴按 16 种连接渲染，共 61 条记录。长短机械臂使用同一轴承平台，摆臂使用游戏原生运动。发射台增加三向管汇和勤务设施，保留原生舱门、夹臂和运载火箭。冷却片、蓄热器等静态部件按工况显示，不凭空旋转。
+- 共 78 种设备模型（66 种巨构本体模型 + 12 种在用原版工业建筑重绘，含一套 16 掩码自动拼接传动轴），共 **93 条记录 / 575 张工坊图集 / 1,488 张全量校验 PNG**（参见 `works_models.py`、`works_advanced.py` 与 `works_vanilla.py`）。其余小型原版设施通过 `vanilla_style.lua` 统一材质色调。长短机械臂使用同一轴承平台，摆臂使用游戏原生运动。发射台增加三向管汇和勤务设施，保留原生舱门、夹臂和运载火箭。冷却片、蓄热器等静态部件按工况显示，不凭空旋转。
 - 同一视角的无标签对照用 `line_check.py --mode capture --shot lineup`。第一排依次是发电机、电动机、破碎筛分机、回收机、蒸汽机和内燃机。第二排中间是机械鼓风机和电风扇。即使停机也应可凭外形区分。用同一张底座和固定主光来校准接缝与阴影。
 - 用 [verify_motion.py](../tests/verify_motion.py) 检查地面镜头。单张静止图和图集帧差都无法证明动画随工况正确变化。对照与局限见[主线验收](../../docs/dev/GROUND_ROUTE.md)。
 - The old pilot sources and sheets remain for reference. The player ZIP omits the pilot directory. The legacy compositor below still serves other optional domains.
@@ -33,9 +33,9 @@ From the repository root, with Python 3.10+, Pillow, NumPy, Node 18+ and
 ImageMagick 7 on PATH, run
 
 ```sh
-python tools/build_sprites.py --ports-only
-python tools/build_sprites.py --validate-only
-lua tools/test_visuals.lua
+python -B tools/build_sprites.py --ports-only
+python -B tools/build_sprites.py --validate-only
+python -B tools/test_visuals.py
 ```
 
 The first command updates the four views, shadows, matching equipment icons and

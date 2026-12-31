@@ -1,4 +1,74 @@
-# Engineering Revolution 0.1.0 verification
+# Factorio: Megastructures 0.1.1 — Final Acceptance & Verification Report (Issue #39)
+
+[Developer index](README.md) · [Megastructures Charter](MEGASTRUCTURES.md) · [Ground Route Evidence](GROUND_ROUTE.md) · [Test Scenarios](../../mod/scenarios/er-tests/) · [Balance Model](../../tools/balance/README.md)
+
+Verified on **Factorio 2.1.28 (build 88205)** across WSL2 Linux x64 headless (Ubuntu) and Windows x64 GPU client (`H:\SteamLibrary\steamapps\common\Factorio\bin\x64\factorio.exe`) with `--check-unused-prototype-data` (**0 unused prototype warnings**, **98** placeable ER entities, **187** ER items, **325** active authored recipes, **73** active ER technologies, **22** runtime modules, **93** Blender 5.2 Cycles works models [81 ER + 12 unified active vanilla industrial remodels] / **575** workshop sprites / **1,488** validated PNGs).
+
+## 1. Real Gameplay, Headless Integration & Desktop GPU Client Evidence
+
+| Suite / Check | Base | Quality-Only | Space Age (DLC) | Notes |
+| --- | ---: | ---: | ---: | --- |
+| Full integrated scenario (`er-tests` default, 2,400t) | **1,382 PASSED, 0 FAILED** | **1,398 PASSED, 0 FAILED** | **1,402 PASSED, 0 FAILED** | Covers all 10 domains, opening anti-deadlock, blueprints, quality hoppers, `#35` protection, `#36` nuclear/cryo, `#37` biotech/catalysis/lithography, `#31` menu sim #4, aerospace launch |
+| Opening anti-deadlock & shaft research (`startup`, 42,001t) | **135 PASSED, 0 FAILED** | — | — | Real wood/stone inland start, 0 starting metal, personal bots, M + T card research |
+| Full-length commissioning (`trial`, 22,611t) | **1,516 PASSED, 0 FAILED** | — | — | Tiers 1–3 inserter-fed, power dips, retry, force merge |
+| Worldgen & reversible terrain (`worldgen`, 2,400t) | **102 PASSED, 0 FAILED** | — | — | 34 finite Nauvis resources, 6 seeds (incl. zero-water), canal/embankment/cliff-blast |
+| Modular defense & biter pathing (`defense`, 2,400t) | **65 PASSED, 0 FAILED** | — | — | 4 native biter archetypes, prism/steam/cryo/kinetic/artillery, no-enemies invariant |
+| Handbook & 4th menu scene (`handbook_menu`, 1,400t) | **25 PASSED, 0 FAILED** | — | — | Sustained optical/metallurgy/fission/fusion/cryo/bioreactor production across 1,080 ticks |
+| Interactive sandbox (`er-sandbox`, 600t smoke) | **0 Lua errors** | — | — | 6 navigable zones + defense range |
+| Native GUI & handbook (`tools/tests/gui.py`, Windows 2.1.28) | **92/92 PASS (zh-CN)** | **92/92 PASS (en)** | **92/92 PASS (en)** | 6-block left inspector, clutch/gearbox controls, handbook tabs & links |
+| Desktop GPU motion capture (`line_check.py --mode capture --movie` + `verify_motion.py`) | **452 PNGs PASS** | — | — | Pixel-delta proof across running / loaded / cut / restored / unloaded: `shaft [351.3, 106.5, 0, 104.5, 349.8]`, `press [1603.7, 359.9, 0, 431.3, 1602.4]` |
+| Desktop GPU menu & unified art capture (`--benchmark-graphics`, Windows 2.1.28) | **PASS (16:9 & 21:9)** | — | — | Verified 1280×720 & 1680×720 framing, 3-layer optical beams, 0 atlas errors, unified Blender 5.2 works + remodeled vanilla buildings (`substation`, `heat-exchanger`, `steam-turbine`, etc.) |
+| Offline sprite, manifest & bilingual locale parity (`build_sprites.py --validate-only`, `test_visuals.py`) | **100% PASS** | — | — | 93 works models, 575 workshop sprites, 130 pilot PNGs, 783 manifest PNGs (1,488 total); 100% EN/zh-CN key parity |
+
+## 2. Offline Economy & Progression Model (Explicitly Separated from Live Play)
+
+- `python -B tools/balance/test_balance.py`: **18/18 tests OK**.
+- `python -B tools/balance/analyze.py`: Models 20 h fast-track (`18.21 h` scheduled, 3 wheels + 10 labs) and 100 h broad-expansion (`85.37 h` scheduled, 1 wheel + 3 labs) resource ledgers across 6 industrial routes (`shaft`, `oil`, `melt`, `optics`, `beam`, `oil_optics`) and 30–240 SPM post-launch infinite research. These figures are **offline mathematical estimates**, not wall-clock human playthrough measurements.
+
+## 3. Long-Run Performance, Save Migration & Multiplayer Determinism
+
+### Native C++ `--benchmark` Comparison (`tools/tests/perf_baseline.ps1`, Base, 1,000+ Active ER Entities)
+
+| Case | Ticks | Mean Avg (ms/tick) | Best Avg (ms/tick) | Effective UPS |
+| --- | ---: | ---: | ---: | ---: |
+| `a0_empty_world` | 1,000 | 0.924 | 0.905 | 1,082.3 |
+| `a1_idle_1000` | 1,000 | 1.371 | 1.266 | 729.1 |
+| `b1_steady_100` | 1,000 | 0.938 | 0.899 | 1,066.1 |
+| `b2_steady_1000` | 1,000 | 1.683 | 1.597 | 594.2 |
+| `c_burst_build_delete` (+210 / −210) | 1,000 | 2.125 | 2.027 | 470.6 |
+| `d_disconnect_reconn` (39 trunk links) | 1,000 | 2.139 | 1.938 | 467.5 |
+| `e1_sustained_1000t` | 1,000 | 2.757 | 2.674 | 362.7 |
+| `e2_sustained_3000t` | 3,000 | 2.561 | 2.357 | 390.5 |
+| `e3_sustained_6000t` | 6,000 | 2.041 | 1.914 | 490.1 |
+
+- **Sustained marginal trend (ms/tick)**: `1..1000 = 2.757`, `1001..3000 = 2.462`, `3001..6000 = 1.521` (converging downward with zero drift/leak).
+- **Save Migration (`tools/tests/migration_check.ps1`)**: **ALL 3 PRESETS PASSED** (`Base`, `QualityOnly`, `SpaceAge`) — v0.1.0 -> v2 schema upgrade + `0.1.1_thermal_tier_remap.lua`, live post-migration output (`gears=11, clutch_gears=8, smelted=3, optical=1`), idempotent v2 reload (`migration_count=0`), source save SHA-256 hashes 100% unchanged.
+- **Multiplayer Determinism (`--benchmark-consistency`, 2× 600t runs)**: Bit-for-bit identical checksum (`149806986 == 149806986`, 0 consistency mismatches), alongside twin-rig 1e-9 determinism assertions in `protection_test.lua`.
+
+## 4. Playtest Feedback `#001`–`#009` Closure Audit
+
+| ID | Feedback Summary | Implemented Resolution | Evidence |
+| --- | --- | --- | --- |
+| `#001` | Plastic menu beams, sparse concrete, obstructed center | 4 live wide-flank menu scenes (`sim_wind`, `sim_early_steam`, `sim_optics_megastructure`, `sim_launch`); 3-layer additive optical beams | `handbook_menu_test.lua` (25/25) + GPU 16:9 & 21:9 screenshots |
+| `#002` | Only 6 vanilla map resources | 34 finite Nauvis resources (26 independent + 8 composite), 10 biomes, reversible terrain tools, 11 optional specialty alloys, 4 byproducts with unconditional disposal | `worldgen_test.lua` (102/102), `materials_byproducts_test.lua` |
+| `#003` | Static waterwheel glint & abstract gray shaft stubs | Blender 5.2 real-motion rotors + phase-locked `shaft_motion.lua` + rigid RPM×torque solver | `verify_motion.py` pixel-delta proof (`1603.7 -> 359.9 -> 0 -> 431.3 -> 1602.4`) |
+| `#004` | Split left/right UI, duplicated text, `-99.99%` speed | Consolidated 6-block left panel, dynamic right-tooltip suppression, `speed_limits.low = -0.98`, labeled buttons | `control_ui_test.lua` (86 checks), `gui.py` (92/92 × 3 presets) |
+| `#005` | Disconnected shaft blocks with visible port gaps | 16-mask auto-connecting `er-shaft`, unified axle height, pass-through `er-mechanical-inserter` | `build_sprites.py --validate-only` (80 `SHAFT_Z` seams), `mechanical_v2.lua` |
+| `#006` | Abstract blue debug diagrams clashing with Factorio | 6 native Factorio 2.1 `tips-and-tricks-item` live simulations + 43-topic in-game handbook + bounded selection overlays | `handbook_menu_test.lua`, `gui.py` |
+| `#007` | Art style clash between mod and vanilla buildings | Unified Blender 5.2 Cycles palette across **93** works models (81 ER + 12 active vanilla industrial remodels) + palette harmonization on remaining small vanilla fixtures | `build_sprites.py --validate-only` (1,488 PNGs), GPU 16:9/21:9 & close-up screenshots |
+| `#008` | Opening reused vanilla burner drill & stone furnace | Wind-powered inland start, `er-starter-suit` + 10 rechargeable bots, wood/stone fallback recipes (0 starting metal), separated heat loop, 8 flat science cards, 22-node `[CORE]` route | `startup.lua` (135/135 @ 42,001t), `opening_deadlock_test.lua`, `GROUND_ROUTE.md` |
+| `#009` | Missing mechanism-driven working animations | Full mechanism-driven animations across all 93 Blender 5.2 works models + 3 EEI animated rotors (`motion.lua`) | `pack_works.py --check` (24/24 unique frames per animated model), `verify_motion.py` |
+
+## 5. Explicitly Unverified Items & Scope Boundaries
+
+- **Human wall-clock pacing**: Real human 20 h / 100 h full campaign completion has not been timed; only automated full-route scenarios (`startup`, `trial`, `industrial`, `orbit`) and offline balance projections exist.
+- **Physical multi-client network multiplayer**: Determinism was verified via `--benchmark-consistency` and twin-rig tick checks on a single host; a live two-PC LAN/WAN multiplayer session was not run.
+- **Ultrawide 32:9 physical monitor & manual cursor hit-testing**: Verified 16:9 (`1280×720`) and 21:9 (`1680×720`) GPU captures plus automated GUI handler checks (`gui.py`), not physical mouse pointer clicks across every 32:9 DPI scale.
+- **Space Age multi-planet expansion (`#40`)**: Intentionally deferred out of base scope; full 3-preset load, regression (`1,402/0`), GUI (`92/92`), and save migration compatibility with Space Age are verified and preserved.
+
+---
+
+# Engineering Revolution 0.1.0 verification (Historical Snapshot)
 
 Historical snapshot. See [the current ground route evidence](GROUND_ROUTE.md) for the wind-powered opening, real flight tests and the new animation pipeline.
 

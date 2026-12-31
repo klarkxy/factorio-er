@@ -6,9 +6,9 @@ Drive a drill with a small wind turbine and carry the ore to a smelter with a se
 
 ## Where to start
 
-- **Build a factory.** Start a new Freeplay map. You can leave the wreck intact and start inland. Open the book at the top left and follow **Next step** through [your first plates and automatic line](docs/PLAYER_GUIDE.en.md#first-automatic-line).
-- **Explore a working factory.** Try the wind-powered opening in the [Interactive Sandbox](docs/PLAYER_GUIDE.en.md#interactive-sandbox), then visit stop 6 and follow the launch line through two successive rockets.
-- **Prepare for launch.** Send stages, propellant and cargo to the [launch complex](docs/PLAYER_GUIDE.en.md#launch-complex). The first successful launch from a Modular Heavy Launch Pad wins the base game. With Space Age, that launch is a ground milestone. Victory remains at the solar system edge.
+- **Build a factory.** Start a new Freeplay map. You can leave the wreck intact and start inland. Open the book at the top left and follow **Next step** through [your first plates and automatic line](docs/PLAYER_GUIDE.en.md#first-automatic-line), or open Factorio's native **Tips and Tricks** for 6 live interactive principle demos.
+- **Explore a working factory.** Try the wind-powered opening in the [Interactive Sandbox](docs/PLAYER_GUIDE.en.md#interactive-sandbox), then visit stop 6 and follow the launch line through two successive rockets. The main menu rotates 4 live megastructure showcases (including optics, metallurgy, nuclear/fusion and cryogenics).
+- **Prepare for launch & specialist tracks.** Send stages, propellant and cargo to the [launch complex](docs/PLAYER_GUIDE.en.md#launch-complex). The first successful launch from a Modular Heavy Launch Pad wins the base game. Industrial optics, nuclear fission/magnetic fusion, cryogenics, regulated bioreactors, catalytic chemistry and particle acceleration remain optional parallel specialties. With Space Age, that launch is a ground milestone and victory remains at the solar system edge.
 
 ## Install
 

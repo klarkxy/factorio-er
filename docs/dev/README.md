@@ -37,7 +37,7 @@ pwsh -File .\tools\prepare_play.ps1 -FactorioExe "$env:FACTORIO_BIN" -Destinatio
 | `-Seed` | 指定开局种子，默认 `427520`。Choose the starter map seed. |
 | `-PackageOnly` | 仍需提供游戏路径。Only build and inspect the archive under `mods/`. Skip the profile, save, engine checks and shortcuts. |
 
-ZIP 保留互动沙盒和三段标题演示，排除 `scenarios/er-tests/` 和已被替换的 `graphics/pilot/`。开局存档与玩家存档分开。The player archive contains the sandbox, menu simulations and active artwork. Developer scenarios and the retired pilot sheets stay in the source tree.
+ZIP 保留互动沙盒、四段标题演示与 6 个原生“提示与技巧”实时模拟，排除 `scenarios/er-tests/` 和已被替换的 `graphics/pilot/`。开局存档与玩家存档分开。The player archive contains the sandbox, four menu simulations, six live Tips & Tricks simulations, and active artwork. Developer scenarios and the retired pilot sheets stay in the source tree.
 
 ### 源码联接 · Developer installation
 
@@ -81,6 +81,7 @@ pwsh -File .\tools\run_tests.ps1 -Scenario engineering-revolution/er-sandbox -Te
 | [`startup`](../../mod/scenarios/er-tests/startup.lua) | 冷启动、轴驱科研与风助炉。M and T cards are manufactured and consumed in the steam research rig. The separate [industrial test](../../tools/tests/line/industrial.lua) starts in freeplay with a character. | Tick 42,000 |
 | [`defense`](../../mod/scenarios/er-tests/defense.lua) | 洗涤、雷达、联锁、蒸汽和脉冲攻击。Checks pollution hysteresis, radar hold and reset, projectile areas and friendly protection. | Tick 1,170 |
 | [`trial`](../../mod/scenarios/er-tests/trial.lua) | 三档完整试车、断供与恢复。Checks inserter-fed tiers 1–3, power dips, exact debits, recipe tampering, retained surplus, replay, per-force trial records and force merges. | Tick 22,610 |
+| [`worldgen`](../../mod/scenarios/er-tests/worldgen_test.lua) / [`protection`](../../mod/scenarios/er-tests/protection_test.lua) / [`nuclear_cryo`](../../mod/scenarios/er-tests/nuclear_cryo_test.lua) / [`advanced_industry`](../../mod/scenarios/er-tests/advanced_industry_test.lua) / [`handbook_menu`](../../mod/scenarios/er-tests/handbook_menu_test.lua) / [`perf_baseline`](../../mod/scenarios/er-tests/perf.lua) | 专题独立回归（34 资源地貌、非破坏保护、核裂变/聚变与深冷、生物/催化/光刻、主菜单 #4 长循环、性能基线烟测），亦已并入默认集成套件。 | Tick 900–2,400 |
 | [`er-sandbox`](../../mod/scenarios/er-sandbox/control.lua) | 六个展区和防御靶场。Run `line_check.py --mode tour` to check two flights without a victory interruption. | A short smoke run only checks loading. |
 
 对断言场景，确认进程正常退出、汇总失败数为零且日志显示测试完成。只跑到 tick 上限不能判为通过。For assertion suites require a clean exit, zero failures in the suite summary and a completed test. The sandbox has no automatic finish. Exercise travel, the range and a full tier 1 run separately.
@@ -103,8 +104,8 @@ The runner requires exit code zero and `[ER-GUI] PASS`. [The scenario](../../too
 **美术与经济 / Art and economy.** Follow the [art tool prerequisites](../../tools/art/README.md) and [balance snapshot instructions](../../tools/balance/README.md). These repository checks cover the graphics manifest, port definitions and offline calculations. Engine loading and play duration require separate evidence.
 
 ```sh
-python tools/build_sprites.py --validate-only
-lua tools/test_visuals.lua
+python -B tools/build_sprites.py --validate-only
+python -B tools/test_visuals.py
 python -B tools/balance/analyze.py
 python -B tools/balance/test_balance.py -v
 ```

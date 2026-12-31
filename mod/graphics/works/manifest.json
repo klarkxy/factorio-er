@@ -3656,6 +3656,554 @@
     "size": 256,
     "variants": 4
   },
+  "van-accumulator": {
+    "activity": {
+      "changed": 826,
+      "median_step": 325,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        320,
+        320,
+        "1f33f30c170d59cd29dd"
+      ],
+      "icon": [
+        64,
+        64,
+        "01d91b7d35737dcf81cf"
+      ],
+      "motion": [
+        512,
+        216,
+        "054a0152c75cfa2e6ac2"
+      ],
+      "shadow-n": [
+        320,
+        320,
+        "a89a5db43015d3f4329b"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      64,
+      72,
+      0,
+      -70
+    ],
+    "size": 320,
+    "variants": 1
+  },
+  "van-centrifuge": {
+    "activity": {
+      "changed": 1421,
+      "median_step": 665,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        384,
+        384,
+        "d237ab5f41bd64390835"
+      ],
+      "icon": [
+        64,
+        64,
+        "3d84120df256c63d1a00"
+      ],
+      "motion": [
+        1184,
+        246,
+        "e90a99a95b2557033001"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "1340efe1ea4fb9f957fc"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      148,
+      82,
+      0,
+      -63
+    ],
+    "size": 384,
+    "variants": 1
+  },
+  "van-chemical-plant": {
+    "activity": {
+      "changed": 971,
+      "median_step": 355,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "3740fd76b127c156483b"
+      ],
+      "base-n": [
+        384,
+        384,
+        "fe4bc3bf367fe7c35ce1"
+      ],
+      "base-s": [
+        384,
+        384,
+        "0031f13de7fadf449346"
+      ],
+      "base-w": [
+        384,
+        384,
+        "3740fd76b127c156483b"
+      ],
+      "icon": [
+        64,
+        64,
+        "32aebdbf4ba2749a4baa"
+      ],
+      "motion": [
+        1024,
+        480,
+        "736e55d3c93f72340930"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "ef7a5152f2e897cc8fe0"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "ef7a5152f2e897cc8fe0"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "ef7a5152f2e897cc8fe0"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "ef7a5152f2e897cc8fe0"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      128,
+      160,
+      0,
+      -60
+    ],
+    "size": 384,
+    "variants": 4
+  },
+  "van-electric-mining-drill": {
+    "activity": {
+      "changed": 1424,
+      "median_step": 703,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "eb29440c08c8358256af"
+      ],
+      "base-n": [
+        384,
+        384,
+        "eb29440c08c8358256af"
+      ],
+      "base-s": [
+        384,
+        384,
+        "a3501828a941e15ab96d"
+      ],
+      "base-w": [
+        384,
+        384,
+        "6c57c23c05bf35a7da8f"
+      ],
+      "icon": [
+        64,
+        64,
+        "f30261232e6191aa2b28"
+      ],
+      "motion": [
+        672,
+        324,
+        "3efe6390396c6baffbd9"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "223cc54e07c26717059f"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "9c0dc9672ddb759c367f"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "223cc54e07c26717059f"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "e9ad0a59ff6b54ce2da8"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      84,
+      108,
+      0,
+      -48
+    ],
+    "size": 384,
+    "variants": 4
+  },
+  "van-heat-exchanger": {
+    "activity": {
+      "changed": 540,
+      "median_step": 231,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "f5a8c28a20b5358e05b3"
+      ],
+      "base-n": [
+        384,
+        384,
+        "26d76e0a3d182c1d488e"
+      ],
+      "base-s": [
+        384,
+        384,
+        "ea7fb4a3124fa6c9b5db"
+      ],
+      "base-w": [
+        384,
+        384,
+        "c99fa029d5c31b6c1d28"
+      ],
+      "icon": [
+        64,
+        64,
+        "2933992e9f5b75c35b6b"
+      ],
+      "motion": [
+        480,
+        186,
+        "b53e91f39b06baa20dc5"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "2bff820cd0f147cbce88"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "3e06d6493eed8b4b2c61"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "aa79069c1d1b5a74e6eb"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "0b2a617cc9b60cfb0462"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      60,
+      62,
+      0,
+      -67
+    ],
+    "size": 384,
+    "variants": 4
+  },
+  "van-oil-refinery": {
+    "activity": {
+      "changed": 1562,
+      "median_step": 788,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        512,
+        512,
+        "5388722586101e9c5aea"
+      ],
+      "base-n": [
+        512,
+        512,
+        "f9769b35220aeec8206e"
+      ],
+      "base-s": [
+        512,
+        512,
+        "8bd8062f46de7ad85ba0"
+      ],
+      "base-w": [
+        512,
+        512,
+        "563cb301b6da68960635"
+      ],
+      "icon": [
+        64,
+        64,
+        "1127632b1723ffa25ddc"
+      ],
+      "motion": [
+        1392,
+        294,
+        "a64189fca7d6d8f8dc5d"
+      ],
+      "shadow-e": [
+        512,
+        512,
+        "0c413a8f109a8230bffe"
+      ],
+      "shadow-n": [
+        512,
+        512,
+        "0c413a8f109a8230bffe"
+      ],
+      "shadow-s": [
+        512,
+        512,
+        "0c413a8f109a8230bffe"
+      ],
+      "shadow-w": [
+        512,
+        512,
+        "0c413a8f109a8230bffe"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      174,
+      98,
+      41,
+      -27
+    ],
+    "size": 512,
+    "variants": 4
+  },
+  "van-radar": {
+    "activity": {
+      "changed": 3067,
+      "median_step": 1095,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        384,
+        384,
+        "aff71e5ef273ec64df13"
+      ],
+      "icon": [
+        64,
+        64,
+        "807974aba578cefbe263"
+      ],
+      "motion": [
+        960,
+        432,
+        "61cc34f75b4e9a793904"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "f2519956072d3a0159a5"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      120,
+      144,
+      0,
+      -88
+    ],
+    "size": 384,
+    "variants": 1
+  },
+  "van-roboport": {
+    "activity": {
+      "changed": 1965,
+      "median_step": 511,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        448,
+        448,
+        "f09de7aff9b8428abe4a"
+      ],
+      "icon": [
+        64,
+        64,
+        "310fdfe077d3494271ad"
+      ],
+      "motion": [
+        832,
+        348,
+        "06b6aceb705261187668"
+      ],
+      "shadow-n": [
+        448,
+        448,
+        "ae51cd1d1339ffc4f0c3"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      104,
+      116,
+      0,
+      -152
+    ],
+    "size": 448,
+    "variants": 1
+  },
+  "van-solar-panel": {
+    "files": {
+      "base-n": [
+        384,
+        384,
+        "3f84b6b3f26eb86f2565"
+      ],
+      "icon": [
+        64,
+        64,
+        "05c77e3829d502e7aee1"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "d4fd9ccc78bbfbd27612"
+      ]
+    },
+    "frames": 0,
+    "size": 384,
+    "variants": 1
+  },
+  "van-steam-turbine": {
+    "activity": {
+      "changed": 1884,
+      "median_step": 934,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        512,
+        512,
+        "4f30d68bedd7f2e43fdd"
+      ],
+      "base-n": [
+        512,
+        512,
+        "272e9f809aa181ea634b"
+      ],
+      "icon": [
+        64,
+        64,
+        "fedce96f7f30fe80c361"
+      ],
+      "motion": [
+        736,
+        552,
+        "fd3f2a6a64659a7ed84c"
+      ],
+      "shadow-e": [
+        512,
+        512,
+        "80c0678ee4f0595576cd"
+      ],
+      "shadow-n": [
+        512,
+        512,
+        "d50f9ba56610889fd54f"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      92,
+      184,
+      0,
+      -32
+    ],
+    "size": 512,
+    "variants": 2
+  },
+  "van-storage-tank": {
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "f09e940d3ec2168be840"
+      ],
+      "base-n": [
+        384,
+        384,
+        "dd9ecb77dcdf701ab6df"
+      ],
+      "icon": [
+        64,
+        64,
+        "f9b060bc5a2590f4b3b8"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "4103d7d38aa5b8be4605"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "4103d7d38aa5b8be4605"
+      ]
+    },
+    "frames": 0,
+    "size": 384,
+    "variants": 2
+  },
+  "van-substation": {
+    "files": {
+      "base-n": [
+        320,
+        320,
+        "fd7119afb30c28ae78e9"
+      ],
+      "icon": [
+        64,
+        64,
+        "5ccc6f616d55b50dc1ca"
+      ],
+      "shadow-n": [
+        320,
+        320,
+        "569b6030ecef0a4ca901"
+      ]
+    },
+    "frames": 0,
+    "size": 320,
+    "variants": 1
+  },
   "waste-heat-recoverer": {
     "files": {
       "base-n": [

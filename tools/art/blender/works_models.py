@@ -113,4 +113,19 @@ MODELS = {
     "solar-heliostat": Model("advanced", "solar_heliostat", 2, 1),
     "optical-absorber": Model("advanced", "optical_absorber", 2, 1, HEAT2, frames=0),
     "optical-pv": Model("advanced", "optical_pv", 2, 1, frames=0),
+    # Unified industrial remodels for active vanilla buildings
+    "van-chemical-plant": Model("vanilla", "chemical_plant", 3, 4),
+    "van-oil-refinery": Model("vanilla", "oil_refinery", 5, 4),
+    "van-centrifuge": Model("vanilla", "centrifuge", 3, 1),
+    "van-heat-exchanger": Model("vanilla", "heat_exchanger", 3, 4, (
+        (0,0,"out"),(1,.5,"water"),(2,0,"heat"),(3,-.5,"water")), height=2),
+    "van-steam-turbine": Model("vanilla", "steam_turbine", 3, 2, (
+        (0,0,"out"),(2,0,"out")), height=5),
+    "van-storage-tank": Model("vanilla", "storage_tank", 3, 2, frames=0),
+    "van-solar-panel": Model("vanilla", "solar_panel", 3, 1, frames=0),
+    "van-accumulator": Model("vanilla", "accumulator", 2, 1),
+    "van-substation": Model("vanilla", "substation", 2, 1, frames=0),
+    "van-roboport": Model("vanilla", "roboport", 4, 1),
+    "van-radar": Model("vanilla", "radar", 3, 1),
+    "van-electric-mining-drill": Model("vanilla", "electric_mining_drill", 3, 4),
 }
