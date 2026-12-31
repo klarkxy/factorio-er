@@ -27,7 +27,8 @@ M.SUPERSEDED_VANILLA_ENTITIES = {
   "lab",
   "beacon",
   "nuclear-reactor",
-  "heat-pipe"
+  "heat-pipe",
+  "artillery-turret"
 }
 
 M.VANILLA_BASE_SCIENCE_PACKS = {

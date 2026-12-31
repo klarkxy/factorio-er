@@ -546,10 +546,13 @@ function M.update(tick, dt_ticks)
           local cur = stiles[tk]
           if cur then
             cur.strength = math.min(MAX_TOTAL_AIRFLOW, cur.strength + t.strength)
+            cur.by_dir = cur.by_dir or {}
+            cur.by_dir[t.dir] = math.min(MAX_TOTAL_AIRFLOW, (cur.by_dir[t.dir] or 0) + t.strength)
           else
             stiles[tk] = {
               strength = math.min(MAX_TOTAL_AIRFLOW, t.strength),
-              dir = t.dir
+              dir = t.dir,
+              by_dir = { [t.dir] = math.min(MAX_TOTAL_AIRFLOW, t.strength) }
             }
           end
         end
@@ -730,6 +733,38 @@ end
 
 -- Alias matching PR-1b spec signature
 M.get_airflow_at_entity = M.get_entity_airflow
+
+-- Returns aligned open airflow strength hitting `entity` specifically along `target_dir`
+function M.get_directional_entity_airflow(entity, target_dir)
+  if not (entity and entity.valid) then return 0, 0, nil end
+  local pneu = get_pneu()
+  local stiles = pneu.tile_airflow[entity.surface_index]
+  local max_aligned = 0
+  local max_total = 0
+  local snap_dir = bus.grid.snap_cardinal(target_dir or entity.direction)
+  if stiles then
+    local grid = bus.grid
+    local x1, y1, x2, y2 = grid.entity_tile_bounds(entity)
+    for tx = x1, x2 do
+      for ty = y1, y2 do
+        local entry = stiles[grid.tile_key(tx, ty)]
+        if entry then
+          if (entry.strength or 0) > max_total then
+            max_total = entry.strength
+          end
+          local d_str = (entry.by_dir and entry.by_dir[snap_dir])
+            or ((entry.dir == snap_dir) and entry.strength) or 0
+          if d_str > max_aligned then
+            max_aligned = d_str
+          end
+        end
+      end
+    end
+  end
+  local blocker = entity.unit_number and pneu.entity_blockers[entity.unit_number] or nil
+  if blocker and not blocker.valid then blocker = nil end
+  return math.min(MAX_TOTAL_AIRFLOW, max_aligned), math.min(MAX_TOTAL_AIRFLOW, max_total), blocker
+end
 
 -- Returns (torque_boost_nm, power_gain_w, airflow_strength) for a windmill receiving open blower airflow.
 -- Strictly bounded by sum_w P_wind_gain <= 0.525 * P_blower_in (< 1.0, zero perpetual motion!).

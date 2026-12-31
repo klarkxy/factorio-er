@@ -22,6 +22,7 @@ local MIRROR_EFFICIENCY      = 0.98
 local SPLITTER_HALF_EFF      = 0.485     -- 50/50 split: 0.485 straight + 0.485 90 deg CW (= 0.97 total)
 local REFRACT_EFFICIENCY     = 0.96      -- +-45 deg prism refraction: 0.96
 local COMBINER_EFFICIENCY    = 0.96      -- 7-way prism convergence: 0.96 * sum(P_in)
+local PRISM_RELAY_EFFICIENCY = 0.94      -- 7-way er-prism-tower idle/chainer relay efficiency
 local LENS_EFFICIENCY        = 0.95
 local UNDERGROUND_EFFICIENCY = 0.94
 local MAX_UNDERGROUND_SPAN   = 6         -- up to 6 tiles gap (1..7 tile center distance)
@@ -49,7 +50,8 @@ local NODES = {
   ["er-optical-mirror"] = true,
   ["er-beam-splitter"]  = true,
   ["er-beam-combiner"]  = true,
-  ["er-focusing-lens"]  = true
+  ["er-focusing-lens"]  = true,
+  ["er-prism-tower"]    = true
 }
 
 local SHUTTERS = {
@@ -80,7 +82,8 @@ local ROTATABLE_8WAY_ENTITIES = {
   ["er-beam-splitter"]      = true,
   ["er-beam-combiner"]      = true,
   ["er-focusing-lens"]      = true,
-  ["er-underground-optics"] = true
+  ["er-underground-optics"] = true,
+  ["er-prism-tower"]        = true
 }
 
 local ALL_OPTICAL_ENTITIES = {
@@ -94,7 +97,8 @@ local ALL_OPTICAL_ENTITIES = {
   ["er-underground-optics"] = true,
   ["er-optical-absorber"]   = true,
   ["er-optical-pv"]         = true,
-  ["er-optical-processor"]  = true
+  ["er-optical-processor"]  = true,
+  ["er-prism-tower"]        = true
 }
 
 -- Low-profile ground lines & non-blocking entity types (beams at table height Z ~ 0.8 m pass cleanly above)
@@ -221,9 +225,10 @@ local function sync_8way_visual(entity, rec)
     pcall(function()
       entity.graphics_variation = bus.grid.variation_8way(entity.direction)
     end)
-  elseif name == "er-focusing-lens" and rec then
+  elseif (name == "er-focusing-lens" or name == "er-prism-tower") and rec then
     local var_idx = math.floor(bus.grid.snap_8way(entity.direction) / 2)
-    local sprite_name = "er-focusing-lens-turret-" .. tostring(var_idx)
+    local prefix = (name == "er-prism-tower") and "er-prism-tower-crown-" or "er-focusing-lens-turret-"
+    local sprite_name = prefix .. tostring(var_idx)
     if rec.turret_render and rec.turret_render.valid then
       pcall(function() rec.turret_render.sprite = sprite_name end)
     elseif rendering and rendering.draw_sprite and entity.surface and entity.surface.valid then
@@ -600,7 +605,7 @@ end
 -- 8-way geometric axis with zero 1-tile diagonal offset and zero internal self-steps.
 local function source_launch_origin(entity_pos, kind, dir)
   local v = bus.grid.dir8_vector(dir)
-  if kind == "er-solar-heliostat" or kind == "er-focusing-lens" then
+  if kind == "er-solar-heliostat" or kind == "er-focusing-lens" or kind == "er-prism-tower" then
     local fx = entity_pos.x - math.floor(entity_pos.x)
     local fy = entity_pos.y - math.floor(entity_pos.y)
     if math.abs(fx - 0.5) < 0.25 and math.abs(fy - 0.5) < 0.25 then
@@ -928,12 +933,60 @@ local function trace_ray(ctx, src_tx, src_ty, from_pos, src_unit, src_force, dir
       cacc = {
         watts = 0.0,
         weighted_focus = 0.0,
+        eff = COMBINER_EFFICIENCY,
         hops = hops + 1,
         force = src_force,
         rec = hit_obj,
         tx = hit_tx,
         ty = hit_ty,
         pos = to_pos,
+        dir = ndir
+      }
+      ctx.combiner_wave[hit_unit] = cacc
+    end
+    cacc.watts = cacc.watts + arrival_w
+    cacc.weighted_focus = cacc.weighted_focus + arrival_w * focus
+    if hops + 1 < cacc.hops then
+      cacc.hops = hops + 1
+    end
+
+  elseif name == "er-prism-tower" then
+    -- Accepts up to 7 incoming 8-way beams (all except head-on into outgoing relay aperture)
+    if dir == grid.opposite_8way(ndir) then
+      return
+    end
+    if not ctx.is_preview then
+      hit_obj.beam_count = (hit_obj.beam_count or 0) + 1
+      hit_obj.prism_irradiance = math.min(
+        HARD_POWER_CAP_W * MAX_FOCUS_FACTOR,
+        (hit_obj.prism_irradiance or 0) + arrival_w * focus
+      )
+      if focus > (hit_obj.last_focus_out or 1.0) then
+        hit_obj.last_focus_out = focus
+      end
+    end
+    -- When engaged with an enemy target (and not in dedicated relay mode), tower diverts 100%
+    -- of converged beam power into target thermal-laser fire instead of relaying onward!
+    local engaged_fire = (not ctx.is_preview)
+      and (hit_obj.prism_engaged == true)
+      and ((hit_obj.prism_mode or "auto") ~= "relay")
+    if engaged_fire then
+      return
+    end
+    local epos = (hit_obj.entity and hit_obj.entity.valid and hit_obj.entity.position) or hit_obj.position or to_pos
+    local ltx, lty, lfpos = source_launch_origin(epos, "er-prism-tower", ndir)
+    local cacc = ctx.combiner_wave[hit_unit]
+    if not cacc then
+      cacc = {
+        watts = 0.0,
+        weighted_focus = 0.0,
+        eff = PRISM_RELAY_EFFICIENCY,
+        hops = hops + 1,
+        force = src_force,
+        rec = hit_obj,
+        tx = ltx,
+        ty = lty,
+        pos = lfpos,
         dir = ndir
       }
       ctx.combiner_wave[hit_unit] = cacc
@@ -1160,7 +1213,7 @@ local function propagate_combiner_waves(opt, obs_cache, watch_map, combiner_wave
         if valid_crec and cacc.watts >= 1.0 then
           local prev_cum = combiner_cum_out[cunit] or 0.0
           local headroom = math.max(0.0, HARD_POWER_CAP_W - prev_cum)
-          local out_w = math.min(headroom, cacc.watts * COMBINER_EFFICIENCY)
+          local out_w = math.min(headroom, cacc.watts * (cacc.eff or COMBINER_EFFICIENCY))
           if out_w >= 1.0 then
             any_wave = true
             combiner_cum_out[cunit] = prev_cum + out_w
@@ -1216,6 +1269,8 @@ local function rebuild_beam_graph(opt)
       rec.last_in_watts = 0
       rec.last_out_watts = 0
       rec.last_focus_out = 1.0
+      rec.beam_count = 0
+      rec.prism_irradiance = 0
       if rec.name == "er-focusing-lens" then
         rec.mod_mult = get_lens_module_multiplier(rec.entity)
       end
@@ -1555,7 +1610,8 @@ end
 
 local function snap_placement_box(pos, kind)
   local two_by_two = (kind == "er-solar-heliostat" or kind == "er-focusing-lens"
-                   or kind == "er-optical-absorber" or kind == "er-optical-pv")
+                   or kind == "er-optical-absorber" or kind == "er-optical-pv"
+                   or kind == "er-prism-tower")
   local three_by_three = (kind == "er-laser-emitter" or kind == "er-optical-processor")
   if two_by_two then
     local cx = math.floor((pos.x or pos[1]) + 0.5)
@@ -2429,6 +2485,13 @@ end
 -- get_received_beam(unit) -> watts, focus, irradiance, max_temp_c
 function M.get_received_beam(unit_number)
   local opt = get_opt()
+  local node = opt.nodes[unit_number]
+  if node and node.name == "er-prism-tower" then
+    local w = node.last_in_watts or 0
+    local irr = node.prism_irradiance or w
+    local f = (w > 0) and math.min(MAX_FOCUS_FACTOR, irr / math.max(1.0, w)) or 1.0
+    return w, f, irr, M.compute_absorber_tmax(irr)
+  end
   local rec = opt.receivers[unit_number]
   if not rec then return 0, 1.0, 0, 15.0 end
   local w = rec.watts or 0
@@ -2436,6 +2499,58 @@ function M.get_received_beam(unit_number)
   local irr = rec.irradiance or (w * f)
   local tmax = rec.t_max or M.compute_absorber_tmax(irr)
   return w, f, irr, tmax
+end
+
+function M.get_prism_tower_state(unit_number)
+  local opt = get_opt()
+  return opt.nodes[unit_number]
+end
+
+function M.set_prism_tower_engaged(unit_number, engaged)
+  local opt = get_opt()
+  local node = opt.nodes[unit_number]
+  if node and node.name == "er-prism-tower" then
+    local flag = (engaged == true)
+    if (node.prism_engaged == true) ~= flag then
+      node.prism_engaged = flag
+      opt.dirty = true
+      return true
+    end
+  end
+  return false
+end
+
+function M.set_prism_tower_mode(unit_number, mode)
+  local opt = get_opt()
+  local node = opt.nodes[unit_number]
+  if node and node.name == "er-prism-tower" and (mode == "auto" or mode == "relay") then
+    if (node.prism_mode or "auto") ~= mode then
+      node.prism_mode = mode
+      opt.dirty = true
+      rebuild_beam_graph(opt)
+    end
+    return true
+  end
+  return false
+end
+
+-- Check if `unit_number` prism tower's outgoing 8-way relay ray hits a downstream `er-prism-tower`
+function M.find_downstream_prism_tower(unit_number)
+  local opt = get_opt()
+  local node = opt.nodes[unit_number]
+  if not (node and node.name == "er-prism-tower" and node.entity and node.entity.valid) then
+    return nil
+  end
+  local ent = node.entity
+  local dir = bus.grid.snap_8way(ent.direction)
+  local sx, sy = source_launch_origin(ent.position, "er-prism-tower", dir)
+  local kind, hit_unit, hit_obj = find_optical_hit_8way(
+    opt, make_obstacle_cache(), nil, ent.surface_index, sx, sy, dir, BASE_BEAM_RANGE, unit_number, nil
+  )
+  if kind == "node" and hit_obj and hit_obj.name == "er-prism-tower" then
+    return hit_unit
+  end
+  return nil
 end
 
 function M.get_diagnostics()
@@ -2572,6 +2687,9 @@ function M.get_inspector_data(unit_number, localised)
 
   local node = opt.nodes[unit_number]
   if node and node.entity and node.entity.valid then
+    if node.name == "er-prism-tower" then
+      return nil -- Handled by defense.lua with full target & relay telemetry
+    end
     local in_w = node.last_in_watts or 0
     local out_w = node.last_out_watts or 0
     local d8 = grid.snap_8way(node.entity.direction)
@@ -2796,6 +2914,25 @@ function M.get_selection_overlay(entity)
         radius = 0.95,
         color = { r = 0.40, g = 0.84, b = 0.96, a = 0.80 },
         width = 2.0
+      }
+    }
+  elseif name == "er-prism-tower" then
+    local _, _, fpos = source_launch_origin(p, "er-prism-tower", dir)
+    return {
+      {
+        type = "circle",
+        target = { x = p.x, y = p.y },
+        radius = 28.0,
+        color = { r = 0.35, g = 0.92, b = 0.88, a = 0.55 },
+        width = 2.0,
+        filled = false
+      },
+      {
+        type = "line",
+        from = fpos,
+        to = { x = fpos.x + v.x * 8.0, y = fpos.y + v.y * 8.0 },
+        color = color,
+        width = 2.5
       }
     }
   end

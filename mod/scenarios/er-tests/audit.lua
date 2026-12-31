@@ -13,13 +13,13 @@ ALL_ENTITIES = {
   "er-firebox", "er-combustion-chamber", "er-heat-pipe", "er-underground-heat-pipe",
   "er-basic-smelter", "er-central-smelter", "er-heat-boiler", "er-thermal-accumulator",
   "er-waste-heat-recoverer", "er-geothermal-well", "er-solid-incinerator",
-  -- Mechanical, Shared Process & Unified Research (19 active; er-shaft-corner/junction/splitter retired to migration aliases)
+  -- Mechanical, Shared Process, Unified Research & Shaft Defense (20 active; er-shaft-corner/junction/splitter retired to migration aliases)
   "er-hand-crank", "er-windmill", "er-large-windmill",
   "er-waterwheel", "er-combustion-engine", "er-steam-engine", "er-high-pressure-turbine",
   "er-shaft", "er-underground-shaft", "er-gearbox", "er-clutch", "er-flywheel",
   "er-mechanical-inserter", "er-long-mechanical-inserter",
   "er-mechanical-drill", "er-mechanical-assembler",
-  "er-crusher-screener", "er-precision-lathe", "er-research-center",
+  "er-crusher-screener", "er-precision-lathe", "er-research-center", "er-mechanical-turret",
   -- Pneumatic (3 active; er-air-duct retired)
   "er-blower", "er-electric-fan", "er-cooling-fin",
   -- Power (3)
@@ -43,8 +43,9 @@ ALL_ENTITIES = {
   "er-sensor-bridge", "er-analog-gauge", "er-signal-filter", "er-signal-delay",
   "er-signal-timer", "er-pulse-counter", "er-memory-latch", "er-hysteresis-switch",
   "er-signal-selector", "er-step-sequencer",
-  -- Endgame, defense and terrain (3)
-  "er-joint-trial-hub", "er-steam-turret", "er-rock-embankment",
+  -- Endgame, modular defense and terrain (7)
+  "er-joint-trial-hub", "er-steam-turret", "er-prism-tower", "er-cryo-turret",
+  "er-fire-control-center", "er-heavy-artillery", "er-rock-embankment",
   -- Macro-Transport (6)
   "er-port", "er-cargo-ship", "er-cargo-barge", "er-tanker-barge",
   "er-airport", "er-cargo-aircraft"

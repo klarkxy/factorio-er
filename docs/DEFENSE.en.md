@@ -10,9 +10,14 @@ Start with guns behind a wall. After researching Steam defense, branch the boile
 
 | Building | Role | Constraint |
 | --- | --- | --- |
-| Steam jet turret | Slows enemies by 40% for 1.25 seconds in a 120° arc from 4 to 19 tiles | A blind spot near the wall. Prolonged fire competes with engines on the same line. |
-| Gun turret | Covers the blind spot and concentrates fire on slowed enemies | Keep ammunition flowing. Hot rolling supplies standard piercing rounds. |
-| Radar | Reports local pollution and evolution. Detects hostile mobile units within 64 tiles. | Requires power. Enable raid alerts to receive coordinates in chat. |
+| Shaft-Driven Autocannon Turret | West/East pass-through shaft-powered rotary autocannon; inline flywheels sustain full fire rate through main-plant outages | Fire rate slows proportionally under torque deficit and stops on shaft cut; electric poles never charge it. |
+| Pressurized Steam Turret | Slows enemies by 40% in a 4–19 tile 120° arc; aligned open rear airflow (>= 40%) from a blower or fan extends range +35% to 25.6 tiles | 4-tile blind spot near the wall. Blocking the open air corridor behind the turret removes the draft boost. |
+| Prism Beam Defense Tower | Converges up to 7 incoming 8-way beams from lasers, heliostats, or upstream prism towers; relays onward when idle and fires converged thermal beams on contact | Obeys real 8-way line-of-sight optics; rotate (R) to chain rear feeder towers into frontline prism batteries. |
+| Cryogenic Shock Turret | Sprays <= -40 °C thermal coolant to inflict Brittle Frost (-50% speed, -8 flat physical armor, -40% physical resistance for 4 s) | Protective interlock stops firing if coolant warms above -40 °C; pair with kinetic autocannons to shatter heavy armor. |
+| Ballistic Fire-Control Center + Modular Heavy Artillery | Fire-Control (600 kW + R/G wire) links powered radars within 128 tiles to authorize 4×4 heavy artillery mounts (500 kW + external shell loader) within 96 tiles | Automatically locks out when radar, fire-control, or mount servo power drops, and resumes once restored. |
+| Radar | Reports local pollution and evolution; feeds 64-tile raid-reserve clutches and 128-tile fire-control centers | Requires power. Enable raid alerts to receive coordinates in chat. |
+
+When enemies are enabled, native spawners gradually introduce four low-overhead archetypes: **Amphibious Biters** (wade across shallow water and dug canals while blocked by walls and deep ocean), **Cliff Skirmishers** (scale natural cliffs while funneled by engineered rock embankments), high-evolution **Flying Spitters** (`>= 65%`, low HP, countered by kinetic/prism/point-defense), and **Siege Behemoths** (`>= 85%`, heavy armor in low unit counts validating Cryo + Kinetic, Prism Convergence, and Modular Artillery). Zero recipes, science cards, or technologies require enemy drops or nests—disabling enemies leaves 100% of the game completable.
 
 Two jets firing continuously and one fully loaded shaft engine use about 96 steam per second together. Check heat and water before adding a steam buffer. A waterwheel can keep the blower running through a blackout.
 

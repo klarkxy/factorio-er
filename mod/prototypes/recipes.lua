@@ -329,6 +329,13 @@ add_fallback_recipe("er-research-center-wood-fallback", "er-research-center", 5.
   item_ing("stone", 14)
 }, "mechanical", 19, "wood")
 
+add_building_recipe("er-mechanical-turret", false, 3.0, {
+  item_ing("iron-plate", 12),
+  item_ing("iron-gear-wheel", 8),
+  item_ing("er-iron-rod", 4),
+  item_ing("er-shaft", 2)
+}, 1, "mechanical", 20)
+
 -- Domain 3: Pneumatic (4)
 add_building_recipe("er-blower", false, 1.5, {
   item_ing("iron-plate", 6),
@@ -677,6 +684,66 @@ add_building_recipe("er-step-sequencer", false, 3.0, {
   item_ing("electronic-circuit", 6),
   item_ing("copper-plate", 4)
 }, 1, "control", 10)
+
+-- Domain 13: Modular Defense Structures (Issue #34 — unlocked by er-prism-beam-defense, er-cryogenic-engineering, er-modular-artillery)
+for _, drec in ipairs({
+  {
+    name = "er-prism-tower",
+    energy = 6.0,
+    order = "b[turret]-c2[er-prism-tower]",
+    ings = {
+      item_ing("steel-plate", 12),
+      item_ing("er-optical-glass", 4),
+      item_ing("er-beam-combiner", 2),
+      item_ing("electronic-circuit", 6)
+    }
+  },
+  {
+    name = "er-cryo-turret",
+    energy = 5.0,
+    order = "b[turret]-a3[er-cryo-turret]",
+    ings = {
+      item_ing("steel-plate", 12),
+      item_ing("pipe", 8),
+      item_ing("er-bearing", 4),
+      item_ing("electronic-circuit", 4)
+    }
+  },
+  {
+    name = "er-fire-control-center",
+    energy = 8.0,
+    order = "b[turret]-d1[er-fire-control-center]",
+    ings = {
+      item_ing("steel-plate", 20),
+      item_ing("radar", 1),
+      item_ing("electronic-circuit", 10),
+      item_ing("er-bearing", 6)
+    }
+  },
+  {
+    name = "er-heavy-artillery",
+    energy = 12.0,
+    order = "b[turret]-d2[er-heavy-artillery]",
+    ings = {
+      item_ing("steel-plate", 40),
+      item_ing("concrete", 20),
+      item_ing("iron-gear-wheel", 16),
+      item_ing("er-bearing", 8),
+      item_ing("er-small-motor", 2)
+    }
+  }
+}) do
+  recipes[#recipes + 1] = {
+    type = "recipe",
+    name = drec.name,
+    enabled = false,
+    energy_required = drec.energy,
+    ingredients = drec.ings,
+    results = { { type = "item", name = drec.name, amount = 1 } },
+    subgroup = "defensive-structure",
+    order = drec.order
+  }
+end
 
 -- Domain 11: Endgame legacy trial hub (kept hidden from main victory path until #38)
 recipes[#recipes + 1] = {

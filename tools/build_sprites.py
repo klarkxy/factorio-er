@@ -138,6 +138,9 @@ TECH_ICONS: list[tuple[str, str, str]] = [
 # Hand-authored / tracked icons, technology icons, and full-bleed UI assets shipped in mod/.
 STATIC_ICONS: list[tuple[str, str]] = [
     ("er-steam-turret", "entity"),
+    ("er-mechanical-turret", "entity"),
+    ("er-cryo-turret", "entity"),
+    ("er-heavy-artillery", "entity"),
     ("er-induction-magazine", "ammo"),
     ("er-pulse-rocket", "ammo"),
     ("er-starter-suit", "armor"),
@@ -191,6 +194,8 @@ STATIC_ENTITIES: list[tuple[str, str, int, int]] = [
     ("er-hysteresis-switch", "control", 1, 1),
     ("er-signal-selector", "control", 1, 2),
     ("er-step-sequencer", "control", 2, 2),
+    ("er-prism-tower", "optics", 2, 2),
+    ("er-fire-control-center", "control", 3, 3),
 ]
 
 OPTICS_8WAY_VARIATION_ENTITIES: list[tuple[str, int, int]] = [
@@ -200,6 +205,7 @@ OPTICS_8WAY_VARIATION_ENTITIES: list[tuple[str, int, int]] = [
     ("er-focusing-lens", 128, 128),
     ("er-solar-heliostat", 128, 128),
     ("er-underground-optics", 64, 64),
+    ("er-prism-tower", 128, 128),
 ]
 
 
@@ -227,6 +233,8 @@ def build_static_sprites_manifest() -> dict[str, dict[str, Any]]:
     for stem, w, h in (
         ("er-focusing-lens-base", 128, 128),
         ("er-optical-shutter-closed", 64, 64),
+        ("er-fire-control-center-off", 192, 192),
+        ("er-mechanical-turret-base", 128, 128),
     ):
         sprites[stem] = {
             "filename": f"__engineering-revolution__/graphics/entity/{stem}.png",
@@ -249,6 +257,7 @@ def build_static_sprites_manifest() -> dict[str, dict[str, Any]]:
         ("er-optic-beam-core", 64, 1024),
         ("er-optic-beam-flare", 512, 512),
         ("er-step-sequencer-cam", 512, 512),
+        ("er-fire-control-center-director", 768, 768),
     ):
         sprites[stem] = {
             "filename": f"__engineering-revolution__/graphics/entity/{stem}.png",
@@ -826,6 +835,7 @@ def build_all() -> dict[str, Any]:
     # 5. Register procedural 3D orthographic 8-way optical & 10 control entities
     subprocess.run([sys.executable, "tools/art/build_optics_sprites.py"], cwd=REPO_ROOT, check=True)
     subprocess.run([sys.executable, "tools/art/build_control_sprites.py"], cwd=REPO_ROOT, check=True)
+    subprocess.run([sys.executable, "tools/art/build_defense_sprites.py"], cwd=REPO_ROOT, check=True)
     for entity_id, domain, tile_w, tile_h in STATIC_ENTITIES:
         out_w = tile_w * PX_PER_TILE
         out_h = tile_h * PX_PER_TILE

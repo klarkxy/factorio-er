@@ -91,7 +91,7 @@ items[#items + 1] = {
   stack_size = 50
 }
 
--- Domain 2: Mechanical, Shared Process & Research (19 active + 3 deprecated legacy migration aliases)
+-- Domain 2: Mechanical, Shared Process, Research & Shaft Defense (20 active + 3 deprecated legacy migration aliases)
 add_entity_group("mechanical", "er-mechanical", {
   "er-hand-crank",
   "er-windmill",
@@ -111,7 +111,8 @@ add_entity_group("mechanical", "er-mechanical", {
   "er-mechanical-assembler",
   "er-crusher-screener",
   "er-precision-lathe",
-  "er-research-center"
+  "er-research-center",
+  "er-mechanical-turret"
 })
 
 -- Deprecated v0.1.0 shaft/splitter items (hidden from player UI; kept for save & sandbox compatibility)
@@ -229,6 +230,24 @@ add_entity_group("control", "er-control", {
   "er-signal-selector",
   "er-step-sequencer"
 })
+
+-- Domain 13: Modular Defense Structures (Issue #34; er-steam-turret defined in defense.lua, er-mechanical-turret in mechanical)
+for idx, def_spec in ipairs({
+  { id = "er-prism-tower",         domain = "optics",     stack = 50, order = "b[turret]-c2[er-prism-tower]" },
+  { id = "er-cryo-turret",         domain = "cryogenics", stack = 50, order = "b[turret]-a3[er-cryo-turret]" },
+  { id = "er-fire-control-center", domain = "control",    stack = 20, order = "b[turret]-d1[er-fire-control-center]" },
+  { id = "er-heavy-artillery",     domain = "metallurgy", stack = 10, order = "b[turret]-d2[er-heavy-artillery]" }
+}) do
+  items[#items + 1] = {
+    type = "item",
+    name = def_spec.id,
+    icons = gfx.icons(def_spec.id, def_spec.domain),
+    subgroup = "defensive-structure",
+    order = def_spec.order or string.format("b[turret]-z%02d[%s]", idx, def_spec.id),
+    place_result = def_spec.id,
+    stack_size = def_spec.stack
+  }
+end
 
 -- ============================================================================
 -- Universal Reusable Intermediates (#24, #26 — zero single-use filler parts)

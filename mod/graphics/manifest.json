@@ -3013,6 +3013,60 @@
       "icon": "__engineering-revolution__/graphics/icons/er-step-sequencer.png",
       "icon_size": 64,
       "directions": null
+    },
+    "er-prism-tower": {
+      "domain": "optics",
+      "tile_w": 2,
+      "tile_h": 2,
+      "width": 128,
+      "height": 128,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-prism-tower.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-prism-tower-shadow.png",
+        "width": 128,
+        "height": 128,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-prism-tower.png",
+      "icon_size": 64,
+      "directions": null
+    },
+    "er-fire-control-center": {
+      "domain": "control",
+      "tile_w": 3,
+      "tile_h": 3,
+      "width": 192,
+      "height": 192,
+      "scale": 0.5,
+      "shift": [
+        0.0,
+        0.0
+      ],
+      "filename": "__engineering-revolution__/graphics/entity/er-fire-control-center.png",
+      "shadow": {
+        "filename": "__engineering-revolution__/graphics/entity/er-fire-control-center-shadow.png",
+        "width": 192,
+        "height": 192,
+        "scale": 0.5,
+        "shift": [
+          0.2,
+          0.1
+        ],
+        "draw_as_shadow": true
+      },
+      "icon": "__engineering-revolution__/graphics/icons/er-fire-control-center.png",
+      "icon_size": 64,
+      "directions": null
     }
   },
   "icons": {
@@ -3642,6 +3696,41 @@
     "er-step-sequencer": {
       "kind": "entity",
       "filename": "__engineering-revolution__/graphics/icons/er-step-sequencer.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-prism-tower": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-prism-tower.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-fire-control-center": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-fire-control-center.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-mechanical-turret": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-mechanical-turret.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-cryo-turret": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-cryo-turret.png",
+      "icon_size": 64,
+      "width": 64,
+      "height": 64
+    },
+    "er-heavy-artillery": {
+      "kind": "entity",
+      "filename": "__engineering-revolution__/graphics/icons/er-heavy-artillery.png",
       "icon_size": 64,
       "width": 64,
       "height": 64
@@ -5738,6 +5827,153 @@
       "rel_path": "graphics/entity/er-step-sequencer-cam.png",
       "width": 512,
       "height": 512,
+      "is_shadow": false
+    },
+    "er-prism-tower-v0": {
+      "filename": "__engineering-revolution__/graphics/entity/er-prism-tower-v0.png",
+      "rel_path": "graphics/entity/er-prism-tower-v0.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-prism-tower-v0-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-prism-tower-v0-shadow.png",
+      "rel_path": "graphics/entity/er-prism-tower-v0-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-prism-tower-v1": {
+      "filename": "__engineering-revolution__/graphics/entity/er-prism-tower-v1.png",
+      "rel_path": "graphics/entity/er-prism-tower-v1.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-prism-tower-v1-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-prism-tower-v1-shadow.png",
+      "rel_path": "graphics/entity/er-prism-tower-v1-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-prism-tower-v2": {
+      "filename": "__engineering-revolution__/graphics/entity/er-prism-tower-v2.png",
+      "rel_path": "graphics/entity/er-prism-tower-v2.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-prism-tower-v2-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-prism-tower-v2-shadow.png",
+      "rel_path": "graphics/entity/er-prism-tower-v2-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-prism-tower-v3": {
+      "filename": "__engineering-revolution__/graphics/entity/er-prism-tower-v3.png",
+      "rel_path": "graphics/entity/er-prism-tower-v3.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-prism-tower-v3-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-prism-tower-v3-shadow.png",
+      "rel_path": "graphics/entity/er-prism-tower-v3-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-prism-tower-v4": {
+      "filename": "__engineering-revolution__/graphics/entity/er-prism-tower-v4.png",
+      "rel_path": "graphics/entity/er-prism-tower-v4.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-prism-tower-v4-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-prism-tower-v4-shadow.png",
+      "rel_path": "graphics/entity/er-prism-tower-v4-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-prism-tower-v5": {
+      "filename": "__engineering-revolution__/graphics/entity/er-prism-tower-v5.png",
+      "rel_path": "graphics/entity/er-prism-tower-v5.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-prism-tower-v5-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-prism-tower-v5-shadow.png",
+      "rel_path": "graphics/entity/er-prism-tower-v5-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-prism-tower-v6": {
+      "filename": "__engineering-revolution__/graphics/entity/er-prism-tower-v6.png",
+      "rel_path": "graphics/entity/er-prism-tower-v6.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-prism-tower-v6-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-prism-tower-v6-shadow.png",
+      "rel_path": "graphics/entity/er-prism-tower-v6-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-prism-tower-v7": {
+      "filename": "__engineering-revolution__/graphics/entity/er-prism-tower-v7.png",
+      "rel_path": "graphics/entity/er-prism-tower-v7.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-prism-tower-v7-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-prism-tower-v7-shadow.png",
+      "rel_path": "graphics/entity/er-prism-tower-v7-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-fire-control-center-off": {
+      "filename": "__engineering-revolution__/graphics/entity/er-fire-control-center-off.png",
+      "rel_path": "graphics/entity/er-fire-control-center-off.png",
+      "width": 192,
+      "height": 192,
+      "is_shadow": false
+    },
+    "er-fire-control-center-off-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-fire-control-center-off-shadow.png",
+      "rel_path": "graphics/entity/er-fire-control-center-off-shadow.png",
+      "width": 192,
+      "height": 192,
+      "is_shadow": true
+    },
+    "er-mechanical-turret-base": {
+      "filename": "__engineering-revolution__/graphics/entity/er-mechanical-turret-base.png",
+      "rel_path": "graphics/entity/er-mechanical-turret-base.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "er-mechanical-turret-base-shadow": {
+      "filename": "__engineering-revolution__/graphics/entity/er-mechanical-turret-base-shadow.png",
+      "rel_path": "graphics/entity/er-mechanical-turret-base-shadow.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": true
+    },
+    "er-fire-control-center-director": {
+      "filename": "__engineering-revolution__/graphics/entity/er-fire-control-center-director.png",
+      "rel_path": "graphics/entity/er-fire-control-center-director.png",
+      "width": 768,
+      "height": 768,
       "is_shadow": false
     }
   }
