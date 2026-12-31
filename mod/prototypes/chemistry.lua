@@ -17,6 +17,10 @@ local function make_effect_receiver()
   }
 end
 
+if not (data.raw["recipe-category"] and data.raw["recipe-category"]["er-biotech"]) then
+  data:extend({ { type = "recipe-category", name = "er-biotech" } })
+end
+
 data:extend({
   -- ==========================================================================
   -- 1. er-distillation-stage (3x3 assembling-machine, HeatEnergySource 600kW)
@@ -159,6 +163,95 @@ data:extend({
     module_slots = 2,
     working_sound = gfx.working_sound("chemistry"),
     graphics_set = works.machine("er-reflux-condenser", .53)
+  },
+
+  -- ==========================================================================
+  -- 3. er-bioreactor (3x3 assembling-machine, electric 120kW, -6 pollution/min)
+  --    Controlled warm bio-window (25–75°C) yields 2.0x speed + 25% productivity;
+  --    >80°C enters deterministic #35 thermal sterilization pause (0 HP damage).
+  -- ==========================================================================
+  {
+    type = "assembling-machine",
+    name = "er-bioreactor",
+    icons = gfx.icons("er-bioreactor", "chemistry"),
+    flags = { "placeable-neutral", "placeable-player", "player-creation" },
+    minable = { mining_time = 0.35, result = "er-bioreactor" },
+    max_health = 350,
+    corpse = "medium-remnants",
+    collision_box = { { -1.2, -1.2 }, { 1.2, 1.2 } },
+    selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
+    crafting_categories = { "er-biotech" },
+    crafting_speed = 1.0,
+    energy_usage = "120kW",
+    energy_source = {
+      type = "electric",
+      usage_priority = "secondary-input",
+      emissions_per_minute = { pollution = -6 }
+    },
+    fluid_boxes = {
+      -- Input #1: Process water / feed fluid (West)
+      {
+        production_type = "input",
+        volume = 1000,
+        pipe_connections = {
+          { flow_direction = "input", direction = defines.direction.west, position = { -1, 0 } }
+        }
+      },
+      -- Input #2: Secondary liquid / wastewater (South)
+      {
+        production_type = "input",
+        volume = 1000,
+        pipe_connections = {
+          { flow_direction = "input", direction = defines.direction.south, position = { 0, 1 } }
+        }
+      },
+      -- Output #1: Bio-methane / lubricant / remediated water (North)
+      {
+        production_type = "output",
+        volume = 1000,
+        pipe_connections = {
+          { flow_direction = "output", direction = defines.direction.north, position = { 0, -1 } }
+        }
+      },
+      -- Output #2: Secondary fluid output (East)
+      {
+        production_type = "output",
+        volume = 1000,
+        pipe_connections = {
+          { flow_direction = "output", direction = defines.direction.east, position = { 1, 0 } }
+        }
+      }
+    },
+    allowed_effects = FULL_ALLOWED_EFFECTS,
+    effect_receiver = make_effect_receiver(),
+    module_slots = 2,
+    working_sound = gfx.working_sound("chemistry"),
+    graphics_set = {
+      animation = {
+        layers = {
+          {
+            filename = "__base__/graphics/entity/chemical-plant/chemical-plant.png",
+            priority = "high",
+            width = 220,
+            height = 292,
+            frame_count = 1,
+            scale = 0.5,
+            shift = { 0.015625, -0.28125 },
+            tint = { r = 0.48, g = 0.92, b = 0.56, a = 1.0 }
+          },
+          {
+            filename = "__base__/graphics/entity/chemical-plant/chemical-plant-shadow.png",
+            priority = "high",
+            width = 312,
+            height = 222,
+            frame_count = 1,
+            scale = 0.5,
+            shift = { 0.84375, 0.1875 },
+            draw_as_shadow = true
+          }
+        }
+      }
+    }
   }
 })
 

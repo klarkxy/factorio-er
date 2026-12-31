@@ -90,6 +90,7 @@ function M.ensure(default_version)
   local chem = ensure_table(er, "chemistry")
   ensure_table(chem, "stages")
   ensure_table(chem, "condensers")
+  ensure_table(chem, "bioreactors")
 
   -- Cryogenics domain
   local cryo = ensure_table(er, "cryogenics")

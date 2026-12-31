@@ -26,8 +26,8 @@ ALL_ENTITIES = {
   "er-generator", "er-electric-motor", "er-electric-heater",
   -- Metallurgy & Scrap Reclamation (5)
   "er-blast-furnace", "er-molten-pool", "er-casting-machine", "er-rolling-mill", "er-scrap-recycler",
-  -- Chemistry & Gas Flare Disposal (3)
-  "er-distillation-stage", "er-reflux-condenser", "er-flare-stack",
+  -- Chemistry, Bio-Industry & Gas Flare Disposal (4)
+  "er-distillation-stage", "er-reflux-condenser", "er-flare-stack", "er-bioreactor",
   -- Cryogenics & Thermal Effluent Evaporation (5)
   "er-heat-exchanger", "er-heat-pump", "er-cooling-tower", "er-effluent-evaporator", "er-fusion-reactor",
   -- Optics (11)

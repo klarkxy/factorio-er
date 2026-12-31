@@ -433,6 +433,14 @@ add_building_recipe("er-flare-stack", false, 2.5, {
   item_ing("iron-gear-wheel", 2)
 }, 1, "chemistry", 3)
 
+add_building_recipe("er-bioreactor", false, 4.5, {
+  item_ing("steel-plate", 10),
+  item_ing("er-glass-sheet", 12),
+  item_ing("pipe", 10),
+  item_ing("er-precision-frame", 4),
+  item_ing("electronic-circuit", 4)
+}, 1, "chemistry", 4)
+
 -- Domain 7: Cryogenics & Thermal Evaporation (4)
 add_building_recipe("er-heat-exchanger", false, 4.0, {
   item_ing("copper-plate", 20),
@@ -4116,6 +4124,136 @@ local specialty_alloy_recipes = {
     results = {
       { type = "item", name = "rocket-fuel", amount = 2 },
       { type = "item", name = "er-ash", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  -- Issue #37 Fine Chemistry Catalytic Feedback Routes (2.25x lubricant & 3x sulfur yield)
+  {
+    type = "recipe",
+    name = "er-catalytic-lubricant-high",
+    categories = { "chemistry" },
+    enabled = false,
+    energy_required = 2.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("lubricant"), "er-catalyst-pellet", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "11[er-catalyst-pellet]-d[lubricant]",
+    ingredients = {
+      item_ing("er-catalyst-pellet", 1),
+      { type = "fluid", name = "heavy-oil", amount = 20 }
+    },
+    results = {
+      { type = "fluid", name = "lubricant", amount = 45 },
+      { type = "item", name = "er-ash", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-catalytic-sulfur-high",
+    categories = { "chemistry" },
+    enabled = false,
+    energy_required = 2.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("sulfur"), "er-catalyst-pellet", "intermediates"),
+    subgroup = "er-specialty-materials",
+    order = "11[er-catalyst-pellet]-e[sulfur]",
+    ingredients = {
+      item_ing("er-catalyst-pellet", 1),
+      { type = "fluid", name = "petroleum-gas", amount = 30 },
+      { type = "fluid", name = "water", amount = 30 }
+    },
+    results = {
+      { type = "item", name = "sulfur", amount = 6 },
+      { type = "item", name = "er-ash", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  -- Issue #37 Industrial Bio-Industry Recipes (er-bioreactor: zero useless intermediates, negative pollution)
+  {
+    type = "recipe",
+    name = "er-bio-algae-biomass",
+    categories = { "er-biotech" },
+    enabled = false,
+    energy_required = 3.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("wood"), "er-bioreactor", "chemistry"),
+    subgroup = "er-chemistry",
+    order = "d-bio-01[algae-biomass]",
+    ingredients = {
+      item_ing("er-ash", 1),
+      { type = "fluid", name = "water", amount = 40, fluidbox_index = 1 }
+    },
+    results = {
+      { type = "item", name = "wood", amount = 4 },
+      { type = "item", name = "er-bio-waste", amount = 2, ignored_by_productivity = 2 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-bio-remediate-wastewater",
+    categories = { "er-biotech" },
+    enabled = false,
+    energy_required = 3.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("water"), "er-bioreactor", "chemistry"),
+    subgroup = "er-chemistry",
+    order = "d-bio-02[remediate-wastewater]",
+    ingredients = {
+      item_ing("er-bio-waste", 2),
+      { type = "fluid", name = "er-wastewater", amount = 60, fluidbox_index = 2 }
+    },
+    results = {
+      { type = "fluid", name = "water", amount = 50, fluidbox_index = 1 },
+      { type = "item", name = "solid-fuel", amount = 2 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-bio-methane-fermentation",
+    categories = { "er-biotech" },
+    enabled = false,
+    energy_required = 4.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(gfx.icons("er-natural-gas", "fluids"), "er-bioreactor", "chemistry"),
+    subgroup = "er-chemistry",
+    order = "d-bio-03[methane-fermentation]",
+    ingredients = {
+      item_ing("er-bio-waste", 4),
+      { type = "fluid", name = "water", amount = 30, fluidbox_index = 1 }
+    },
+    results = {
+      { type = "fluid", name = "er-natural-gas", amount = 50, fluidbox_index = 1 },
+      { type = "item", name = "er-ash", amount = 1, ignored_by_productivity = 1 }
+    }
+  },
+  {
+    type = "recipe",
+    name = "er-bio-lubricant-synthesis",
+    categories = { "er-biotech" },
+    enabled = false,
+    energy_required = 4.0,
+    allow_productivity = true,
+    allow_decomposition = false,
+    auto_recycle = false,
+    icons = disposal_icons(base_item_icon("lubricant"), "er-bioreactor", "chemistry"),
+    subgroup = "er-chemistry",
+    order = "d-bio-04[bio-lubricant]",
+    ingredients = {
+      item_ing("er-bio-waste", 4),
+      item_ing("er-catalyst-pellet", 1),
+      { type = "fluid", name = "water", amount = 30, fluidbox_index = 1 }
+    },
+    results = {
+      { type = "fluid", name = "lubricant", amount = 40, fluidbox_index = 1 },
+      { type = "item", name = "plastic-bar", amount = 2 }
     }
   }
 }

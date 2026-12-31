@@ -33,7 +33,9 @@ local ER_DISTILL_RECIPES = {
 }
 
 local function get_chem()
-  return er_storage.ensure().chemistry
+  local chem = er_storage.ensure().chemistry
+  if type(chem.bioreactors) ~= "table" then chem.bioreactors = {} end
+  return chem
 end
 
 -- Collect fluid segment IDs and directly adjacent entity unit_numbers attached to a fluidbox index.
@@ -255,6 +257,16 @@ function M.on_built(entity)
       active = false,
       had_effect = false
     }
+  elseif entity.name == "er-bioreactor" then
+    chem.bioreactors[unit] = {
+      entity = entity,
+      culture_temp = 15.0,
+      regime = "cold",
+      cooled = false,
+      speed_mult = 0.5,
+      prod_bonus = 0.0,
+      had_effect = false
+    }
   end
 end
 
@@ -262,6 +274,7 @@ function M.on_removed(entity, unit_number)
   local chem = get_chem()
   chem.stages[unit_number] = nil
   chem.condensers[unit_number] = nil
+  chem.bioreactors[unit_number] = nil
 end
 
 function M.on_rotated(entity)
@@ -697,6 +710,104 @@ function M.update(tick, dt_ticks)
       end
     end
   end
+
+  -- 4. Industrial Bioreactors (#37 Bio-Industry):
+  --    Controlled warm bio-window (25..75 °C via waste heat or regulated heat pipe) -> 2.0x speed & +25% bio-yield;
+  --    Cold (<25 °C) -> 0.5x baseline; Overheated (>80 °C) -> deterministic #35 sterilization pause (0 HP damage).
+  local pneu = bus and bus.modules and bus.modules.pneumatic
+  local grid = bus and bus.grid
+  local er_all = er_storage.get()
+  for unit, rec in pairs(chem.bioreactors) do
+    local entity = rec.entity
+    if not (entity and entity.valid) then
+      chem.bioreactors[unit] = nil
+    else
+      local raw_temp = 15.0
+      local has_fin_cool = false
+      if grid and grid.entity_tile_bounds and grid.get_units_in_rect and er_all and er_all.entities then
+        local x1, y1, x2, y2 = grid.entity_tile_bounds(entity)
+        local near = grid.get_units_in_rect(entity.surface_index, x1 - 1, y1 - 1, x2 + 1, y2 + 1)
+        for k = 1, #near do
+          local ne_rec = er_all.entities[near[k]]
+          local ne = ne_rec and ne_rec.entity
+          if ne and ne.valid and ne ~= entity then
+            if ne.name == "er-cooling-fin" then
+              has_fin_cool = true
+            end
+            local ok_t, nt = pcall(function() return ne.temperature end)
+            if ok_t and type(nt) == "number" and nt > raw_temp then
+              raw_temp = nt
+            end
+          end
+        end
+      end
+
+      local air = (pneu and pneu.get_entity_airflow and pneu.get_entity_airflow(entity)) or 0.0
+      local cryo_cooled = (cryo and cryo.is_entity_cooled and select(1, cryo.is_entity_cooled(entity))) or false
+      local cooled = has_fin_cool or cryo_cooled or (air >= 0.25)
+      local culture_temp = raw_temp
+      if cooled and raw_temp > 25.0 then
+        -- Active cooling moderates warm pipes into the biological sweet spot (up to -60% excess heat)
+        local cool_frac = (cryo_cooled and 0.65) or (has_fin_cool and 0.50) or math.min(0.55, 0.35 * air)
+        culture_temp = 20.0 + (raw_temp - 20.0) * (1.0 - cool_frac)
+      end
+
+      rec.culture_temp = culture_temp
+      rec.cooled = cooled
+
+      local prev_p = protection.get_state(unit)
+      local recipe = entity.get_recipe()
+      local deficit = -1.0
+      if recipe and culture_temp > 80.0 then
+        deficit = math.min(1.0, 0.60 + (culture_temp - 80.0) / 50.0)
+      elseif recipe and culture_temp > 75.0 and prev_p and prev_p.tripped then
+        deficit = 0.0
+      end
+
+      local p_state, derate_mult, p_rec = protection.step_unit(entity, {
+        deficit = deficit,
+        k_up = 1.0 / 15.0,    -- 15 s overheated (>80 °C) to deterministic sterilization pause
+        k_down = 0.75 / 12.0, -- 12 s recovery once culture cools <= 75 °C
+        reason_key = "bioreactor-overtemp",
+        recovery_key = "bioreactor-cool-culture",
+        reason_arg = string.format("%.0f °C", culture_temp),
+        manage_disable = true
+      })
+
+      if p_rec and p_rec.tripped then
+        rec.regime = "overheated"
+        rec.speed_mult = 0.0
+        rec.prod_bonus = 0.0
+        if rec.had_effect then
+          entity.local_effect = nil
+          rec.had_effect = false
+        end
+      elseif culture_temp >= 25.0 and culture_temp <= 75.0 then
+        rec.regime = "optimal"
+        local sm = 2.0 * (derate_mult or 1.0)
+        rec.speed_mult = sm
+        rec.prod_bonus = 0.25
+        entity.local_effect = {
+          speed = math.max(energy.MIN_SPEED_BONUS, sm - 1.0),
+          productivity = 0.25
+        }
+        rec.had_effect = true
+      elseif culture_temp > 75.0 then
+        rec.regime = "warm_warn"
+        local sm = 1.0 * (derate_mult or 1.0)
+        rec.speed_mult = sm
+        rec.prod_bonus = 0.0
+        entity.local_effect = { speed = math.max(energy.MIN_SPEED_BONUS, sm - 1.0) }
+        rec.had_effect = true
+      else
+        rec.regime = "cold"
+        rec.speed_mult = 0.5
+        rec.prod_bonus = 0.0
+        entity.local_effect = { speed = -0.50 }
+        rec.had_effect = true
+      end
+    end
+  end
 end
 
 local S = defines.entity_status
@@ -849,6 +960,47 @@ function M.get_inspector_data(unit_number, localised)
       },
       bottlenecks = tips
     }
+  end
+
+  local bio = chem.bioreactors and chem.bioreactors[unit_number]
+  if bio and bio.entity and bio.entity.valid then
+    local e = bio.entity
+    local ct = bio.culture_temp or 15.0
+    local reg = bio.regime or "cold"
+    local speed = string.format("%.2fx", e.crafting_speed or (bio.speed_mult or 0.5))
+    local prod = string.format("+%.0f%%", (bio.prod_bonus or 0) * 100)
+    local label, level, tips = T("idle", "Idle"), "warn", {}
+    if e.status == S.working then
+      if reg == "optimal" then
+        label, level = T("bio-optimal", "Thriving Bio-Window (%s · %s, %s yield)", energy.format_temp(ct), speed, prod), "ok"
+      elseif reg == "cold" then
+        label, level = T("bio-cold", "Cold Culture (%s · 0.5x)", energy.format_temp(ct)), "warn"
+        tips[1] = T("bio-warm-tip", "Place near a Waste Heat Recoverer or mild heat pipe (25–75 °C) for 2.0x speed and +25% yield.")
+      else
+        label, level = T("bio-warm-warn", "Culture Overheating (%s)", energy.format_temp(ct)), "warn"
+        tips[1] = T("bio-cool-tip", "Add a Cooling Fin or airflow to keep culture within 25–75 °C.")
+      end
+    elseif e.status == S.no_recipe then
+      label = T("no-recipe", "No Recipe")
+    elseif e.status == S.no_power or e.status == S.low_power then
+      label, level = T("no-power", "Low / No Power"), "error"
+    elseif e.status == S.full_output then
+      label = T("output-full", "Output Full")
+    elseif e.status == S.fluid_ingredient_shortage or e.status == S.item_ingredient_shortage or e.status == S.no_ingredients then
+      label = T("missing-items", "Missing Inputs")
+    end
+    return protection.augment_inspector_data(unit_number, {
+      title = { "entity-name.er-bioreactor" },
+      domain = "chemistry",
+      status_text = label,
+      status_level = level,
+      metrics = {
+        { label = T("bio-temp", "Culture Window"), value = string.format("%s (optimal 25–75 °C)", energy.format_temp(ct)) },
+        { label = T("speed", "Effective Speed"), value = speed },
+        { label = T("bio-yield", "Bio-Yield Bonus"), value = prod }
+      },
+      bottlenecks = tips
+    }, localised)
   end
 
   return nil

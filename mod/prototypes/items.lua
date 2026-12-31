@@ -166,11 +166,12 @@ add_entity_group("metallurgy", "er-metallurgy", {
   "er-scrap-recycler"
 })
 
--- Domain 6: Chemistry & Flare Disposal (3)
+-- Domain 6: Chemistry, Bio-Industry & Flare Disposal (4)
 add_entity_group("chemistry", "er-chemistry", {
   "er-distillation-stage",
   "er-reflux-condenser",
-  "er-flare-stack"
+  "er-flare-stack",
+  "er-bioreactor"
 })
 
 -- Domain 7: Cryogenics & Thermal Evaporation (5)

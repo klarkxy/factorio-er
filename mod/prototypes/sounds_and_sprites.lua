@@ -164,10 +164,11 @@ M.AEROSPACE_SPECS = {
   ["er-launch-pad"] = { w = 9, h = 9, domain = "endgame", rot4 = false }
 }
 
--- Issue #36 Nuclear & Cryogenic Megastructure Reactors
+-- Issue #36 Nuclear & Cryogenic Megastructure Reactors + #37 Bio-Industry
 M.NUCLEAR_SPECS = {
   ["er-fission-reactor"] = { w = 5, h = 5, domain = "thermal",    rot4 = false },
-  ["er-fusion-reactor"]  = { w = 5, h = 5, domain = "cryogenics", rot4 = false }
+  ["er-fusion-reactor"]  = { w = 5, h = 5, domain = "cryogenics", rot4 = false },
+  ["er-bioreactor"]      = { w = 3, h = 3, domain = "chemistry",  rot4 = false }
 }
 
 -- 8 Flat Tierless Discipline Science Card Palette & Codes (#24)
@@ -322,6 +323,10 @@ M.CUSTOM_ICONS = {
   ["er-fusion-reactor"] = {
     { icon = "__base__/graphics/icons/nuclear-reactor.png", icon_size = 64, tint = { r = 0.42, g = 0.86, b = 1.00, a = 1.0 } },
     { icon = "__engineering-revolution__/graphics/icons/er-superconducting-coil.png", icon_size = 64, scale = 0.25, shift = { 8, 8 } }
+  },
+  ["er-bioreactor"] = {
+    { icon = "__base__/graphics/icons/chemical-plant.png", icon_size = 64, tint = { r = 0.36, g = 0.88, b = 0.48, a = 1.0 } },
+    { icon = "__base__/graphics/icons/wood.png", icon_size = 64, scale = 0.25, shift = { 8, 8 }, tint = { r = 0.62, g = 0.96, b = 0.50, a = 1.0 } }
   }
 }
 
