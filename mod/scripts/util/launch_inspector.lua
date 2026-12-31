@@ -3,6 +3,28 @@ local inspect = require("scripts.util.inspector")
 local links = require("scripts.util.launch_links")
 local quality_hopper = require("scripts.quality_hopper")
 
+-- A conditioning tower can hold the same coolant at two temperatures.
+-- Returning warm liquid is not available to the inlet of the next batch.
+local function usable_fluid(entity, ing)
+  local total, rejected = 0, nil
+  for i = 1, entity.fluids_count do
+    local box = entity.get_fluid_box_prototype(i)
+    if box and box.production_type ~= "output" then
+      local liquid = entity.get_fluid(i)
+      if liquid and liquid.name == ing.name then
+        local temp = liquid.temperature
+        if (ing.maximum_temperature and temp > ing.maximum_temperature)
+            or (ing.minimum_temperature and temp < ing.minimum_temperature) then
+          rejected = temp
+        else
+          total = total + liquid.amount
+        end
+      end
+    end
+  end
+  return total, rejected
+end
+
 -- Only inspect the selected producer. A recipe alone does not mean that a
 -- tower is pumping, or that a bay is receiving everything it needs.
 local function producer_status(entity, T, localised, is_tower)
@@ -27,7 +49,8 @@ local function producer_status(entity, T, localised, is_tower)
       or T("bay-status-active", "Fabricating aerospace hardware")
     return "ok", active, {}
   end
-  if status == S.item_ingredient_shortage or status == S.fluid_ingredient_shortage
+  local temperature_fault = status == S.input_fluid_too_hot or status == S.input_fluid_too_cold
+  if temperature_fault or status == S.item_ingredient_shortage or status == S.fluid_ingredient_shortage
     or status == S.no_ingredients or status == S.no_input_fluid then
     local input = entity.get_inventory(defines.inventory.crafter_input)
     local missing, staged = {}, {}
@@ -38,17 +61,28 @@ local function producer_status(entity, T, localised, is_tower)
     local fluid = status == S.fluid_ingredient_shortage or status == S.no_input_fluid
     for _, ing in pairs(recipe.ingredients) do
       local is_fluid = ing.type == "fluid"
-      local count = is_fluid and entity.get_fluid_count(ing.name)
-        or input.get_item_count{name = ing.name, quality = quality}
-      count = count + (staged[ing.name] or 0)
+      local count, rejected
+      if is_fluid then
+        count, rejected = usable_fluid(entity, ing)
+      else
+        count = input.get_item_count{name=ing.name, quality=quality} + (staged[ing.name] or 0)
+      end
       if count < ing.amount then
         local proto = (is_fluid and prototypes.fluid or prototypes.item)[ing.name]
         local label = localised and proto.localised_name or ing.name
         local amount = string.format("%g / %g", count, ing.amount)
-        missing[#missing + 1] = T("supply-gap", "%s %s", label, amount)
+        if rejected then
+          local too_hot = ing.maximum_temperature and rejected > ing.maximum_temperature
+          local limit = too_hot and ing.maximum_temperature or ing.minimum_temperature
+          missing[#missing + 1] = T("inlet-temperature", "%s inlet %s °C. Needs %s °C.",
+            label, string.format("%g", rejected), (too_hot and "≤ " or "≥ ") .. string.format("%g", limit))
+        else
+          missing[#missing + 1] = T("supply-gap", "%s %s", label, amount)
+        end
       end
     end
-    local reason = fluid and T("fluid-shortage", "Missing input fluid") or T("item-shortage", "Missing ingredients")
+    local reason = temperature_fault and T("inlet-fault", "Check inlet temperature")
+      or fluid and T("fluid-shortage", "Missing input fluid") or T("item-shortage", "Missing ingredients")
     return "warn", reason, missing
   end
   return "warn", T("idle", "Idle"), {}

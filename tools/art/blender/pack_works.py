@@ -100,6 +100,20 @@ def lua_table(index):
     return header+"return {\n"+"\n".join(rows)+"\n}\n"
 
 
+def check_blower_sockets(path, turn):
+    # The six working connections occupy the back and both sides. Check the
+    # actual alpha at axle height for every rotation, not just the port list.
+    with Image.open(path) as image:
+        mask = np.asarray(image.getchannel("A"))
+    for side in (1, 2, 3):
+        for offset in (-.5, .5):
+            x, y = [(offset, -1), (1, offset), (-offset, 1), (-1, -offset)][(side+turn)%4]
+            cx = round(mask.shape[1]/2 + x*64)
+            cy = round(mask.shape[0]/2 + (y - .24/2**.5)*64)
+            if np.count_nonzero(mask[cy-3:cy+4, cx-3:cx+4] >= 128) < 12:
+                raise AssertionError(f"{path}: shaft flange missing at {(x,y)}")
+
+
 def validate():
     index = json.loads(INDEX.read_text(encoding="utf8"))
     assert set(index) == set(MODELS), "Missing or retired equipment"
@@ -108,6 +122,9 @@ def validate():
     for name,r in index.items():
         spec = MODELS[name]
         assert (r["frames"],r["size"],r["variants"]) == (spec.frames,spec.span*64,spec.variants)
+        if name == "blower":
+            for turn, suffix in enumerate("nesw"):
+                check_blower_sockets(DEST/name/f"base-{suffix}.png", turn)
         for key,(w,h,signature) in r["files"].items():
             path = DEST/name/(key+".png")
             with Image.open(path) as im:

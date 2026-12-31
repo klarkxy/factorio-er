@@ -64,7 +64,7 @@ MODELS = {
     "generator": Model("distinct", "generator", 3, 2, THROUGH),
     "electric-motor": Model("distinct", "motor", 3, 2, THROUGH),
     "blower": Model("distinct", "blower", 2, 4, ((0,0,"chute"),(1,-.5,"shaft"),
-        (1,.5,"shaft"),(3,-.5,"shaft"),(3,.5,"shaft"))),
+        (1,.5,"shaft"),(3,-.5,"shaft"),(3,.5,"shaft"),(2,-.5,"shaft"),(2,.5,"shaft"))),
     "electric-fan": Model("distinct", "electric", 2, 4, ((0,0,"chute"),)),
     "launch-pad": Model("launch", "apron", 9, frames=0, moving_shadow=True),
     "rocket-assembly-bay": Model("launch", "bay", 5, 1, ((1,0,"in"),(3,0,"in")), frames=40),

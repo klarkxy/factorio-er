@@ -1,5 +1,7 @@
 local scene = require("scene")
 local api = "engineering_revolution"
+local upgrade = require("upgrade")
+if scene == "freeplay" then script.on_init(upgrade.prepare) end
 local function verify_freeplay(mode)
   assert(remote.interfaces.freeplay, "Must run on the actual freeplay scenario")
   local space = script.active_mods["space-age"] ~= nil
@@ -15,6 +17,7 @@ local function verify_freeplay(mode)
     assert(not items["stone-furnace"] and not items["burner-mining-drill"])
     assert(not remote.call(api, "get_storage_summary").ground_victory)
   end
+  if scene == "freeplay" then upgrade.check(mode) end
   script.finish_test(true)
 end
 

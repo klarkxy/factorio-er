@@ -355,6 +355,13 @@ function M.setup(surface, assert_true)
   local spm_motor = place(surface, { name = "er-electric-motor", position = { -146.5, 14.5 }, direction = N })
   local spm_lab = place(surface, { name = "er-research-center", position = { -143.5, 14.5 }, direction = N })
 
+  local cold = place(surface, {name="er-propellant-umbilical", position={-135.5,14.5}})
+  pf.recipes["er-condition-propellant-cryo"].enabled = true
+  cold.set_recipe("er-condition-propellant-cryo")
+  cold.insert{name="rocket-fuel",count=2}
+  cold.set_fluid(1,{name="water",amount=40,temperature=15})
+  cold.set_fluid(4,{name="er-thermal-coolant",amount=30,temperature=15})
+
   remote.call(API, "get_aerospace_state", pad.unit_number)
   assert_true(pad.disabled_by_script == true,
     "PR-4e Initial Gate: er-launch-pad starts disarmed (disabled_by_script=true) when nearest control station is 30 > 24 tiles away")
@@ -364,6 +371,7 @@ function M.setup(surface, assert_true)
     is_sa = is_sa,
     pad = pad,
     umb = umb,
+    cold = cold,
     prop_p1 = prop_p1,
     prop_p2 = prop_p2,
     water_src = water_src,
@@ -391,6 +399,23 @@ function M.step(tick, assert_true, tlog)
   -- Tick 30: Verify >24-tile control station leaves pad disarmed (`no_station`),
   --          then place IN-RANGE (19.2 tiles <= 24) UNPOWERED control station!
   -- --------------------------------------------------------------------------
+  if tick == 30 or tick == 55 then
+    local info = remote.call(API,"get_entity_info",st.cold.unit_number)
+    local gaps = table.concat(info.bottlenecks, " ")
+    if tick == 30 then
+      assert_true(gaps:find("er-thermal-coolant 0 / 30",1,true) ~= nil,
+        "Warm coolant in the return pipe does not satisfy the inlet: "..gaps)
+      st.cold.set_fluid(2,{name="er-thermal-coolant",amount=30,temperature=15})
+    else
+      assert_true(info.status_text == "Check inlet temperature" and gaps:find("15 °C",1,true) ~= nil
+        and gaps:find("≤ -20 °C",1,true) ~= nil,
+        "Warm inlet explains current and required temperature: "..gaps)
+      st.cold.set_fluid(2,{name="er-thermal-coolant",amount=30,temperature=-20})
+    end
+  elseif tick == 100 then
+    assert_true(st.cold.crafting_progress > 0, "A -20 C inlet resumes cryogenic propellant production")
+  end
+
   if tick == 30 then
     local astate = remote.call(API, "get_aerospace_state", pad.unit_number)
     local info = remote.call(API, "get_entity_info", pad.unit_number)

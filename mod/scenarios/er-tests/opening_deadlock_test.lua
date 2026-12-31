@@ -679,10 +679,19 @@ function M.step(tick, assert_true, tlog)
     elseif shortfall > 0 then
       assert(eng.insert({ name = "iron-plate", count = shortfall }) == shortfall)
     end
+    -- Factorio's hand-crafting queue recursively makes the nine missing
+    -- gears from 18 of these plates. The shafts come from the starter batch.
+    local before_fe, before_shafts = inv.get_item_count("iron-plate"), inv.get_item_count("er-shaft")
+    assert_true(inv.get_item_count("iron-gear-wheel") == 0 and before_shafts >= 3,
+      string.format("Logistics inputs: 0 ready gears, %d plates and %d hand-crafted shafts", before_fe, before_shafts))
     local b_q = eng.begin_crafting({ count = 6, recipe = "transport-belt" })
     local i_q = eng.begin_crafting({ count = 3, recipe = "er-mechanical-inserter" })
     assert_true(b_q == 6 and i_q == 3,
       "PR-3a Unlocked Logistics Crafting: character queued belts and mechanical inserters")
+    local debited = before_fe - inv.get_item_count("iron-plate")
+    local shafts = before_shafts - inv.get_item_count("er-shaft")
+    assert_true(debited == 27 and shafts == 3,
+      string.format("Native recursive crafting reserved %d plates (9 gears + 9 direct) and %d shafts", debited, shafts))
 
     -- Proof A: Unpowered belt + underground-belt + splitter transport items with ZERO power!
     assert(s.create_entity({ name = "transport-belt", position = { -16.5, 18.5 }, direction = E, force = rf }))

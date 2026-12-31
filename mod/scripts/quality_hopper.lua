@@ -822,6 +822,23 @@ local function destroy_and_evacuate_hopper(rec, target_buf, surf_fallback, pos_f
   hopper.destroy()
 end
 
+-- Recipe names are stable save identifiers. Their solid ingredients can
+-- change independently. Only compare on migration, not on each feeding tick.
+local function same_inputs(rec)
+  local recipe = rec.entity.get_recipe()
+  if not recipe then return rec.recipe_name == nil end
+  if recipe.name ~= rec.recipe_name then return false end
+  local inputs, count = rec.solid_ings or {}, 0
+  for _, ing in ipairs(recipe.ingredients) do
+    if ing.type == "item" then
+      count = count + 1
+      local old = inputs[count]
+      if not old or old.name ~= ing.name or old.amount ~= ing.amount then return false end
+    end
+  end
+  return count == #inputs
+end
+
 function M.on_configuration_changed()
   local er = bus.storage.get()
   if not HAS_QUALITY_MOD then
@@ -850,6 +867,10 @@ function M.on_configuration_changed()
       qh.by_machine[unit] = nil
       qh.starved[unit] = nil
       qh.pending_quality[unit] = nil
+    elseif rec.entity.type == "assembling-machine" and not same_inputs(rec) then
+      -- Force the normal inventory-preserving refilter on the pass below.
+      -- Do not clear pending quality on unrelated in-progress crafts.
+      rec.filters_ready = false
     end
   end
 

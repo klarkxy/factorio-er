@@ -47,52 +47,52 @@
       "base-e": [
         320,
         320,
-        "f7e4d8d0eebd05cee256"
+        "61f606c1deb57bf48e43"
       ],
       "base-n": [
         320,
         320,
-        "e33d3f9a1833c8e55bf4"
+        "26a1c6e20ef6087f607a"
       ],
       "base-s": [
         320,
         320,
-        "fb471addb477164c70c9"
+        "93c8a6ab2e34b7202707"
       ],
       "base-w": [
         320,
         320,
-        "350ac83331e62079efa6"
+        "5f1037b156f3e2215f77"
       ],
       "icon": [
         64,
         64,
-        "b0e78e9a94a768b33a72"
+        "08ef898f4c7e7c3aebe7"
       ],
       "motion": [
         800,
         216,
-        "1b133004adf335d983b2"
+        "f32c0f08df36784731b8"
       ],
       "shadow-e": [
         320,
         320,
-        "b6bc5b3bac7b37340a65"
+        "e0a5ad031bba3648230a"
       ],
       "shadow-n": [
         320,
         320,
-        "e6c3fb26ea374f2c2844"
+        "1aece161b56ef16cfa51"
       ],
       "shadow-s": [
         320,
         320,
-        "818c9582fac65f4ba3d3"
+        "1e276d3748cab96eef74"
       ],
       "shadow-w": [
         320,
         320,
-        "c537a2a50fb21cc334b2"
+        "688e94f5cce64e33010e"
       ]
     },
     "frames": 24,
