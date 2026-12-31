@@ -32,7 +32,9 @@ local function scene(name, warmup, seconds, cx, cy, dx, dy)
   }
 end
 
-scene("wind",        240, 22, 0, 0, 0.10,  0.65)
-scene("early_steam", 300, 22, 0, 1, 0.50, -0.50)
+scene("wind",                 240, 22, 0, 0, 0.10,  0.65)
+scene("early_steam",          300, 22, 0, 1, 0.50, -0.50)
+-- Optical beamlines, blast metallurgy, nuclear fission/fusion & cryogenics across wide flanks.
+scene("optics_megastructure", 300, 24, 0, 0, 0.35,  0.45)
 -- Warm up to integration, then tilt up as the pad opens and the rocket rises.
-scene("launch",      840, 23, 0, 0, 0.00, -1.25)
+scene("launch",               840, 23, 0, 0, 0.00, -1.25)
