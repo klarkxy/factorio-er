@@ -54,7 +54,7 @@ local NODES = {
     cards = "M", count = 10, time = 8,
     recipes = {
       "transport-belt", "underground-belt", "splitter",
-      "er-mechanical-inserter"
+      "er-mechanical-inserter", "er-solid-incinerator"
     }
   },
   {
@@ -70,9 +70,9 @@ local NODES = {
   },
   {
     name = "er-water-power",
-    rank = 1, is_core = false,
+    rank = 2, is_core = false,
     icon_art = "er-tech-mechanical", domain = "mechanical",
-    prerequisites = {},
+    prerequisites = { "er-mechanical-transmission" },
     cards = "M", count = 10, time = 10,
     recipes = {
       "er-waterwheel", "er-canal-excavator-charge"
@@ -85,6 +85,7 @@ local NODES = {
     prerequisites = {},
     trigger = { type = "craft-item", item = "iron-plate", count = 10 },
     recipes = {
+      "er-firebox", "er-heat-pipe", "er-basic-smelter",
       "er-card-thermal", "er-card-thermal-sinter"
     }
   },

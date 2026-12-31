@@ -56,12 +56,17 @@ local function fallback_recipe_icons(product, domain, badge_item)
   return layers
 end
 
+-- Retired wood/stone fallback recipes kept hidden & disabled for save-migration safety
+-- (superseded by the clean Freeplay starter kit in scripts/campaign.lua).
 local function add_fallback_recipe(name, product, energy_required, ingredients, domain, order_idx, badge_item)
   recipes[#recipes + 1] = {
     type = "recipe",
     name = name,
     categories = { "crafting" },
-    enabled = true,
+    enabled = false,
+    hidden = true,
+    hidden_in_factoriopedia = true,
+    hide_from_player_crafting = true,
     energy_required = energy_required,
     allow_decomposition = false,
     auto_recycle = false,
@@ -76,11 +81,13 @@ local function add_fallback_recipe(name, product, energy_required, ingredients, 
 end
 
 -- ============================================================================
--- 1. Building Recipes for ALL Active ER Entities + 8 Zero-Metal Opening Fallbacks (#23)
+-- 1. Building Recipes for ALL Active ER Entities
 -- ============================================================================
 
 -- Domain 1: Thermal & Starter Heat Smelting
-add_building_recipe("er-firebox", true, 2.0, {
+-- Starter inventory gifts 1x firebox + 2x heat-pipe + 1x basic-smelter; smelting 10 iron plates
+-- triggers `er-practice-thermal` and unlocks crafting additional thermal smelting equipment.
+add_building_recipe("er-firebox", false, 2.0, {
   item_ing("stone-brick", 8),
   item_ing("iron-plate", 4)
 }, 1, "thermal", 0)
@@ -96,7 +103,7 @@ add_building_recipe("er-combustion-chamber", false, 3.0, {
   item_ing("copper-plate", 10)
 }, 1, "thermal", 1)
 
-add_building_recipe("er-heat-pipe", true, 0.5, {
+add_building_recipe("er-heat-pipe", false, 0.5, {
   item_ing("copper-plate", 2),
   item_ing("iron-plate", 1)
 }, 1, "thermal", 2)
@@ -112,7 +119,7 @@ add_building_recipe("er-underground-heat-pipe", false, 2.0, {
   item_ing("steel-plate", 4)
 }, 2, "thermal", 2)
 
-add_building_recipe("er-basic-smelter", true, 2.5, {
+add_building_recipe("er-basic-smelter", false, 2.5, {
   item_ing("stone-brick", 10),
   item_ing("iron-plate", 6)
 }, 1, "thermal", 3)
@@ -155,7 +162,7 @@ add_building_recipe("er-geothermal-well", false, 6.0, {
   item_ing("iron-gear-wheel", 12)
 }, 1, "thermal", 7)
 
-add_building_recipe("er-solid-incinerator", true, 2.0, {
+add_building_recipe("er-solid-incinerator", false, 2.0, {
   item_ing("stone-brick", 8),
   item_ing("iron-plate", 4)
 }, 1, "thermal", 8)

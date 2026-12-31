@@ -53,6 +53,12 @@ local function simulate_core(check, allow_crude_oil, label)
     character = true, wood = true, coal = true, stone = true,
     ["iron-ore"] = true, ["copper-ore"] = true
   }
+  if remote.interfaces["engineering_revolution"] and remote.interfaces["engineering_revolution"]["get_opening_loadout_spec"] then
+    local spec = remote.call("engineering_revolution", "get_opening_loadout_spec")
+    for item_name, count in pairs((spec and spec.created_items) or {}) do
+      if (count or 0) > 0 then stock[item_name] = true end
+    end
+  end
   for name, recipe in pairs(prototypes.recipe) do
     if recipe.enabled and not recipe.hidden and not name:match("%-recycling$") then
       enabled[name] = true

@@ -266,6 +266,14 @@ script.on_event(defines.events.on_tick, function(event)
     log("[ER-GUI] Native refresh, targeting and handbook passed")
   elseif tick == 136 then -- after deferred destruction, before the next update
     check(not inspector(), "Silent destruction left a pinned radar")
+    -- Verify mining-drill hover (panel.lua effective_speed_multiplier must never read crafting_speed on drills!)
+    local ore_tile = game.surfaces[1].create_entity{name="iron-ore", position={12.5, 4.5}, amount=5000}
+    local drill = game.surfaces[1].create_entity{name="er-mechanical-drill", position={12.5, 4.5}, force="player", raise_built=true}
+    check(drill and drill.valid, "Cannot spawn er-mechanical-drill for inspector check")
+    player.selected = drill
+    check(inspector() and inspector().tags.unit_number == drill.unit_number, "Cannot inspect er-mechanical-drill")
+    drill.destroy{raise_destroy=true}
+    if ore_tile and ore_tile.valid then ore_tile.destroy() end
     player.selected = clutch
     check(inspector() and inspector().tags.unit_number == clutch.unit_number, "Cannot reacquire clutch")
     local next_surface = game.create_surface("er-gui-test", {default_enable_all_autoplace_controls=false})

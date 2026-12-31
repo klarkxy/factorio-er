@@ -49,8 +49,8 @@ data:extend({
   {
     type = "item-subgroup",
     name = "er-modules",
-    group = "engineering-revolution",
-    order = "l2-modules"
+    group = "er-materials-cards",
+    order = "d-modules"
   },
   { type = "module-category", name = "er-mod-cat-bearing"   },
   { type = "module-category", name = "er-mod-cat-tooling"   },

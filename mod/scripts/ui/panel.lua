@@ -347,7 +347,22 @@ local function effective_speed_multiplier(entity)
   if entity.disabled_by_script then
     return 0.0
   end
-  local spd = entity.crafting_speed or (entity.prototype and entity.prototype.mining_speed) or 1.0
+  local etype = entity.type
+  local spd = 1.0
+  if etype == "assembling-machine" or etype == "furnace" or etype == "rocket-silo" then
+    spd = entity.crafting_speed or 1.0
+  elseif etype == "mining-drill" then
+    local base = (entity.prototype and entity.prototype.mining_speed) or 1.0
+    local bonus = entity.speed_bonus or 0.0
+    spd = math.max(0.0, base * (1.0 + bonus))
+  elseif etype == "lab" then
+    local base = 1.0
+    if entity.prototype and entity.prototype.get_researching_speed then
+      base = entity.prototype.get_researching_speed(entity.quality) or 1.0
+    end
+    local bonus = entity.speed_bonus or 0.0
+    spd = math.max(0.0, base * (1.0 + bonus))
+  end
   if spd < 0.005 then return 0.0 end
   return spd
 end

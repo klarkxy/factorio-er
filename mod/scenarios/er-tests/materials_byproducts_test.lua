@@ -89,13 +89,13 @@ end
 function M.run_static_audit(assert_true, tlog)
   tlog("=== PR-2c (#26): Static Byproduct Rank, Composite Ore & Specialty Alloy Audit ===")
 
-  -- 1A. Verify 4 disposal/reclamation buildings + Rank-0 fallback masonry recipe
+  -- 1A. Verify 4 disposal/reclamation buildings (incinerator unlocks at Rank 1 <= all byproduct producers; fallback safely hidden)
   local inc = prototypes.entity["er-solid-incinerator"]
   local inc_rec = prototypes.recipe["er-solid-incinerator"]
   local inc_fb = prototypes.recipe["er-solid-incinerator-fallback"]
   assert_true(inc ~= nil and inc.type == "assembling-machine" and inc.burner_prototype ~= nil
-    and inc_rec ~= nil and inc_rec.enabled and inc_fb ~= nil and inc_fb.enabled,
-    "PR-2c: er-solid-incinerator (2x2 burner) & er-solid-incinerator-fallback unlocked at Rank 0 / Tick 0")
+    and inc_rec ~= nil and inc_fb ~= nil and inc_fb.hidden and not inc_fb.enabled,
+    "PR-2c: er-solid-incinerator (2x2 burner) registered cleanly and retired stone fallback hidden")
 
   local flare = prototypes.entity["er-flare-stack"]
   local evap = prototypes.entity["er-effluent-evaporator"]

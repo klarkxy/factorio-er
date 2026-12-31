@@ -13,8 +13,8 @@ data:extend({
   {
     type = "item-subgroup",
     name = TRANSPORT_SUBGROUP,
-    group = "engineering-revolution",
-    order = "n-transport",
+    group = "er-control-logistics",
+    order = "b-transport",
     localised_name = { "item-subgroup-name." .. TRANSPORT_SUBGROUP }
   },
   { type = "collision-layer", name = "er-waterway-layer" },

@@ -1,14 +1,22 @@
--- Freeplay Opening & Crash-Wreckage Contract (Issue #23 / P0 #008):
---   1. Starting inventory gifts ZERO pre-built wind/water/miner/furnace/assembler buildings
---      (vanilla burner-mining-drill & stone-furnace stripped; equipment.lua equips er-starter-suit
---      + 4x solar + pre-charged 20 MJ battery + er-starter-roboport + 10 construction bots + 10 repair packs).
+-- Freeplay Opening & Crash-Wreckage Contract:
+--   1. Starting inventory supplies a minimal mechanical-thermal starter kit (1x windmill, 6x shaft,
+--      1x mechanical drill, 1x firebox, 2x heat pipes, 1x basic smelter) so players can start mining
+--      and smelting cleanly without wood/stone fallback recipe clutter or early-game deadlock.
+--      equipment.lua equips er-starter-suit + 4x solar + pre-charged 20 MJ battery + er-starter-roboport
+--      + 10 construction bots + 10 repair packs.
 --   2. Crash-site spaceship & debris wrecks remain strictly passive salvageable containers
 --      (zero power, crafting, charging, or repair functions; keeping the ship untouched as a monument is 100% viable).
 local M = {}
 
 local CREATED_ITEMS = {
   ["pistol"] = 1,
-  ["firearm-magazine"] = 10
+  ["firearm-magazine"] = 10,
+  ["er-windmill"] = 1,
+  ["er-shaft"] = 6,
+  ["er-mechanical-drill"] = 1,
+  ["er-firebox"] = 1,
+  ["er-heat-pipe"] = 2,
+  ["er-basic-smelter"] = 1
 }
 
 local RESPAWN_ITEMS = {

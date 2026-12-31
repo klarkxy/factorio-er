@@ -15,7 +15,7 @@ end
 
 data:extend({
   {
-    type = "item-subgroup", name = group, group = "engineering-revolution", order = "n-field-gear",
+    type = "item-subgroup", name = group, group = "combat", order = "e-er-field-gear",
     localised_name = { "item-subgroup-name." .. group }
   },
   -- Dedicated personal armor grids

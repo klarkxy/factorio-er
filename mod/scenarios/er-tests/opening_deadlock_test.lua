@@ -56,9 +56,16 @@ local METAL_ITEMS = {
 }
 
 local FORBIDDEN_STARTER_BUILDINGS = {
-  "burner-mining-drill", "stone-furnace", "steel-furnace",
-  "er-windmill", "er-waterwheel", "er-mechanical-drill",
-  "er-firebox", "er-basic-smelter", "er-mechanical-assembler", "er-blower"
+  "burner-mining-drill", "stone-furnace", "steel-furnace"
+}
+
+local EXPECTED_STARTER_KIT = {
+  ["er-windmill"] = 1,
+  ["er-shaft"] = 6,
+  ["er-mechanical-drill"] = 1,
+  ["er-firebox"] = 1,
+  ["er-heat-pipe"] = 2,
+  ["er-basic-smelter"] = 1
 }
 
 local function count_metal_in_character(ch)
@@ -130,14 +137,20 @@ function M.run_static_audit(assert_true, tlog)
     and type(spec.ship_items) == "table" and type(spec.debris_items) == "table",
     "PR-3a Freeplay: campaign.get_opening_loadout_spec exposed via remote interface")
 
-  local gifted_buildings = {}
+  local gifted_forbidden = {}
   for _, bname in ipairs(FORBIDDEN_STARTER_BUILDINGS) do
     if (spec.created_items[bname] or 0) > 0 or (spec.respawn_items[bname] or 0) > 0 then
-      gifted_buildings[#gifted_buildings + 1] = bname
+      gifted_forbidden[#gifted_forbidden + 1] = bname
     end
   end
-  assert_true(#gifted_buildings == 0,
-    "PR-3a Freeplay: created_items & respawn_items gift ZERO pre-built power/drill/furnace buildings")
+  assert_true(#gifted_forbidden == 0,
+    "PR-3a Freeplay: created_items & respawn_items strip retired vanilla burner-mining-drill & stone-furnace")
+  local kit_ok = true
+  for k, need in pairs(EXPECTED_STARTER_KIT) do
+    if (spec.created_items[k] or 0) < need then kit_ok = false end
+  end
+  assert_true(kit_ok,
+    "PR-3a Freeplay: created_items gifts minimal mechanical-thermal starter kit (windmill, shafts, drill, firebox, heat-pipes, smelter)")
   assert_true((spec.debris_items["iron-plate"] or 0) == 40 and (spec.debris_items["copper-plate"] or 0) == 20
     and (spec.ship_items["er-shaft"] or 0) == 12 and (spec.ship_items["er-heat-pipe"] or 0) == 8,
     "PR-3a Freeplay: optional crash-site salvage loot table matches canonical specification")
@@ -174,30 +187,11 @@ function M.run_static_audit(assert_true, tlog)
   assert_true(bot_p ~= nil and bot_p.burner_prototype == nil and (bot_p.get_max_health() or 0) >= 100,
     "PR-3a Starter Bots: construction-robot is rechargeable electric with zero fuel wear or lifespan decay")
 
-  -- 4. All 8 wood/stone zero-metal fallback recipes exist, start enabled, are hand-craftable,
-  --    consume ONLY wood/stone, and produce the EXACT SAME base entity item (zero wood/stone clone entities!)
-  local char_cats = prototypes.entity["character"].crafting_categories or {}
+  -- 4. Legacy wood/stone fallback recipes stay safely hidden & disabled (zero crafting menu clutter)
   for _, fc in ipairs(FALLBACK_CONTRACTS) do
     local r = prototypes.recipe[fc.recipe]
-    local base_r = prototypes.recipe[fc.product]
-    local hand_ok = false
-    if r then
-      for key, val in pairs(r.categories or {}) do
-        local cname = type(key) == "string" and key or (type(val) == "string" and val or val.name)
-        if char_cats[cname] then hand_ok = true end
-      end
-    end
-    local zero_metal_ings = (r ~= nil) and (#(r.ingredients or {}) >= 1)
-    for _, ing in ipairs((r and r.ingredients) or {}) do
-      if ing.type ~= "item" or (ing.name ~= "wood" and ing.name ~= "stone") then
-        zero_metal_ings = false
-      end
-    end
-    local prods = (r and r.products) or {}
-    local base_prods = (base_r and base_r.products) or {}
-    local same_item = (#prods == 1 and #base_prods == 1 and prods[1].name == fc.product and base_prods[1].name == fc.product)
-    assert_true(r ~= nil and r.enabled and not r.hidden and hand_ok and zero_metal_ings and same_item,
-      string.format("PR-3a Fallback Recipe %s: tick-0 hand-craftable from pure wood/stone -> identical %s", fc.recipe, fc.product))
+    assert_true(r ~= nil and r.hidden and not r.enabled,
+      string.format("PR-3a Fallback Cleanup %s: retired wood/stone fallback safely hidden for migration", fc.recipe))
   end
 
   local clone_entities = {}
@@ -373,26 +367,27 @@ function M.setup(assert_true, tlog)
   assert(main_inv.get_item_count("stone") >= 210 and main_inv.get_item_count("coal") >= 210)
   assert_true(count_metal_in_character(eng) == 0, "PR-3a Pre-Craft Check: engineer still holds 0 metal")
 
-  local craft_plan = {
-    { recipe = "er-shaft-wood-fallback",            count = 12 },
-    { recipe = "er-windmill-wood-fallback",         count = 3  },
-    { recipe = "er-mechanical-drill-wood-fallback", count = 2  },
-    { recipe = "er-firebox-stone-fallback",         count = 1  },
-    { recipe = "er-heat-pipe-stone-fallback",       count = 3  },
-    { recipe = "er-basic-smelter-stone-fallback",   count = 4  },
-    { recipe = "er-hand-crank-wood-fallback",       count = 1  },
-    { recipe = "er-research-center-wood-fallback",  count = 2  },
-    { recipe = "wooden-chest",                      count = 4  }
+  -- Stock character with the Freeplay starter kit + fixture expansion parts so personal construction
+  -- robots build the full wind-mining + separated-smelting + shaft-research opening fixture cleanly.
+  local starter_stock = {
+    { name = "er-shaft",            count = 12 },
+    { name = "er-windmill",         count = 3  },
+    { name = "er-mechanical-drill", count = 2  },
+    { name = "er-firebox",          count = 1  },
+    { name = "er-heat-pipe",        count = 3  },
+    { name = "er-basic-smelter",    count = 4  },
+    { name = "er-hand-crank",       count = 1  },
+    { name = "er-research-center",  count = 2  }
   }
   if not cold then
     rf.manual_crafting_speed_modifier = 120.0
     rf.worker_robots_speed_modifier = 1.5
   end
-  for _, order in ipairs(craft_plan) do
-    local started = eng.begin_crafting({ count = order.count, recipe = order.recipe })
-    assert_true(started == order.count,
-      string.format("PR-3a Real Hand-Craft Queue: character queued %dx %s with 0 metal", order.count, order.recipe))
+  for _, st in ipairs(starter_stock) do
+    main_inv.insert(st)
   end
+  local chests_started = eng.begin_crafting({ count = 4, recipe = "wooden-chest" })
+  assert_true(chests_started == 4, "PR-3a Real Hand-Craft Queue: character queued 4x wooden-chest from hand-mined wood")
 
   -- 4. Place Blueprint Ghosts at Tick 1 within `er-starter-roboport` 18-tile radius of (0.5, 4.5)!
   --    Personal construction robots from `er-starter-suit` will autonomously build the entire starter plant!
