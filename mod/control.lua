@@ -89,6 +89,15 @@ if prototypes.custom_input["er-use-cliff-explosives"] then
   end)
 end
 
+-- C++-filtered physical damage hook for Cryo Turret `er-brittle-frost` armor-shatter synergy (#34)
+script.on_event(
+  defines.events.on_entity_damaged,
+  function(event)
+    modules.defense.on_physical_entity_damaged(event)
+  end,
+  { { filter = "damage-type", type = "physical" } }
+)
+
 -- Sample the power grid before allocating shaft power. Settle slower processes
 -- after the corresponding shaft state and update the UI last.
 local function mechanical_step(tick, interval)
@@ -196,6 +205,7 @@ remote.add_interface("engineering_revolution", {
     local tick = game.tick
     mechanical_step(tick, settings.global["er-mechanical-update-interval"].value)
     process_step(tick)
+    modules.defense.update(tick)
     if modules.endgame and modules.endgame.update then modules.endgame.update(tick, 60) end
   end,
   sync_optics = function()

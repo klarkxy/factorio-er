@@ -9,6 +9,7 @@ local GEAR_RATIOS = { torque_2_1=true, speed_1_2=true }
 local MODES = { manual=true, air=true, alarm=true }
 local BIAS = { low=true, balanced=true, high=true }
 local OPTIC_SPLITTER_MODES = { split_50_50=true, refract_45_cw=true, refract_45_ccw=true }
+local PRISM_TOWER_MODES = { auto=true, relay=true }
 local COMPARATORS = { ["<"]=true, ["<="]=true, ["≤"]=true, ["="]=true, ["=="]=true, [">="]=true, ["≥"]=true, [">"]=true, ["!="]=true, ["≠"]=true }
 
 function M.read(er, entity)
@@ -26,6 +27,8 @@ function M.read(er, entity)
     local onode = er.optics.nodes and er.optics.nodes[id]
     if onode and entity.name == "er-beam-splitter" then
       return { name = "er-beam-splitter", mode = onode.mode or "split_50_50" }
+    elseif onode and entity.name == "er-prism-tower" then
+      return { name = "er-prism-tower", mode = onode.prism_mode or "auto" }
     end
     local sh = er.optics.shutters and er.optics.shutters[id]
     if sh and entity.name == "er-optical-shutter" then
@@ -83,6 +86,11 @@ function M.apply(er, entity, prefs)
   elseif er.optics and er.optics.nodes and er.optics.nodes[id] and entity.name == "er-beam-splitter" then
     if OPTIC_SPLITTER_MODES[prefs.mode] then
       er.optics.nodes[id].mode = prefs.mode
+      er.optics.dirty = true
+    end
+  elseif er.optics and er.optics.nodes and er.optics.nodes[id] and entity.name == "er-prism-tower" then
+    if PRISM_TOWER_MODES[prefs.mode] then
+      er.optics.nodes[id].prism_mode = prefs.mode
       er.optics.dirty = true
     end
   elseif er.optics and er.optics.shutters and er.optics.shutters[id] and entity.name == "er-optical-shutter" then

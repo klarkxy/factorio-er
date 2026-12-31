@@ -114,7 +114,11 @@ M.ENTITY_SPECS = {
   ["er-memory-latch"]         = { w = 1, h = 1, domain = "control",          directional = true  },
   ["er-hysteresis-switch"]    = { w = 1, h = 1, domain = "control",          directional = true  },
   ["er-signal-selector"]      = { w = 1, h = 2, domain = "control",          directional = true  },
-  ["er-step-sequencer"]       = { w = 2, h = 2, domain = "control",          directional = false }
+  ["er-step-sequencer"]       = { w = 2, h = 2, domain = "control",          directional = false },
+
+  -- Modular Defense (Issue #34 — custom 3D orthographic prism tower & fire-control center)
+  ["er-prism-tower"]          = { w = 2, h = 2, domain = "optics",           directional = false },
+  ["er-fire-control-center"]  = { w = 3, h = 3, domain = "control",          directional = false }
 }
 
 -- PR-1a (#20, #21) Expanded Mechanical Entities
@@ -127,7 +131,8 @@ M.MECH_V2_SPECS = {
   ["er-underground-shaft"]        = { w = 1, h = 1, domain = "mechanical", rot4 = true  },
   ["er-gearbox"]                  = { w = 1, h = 1, domain = "mechanical", rot4 = true  },
   ["er-mechanical-inserter"]      = { w = 1, h = 1, domain = "mechanical", rot4 = false },
-  ["er-long-mechanical-inserter"] = { w = 1, h = 1, domain = "mechanical", rot4 = false }
+  ["er-long-mechanical-inserter"] = { w = 1, h = 1, domain = "mechanical", rot4 = false },
+  ["er-mechanical-turret"]        = { w = 2, h = 2, domain = "mechanical", rot4 = false }
 }
 
 -- PR-1c (#24) Unified Research Center & Shared Process Machines
@@ -145,6 +150,12 @@ M.MAT_BYPROD_SPECS = {
   ["er-flare-stack"]         = { w = 2, h = 2, domain = "chemistry",  rot4 = false },
   ["er-effluent-evaporator"] = { w = 3, h = 3, domain = "cryogenics", rot4 = false },
   ["er-scrap-recycler"]      = { w = 3, h = 3, domain = "metallurgy", rot4 = true  }
+}
+
+-- PR-3c (#34) Modular Defense Turrets & Heavy Artillery Mount
+M.DEFENSE_SPECS = {
+  ["er-cryo-turret"]     = { w = 2, h = 2, domain = "cryogenics", rot4 = true  },
+  ["er-heavy-artillery"] = { w = 4, h = 4, domain = "metallurgy", rot4 = false }
 }
 
 -- PR-4e (#38) 9x9 Modular Heavy Launch Pad (uses native RocketSilo multi-layer door/rocket rig + custom icon)
@@ -348,7 +359,7 @@ local FALLBACK_ICONS = {
 local FALLBACK_TECH_ICON = "__base__/graphics/technology/automation-1.png"
 
 local function resolve_spec(id, tile_w, tile_h, opts)
-  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id] or M.MAT_BYPROD_SPECS[id] or M.AEROSPACE_SPECS[id]
+  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id] or M.MAT_BYPROD_SPECS[id] or (M.DEFENSE_SPECS and M.DEFENSE_SPECS[id]) or (M.AEROSPACE_SPECS and M.AEROSPACE_SPECS[id])
   local w = tile_w or (spec and spec.w) or 1
   local h = tile_h or (spec and spec.h) or 1
   local domain = (opts and opts.domain) or (spec and spec.domain) or "mechanical"
@@ -369,7 +380,7 @@ function M.icons(id, domain)
       }
     }
   end
-  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id] or M.MAT_BYPROD_SPECS[id] or M.AEROSPACE_SPECS[id]
+  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id] or M.MAT_BYPROD_SPECS[id] or (M.DEFENSE_SPECS and M.DEFENSE_SPECS[id]) or (M.AEROSPACE_SPECS and M.AEROSPACE_SPECS[id])
   local dom = domain or (spec and spec.domain) or "mechanical"
   if M.USE_CUSTOM_SPRITES then
     return {

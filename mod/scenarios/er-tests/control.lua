@@ -803,8 +803,11 @@ end
 -- Tick-Driven Deterministic Verification Timeline
 -- ============================================================================
 script.on_event(defines.events.on_script_path_request_finished, function(event)
-  if (script.test_arg or "") == "worldgen" then
+  local mode = script.test_arg or ""
+  if mode == "worldgen" then
     worldgen_test.on_path_finished(event, assert_true, tlog)
+  else
+    defense_test.on_path_finished(event)
   end
 end)
 
@@ -1022,11 +1025,13 @@ script.on_event(defines.events.on_tick, function(event)
     quality_mod_test.setup(surface, assert_true, assert_near, tlog)
     optics_suite.setup_hazard_rig(surface)
     armor.run(assert_true)
+    defense_test.setup_embedded(surface, assert_true)
     opening_deadlock_test.setup(assert_true, tlog)
     return
   end
 
   armor.step(tick)
+  defense_test.step_embedded(tick, assert_true)
   opening_deadlock_test.step(tick, assert_true, tlog)
   aerospace_victory_test.step(tick, assert_true, tlog)
   thermal_airflow_test.step(tick, assert_true, assert_near, tlog)

@@ -203,7 +203,7 @@ local ENTITY_SPECS = {
     role = "consumer", kind = "crafter", tau = 45.0, ports = THROUGH_3X3_PORTS
   },
   ["er-mechanical-turret"] = {
-    role = "turret", kind = "turret", tau = 8.0, ports = THROUGH_2X2_PORTS
+    role = "turret", kind = "turret", tau = 12.0, ports = THROUGH_2X2_PORTS
   }
 }
 
@@ -1255,6 +1255,10 @@ function M.update(tick, dt_ticks)
         local ins = nodes[net.inserters[i]].entity
         if ins and ins.valid then ins.clear_fluid_segment_fluid(1) end
       end
+      for i = 1, #net.turrets do
+        local tur = nodes[net.turrets[i]].entity
+        if tur and tur.valid then tur.energy = 0 end
+      end
       for i = 1, #net.nodes do
         local n = nodes[net.nodes[i]]
         if n then
@@ -1958,7 +1962,16 @@ function M.update(tick, dt_ticks)
         end
       end
 
-      -- Top up shaft-driven Mechanical Turrets
+      -- Top up shaft-driven Mechanical Turrets (and drain shot buffer immediately on 0 RPM shaft cut!)
+      for i = 1, #net.turrets do
+        local tn = nodes[net.turrets[i]]
+        if tn and tn.entity and tn.entity.valid then
+          local t_rpm = subshafts[tn.sub_id] and subshafts[tn.sub_id].rpm or 0
+          if t_rpm <= 0.25 then
+            tn.entity.energy = 0
+          end
+        end
+      end
       if sim_dt_sec > 0 then
         for i = 1, #active_turrets do
           local tr = active_turrets[i]
@@ -2157,6 +2170,8 @@ function M.on_built(entity)
       diode = defines.entity_status_diode.red,
       label = { "entity-status.no-fuel" }
     }
+  elseif spec.kind == "turret" then
+    entity.energy = 0
   end
 
   -- Immediate same-tick O(1) visual mask & rotor spawn for placed entity & adjacent er-shafts!
@@ -2470,7 +2485,8 @@ function M.get_inspector_data(unit_number, localised)
   if not (node and node.entity and node.entity.valid) then return nil end
 
   if node.name == "er-blower" or node.name == "er-generator"
-    or node.name == "er-electric-motor" or node.name == "er-rolling-mill" then
+    or node.name == "er-electric-motor" or node.name == "er-rolling-mill"
+    or node.name == "er-mechanical-turret" then
     return nil
   end
 

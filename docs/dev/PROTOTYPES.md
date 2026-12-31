@@ -6,10 +6,10 @@ The [prototype audit](../../mod/scenarios/er-tests/audit.lua) defines the invent
 
 | Class | Count | Scope |
 | --- | ---: | --- |
-| Placeable ER entities | 90 | 72 active industrial, shared-process, 4-building modular aerospace launch complex (`er-rocket-assembly-bay`, `er-propellant-umbilical`, `er-launch-control-station`, `er-launch-pad`), 8-way optics, unconditional byproduct-disposal (`er-solid-incinerator`, `er-flare-stack`, `er-effluent-evaporator`), scrap-shredding (`er-scrap-recycler`) & research buildings (retired `er-air-duct`, `er-shaft-corner`, `er-shaft-junction`, `er-power-splitter`, `er-joint-trial-hub` hidden for migration safety), 10 ONI-style zero-code control and instrumentation entities, 6 macro-transport stations and vehicles, plus the steam turret and engineered rock embankment |
-| ER inventory items | 179 | 90 active placement items (+5 hidden retired migration items), 3 modular aerospace & orbital items (`er-rocket-stage`, `er-orbital-payload`, `er-orbital-telemetry`, +1 hidden internal `er-launch-pad-part`), 8 flat discipline science cards (+1 hidden legacy `er-engineering-data`), 10 non-mineral universal intermediates, 5 industrial engineering modules (`er-mod-*`), 11 fixed-recipe optional specialty alloys & materials, 4 solid byproducts (`er-slag`, `er-mineral-tailings`, `er-ash`, `er-bio-waste`), 24 solid raw and composite resource items (including `er-quartz-sand`), 1 terrain excavation capsule, 1 water-rail planner (`er-shipping-lane`), 1 aviation fuel, 2 ammunition items, 4 suits and 14 equipment items |
+| Placeable ER entities | 95 | 73 active industrial, shared-process, 4-building modular aerospace launch complex (`er-rocket-assembly-bay`, `er-propellant-umbilical`, `er-launch-control-station`, `er-launch-pad`), 8-way optics, unconditional byproduct-disposal (`er-solid-incinerator`, `er-flare-stack`, `er-effluent-evaporator`), scrap-shredding (`er-scrap-recycler`), shaft-driven defense (`er-mechanical-turret`) & research buildings (retired `er-air-duct`, `er-shaft-corner`, `er-shaft-junction`, `er-power-splitter`, `er-joint-trial-hub` hidden for migration safety), 10 ONI-style zero-code control and instrumentation entities, 6 macro-transport stations and vehicles, 5 modular defense installations (`er-steam-turret`, `er-prism-tower`, `er-cryo-turret`, `er-fire-control-center`, `er-heavy-artillery`), plus the engineered rock embankment |
+| ER inventory items | 184 | 95 active placement items (+5 hidden retired migration items), 3 modular aerospace & orbital items (`er-rocket-stage`, `er-orbital-payload`, `er-orbital-telemetry`, +1 hidden internal `er-launch-pad-part`), 8 flat discipline science cards (+1 hidden legacy `er-engineering-data`), 10 non-mineral universal intermediates, 5 industrial engineering modules (`er-mod-*`), 11 fixed-recipe optional specialty alloys & materials, 4 solid byproducts (`er-slag`, `er-mineral-tailings`, `er-ash`, `er-bio-waste`), 24 solid raw and composite resource items (including `er-quartz-sand`), 1 terrain excavation capsule, 1 water-rail planner (`er-shipping-lane`), 1 aviation fuel, 2 ammunition items, 4 suits and 14 equipment items |
 | Fluids | 12 | Three melts, coolant, conditioned rocket propellant (`er-conditioned-propellant`), reflux vapor, coal gas (`er-coal-gas`), natural gas, mineral brine, industrial wastewater (`er-wastewater`), acid leach effluent (`er-acid-effluent`), plus hidden virtual `er-mech-drive` |
-| Authored recipes | 300+ | Active multi-route industrial, aerospace launch complex, composite-mineral, byproduct-disposal, closed-loop recycling, specialty-alloy, industrial-module, card, control, terrain, transport & equipment recipes (+ hidden deprecated migration stubs), excluding generated `-recycling` and `-barrel` suffixes |
+| Authored recipes | 305+ | Active multi-route industrial, aerospace launch complex, modular defense, composite-mineral, byproduct-disposal, closed-loop recycling, specialty-alloy, industrial-module, card, control, terrain, transport & equipment recipes (+ hidden deprecated migration stubs), excluding generated `-recycling` and `-barrel` suffixes |
 | Active ER technologies | 73 | 59 canonical cross-disciplinary DAG nodes in [tech_catalog.lua](../../mod/prototypes/tech_catalog.lua) & [technologies.lua](../../mod/prototypes/technologies.lua) (including `er-oni-automation`, `er-sequence-control`, `er-maritime-shipping` & `er-aviation-logistics`), 3 ordnance nodes in [defense.lua](../../mod/prototypes/defense.lua), 11 field & vehicle gear nodes in [armor.lua](../../mod/prototypes/armor.lua) (+16 hidden zero-edge v0.1.0 migration stubs) |
 
 ## Entities
@@ -59,6 +59,7 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 | `er-crusher-screener` | 破碎筛分机 | 3×3 | `assembling-machine` |
 | `er-precision-lathe` | 精密车铣床 | 3×3 | `assembling-machine` |
 | `er-research-center` | 综合研究中心 | 3×3 | `lab` |
+| `er-mechanical-turret` | 轴驱机炮塔 | 2×2 | `ammo-turret` |
 | `er-shaft-corner` *(retired / hidden)* | 转角传动轴（已合并隐藏） | 1×1 | `simple-entity-with-owner` |
 | `er-shaft-junction` *(retired / hidden)* | 四通传动轴节（已合并隐藏） | 1×1 | `simple-entity-with-owner` |
 | `er-power-splitter` *(retired / hidden)* | 动力分配器（已退役隐藏） | 1×1 | `simple-entity-with-owner` |
@@ -193,9 +194,13 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 
 | ID | 中文 | Tiles | Type |
 | --- | --- | --- | --- |
-| `er-steam-turret` | 蒸汽喷射塔 | 2×3 facing north, inherited from `flamethrower-turret` | `fluid-turret` |
+| `er-steam-turret` | 蒸汽喷射塔 | 2×3 facing north | `fluid-turret` |
+| `er-prism-tower` | 棱镜光束防御塔 | 2×2 (`8-way`) | `electric-energy-interface` |
+| `er-cryo-turret` | 低温急冻支援塔 | 2×2 (`<= -40 °C` coolant) | `fluid-turret` |
+| `er-fire-control-center` | 火控指挥中心 | 3×3 (`600 kW` + R/G wire) | `lamp` |
+| `er-heavy-artillery` | 模块化重型火炮座 | 4×4 (`500 kW` + fire-control) | `artillery-turret` |
 
-The turret fires `er-steam-jet` using the `er-steam` ammo category. Its 4–19 tile attack consumes 1.8 steam per shot at a six-tick cooldown. The `er-condensation` sticker applies a 0.6 movement multiplier for 75 ticks. The pulse rocket uses `er-pulse-projectile` and `er-pulse-drag`. The `er-pulse-ring` script effect draws the impact. These helpers are outside the placement count.
+`er-mechanical-turret` (`2×2` `ammo-turret` with W/E pass-through drive-shaft power and `er-flywheel` outage backup) is counted once under Mechanical above. `er-steam-turret` fires `er-steam-jet` (`4–19` tiles, extended `+35%` to `25.6` tiles via `er-steam-jet-boosted` when open rear airflow `A >= 0.4` blows from an aligned `er-blower` or `er-electric-fan`). `er-cryo-turret` fires `er-cryo-jet` applying `er-brittle-frost` (`-50%` movement speed, `-8` flat physical armor, `-40%` physical resistance for `4 s`). Four lightweight native `UnitPrototype` biter archetypes (`er-amphibious-biter`, `er-cliff-skirmisher`, `er-flying-spitter` at evolution `>= 0.65`, `er-siege-behemoth` at evolution `>= 0.85`) use pure C++ collision masks and resistances (`er-deep-ocean-layer`, `er-canal-water-layer`, `er-fortification-layer`) with zero per-unit Lua pathfinding AI and zero recipe/research dependency on enemies.
 
 ### Macro-transport
 
