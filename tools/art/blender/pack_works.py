@@ -105,12 +105,20 @@ def check_blower_sockets(path, turn):
     # actual alpha at axle height for every rotation, not just the port list.
     with Image.open(path) as image:
         mask = np.asarray(image.getchannel("A"))
+    expected = {(side, x) for side in (1,2,3) for x in (-.5,.5)}
+    actual = {(s,x) for s,x,kind in MODELS["blower"].ports if kind == "shaft"}
+    if actual != expected:
+        raise AssertionError(f"Blower socket definition differs: {expected ^ actual}")
     for side in (1, 2, 3):
         for offset in (-.5, .5):
             x, y = [(offset, -1), (1, offset), (-offset, 1), (-1, -offset)][(side+turn)%4]
             cx = round(mask.shape[1]/2 + x*64)
             cy = round(mask.shape[0]/2 + (y - .24/2**.5)*64)
-            if np.count_nonzero(mask[cy-3:cy+4, cx-3:cx+4] >= 128) < 12:
+            # Side views end flush at the tile line (3 or 4 columns inside).
+            # Front/back faces fill the window. A corner foot alone covers
+            # just 15 or 19 pixels in the original missing-socket artwork.
+            required = 42 if (side+turn)%2 == 0 else 18
+            if np.count_nonzero(mask[cy-3:cy+4, cx-3:cx+4] >= 128) < required:
                 raise AssertionError(f"{path}: shaft flange missing at {(x,y)}")
 
 

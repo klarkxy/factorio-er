@@ -45,10 +45,48 @@ python -B tools/tests/shaft_check.py @common --layout grid --cells 720 --runs 2 
 
 ## 迁移与诊断回归 · Regression cases
 
-- 在受影响的 0.1.0 副本预先放好铁、铜两种回收机并各放入一块非常见品质矿石。升级前料斗只有 3 个矿槽，不能接收尾矿。回归用例在未修复的升级包上报错，修复后两者均为 6 槽，原矿保留，能收入 4 份尾矿。该检查随 `--old-mod` 和品质或太空时代组合运行。
+- 在受影响的 0.1.0 副本预先放好两台破碎筛分机（`er-crusher-screener`），分别选铁矿和铜矿尾矿再选配方并各放入一块非常见品质矿石。升级前料斗只有 3 个矿槽，不能接收尾矿。回归用例在未修复的升级包上报错，修复后两者均为 6 槽，原矿保留，能收入 4 份尾矿。该检查随 `--old-mod` 和品质或太空时代组合运行。
 - 加注塔的低温配方只计算输入端冷却剂。实测 15°C 回流不能消除入口的 0 / 30 缺口。若从入口送入 15°C，面板给出实测温度和 ≤ −20°C 的上限。输入 −20°C 后机器恢复。
-- 开局专项在传送带和机械臂入队前记录 0 个预制齿轮、8 根手作传动轴。原生队列递归制作 9 个齿轮，总计预扣 27 张铁板、3 根轴。最终背包里有 12 条传送带和 3 台机械臂。
+- 开局专项要求入队前有 0 个预制齿轮、至少 3 根手作传动轴。本次两轮实测均有 8 根，见下方引擎日志。原生队列递归制作 9 个齿轮，总计预扣 27 张铁板、3 根轴。最终背包里有 12 条传送带和 3 台机械臂。
 - 鼓风机的南边和东西边各有两个传动轴口。图集校验按实际朝向检查全部 24 个接座的中心像素。
+
+### 引擎原始输出 · Native hand-crafting evidence
+
+在 `1c8ead9` 对应的模组与测试源码上运行以下两条命令。此后只更改离线图集检查和这份说明。默认场景允许补足铁板，冷启动从实际矿石炼出全部铁板。两者均未直接补发齿轮。下方是运行日志节选，分别核对入队前库存、原生队列预扣、有形产出和引擎完成标记。
+
+```powershell
+pwsh -File tools/run_tests.ps1 -WorkTag margo-fixed-base
+pwsh -File tools/run_tests.ps1 -WorkTag margo-fixed-start -TestArg startup
+```
+
+Default, base only
+
+```text
+   0.000 2026-12-31 19:28:55; Factorio 2.1.28 (build 88205, linux64, headless, space-age)
+   0.988 Checksum of engineering-revolution: 2408171119
+   2.361 Checksum for script __level__/control.lua: 2465808658
+  11.567 Script @__level__/control.lua:16: [ER-TEST] PASS: Logistics inputs: 0 ready gears, 27 plates and 8 hand-crafted shafts
+  11.567 Script @__level__/control.lua:16: [ER-TEST] PASS: PR-3a Unlocked Logistics Crafting: character queued belts and mechanical inserters
+  11.567 Script @__level__/control.lua:16: [ER-TEST] PASS: Native recursive crafting reserved 27 plates (9 gears + 9 direct) and 3 shafts
+  18.033 Script @__level__/control.lua:16: [ER-TEST] PASS: PR-3a Unlocked recipe queue produced twelve belts and three inserters
+  18.124 Script @__level__/control.lua:16: [ER-TEST] SUMMARY: 1229 PASSED, 0 FAILED
+  18.143 Info RunTest.cpp:105: Test passed at tick 2161
+```
+
+Cold startup, base only
+
+```text
+   0.000 2026-12-31 19:30:30; Factorio 2.1.28 (build 88205, linux64, headless, space-age)
+   1.475 Checksum of engineering-revolution: 2408171119
+   2.952 Checksum for script __level__/control.lua: 2465808658
+  53.916 Script @__level__/control.lua:16: [ER-TEST] PASS: Logistics inputs: 0 ready gears, 45 plates and 8 hand-crafted shafts
+  53.916 Script @__level__/control.lua:16: [ER-TEST] PASS: PR-3a Unlocked Logistics Crafting: character queued belts and mechanical inserters
+  53.917 Script @__level__/control.lua:16: [ER-TEST] PASS: Native recursive crafting reserved 27 plates (9 gears + 9 direct) and 3 shafts
+  63.865 Script @__level__/control.lua:16: [ER-TEST] PASS: PR-3a Unlocked recipe queue produced twelve belts and three inserters
+  63.865 Script @__engineering-revolution__/scenarios/er-tests/startup.lua:96: [ER-STARTUP] Cold-start opening fixtures complete
+  67.046 Script @__level__/control.lua:16: [ER-TEST] SUMMARY: 133 PASSED, 0 FAILED
+  67.050 Info RunTest.cpp:105: Test passed at tick 42001
+```
 
 ## 稳定网络性能 · Performance
 
