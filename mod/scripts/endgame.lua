@@ -247,7 +247,9 @@ local function deliver_downlink_telemetry(srec, count)
   if inserted < count then
     inserted = inserted + st.insert({ name = "er-orbital-telemetry", count = count - inserted })
   end
-  srec.telemetry_received = (srec.telemetry_received or 0) + count
+  if inserted > 0 then
+    srec.telemetry_received = (srec.telemetry_received or 0) + inserted
+  end
   return inserted
 end
 
@@ -256,6 +258,7 @@ function M.on_rocket_launched(event)
   local rocket = event and event.rocket
   local force = (silo and silo.valid and silo.force) or (rocket and rocket.valid and rocket.force)
   if not (force and force.valid) then return end
+  if not (silo and silo.valid and silo.name == "er-launch-pad") then return end
 
   local eg = get_eg()
   sync_launch_pads(eg)
@@ -264,14 +267,16 @@ function M.on_rocket_launched(event)
   frec.launches = (frec.launches or 0) + 1
   eg.rockets_launched = (eg.rockets_launched or 0) + 1
 
-  local prec = (silo and silo.valid and silo.unit_number) and eg.pads[silo.unit_number] or nil
+  local prec = silo.unit_number and eg.pads[silo.unit_number] or nil
   if prec then
     prec.launches = (prec.launches or 0) + 1
     prec.last_launch_tick = game.tick
     local srec = prec.linked_station_unit and eg.control_stations[prec.linked_station_unit] or nil
     if srec then
-      deliver_downlink_telemetry(srec, 2)
-      frec.telemetry_received = (frec.telemetry_received or 0) + 2
+      local delivered = deliver_downlink_telemetry(srec, 2)
+      if delivered > 0 then
+        frec.telemetry_received = (frec.telemetry_received or 0) + delivered
+      end
     end
   end
 
@@ -280,7 +285,7 @@ function M.on_rocket_launched(event)
     ms.trigger(force, "first_rocket_launch")
   end
 
-  if silo and silo.valid and silo.name == "er-launch-pad" and not frec.victory then
+  if not frec.victory then
     frec.victory = true
     frec.first_launch_tick = game.tick
     force.print({ "er-campaign.rocket-victory-notice", tostring(frec.launches) })
@@ -659,6 +664,13 @@ function M.on_built(entity)
   end
 end
 
+function M.on_rotated(entity)
+  if not (entity and entity.valid) then return end
+  if AEROSPACE_ENTITIES[entity.name] then
+    sync_launch_pads(get_eg())
+  end
+end
+
 function M.on_removed(_entity, unit_number)
   local eg = get_eg()
   local need_pad_sync = false
@@ -834,7 +846,7 @@ local function build_aerospace_inspector(eg, unit_number, localised)
       if has_payload then
         status_text = T("pad-status-launching", "Armed — Orbital vehicle fueled & launching")
       else
-        status_text = T("pad-status-ready", "Armed — Vehicle 100%% integrated (awaiting payload)")
+        status_text = T("pad-status-ready", "Armed — Vehicle 100% integrated (awaiting payload)")
         bottlenecks[1] = T("pad-hint-payload", "Insert an Orbital Telemetry Payload (or space platform pack) to launch.")
       end
     elseif prop < 100 and (pad.crafting_progress or 0) == 0 then

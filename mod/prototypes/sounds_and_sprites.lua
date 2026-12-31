@@ -225,6 +225,28 @@ M.CUSTOM_ICONS = {
     { icon = "__base__/graphics/icons/coal.png", icon_size = 64, scale = 0.24, shift = { 8, 8 } }
   },
 
+  -- 5 Industrial-Identity Engineering Modules (#27)
+  ["er-mod-high-speed-bearing"] = {
+    { icon = "__base__/graphics/icons/speed-module.png", icon_size = 64, tint = { r = 0.90, g = 0.82, b = 0.62, a = 1.0 } },
+    { icon = "__base__/graphics/icons/iron-gear-wheel.png", icon_size = 64, scale = 0.25, shift = { 8, 8 }, tint = { r = 0.96, g = 0.88, b = 0.56, a = 1.0 } }
+  },
+  ["er-mod-carbide-tooling"] = {
+    { icon = "__base__/graphics/icons/productivity-module.png", icon_size = 64, tint = { r = 0.92, g = 0.56, b = 0.38, a = 1.0 } },
+    { icon = "__base__/graphics/icons/steel-plate.png", icon_size = 64, scale = 0.25, shift = { 8, 8 } }
+  },
+  ["er-mod-thermal-insulation"] = {
+    { icon = "__base__/graphics/icons/efficiency-module.png", icon_size = 64, tint = { r = 0.72, g = 0.90, b = 0.96, a = 1.0 } },
+    { icon = "__engineering-revolution__/graphics/icons/er-heat-pipe.png", icon_size = 64, scale = 0.25, shift = { 8, 8 } }
+  },
+  ["er-mod-catalyst-bed"] = {
+    { icon = "__base__/graphics/icons/productivity-module-2.png", icon_size = 64, tint = { r = 0.94, g = 0.86, b = 0.38, a = 1.0 } },
+    { icon = "__base__/graphics/icons/copper-cable.png", icon_size = 64, scale = 0.25, shift = { 8, 8 } }
+  },
+  ["er-mod-precision-metrology"] = {
+    { icon = "__base__/graphics/icons/speed-module-3.png", icon_size = 64, tint = { r = 0.48, g = 0.96, b = 0.76, a = 1.0 } },
+    { icon = "__engineering-revolution__/graphics/icons/er-focusing-lens.png", icon_size = 64, scale = 0.25, shift = { 8, 8 } }
+  },
+
   -- PR-2c (#26) Unconditional Byproduct Disposal Buildings & Mechanical Scrap Recycler
   ["er-solid-incinerator"] = {
     { icon = "__base__/graphics/icons/steel-furnace.png", icon_size = 64, tint = { r = 0.74, g = 0.54, b = 0.44, a = 1.0 } },

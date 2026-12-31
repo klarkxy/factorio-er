@@ -14,10 +14,14 @@
 
 local energy = require("scripts.util.energy")
 local inspect = require("scripts.util.inspector")
+local fmods = require("scripts.util.facility_modules")
+local protection = require("scripts.util.protection")
 
 local M = {}
 
 local bus = nil
+
+local ACCUM_BASE_SPECIFIC_HEAT = 5.0e6   -- 5.0 MJ / °C native HeatBuffer base capacity
 
 -- Firebox (T3 starter burner core)
 local FIREBOX_BASE_W = 1.5e6             -- 1.5 MW base thermal output
@@ -303,14 +307,15 @@ end
 -- Simulation Step (runs every 30 ticks = 0.5s)
 -- ============================================================================
 
-local function step_forced_draft_reactor(ent, rec, base_w, coeff, specific_heat, max_temp, boost_ceil, dt_sec, milestones)
+local function step_forced_draft_reactor(ent, rec, base_w, coeff, specific_heat, max_temp, boost_ceil, dt_sec, milestones, derate_mult)
   local air = get_entity_airflow(ent)
   rec.last_airflow = air
   rec.last_boost_w = 0
+  local mult = (derate_mult ~= nil) and derate_mult or 1.0
 
-  if air > 0 and (ent.temperature or 15) < boost_ceil then
+  if mult > 0 and air > 0 and (ent.temperature or 15) < boost_ceil then
     local headroom_j = math.max(0, (max_temp - (ent.temperature or 15)) * specific_heat)
-    local extra_j = base_w * (coeff * air) * dt_sec
+    local extra_j = base_w * (coeff * air * mult) * dt_sec
     local target_j = math.min(extra_j, headroom_j)
     local burned_j = burn_extra_fuel_joules(ent, target_j)
     if burned_j > 0 then
@@ -404,12 +409,50 @@ function M.update(tick, dt_ticks)
   end
 
   -- 3B. Forced-Draft Combustion Chamber (3x3, 850 °C, 4.5 MW) Strictly Energy-Conserving Airflow Boost
+  --     + Issue #35 Deterministic Over-Temperature / Dead-Headed Heat Export Protection Envelope
   for unit, rec in pairs(thermal.chambers) do
     local ent = rec.entity
     if ent and ent.valid then
-      step_forced_draft_reactor(
-        ent, rec, CHAMBER_BASE_W, 0.8, CHAMBER_SPECIFIC_HEAT, CHAMBER_MAX_TEMP, CHAMBER_BOOST_CEIL, dt_sec, milestones
-      )
+      local temp = ent.temperature or 15.0
+      local air = get_entity_airflow(ent)
+      rec.last_airflow = air
+      local burner = ent.burner
+      local has_fuel = burner and ((burner.remaining_burning_fuel or 0) > 0 or (burner.inventory and not burner.inventory.is_empty()))
+
+      local deficit = -1.0
+      if temp >= 835.0 and air >= 0.35 and has_fuel then
+        deficit = math.min(1.0, math.max(0.60, (temp - 833.0) / 10.0))
+      elseif temp > 815.0 and air >= 0.35 then
+        -- Hysteresis band while still hot (> 815 °C) under active forced draft
+        deficit = -0.20
+      end
+
+      local _, derate_mult, pstate = protection.step_unit(ent, {
+        deficit = deficit,
+        k_up = 1.0 / 15.0,     -- 15 s sustained dead-headed over-firing to protective trip
+        k_down = 0.75 / 10.0,  -- ~10 s deterministic recovery once heat export draws core <= 815 °C
+        dt_sec = dt_sec,
+        reason_key = "chamber-overtemp",
+        recovery_key = "chamber-export-heat",
+        reason_arg = string.format("%.0f °C", temp),
+        manage_disable = true
+      })
+
+      if pstate and pstate.tripped then
+        rec.last_boost_w = 0
+        -- Safety relief damper prevents runaway above 836 °C while dead-headed under forced draft,
+        -- and vents down to 790 °C once forced draft is reduced or heat export draws heat away.
+        local relief_floor = (air >= 0.35) and 836.0 or 790.0
+        if temp > relief_floor then
+          local relief_w = 450000.0 * (1.0 + 3.0 * math.min(1.0, air))
+          local cool_dt = (relief_w * dt_sec) / CHAMBER_SPECIFIC_HEAT
+          ent.temperature = math.max(relief_floor, temp - cool_dt)
+        end
+      else
+        step_forced_draft_reactor(
+          ent, rec, CHAMBER_BASE_W, 0.8, CHAMBER_SPECIFIC_HEAT, CHAMBER_MAX_TEMP, CHAMBER_BOOST_CEIL, dt_sec, milestones, derate_mult
+        )
+      end
     else
       thermal.chambers[unit] = nil
     end
@@ -618,9 +661,59 @@ function M.update(tick, dt_ticks)
     end
   end
 
+  -- 8. Thermal Accumulator Public-Facility Insulation Retention (100% 1st-Law Joule-Conserving!)
+  --    `er-mod-thermal-insulation` adds +25% effective capacity per liner (`5.0 -> 6.25 -> 7.5 MJ/°C`)
+  --    by diverting fraction beta = (m_cap - 1)/m_cap of real incoming delta-E into `rec.aux_joules`
+  --    while charging and releasing it back along connected heat pipes while discharging (0.000 J free heat!).
   for unit, rec in pairs(thermal.accumulators) do
-    if not (rec.entity and rec.entity.valid) then
+    local ent = rec.entity
+    if not (ent and ent.valid) then
       thermal.accumulators[unit] = nil
+    else
+      local cur_t = ent.temperature or 15.0
+      local prev_t = rec.last_temp
+      local fx = fmods.get_effects(ent, unit)
+      local n_insul = fx.by_name["er-mod-thermal-insulation"] or 0
+      local m_cap = 1.0 + 0.25 * n_insul + ((n_insul == 0) and (0.20 * math.max(0, -(fx.consumption or 0))) or 0)
+      rec.eff_cap_mult = m_cap
+      local aux_j = rec.aux_joules or 0.0
+
+      if prev_t ~= nil then
+        if m_cap <= 1.001 then
+          if aux_j > 0.1 then
+            local fit_j = math.max(0, (energy.HEAT_MAX_TEMP - cur_t) * ACCUM_BASE_SPECIFIC_HEAT)
+            local ret_j = math.min(aux_j, fit_j)
+            if ret_j > 0 then
+              cur_t = cur_t + (ret_j / ACCUM_BASE_SPECIFIC_HEAT)
+              ent.temperature = cur_t
+              aux_j = aux_j - ret_j
+            end
+          end
+        else
+          local beta = (m_cap - 1.0) / m_cap
+          local dt_temp = cur_t - prev_t
+          if dt_temp > 0.005 then
+            local max_aux = (m_cap - 1.0) * (energy.HEAT_MAX_TEMP - 15.0) * ACCUM_BASE_SPECIFIC_HEAT
+            local divert_j = math.min(math.max(0, max_aux - aux_j), beta * (dt_temp * ACCUM_BASE_SPECIFIC_HEAT))
+            if divert_j > 0 then
+              cur_t = math.max(15.0, cur_t - (divert_j / ACCUM_BASE_SPECIFIC_HEAT))
+              ent.temperature = cur_t
+              aux_j = aux_j + divert_j
+            end
+          elseif dt_temp < -0.005 and aux_j > 0.1 then
+            local headroom_j = math.max(0, (energy.HEAT_MAX_TEMP - cur_t) * ACCUM_BASE_SPECIFIC_HEAT)
+            local give_j = math.min(aux_j, beta * ((-dt_temp) * ACCUM_BASE_SPECIFIC_HEAT), headroom_j)
+            if give_j > 0 then
+              cur_t = cur_t + (give_j / ACCUM_BASE_SPECIFIC_HEAT)
+              ent.temperature = cur_t
+              aux_j = aux_j - give_j
+            end
+          end
+        end
+      end
+
+      rec.aux_joules = aux_j
+      rec.last_temp = cur_t
     end
   end
 end
@@ -735,7 +828,12 @@ function M.on_built(entity)
     end
     thermal.recoverers[unit] = { entity = entity, last_recovered_w = 0, last_source_count = 0 }
   elseif name == "er-thermal-accumulator" then
-    thermal.accumulators[unit] = { entity = entity }
+    thermal.accumulators[unit] = {
+      entity = entity,
+      last_temp = entity.temperature or 15.0,
+      aux_joules = 0.0,
+      eff_cap_mult = 1.0
+    }
   elseif name == "stone-furnace" or name == "steel-furnace" then
     thermal.stone_furnaces[unit] = { entity = entity, last_airflow = 0, had_airflow = false }
   end
@@ -763,8 +861,21 @@ function M.on_rotated(entity)
 end
 
 -- ============================================================================
--- GUI Inspector & Selection Overlays
+-- GUI Inspector, Facility Module Actions & Selection Overlays
 -- ============================================================================
+
+function M.on_gui_action(unit_number, action_id, player)
+  local thermal = get_thermal()
+  local arec = thermal.accumulators[unit_number]
+  if not (arec and arec.entity and arec.entity.valid) then return false end
+
+  if action_id == "install_facility_mod" then
+    return fmods.install_from_player(arec.entity, player) > 0
+  elseif action_id == "eject_facility_mods" then
+    return fmods.eject_modules(arec.entity, unit_number, player) > 0
+  end
+  return false
+end
 
 local S = defines.entity_status
 local PORT = { [0] = "↑", [4] = "→", [8] = "↓", [12] = "←" }
@@ -842,7 +953,8 @@ function M.get_inspector_data(unit_number, localised)
 
   elseif name == "er-combustion-chamber" then
     local rec = thermal.chambers[unit_number] or {}
-    return inspect_reactor_core(ent, rec, CHAMBER_BASE_W, CHAMBER_MAX_TEMP, CHAMBER_BOOST_CEIL, T)
+    local info = inspect_reactor_core(ent, rec, CHAMBER_BASE_W, CHAMBER_MAX_TEMP, CHAMBER_BOOST_CEIL, T)
+    return protection.augment_inspector_data(unit_number, info, localised)
 
   elseif name == "er-basic-smelter" or name == "er-central-smelter" then
     local srec = thermal.smelters[unit_number] or {}
@@ -967,18 +1079,33 @@ function M.get_inspector_data(unit_number, localised)
     }
 
   elseif name == "er-thermal-accumulator" then
+    local arec = thermal.accumulators[unit_number] or {}
+    local fx = fmods.get_effects(ent, unit_number)
+    local n_insul = fx.by_name["er-mod-thermal-insulation"] or 0
+    local m_cap = 1.0 + 0.25 * n_insul + ((n_insul == 0) and (0.20 * math.max(0, -(fx.consumption or 0))) or 0)
     local temp = ent.temperature or 15
-    local stored_mj = math.max(0, temp - 15) * 5.0
-    local max_mj = (energy.HEAT_MAX_TEMP - 15) * 5.0
+    local aux_mj = (arec.aux_joules or 0) / 1e6
+    local stored_mj = math.max(0, temp - 15) * 5.0 + aux_mj
+    local eff_spec_mj = 5.0 * m_cap
+    local max_mj = (energy.HEAT_MAX_TEMP - 15) * eff_spec_mj
+    local actions = {}
+    if fx.count < fx.max_slots then
+      actions[#actions + 1] = { id = "install_facility_mod", caption = T("install-mod", "Install Engineering Module (%s/%s)", tostring(fx.count), tostring(fx.max_slots)) }
+    end
+    if fx.count > 0 then
+      actions[#actions + 1] = { id = "eject_facility_mods", caption = T("eject-mods", "Remove Installed Modules (%s)", tostring(fx.count)) }
+    end
     return {
       title = { "entity-name.er-thermal-accumulator" },
       domain = "thermal",
       status_text = string.format("%s (%.0f / %.0f MJ)", energy.format_temp(temp), stored_mj, max_mj),
       status_level = "ok",
+      actions = (#actions > 0) and actions or nil,
       metrics = {
         { label = T("temperature", "Temperature"), value = energy.format_temp(temp) },
-        { label = T("stored-heat", "Stored Heat"), value = string.format("%.1f MJ (%.0f%%)", stored_mj, (stored_mj / max_mj) * 100) },
-        { label = T("heat-capacity", "Heat Capacity"), value = "5.0 MJ / °C" }
+        { label = T("stored-heat", "Stored Heat"), value = string.format("%.1f MJ (%.0f%%)", stored_mj, (stored_mj / math.max(1.0, max_mj)) * 100) },
+        { label = T("heat-capacity", "Heat Capacity"), value = string.format("%.2f MJ / °C", eff_spec_mj) },
+        { label = T("facility-modules", "Installed Modules"), value = fmods.format_summary(fx) }
       }
     }
 

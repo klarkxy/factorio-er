@@ -176,6 +176,14 @@ function M.ensure(default_version)
   ensure_table(eq, "alert_cooldowns")
   ensure_table(er, "ui")
 
+  -- Issue #27: Mixed-Quality Input Hoppers (populated only when `quality` mod is active)
+  -- and 2-slot Public-Facility Module Proxies (`er-generator`, `er-thermal-accumulator`)
+  local qh = ensure_table(er, "quality_hoppers")
+  ensure_table(qh, "by_machine")
+  ensure_table(qh, "starved")
+  ensure_table(qh, "pending_quality")
+  ensure_table(er, "facility_modules")
+
   return er
 end
 

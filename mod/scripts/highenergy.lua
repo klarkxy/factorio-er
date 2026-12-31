@@ -6,6 +6,7 @@
 
 local energy = require("scripts.util.energy")
 local inspect = require("scripts.util.inspector")
+local protection = require("scripts.util.protection")
 
 local M = {}
 local bus = nil
@@ -49,6 +50,90 @@ end
 
 local function is_powered(entity)
   return entity and entity.valid and (entity.energy or 0) > 0
+end
+
+local function electric_ratio(entity)
+  if not (entity and entity.valid) then return 0.0 end
+  local buf = entity.electric_buffer_size or 0
+  if buf <= 0 then
+    -- Void-energy entities (e.g. er-particle-target) have no electric buffer to brown out
+    return 1.0
+  end
+  return math.max(0.0, math.min(1.0, (entity.energy or 0) / buf))
+end
+
+local function is_cavity_available(entity)
+  if not is_powered(entity) then return false end
+  local p = entity.unit_number and protection.get_state(entity.unit_number) or nil
+  if p and p.tripped then return false end
+  return true
+end
+
+local function has_adjacent_cooling_fin(entity)
+  local grid = bus and bus.grid
+  local er = bus and bus.storage and bus.storage.get()
+  if not (grid and grid.get_units_in_rect and er and er.entities and entity and entity.valid) then
+    return false
+  end
+  local box = entity.bounding_box
+  local min_x = math.floor(box.left_top.x) - 1
+  local min_y = math.floor(box.left_top.y) - 1
+  local max_x = math.ceil(box.right_bottom.x)
+  local max_y = math.ceil(box.right_bottom.y)
+  local near = grid.get_units_in_rect(entity.surface_index, min_x, min_y, max_x, max_y)
+  for i = 1, #near do
+    local e = er.entities[near[i]]
+    if e and e.valid and e.name == "er-cooling-fin" then
+      return true
+    end
+  end
+  return false
+end
+
+local function is_target_cooled(entity)
+  local cryo = bus and bus.modules and bus.modules.cryogenics
+  if cryo and cryo.is_entity_cooled and cryo.is_entity_cooled(entity) then
+    return true
+  end
+  local pneu = bus and bus.modules and bus.modules.pneumatic
+  local air = (pneu and pneu.get_entity_airflow) and pneu.get_entity_airflow(entity) or 0.0
+  if air >= 0.25 then
+    return true
+  end
+  return has_adjacent_cooling_fin(entity)
+end
+
+local function step_cavity_protection(he)
+  for unit, rec in pairs(he.cavities) do
+    local ent = rec.entity
+    if ent and ent.valid then
+      local prev = protection.get_state(unit)
+      local eratio = electric_ratio(ent)
+      local had_beam = ((rec.beam_mev or 0) > 0) or (prev and ((prev.u or 0) > 0.001 or prev.tripped))
+      local deficit = -1.0
+      local reason_arg = nil
+      if had_beam and eratio < 0.85 then
+        deficit = math.min(1.0, math.max(0.65, (0.95 - eratio) / 0.50))
+        reason_arg = string.format("%.0f%% MW", eratio * 100.0)
+      elseif eratio < 0.95 and prev and prev.tripped then
+        deficit = 0.0
+      end
+      local _, _, p_rec = protection.step(
+        unit,
+        deficit,
+        1.0 / 15.0,
+        0.75 / 12.0,
+        "hep-cavity-brownout",
+        "hep-cavity-restore-mw",
+        nil,
+        ent.name,
+        reason_arg
+      )
+      if p_rec and (p_rec.just_tripped or p_rec.just_resumed) then
+        he.dirty = true
+      end
+    end
+  end
 end
 
 local function get_magnet_rigidity(entity)
@@ -175,7 +260,7 @@ local function trace_extraction_branch(he, surface_index, ext_entity, ext_unit, 
       return hit_unit, mev
     elseif kind == "cavity" and not seen[hit_unit] then
       seen[hit_unit] = true
-      if is_powered(hit_rec.entity) then
+      if is_cavity_available(hit_rec.entity) then
         mev = mev + CAVITY_GAIN_MEV
       end
       hit_rec.beam_mev = math.max(hit_rec.beam_mev or 0, mev)
@@ -221,7 +306,12 @@ local function rebuild_beamlines(he)
     end
   end
   prune_and_reset(he.injectors, true)
-  prune_and_reset(he.cavities, true)
+  prune_and_reset(he.cavities, false)
+  for _, rec in pairs(he.cavities) do
+    if rec.entity and rec.entity.valid then
+      rec.powered = is_cavity_available(rec.entity)
+    end
+  end
   prune_and_reset(he.magnets, true)
   prune_and_reset(he.extractors, false)
   prune_and_reset(he.targets, false)
@@ -298,7 +388,7 @@ local function rebuild_beamlines(he)
           stop_trace = true
 
         elseif kind == "cavity" then
-          hit_rec.powered = is_powered(hit_rec.entity)
+          hit_rec.powered = is_cavity_available(hit_rec.entity)
           if hit_rec.powered then
             mev = mev + CAVITY_GAIN_MEV
           end
@@ -394,7 +484,7 @@ local function rebuild_beamlines(he)
         for i = closed_ring.start_idx, #path do
           local step = path[i]
           ring_units[#ring_units + 1] = step.unit
-          if step.kind == "cavity" and is_powered(step.rec.entity) then
+          if step.kind == "cavity" and is_cavity_available(step.rec.entity) then
             cavity_count = cavity_count + 1
           elseif step.kind == "magnet" and is_powered(step.rec.entity) then
             magnet_count = magnet_count + 1
@@ -579,7 +669,45 @@ local function apply_targets(he)
       rec.req_mev = req_mev
       rec.recipe_name = rname
 
-      if not req_mev then
+      local eratio = electric_ratio(ent)
+      local cooled = is_target_cooled(ent)
+      local prev = protection.get_state(unit)
+      local beam_ready = (req_mev ~= nil and mev >= req_mev and current > 0)
+      local deficit = -1.0
+      local reason_arg = nil
+
+      if beam_ready and eratio < 0.85 then
+        deficit = math.min(1.0, math.max(0.65, (0.95 - eratio) / 0.50))
+        reason_arg = string.format("%.0f%% power @ %.0f MeV", eratio * 100.0, mev)
+      elseif beam_ready and mev >= 495.0 and current >= 1.25 and (not cooled) then
+        deficit = 1.0
+        reason_arg = string.format("%.0f MeV @ %.2fx uncooled", mev, current)
+      elseif prev and prev.tripped and ((eratio < 0.95) or (mev >= 495.0 and current >= 1.25 and (not cooled))) and beam_ready then
+        deficit = 0.0
+      end
+
+      local p_state, derate_mult, p_rec = protection.step_unit(ent, {
+        deficit = deficit,
+        k_up = 1.0 / 15.0,
+        k_down = 0.75 / 12.0,
+        reason_key = "hep-target-overload",
+        recovery_key = "hep-target-cool-power",
+        reason_arg = reason_arg,
+        manage_disable = false
+      })
+
+      if p_rec and p_rec.tripped then
+        ent.disabled_by_script = true
+        ent.local_effect = nil
+        local pct = string.format("%.0f%%", p_rec.recovery_pct or 0)
+        ent.custom_status = {
+          diode = (p_state == "recovering") and defines.entity_status_diode.yellow or defines.entity_status_diode.red,
+          label = (p_state == "recovering")
+            and { "er-protection.custom-recovering", pct }
+            or { "er-protection.custom-tripped" }
+        }
+        rec.speed_mult = 0
+      elseif not req_mev then
         -- Keep target script-disabled until a recipe & valid beam are both present
         ent.disabled_by_script = true
         ent.local_effect = nil
@@ -597,10 +725,22 @@ local function apply_targets(he)
         }
         rec.speed_mult = 0
       else
-        local speed_mult = (mev / req_mev) * current
+        local speed_mult = (mev / req_mev) * current * (derate_mult or 1.0)
         local speed_bonus = math.max(energy.MIN_SPEED_BONUS, math.min(energy.MAX_SPEED_BONUS, speed_mult - 1.0))
         ent.disabled_by_script = false
-        ent.custom_status = nil
+        if p_state == "derated" then
+          ent.custom_status = {
+            diode = defines.entity_status_diode.yellow,
+            label = { "er-protection.custom-derated", string.format("%.0f%%", (derate_mult or 1.0) * 100.0) }
+          }
+        elseif p_state == "warning" then
+          ent.custom_status = {
+            diode = defines.entity_status_diode.yellow,
+            label = { "er-protection.custom-warning", string.format("%.0f%%", ((p_rec and p_rec.u) or 0.0) * 100.0) }
+          }
+        else
+          ent.custom_status = nil
+        end
         ent.local_effect = {
           speed = speed_bonus
         }
@@ -677,16 +817,24 @@ end
 function M.update(tick, _dt_ticks)
   local he = get_he()
 
+  step_cavity_protection(he)
+
   -- Check if any powered status or target recipe changed
   if not he.dirty then
-    for _, tbl in ipairs({ he.injectors, he.cavities, he.magnets }) do
+    for _, spec in ipairs({
+      { tbl = he.injectors, fn = is_powered },
+      { tbl = he.cavities,  fn = is_cavity_available },
+      { tbl = he.magnets,   fn = is_powered }
+    }) do
+      local tbl = spec.tbl
+      local check_fn = spec.fn
       for unit, rec in pairs(tbl) do
         local ent = rec.entity
         if not (ent and ent.valid) then
           tbl[unit] = nil
           he.dirty = true
         else
-          local pwr = is_powered(ent)
+          local pwr = check_fn(ent)
           if pwr ~= rec.powered then
             he.dirty = true
             break
@@ -878,14 +1026,14 @@ function M.get_inspector_data(unit_number, localised)
     end
   end
 
-  return {
+  return protection.augment_inspector_data(unit_number, {
     title = { "entity-name." .. rec.name },
     domain = "highenergy",
     status_text = status_text,
     status_level = status_level,
     metrics = metrics,
     bottlenecks = bottlenecks
-  }
+  }, localised)
 end
 
 function M.get_selection_overlay(entity)

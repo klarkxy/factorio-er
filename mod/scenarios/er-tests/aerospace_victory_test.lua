@@ -152,9 +152,9 @@ end
 
 -- ============================================================================
 -- 2. Live Modular Launch Complex Integration, Arming/Fault Gates & Repeat Launches
---    Virgin Arena Zone: x in [304..358], y in [74..136] (OX = 460, OY = 100)
+--    Virgin Arena Zone: x in [304..358], y in [124..186] (OX = 460, OY = 150)
 -- ============================================================================
-local OX, OY = 460, 100
+local OX, OY = 460, 150
 local function pt(x, y)
   return { x + OX, y + OY }
 end

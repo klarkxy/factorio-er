@@ -135,7 +135,7 @@ local function snapshot(player)
     end
   end
   for _, entry in ipairs(milestones) do
-    if records[entry.id] ~= nil then
+    if records[entry.id] ~= nil or (entry.id == "first_rocket_launch" and records.first_joint_trial_victory ~= nil) then
       state.count = state.count + 1
       state.done[entry.page] = true
       signature[#signature + 1] = entry.id
