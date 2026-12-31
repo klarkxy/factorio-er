@@ -47,7 +47,9 @@ local STEAM_ENGINE_MAX_FLOW = 60.0          -- units/sec
 local HP_TURBINE_MAX_FLOW   = 120.0         -- units/sec
 
 local CRANK_IMPULSE_TICKS = 600             -- 10 seconds per manual crank impulse
-local ROTOR_FRAMES = 16
+local shaft_motion = require("scripts.util.shaft_motion")
+local ROTOR_FRAMES = shaft_motion.frames
+local resolve_node_rotor_anim, sync_node_rotor = shaft_motion.resolve, shaft_motion.sync
 local BASE_ANIM_SPEED = 0.45                -- frames/tick at 60 RPM
 
 local LIQUID_FUEL_VALUES = {
@@ -97,7 +99,7 @@ local ENTITY_SPECS = {
   -- Prime Movers (8)
   ["er-hand-crank"] = {
     role = "source", kind = "hand_crank", rpm0 = 60.0, tau = 5.0, continuous = true,
-    rotor_anim = "er-hand-crank-rotor", ports = THROUGH_2X2_PORTS
+    rotor_anim = "er-hand-crank-rotor", rotor_frames = 24, ports = THROUGH_2X2_PORTS
   },
   ["er-windmill"] = {
     role = "source", kind = "windmill", rpm0 = 90.0, tau = 15.0, continuous = true,
@@ -105,7 +107,7 @@ local ENTITY_SPECS = {
   },
   ["er-large-windmill"] = {
     role = "source", kind = "large_windmill", rpm0 = 60.0, tau = 180.0, continuous = true,
-    wake_radius = 8.5, rotor_anim = "er-large-windmill-rotor", ports = THREE_WAY_5X5_PORTS
+    wake_radius = 8.5, rotor_anim = "er-large-windmill-rotor", rotor_frames = 32, ports = THREE_WAY_5X5_PORTS
   },
   ["er-waterwheel"] = {
     role = "source", kind = "waterwheel", rpm0 = 60.0, tau = 60.0, continuous = true,
@@ -113,19 +115,22 @@ local ENTITY_SPECS = {
   },
   ["er-combustion-engine"] = {
     role = "source", kind = "combustion", rpm0 = 90.0, tau = 50.0, continuous = false,
-    rotor_anim = "er-combustion-engine-rotor", ports = THROUGH_3X3_PORTS
+    rotor_anim = "er-combustion-engine-rotor", rotor_frames = 24, ports = THROUGH_3X3_PORTS
   },
   ["er-steam-engine"] = {
     role = "source", kind = "steam", rpm0 = 120.0, tau = 80.0, min_temp = 150.0,
+    rotor_anim = "er-steam-engine-rotor", rotor_frames = 24,
     max_flow = STEAM_ENGINE_MAX_FLOW, eff = energy.STEAM_ENGINE_EFFICIENCY,
     continuous = false, ports = THROUGH_3X3_PORTS
   },
   ["er-high-pressure-turbine"] = {
     role = "source", kind = "hp_turbine", rpm0 = 180.0, tau = 250.0, min_temp = 350.0,
+    rotor_anim = "er-high-pressure-turbine-rotor", rotor_frames = 24,
     max_flow = HP_TURBINE_MAX_FLOW, eff = energy.HP_TURBINE_EFFICIENCY,
     continuous = false, ports = THROUGH_3X3_PORTS
   },
   ["er-electric-motor"] = {
+    rotor_anim = "er-electric-motor-rotor", rotor_frames = 24,
     role = "source", kind = "motor", rpm0 = 120.0, tau = 85.0, continuous = false,
     ports = THROUGH_3X3_PORTS
   },
@@ -150,6 +155,7 @@ local ENTITY_SPECS = {
     role = "clutch", kind = "clutch", ports = ALL_4WAY_1X1_PORTS
   },
   ["er-flywheel"] = {
+    rotor_anim = "er-flywheel-rotor", rotor_frames = 24,
     role = "flywheel", kind = "flywheel", ports = THROUGH_3X3_PORTS
   },
 
@@ -168,6 +174,7 @@ local ENTITY_SPECS = {
 
   -- Dynamic Generator & Consumers (incl. forward-compatible Wave 1C/2C/3C hooks)
   ["er-generator"] = {
+    rotor_anim = "er-generator-rotor", rotor_frames = 24,
     role = "generator", kind = "generator", tau_max = 150.0, ports = THROUGH_3X3_PORTS
   },
   ["er-mechanical-drill"] = {
@@ -180,6 +187,7 @@ local ENTITY_SPECS = {
     role = "consumer", kind = "lab", tau = 15.0, ports = THROUGH_3X3_PORTS
   },
   ["er-blower"] = {
+    rotor_anim = "er-blower-rotor", rotor_frames = 24,
     role = "consumer", kind = "blower", tau = 20.0,
     ports = {
       { dx = -0.5, dy = -0.5, dir = WEST  },
@@ -212,13 +220,6 @@ local MASK_BIT = {
   [EAST]  = 2,
   [SOUTH] = 4,
   [WEST]  = 8
-}
-
-local DIR_SUFFIX = {
-  [NORTH] = "n",
-  [EAST]  = "e",
-  [SOUTH] = "s",
-  [WEST]  = "w"
 }
 
 local S = defines.entity_status
@@ -306,69 +307,6 @@ local function get_world_ports(entity, spec, node)
   return out
 end
 
-local function resolve_node_rotor_anim(node, spec)
-  local ent = node and node.entity
-  if not (ent and ent.valid and spec) then return nil, ROTOR_FRAMES end
-  if node.name == "er-gearbox" then
-    local d = bus.grid.snap_cardinal(ent.direction)
-    return "er-gearbox-rotor-" .. (DIR_SUFFIX[d] or "n"), ROTOR_FRAMES
-  elseif spec.rotor_dir_prefix then
-    local d = bus.grid.snap_cardinal(ent.direction)
-    return spec.rotor_dir_prefix .. (DIR_SUFFIX[d] or "n"), (spec.rotor_frames or ROTOR_FRAMES)
-  elseif spec.rotor_anim then
-    return spec.rotor_anim, (spec.rotor_frames or ROTOR_FRAMES)
-  end
-  return nil, ROTOR_FRAMES
-end
-
--- Sync a node's retained rotor animation with exact phase continuity:
---   phi_new = ((tick * (s_old - s_new) + phi_old) % F + F) % F
-local function sync_node_rotor(node, anim_name, target_speed, shared_offset, tick, num_frames)
-  local ent = node.entity
-  if not (ent and ent.valid and anim_name) then return end
-
-  local frames = num_frames or node.rotor_frames or ROTOR_FRAMES
-  node.rotor_frames = frames
-  local ro = node.rotor_render
-  local cur_tick = tick or (game and game.tick) or 0
-  local s_old = node.anim_speed or 0
-  local phi_old = node.anim_offset or 0
-
-  local phi_new
-  if shared_offset ~= nil then
-    phi_new = shared_offset
-  else
-    phi_new = ((cur_tick * (s_old - target_speed) + phi_old) % frames + frames) % frames
-  end
-
-  if not (ro and ro.valid) then
-    node.rotor_render = rendering.draw_animation{
-      animation = anim_name,
-      target = ent,
-      surface = ent.surface,
-      render_layer = "object",
-      animation_speed = target_speed,
-      animation_offset = phi_new
-    }
-    node.anim_name = anim_name
-    node.anim_speed = target_speed
-    node.anim_offset = phi_new
-    return
-  end
-
-  if node.anim_name ~= anim_name then
-    ro.animation = anim_name
-    node.anim_name = anim_name
-  end
-
-  if math.abs(s_old - target_speed) > 1e-4 or math.abs(phi_old - phi_new) > 1e-3 then
-    ro.animation_speed = target_speed
-    ro.animation_offset = phi_new
-    node.anim_speed = target_speed
-    node.anim_offset = phi_new
-  end
-end
-
 -- O(1) Local 16-Mask Computation for an `er-shaft` entity (used on same-tick build/remove/rotate!)
 local function refresh_single_shaft_mask_immediate(shaft_node, tick)
   if not (shaft_node and shaft_node.name == "er-shaft") then return end
@@ -450,12 +388,13 @@ function M.get_crafter_status(entity)
   if st == S.frozen or st == S.marked_for_deconstruction or st == S.recipe_not_researched then
     return st
   end
-  local recipe, quality = entity.get_recipe()
-  if not recipe then return S.no_recipe end
-  if st == S.working or st == S.low_power or (st == S.full_output and entity.fluids_count == 0)
+  if st == S.working or st == S.low_power or st == S.no_recipe
+    or (st == S.full_output and entity.fluids_count == 0)
     or st == S.item_ingredient_shortage or st == S.fluid_ingredient_shortage then
     return st
   end
+  local recipe, quality = entity.get_recipe()
+  if not recipe then return S.no_recipe end
 
   local output = entity.get_output_inventory()
   for _, product in ipairs(recipe.products) do
@@ -533,6 +472,55 @@ local function show_stall(entity, reason, conflict)
     diode = wait and defines.entity_status_diode.yellow or defines.entity_status_diode.red,
     label = wait or { "er-status.no-rpm" }
   }
+end
+
+-- Native speed bonuses add together. Apply shaft speed to the whole machine,
+-- including installed speed modules, so a small bonus cannot bypass an overload.
+-- Below the native 2% floor, accumulate paid running time and release it in
+-- whole update intervals. The fractional remainder survives a save/reload.
+local MIN_RATE = 1 + energy.MIN_SPEED_BONUS
+
+local function apply_consumer_speed(ent, ms, rpm, elapsed_s)
+  local bonus, paused, reason = 0, true, ms.reason
+  if rpm > 0 then
+    local module_speed = ms.module_speed or 0
+    local rate = (rpm / BASE_RPM) * math.max(MIN_RATE, 1 + module_speed)
+    paused, reason = false, nil
+    if rate < MIN_RATE then
+      if elapsed_s > 0 then
+        local credit = (ms.slow_credit or 0) + rate * elapsed_s
+        local quantum = MIN_RATE * elapsed_s
+        paused = credit < quantum
+        ms.slow_credit = paused and credit or (credit - quantum)
+      else
+        paused = ms.paused ~= false
+      end
+      rate = MIN_RATE
+    else
+      ms.slow_credit = nil
+    end
+    bonus = math.min(energy.MAX_SPEED_BONUS, rate - 1 - module_speed)
+  else
+    ms.slow_credit = nil
+  end
+
+  -- Reapplying local_effect every sample rebuilds native crafting effects
+  -- on thousands of stable machines. Only cross the engine boundary on change.
+  if ms.applied_bonus ~= bonus then
+    ent.local_effect = math.abs(bonus) > 1e-5 and {speed = bonus} or nil
+    ms.applied_bonus = bonus
+  end
+  if ms.paused ~= paused or ms.stall_reason ~= reason or ent.disabled_by_script ~= paused then
+    ent.disabled_by_script = paused
+    if paused and rpm <= 0 then
+      show_stall(ent, reason, false)
+    elseif paused then
+      ent.custom_status = {diode = defines.entity_status_diode.yellow, label = {"er-drive.overload-slow"}}
+    else
+      ent.custom_status = nil
+    end
+    ms.paused, ms.stall_reason = paused, reason
+  end
 end
 
 local function check_consumer_ready(entity, kind)
@@ -673,26 +661,26 @@ local function consume_combustion_joules(entity, target_j)
         local safety = 0
         while burned_j < target_j - 1.0 and safety < 16 do
           safety = safety + 1
-          local found_name, found_val = nil, 0
+          local found_fuel, found_val = nil, 0
           for slot = 1, #fuel_inv do
             local stack = fuel_inv[slot]
             if stack and stack.valid_for_read then
               local fv = stack.prototype and stack.prototype.fuel_value or 0
               if fv > 0 then
-                found_name, found_val = stack.name, fv
+                found_fuel, found_val = {name = stack.name, quality = stack.quality.name}, fv
                 break
               end
             end
           end
-          if not found_name then break end
-          if fuel_inv.remove({ name = found_name, count = 1 }) <= 0 then break end
+          if not found_fuel then break end
+          if fuel_inv.remove({name = found_fuel.name, quality = found_fuel.quality, count = 1}) <= 0 then break end
           local need = target_j - burned_j
           if found_val <= need then
             burned_j = burned_j + found_val
           else
             burned_j = burned_j + need
             if burner.currently_burning == nil then
-              burner.currently_burning = found_name
+              burner.currently_burning = found_fuel
             end
             burner.remaining_burning_fuel = (burner.remaining_burning_fuel or 0) + (found_val - need)
           end
@@ -721,12 +709,27 @@ local function rebuild_networks(tick)
     end
   end
 
-  -- 1. Prune invalid entities & index all world ports at [surface_index][tile_key][dir] = { unit, port_idx, side }
+  local function term_id(unit, port_idx)
+    if nodes[unit].name == "er-gearbox" then
+      return unit * 4 + (port_idx or 1)
+    end
+    return unit * 4
+  end
+
+  -- 1. Prune invalid entities and index facing terminals directly. Reserve
+  -- four low bits for Factorio directions. Even at the map edge the integer
+  -- key fits exactly in a double. Derive steps from the grid's tile stride.
+  local opposite_step = {}
+  for _, dir in ipairs(grid.CARDINALS) do
+    local x, y = grid.step_tile(0, 0, dir, 1)
+    opposite_step[dir] = 16 * (grid.tile_key(x, y) - grid.tile_key(0, 0)) + grid.opposite(dir) - dir
+  end
   local port_map = {}
   local node_ports = {}
   local valid_units = {}
   local windmills_by_surface = {}
   local ug_by_surface_tile = {}
+  local clutches = {}
 
   for unit, node in pairs(nodes) do
     local ent = node.entity
@@ -742,18 +745,21 @@ local function rebuild_networks(tick)
           smap = {}
           port_map[sidx] = smap
         end
-        local wports = get_world_ports(ent, spec, node)
-        node_ports[unit] = wports
-        for i = 1, #wports do
-          local wp = wports[i]
-          local tk = grid.tile_key(wp.tx, wp.ty)
-          local tcell = smap[tk]
-          if not tcell then
-            tcell = {}
-            smap[tk] = tcell
+        local ports
+        if spec.role == "conductor" and spec.ports == ALL_4WAY_1X1_PORTS then
+          -- Four-way tile shafts expose the same ports in every orientation.
+          local key = 16 * grid.tile_key(grid.pos_to_tile(ent.position))
+          ports = {key + NORTH, key + EAST, key + SOUTH, key + WEST}
+        else
+          ports = get_world_ports(ent, spec, node)
+          for i = 1, #ports do
+            local p = ports[i]
+            ports[i] = 16 * grid.tile_key(p.tx, p.ty) + p.dir
           end
-          tcell[wp.dir] = { unit = unit, port_idx = wp.idx, side = wp.side }
         end
+        for i = 1, #ports do smap[ports[i]] = term_id(unit, i) end
+        ports.surface_index = sidx
+        node_ports[unit] = ports
 
         if spec.wake_radius then
           local wlist = windmills_by_surface[sidx]
@@ -762,6 +768,8 @@ local function rebuild_networks(tick)
             windmills_by_surface[sidx] = wlist
           end
           wlist[#wlist + 1] = unit
+        elseif spec.role == "clutch" then
+          clutches[unit] = node
         elseif spec.role == "underground" then
           local umap = ug_by_surface_tile[sidx]
           if not umap then
@@ -784,28 +792,37 @@ local function rebuild_networks(tick)
 
   table.sort(valid_units)
 
-  -- Precompute aerodynamic wake overlap between windmills (topology-time only, 0 steady-state cost!)
+  -- A wake can cross at most one bucket edge per axis. Compare each pair
+  -- once, only on its own surface, with the larger wheel's original radius.
+  local bucket_size = math.max(ENTITY_SPECS["er-windmill"].wake_radius,
+    ENTITY_SPECS["er-large-windmill"].wake_radius)
   for _, wlist in pairs(windmills_by_surface) do
-    for i = 1, #wlist do
-      nodes[wlist[i]].in_wake = false
-    end
-    for i = 1, #wlist do
-      local u1 = wlist[i]
-      local n1 = nodes[u1]
-      local p1 = n1.entity.position
-      local r1 = ENTITY_SPECS[n1.name].wake_radius or 4.5
-      for j = i + 1, #wlist do
-        local u2 = wlist[j]
-        local n2 = nodes[u2]
-        local p2 = n2.entity.position
-        local r2 = ENTITY_SPECS[n2.name].wake_radius or 4.5
-        local min_sep = math.max(r1, r2)
-        local dx, dy = p1.x - p2.x, p1.y - p2.y
-        if (dx * dx + dy * dy) < (min_sep * min_sep) then
-          n1.in_wake = true
-          n2.in_wake = true
+    local buckets = {}
+    for _, u in ipairs(wlist) do
+      local n = nodes[u]
+      n.in_wake = false
+      local p = n.entity.position
+      local r = ENTITY_SPECS[n.name].wake_radius
+      local bx, by = math.floor(p.x / bucket_size), math.floor(p.y / bucket_size)
+      for x = bx - 1, bx + 1 do
+        for y = by - 1, by + 1 do
+          local near = buckets[grid.tile_key(x, y)]
+          if near then
+            for i = 1, #near do
+              local other = near[i]
+              local dx, dy = p.x - other.x, p.y - other.y
+              local limit = math.max(r, other.radius)
+              if dx * dx + dy * dy < limit * limit then
+                n.in_wake, other.node.in_wake = true, true
+              end
+            end
+          end
         end
       end
+      local key = grid.tile_key(bx, by)
+      local bucket = buckets[key] or {}
+      buckets[key] = bucket
+      bucket[#bucket + 1] = {x = p.x, y = p.y, node = n, radius = r}
     end
   end
 
@@ -847,13 +864,6 @@ local function rebuild_networks(tick)
   -- Non-gearbox entity `u` has 1 internal vertex `T(u) = u * 4`.
   -- Gearbox `u` has 2 distinct vertices: `T_in(u) = u * 4 + 1` (port 1) and `T_out(u) = u * 4 + 2` (port 2),
   -- allowing back-to-back gearboxes [GB1]->[GB2] with 0 intermediate shaft tiles!
-  local function term_id(unit, port_idx)
-    if nodes[unit].name == "er-gearbox" then
-      return unit * 4 + (port_idx or 1)
-    end
-    return unit * 4
-  end
-
   local all_terms = {}
   local term_owner = {}
   local rigid_adj = {}
@@ -886,23 +896,19 @@ local function rebuild_networks(tick)
   for _, unit in ipairs(valid_units) do
     local node = nodes[unit]
     local ent = node.entity
-    local sidx = ent.surface_index
-    local fidx = ent.force_index
-    local smap = port_map[sidx]
-    local wports = node_ports[unit]
+    local ports = node_ports[unit]
+    local smap = port_map[ports.surface_index]
     local shaft_mask = 0
 
-    for i = 1, #wports do
-      local wp = wports[i]
-      local ntx, nty = grid.step_tile(wp.tx, wp.ty, wp.dir, 1)
-      local ncell = smap and smap[grid.tile_key(ntx, nty)]
-      local other_ref = ncell and ncell[grid.opposite(wp.dir)]
-      if other_ref and other_ref.unit ~= unit then
-        local onode = nodes[other_ref.unit]
-        if onode and onode.entity.force_index == fidx then
-          shaft_mask = shaft_mask + (MASK_BIT[wp.dir] or 0)
-          add_rigid_edge(term_id(unit, wp.idx), term_id(other_ref.unit, other_ref.port_idx))
-        end
+    for i = 1, #ports do
+      local key = ports[i]
+      local dir = key % 16
+      local other_term = smap[key + opposite_step[dir]]
+      local other = other_term and term_owner[other_term]
+      if other and other ~= unit and nodes[other].force_index == node.force_index then
+        shaft_mask = shaft_mask + (MASK_BIT[dir] or 0)
+        -- Both ports see the seam. The edge helper already adds both directions.
+        if unit < other then add_rigid_edge(term_id(unit, i), other_term) end
       end
     end
 
@@ -919,7 +925,7 @@ local function rebuild_networks(tick)
     add_rigid_edge(term_id(p.u1, 1), term_id(p.u2, 1))
   end
 
-  table.sort(all_terms)
+  -- Terms were appended in ascending unit and port order.
 
   -- Stage 1 BFS: Rigid Sub-Shafts
   local subshafts = {}
@@ -933,7 +939,6 @@ local function rebuild_networks(tick)
       local sub = {
         id = sid,
         units = {},
-        seen_units = {},
         shaft_count = 0,
         ug_half_count = 0,
         drag_nm = 0,
@@ -953,8 +958,8 @@ local function rebuild_networks(tick)
         qh = qh + 1
         local u = term_owner[cur_t]
         local n = nodes[u]
-        if n and n.name ~= "er-gearbox" and not sub.seen_units[u] then
-          sub.seen_units[u] = true
+        -- Every non-gearbox has exactly one vertex, visited once by the BFS.
+        if n and n.name ~= "er-gearbox" then
           sub.units[#sub.units + 1] = u
           n.sub_id = sid
           local sp = ENTITY_SPECS[n.name]
@@ -1019,7 +1024,36 @@ local function rebuild_networks(tick)
   local sub_to_net = {}
   local next_net_id = 1
 
+  -- A component's arbitrary first unit may be an unused spur. Anchor mesh
+  -- distances at a mover, with physical position resolving multiple choices.
+  local anchors = {}
   for sid = 1, next_sub_id - 1 do
+    if #gear_adj[sid] > 0 then
+      local source_key, wheel_key
+      for _, unit in ipairs(subshafts[sid].units) do
+        local n = nodes[unit]
+        if n.role == "source" or n.role == "flywheel" then
+          local p = n.entity.position
+          local key = grid.tile_key(math.floor(p.x), math.floor(p.y))
+          if n.role == "source" then
+            source_key = math.min(source_key or key, key)
+          else
+            wheel_key = math.min(wheel_key or key, key)
+          end
+        end
+      end
+      if source_key or wheel_key then
+        anchors[#anchors + 1] = {sid = sid, key = source_key or wheel_key, powered = source_key ~= nil}
+      end
+    end
+  end
+  table.sort(anchors, function(a, b)
+    if a.powered ~= b.powered then return a.powered end
+    if a.key ~= b.key then return a.key < b.key end
+    return a.sid < b.sid
+  end)
+  for seed = 1, #anchors + next_sub_id - 1 do
+    local sid = anchors[seed] and anchors[seed].sid or (seed - #anchors)
     if not sub_to_net[sid] then
       local nid = next_net_id
       next_net_id = next_net_id + 1
@@ -1149,6 +1183,7 @@ local function rebuild_networks(tick)
   end
 
   mech.subshafts = subshafts
+  mech.clutches = clutches
   mech.networks = networks
   mech.node_to_net = node_to_net
   mech.next_net_id = next_net_id
@@ -1158,6 +1193,16 @@ end
 -- ============================================================================
 -- Main Rigid-Shaft Simulation Step
 -- ============================================================================
+
+-- The registry reports destruction, but other scripts may reassign a single
+-- entity without an event. Test every force each solve. If a native handle
+-- expired before its destruction event, fall back to the validating rebuild.
+local function forces_unchanged(nodes)
+  for _, node in pairs(nodes) do
+    if node.entity.force_index ~= node.force_index then return false end
+  end
+  return true
+end
 
 function M.update(tick, dt_ticks)
   local mech = get_mech()
@@ -1173,7 +1218,16 @@ function M.update(tick, dt_ticks)
   local eval_dt_sec = (sim_dt_sec > 0) and sim_dt_sec or (math.max(1, dt_ticks or 15) / 60.0)
 
   -- 1. Check dynamic force changes & clutch state transitions
-  for _, node in pairs(nodes) do
+  local to_check = nodes
+  if not mech.dirty and mech.clutches then
+    local valid, same = pcall(forces_unchanged, nodes)
+    if valid and same then
+      to_check = mech.clutches
+    else
+      mech.dirty = true
+    end
+  end
+  for _, node in pairs(to_check) do
     local ent = node.entity
     if ent and ent.valid then
       if node.force_index ~= ent.force_index then
@@ -1197,7 +1251,7 @@ function M.update(tick, dt_ticks)
     end
   end
 
-  if mech.dirty or not mech.subshafts then
+  if mech.dirty or not mech.subshafts or not mech.clutches then
     rebuild_networks(tick)
   end
 
@@ -1209,16 +1263,15 @@ function M.update(tick, dt_ticks)
     mech.inserter_segments = seg_records
   end
 
-  local net_ids = {}
-  for id in pairs(networks) do net_ids[#net_ids + 1] = id end
-  table.sort(net_ids)
 
   local pneumatic = bus.modules.pneumatic
   local milestones = bus.modules.milestones
   local rpm_cap = energy.get_rpm_cap()
   local active_seg_seen = {}
+  local motion_phase = math.floor(tick / math.max(1, dt_ticks or 15))
 
-  for _, nid in ipairs(net_ids) do
+  -- Components are densely numbered, in deterministic traversal order.
+  for nid = 1, #networks do
     local net = networks[nid]
 
     -- Handle Parallel Gear Ratio Conflict Deterministically
@@ -1241,6 +1294,7 @@ function M.update(tick, dt_ticks)
           local ms = mech.machine_state[u] or {}
           mech.machine_state[u] = ms
           ms.rpm, ms.active, ms.ready, ms.reason = 0, false, false, "Gear ratio conflict"
+          ms.applied_bonus, ms.paused, ms.slow_credit = nil, nil, nil
           if sp.kind == "crafter" or sp.kind == "drill" or sp.kind == "lab" then
             n.entity.disabled_by_script = true
             n.entity.local_effect = nil
@@ -1283,16 +1337,15 @@ function M.update(tick, dt_ticks)
       -- Track ideal lossless referred load per sub-shaft so drive & load on the SAME
       -- rigid sub-shaft couple at 100% without paying phantom cross-gearbox losses!
       -- ----------------------------------------------------------------------
-      local sub_work_ideal = {}
-      local sub_drive_ideal = {}
+      local prelim_drag_ref = 0
       for i = 1, #net.subshafts do
-        local sid = net.subshafts[i]
-        sub_work_ideal[sid] = 0
-        sub_drive_ideal[sid] = 0
+        local sub = subshafts[net.subshafts[i]]
+        sub.work_ideal, sub.drive_ideal = 0, 0
+        sub.mesh_eff = sub.mesh_eff or GEAR_EFF ^ (sub.gear_hops or 0)
+        prelim_drag_ref = prelim_drag_ref + (sub.drag_nm * sub.rho) / sub.mesh_eff
       end
 
-      local ready_consumers = {}
-      local has_any_consumer_work = false
+      local ready_count, first_ready = 0, nil
 
       for i = 1, #net.consumers do
         local u = net.consumers[i]
@@ -1308,24 +1361,27 @@ function M.update(tick, dt_ticks)
           end
           ms.ready = ready
           ms.reason = reason
+          ms.module_speed = 0
           if ready then
-            ready_consumers[#ready_consumers + 1] = u
-            has_any_consumer_work = true
+            ready_count = ready_count + 1
+            first_ready = first_ready or u
             local sub = subshafts[n.sub_id]
             local m_tau = 1.0
             if sp.kind == "blower" then
               m_tau = math.max(0.2, 1.0 + (ent.consumption_bonus or 0))
-            elseif ent.get_module_inventory then
-              local fx = fmods.get_effects(ent, u)
-              local er_cons = 0.40 * (fx.by_name["er-mod-high-speed-bearing"] or 0)
-                + 0.50 * (fx.by_name["er-mod-carbide-tooling"] or 0)
-                - 0.30 * (fx.by_name["er-mod-thermal-insulation"] or 0)
-                + 0.30 * (fx.by_name["er-mod-catalyst-bed"] or 0)
-              if math.abs(er_cons) > 1e-4 then
+            else
+              local inv = ent.get_module_inventory()
+              if inv and not inv.is_empty() then
+                local fx = fmods.get_effects(ent, u)
+                ms.module_speed = fx.speed or 0
+                local er_cons = 0.40 * (fx.by_name["er-mod-high-speed-bearing"] or 0)
+                  + 0.50 * (fx.by_name["er-mod-carbide-tooling"] or 0)
+                  - 0.30 * (fx.by_name["er-mod-thermal-insulation"] or 0)
+                  + 0.30 * (fx.by_name["er-mod-catalyst-bed"] or 0)
                 m_tau = math.max(0.2, 1.0 + er_cons)
               end
             end
-            sub_work_ideal[n.sub_id] = (sub_work_ideal[n.sub_id] or 0) + (sp.tau or 15.0) * m_tau * sub.rho
+            sub.work_ideal = sub.work_ideal + (sp.tau or 15.0) * m_tau * sub.rho
           end
         end
       end
@@ -1369,8 +1425,14 @@ function M.update(tick, dt_ticks)
       for i = 1, #net_seg_list do
         local srec = net_seg_list[i]
         local p = srec.persisted
+        -- A changed segment volume is not a swing. Start a fresh meter
+        -- rather than charging the surviving arms for removed fluid boxes.
+        if p.members and p.members ~= srec.count then
+          p.last_filled_amt, p.last_tau = 0, 0
+        end
+        p.members = srec.count
         local sub = subshafts[srec.sub_id]
-        local eff_pow = GEAR_EFF ^ (sub.gear_hops or 0)
+        local eff_pow = sub.mesh_eff
         local seg_tau = p.last_tau or 0
 
         if sim_dt_sec > 0 then
@@ -1380,7 +1442,10 @@ function M.update(tick, dt_ticks)
             local used_amt = math.max(0, p.last_filled_amt - cur_amt)
             local used_j = used_amt * math.max(1.0, p.last_temp or 60.0) * 1000.0
             local used_w = used_j / sim_dt_sec
-            seg_tau = used_w / (KAPPA * BASE_RPM)
+            -- The native segment accounts for joules at the previous shaft
+            -- speed. Referring these watts to 60 RPM bills twice at 120 RPM.
+            local sampled_rpm = p.last_shaft_rpm or p.last_temp or BASE_RPM
+            seg_tau = used_w / (KAPPA * math.max(0.25, sampled_rpm))
             p.last_tau = seg_tau
           else
             seg_tau = 0
@@ -1392,12 +1457,11 @@ function M.update(tick, dt_ticks)
         end
 
         srec.tau_local = seg_tau
-        sub_work_ideal[srec.sub_id] = (sub_work_ideal[srec.sub_id] or 0) + (seg_tau * sub.rho)
+        sub.work_ideal = sub.work_ideal + seg_tau * sub.rho
         tau_inserters_ref = tau_inserters_ref + (seg_tau * sub.rho) / eff_pow
       end
 
       -- Survey shaft-powered mechanical turrets needing capacitor top-up
-      local tau_turrets_ref = 0
       local active_turrets = {}
       for i = 1, #net.turrets do
         local u = net.turrets[i]
@@ -1409,12 +1473,10 @@ function M.update(tick, dt_ticks)
           local deficit_j = math.max(0, cap - (ent.energy or 0))
           if deficit_j > 100.0 then
             local sub = subshafts[n.sub_id]
-            local eff_pow = GEAR_EFF ^ (sub.gear_hops or 0)
             local max_tau = sp.tau or 8.0
             local req_tau = math.min(max_tau, (deficit_j / eval_dt_sec) / (KAPPA * BASE_RPM))
-            active_turrets[#active_turrets + 1] = { node = n, tau = req_tau, deficit_j = deficit_j, cap = cap }
-            sub_work_ideal[n.sub_id] = (sub_work_ideal[n.sub_id] or 0) + (req_tau * sub.rho)
-            tau_turrets_ref = tau_turrets_ref + (req_tau * sub.rho) / eff_pow
+            active_turrets[#active_turrets + 1] = { node = n, tau = req_tau, cap = cap }
+            sub.work_ideal = sub.work_ideal + req_tau * sub.rho
           end
         end
       end
@@ -1443,12 +1505,15 @@ function M.update(tick, dt_ticks)
           if sim_dt_sec > 0 then
             fn.last_delta_rpm = 0
             fn.last_delta_w = 0
+            fn.discharge_offer = nil
             -- Passive bearing bleed when spinning
             if (fn.stored_joules or 0) > 0 then
               fn.stored_joules = math.max(0, fn.stored_joules - (FLYWHEEL_BLEED_W * m_bleed) * sim_dt_sec)
             end
           end
-          local sj = fn.stored_joules or 0
+          -- A same-tick refresh reuses the initial energy offer. The live
+          -- meter below still reports the post-discharge balance.
+          local sj = fn.discharge_offer or fn.stored_joules or 0
           fw_total_j = fw_total_j + sj
           if sj < max_j - 500.0 then
             fw_needs_charge = true
@@ -1465,7 +1530,7 @@ function M.update(tick, dt_ticks)
         end
       end
 
-      local has_active_work = (#ready_consumers > 0)
+      local has_active_work = (ready_count > 0)
         or (tau_inserters_ref > 1e-4)
         or has_unprimed_inserters
         or (#active_turrets > 0)
@@ -1478,7 +1543,8 @@ function M.update(tick, dt_ticks)
       local tau_raw_ref = 0
       local weighted_rpm_num = 0
       local pot_steam_w = 0
-      local metered_fuel_sources = {}
+      local metered_sources = {}
+      local rated_torque_ref = 0
 
       for i = 1, #net.sources do
         local u = net.sources[i]
@@ -1487,7 +1553,7 @@ function M.update(tick, dt_ticks)
         local sp = n and ENTITY_SPECS[n.name]
         if ent and ent.valid and sp then
           local sub = subshafts[n.sub_id]
-          local eff_pow = GEAR_EFF ^ (sub.gear_hops or 0)
+          local eff_pow = sub.mesh_eff
           local src_rpm0 = sp.rpm0
           local src_tau = 0
 
@@ -1533,14 +1599,20 @@ function M.update(tick, dt_ticks)
             n.last_tau_out = src_tau
 
           elseif sp.kind == "motor" then
-            if (n.ext_tau or 0) > 0 then
+            if n.ext_tau ~= nil then
               src_rpm0 = n.ext_rpm0 or sp.rpm0
-              src_tau = has_active_work and n.ext_tau or 0
+              if has_active_work and not ent.disabled_by_control_behavior then
+                -- GUI solves may occur between power samples. Cap the offer
+                -- again so two solves cannot spend the same electric buffer.
+                src_tau = math.min(n.ext_tau,
+                  energy.motor_electric_to_torque_nm(ent.energy / eval_dt_sec, src_rpm0))
+                metered_sources[#metered_sources + 1] = {
+                  node = n, kind = sp.kind, rated_w = KAPPA * src_rpm0 * src_tau
+                }
+              end
             else
               local avail_mech_w = math.max(0, n.external_rpm or 0) * energy.WATTS_PER_RPM
-              if avail_mech_w > 1.0 then
-                src_tau = math.min(sp.tau, avail_mech_w / (KAPPA * src_rpm0))
-              end
+              src_tau = math.min(sp.tau, avail_mech_w / (KAPPA * src_rpm0))
             end
             n.last_rpm_out = (src_tau > 0) and src_rpm0 or 0
             n.last_tau_out = src_tau
@@ -1561,10 +1633,9 @@ function M.update(tick, dt_ticks)
               pot_steam_w = pot_steam_w + pot_mech_w
               if has_active_work and pot_tau > 0 then
                 src_tau = pot_tau
-                metered_fuel_sources[#metered_fuel_sources + 1] = {
+                metered_sources[#metered_sources + 1] = {
                   node = n, kind = sp.kind, delta_t = delta_t, eff = sp.eff,
-                  tau_local = src_tau, tau_ref = src_tau * sub.rho * eff_pow,
-                  max_mech_j = max_units * delta_t * STEAM_SPECIFIC_HEAT * sp.eff
+                  rated_w = KAPPA * src_rpm0 * src_tau
                 }
               else
                 n.last_rpm_out = 0
@@ -1588,10 +1659,9 @@ function M.update(tick, dt_ticks)
               n.potential_tau = pot_tau
               if has_active_work and pot_tau > 0 then
                 src_tau = pot_tau
-                metered_fuel_sources[#metered_fuel_sources + 1] = {
+                metered_sources[#metered_sources + 1] = {
                   node = n, kind = "combustion", eff = energy.COMBUSTION_ENGINE_EFFICIENCY,
-                  tau_local = src_tau, tau_ref = src_tau * sub.rho * eff_pow,
-                  max_mech_j = max_mech_j
+                  rated_w = KAPPA * src_rpm0 * src_tau
                 }
               else
                 n.last_rpm_out = 0
@@ -1616,34 +1686,27 @@ function M.update(tick, dt_ticks)
 
           if src_tau > 0 then
             local t_ideal = src_tau * sub.rho
-            sub_drive_ideal[n.sub_id] = (sub_drive_ideal[n.sub_id] or 0) + t_ideal
-            local t_ref = t_ideal * eff_pow
-            local w_ref = src_rpm0 / sub.rho
-            tau_raw_ref = tau_raw_ref + t_ref
-            weighted_rpm_num = weighted_rpm_num + t_ref * w_ref
+            sub.drive_ideal = sub.drive_ideal + t_ideal
+            tau_raw_ref = tau_raw_ref + t_ideal * eff_pow
+            -- Sum rated watts before applying mesh losses. Mixing different
+            -- speeds must not spend a slow source at a faster source's RPM.
+            rated_torque_ref = rated_torque_ref + t_ideal
+            weighted_rpm_num = weighted_rpm_num + src_tau * src_rpm0
           end
         end
       end
 
-      -- Pre-estimate baseline available drive torque for generator governor before net-flow accounting
-      local prelim_drag_ref = 0
-      for i = 1, #net.subshafts do
-        local sub = subshafts[net.subshafts[i]]
-        if sub.drag_nm > 0 then
-          local eff_pow = GEAR_EFF ^ (sub.gear_hops or 0)
-          prelim_drag_ref = prelim_drag_ref + (sub.drag_nm * sub.rho) / eff_pow
-        end
-      end
 
-      local nom_root_rpm = (tau_raw_ref > 0) and (weighted_rpm_num / tau_raw_ref) or 0
+      local nom_root_rpm = (rated_torque_ref > 0) and (weighted_rpm_num / rated_torque_ref) or 0
       -- If no prime movers are active, coasting flywheels set nominal root speed from stored kinetic energy!
       if nom_root_rpm <= 0 and fw_total_j > 100.0 then
         for i = 1, #net.flywheels do
           local fn = nodes[net.flywheels[i]]
           local sub = fn and subshafts[fn.sub_id]
-          if fn and sub and (fn.stored_joules or 0) > 100.0 then
+          local offer = fn and (fn.discharge_offer or fn.stored_joules) or 0
+          if sub and offer > 100.0 then
             local max_j = fn.max_joules or FLYWHEEL_MAX_JOULES
-            local fw_local_rpm = FLYWHEEL_REF_RPM * math.sqrt(math.min(1.0, fn.stored_joules / max_j))
+            local fw_local_rpm = FLYWHEEL_REF_RPM * math.sqrt(math.min(1.0, offer / max_j))
             nom_root_rpm = math.max(nom_root_rpm, fw_local_rpm / sub.rho)
           end
         end
@@ -1658,7 +1721,7 @@ function M.update(tick, dt_ticks)
         local gn = nodes[u]
         if gn and gn.entity.valid then
           local sub = subshafts[gn.sub_id]
-          local eff_pow = GEAR_EFF ^ (sub.gear_hops or 0)
+          local eff_pow = sub.mesh_eff
           local gen_tau_cap = gn.gen_max_tau or 150.0
           local g_tau = 0
           if (gn.gen_demand_tau_override or 0) > 0 then
@@ -1671,10 +1734,8 @@ function M.update(tick, dt_ticks)
             g_tau = math.min(gen_tau_cap, gov_cap_local, req_mech_w / (KAPPA * est_local_rpm))
           end
           if g_tau > 0 then
-            local g_ideal = g_tau * sub.rho
-            sub_work_ideal[gn.sub_id] = (sub_work_ideal[gn.sub_id] or 0) + g_ideal
-            local g_ref = g_ideal / eff_pow
-            gen_entries[#gen_entries + 1] = { node = gn, sub = sub, tau_local = g_tau, tau_ref = g_ref }
+            sub.work_ideal = sub.work_ideal + g_tau * sub.rho
+            gen_entries[#gen_entries + 1] = { node = gn, sub = sub, tau_local = g_tau }
           else
             gn.gen_allocated_rpm = 0
             gn.gen_allocated_tau = 0
@@ -1691,10 +1752,10 @@ function M.update(tick, dt_ticks)
       for i = 1, #net.subshafts do
         local sid = net.subshafts[i]
         local sub = subshafts[sid]
-        local eff_pow = GEAR_EFF ^ (sub.gear_hops or 0)
-        local d_s = sub_drive_ideal[sid] or 0
-        local drag_s = (sub.drag_nm or 0) * sub.rho
-        local work_s = sub_work_ideal[sid] or 0
+        local eff_pow = sub.mesh_eff
+        local d_s = sub.drive_ideal
+        local drag_s = sub.drag_nm * sub.rho
+        local work_s = sub.work_ideal
 
         local local_drag = math.min(d_s, drag_s)
         local rem_d = d_s - local_drag
@@ -1714,8 +1775,11 @@ function M.update(tick, dt_ticks)
       -- Step C: Flywheel Rotational Inertia Charge / Discharge (95% eff each way)
       -- ----------------------------------------------------------------------
       local fw_tau_delta_ref = 0 -- positive = supplying torque, negative = absorbing torque
-      if #net.flywheels > 0 and nom_root_rpm > 0.5 then
-        if sim_dt_sec > 0 then
+      local coasting = false
+      if #net.flywheels > 0 and nom_root_rpm > 0 then
+        -- A second solve in the same tick must still see reserve torque.
+        -- Use a normal interval for the rate limit but debit zero elapsed time.
+        if sim_dt_sec > 0 or tau_avail_ref <= tau_demand_ref then
           if tau_avail_ref > tau_demand_ref then
             local surplus_ref = tau_avail_ref - tau_demand_ref
             for i = 1, #net.flywheels do
@@ -1723,7 +1787,7 @@ function M.update(tick, dt_ticks)
               local fn = nodes[net.flywheels[i]]
               local sub = fn and subshafts[fn.sub_id]
               if fn and fn.entity.valid and sub then
-                local eff_pow = GEAR_EFF ^ (sub.gear_hops or 0)
+                local eff_pow = sub.mesh_eff
                 local local_nom_rpm = nom_root_rpm * sub.rho
                 local max_j = fn.max_joules or FLYWHEEL_MAX_JOULES
                 local max_chg_nm = fn.max_chg_nm or FLYWHEEL_MAX_CHG_NM
@@ -1751,28 +1815,30 @@ function M.update(tick, dt_ticks)
             end
           else
             -- Deficit (or pure coasting when tau_raw_ref == 0)
-            local extra_loss = (tau_raw_ref <= 0) and tau_loss_ref or math.max(0, tau_loss_ref - tau_raw_ref)
+            local extra_loss = math.max(0, tau_loss_ref - tau_raw_ref)
             local deficit_ref = (tau_demand_ref - tau_avail_ref) + extra_loss
-            if deficit_ref > 1e-4 and (tau_demand_ref > 0 or tau_raw_ref <= 0) then
+            if deficit_ref > 1e-4 then
               local supplied_ref = 0
               for i = 1, #net.flywheels do
                 if deficit_ref <= 1e-4 then break end
                 local fn = nodes[net.flywheels[i]]
                 local sub = fn and subshafts[fn.sub_id]
-                if fn and fn.entity.valid and sub and (fn.stored_joules or 0) > 50.0 then
-                  local eff_pow = GEAR_EFF ^ (sub.gear_hops or 0)
-                  local cur_j = fn.stored_joules
+                local cur_j = fn and (fn.discharge_offer or fn.stored_joules) or 0
+                if fn and fn.entity.valid and sub and cur_j > 50.0 then
+                  local eff_pow = sub.mesh_eff
                   local max_dis_nm = fn.max_dis_nm or FLYWHEEL_MAX_DIS_NM
-                  local max_out_w = (cur_j * FW_EFF) / sim_dt_sec
+                  local max_out_w = (cur_j * FW_EFF) / eval_dt_sec
                   local max_tau_ref_energy = (max_out_w * eff_pow) / (KAPPA * nom_root_rpm)
                   local max_tau_ref_cap = max_dis_nm * sub.rho * eff_pow
                   local give_ref = math.min(deficit_ref, max_tau_ref_energy, max_tau_ref_cap)
                   if give_ref > 1e-4 then
                     local delivered_w = (KAPPA * nom_root_rpm * give_ref) / eff_pow
-                    local drained_j = (delivered_w / FW_EFF) * sim_dt_sec
-                    fn.stored_joules = math.max(0, cur_j - drained_j)
-                    fn.last_delta_w = delivered_w
-                    fn.last_delta_rpm = delivered_w / energy.WATTS_PER_RPM
+                    if sim_dt_sec > 0 then
+                      fn.discharge_offer = cur_j
+                      fn.stored_joules = math.max(0, cur_j - (delivered_w / FW_EFF) * sim_dt_sec)
+                      fn.last_delta_w = delivered_w
+                      fn.last_delta_rpm = delivered_w / energy.WATTS_PER_RPM
+                    end
                     deficit_ref = deficit_ref - give_ref
                     supplied_ref = supplied_ref + give_ref
                   end
@@ -1780,6 +1846,7 @@ function M.update(tick, dt_ticks)
               end
               fw_tau_delta_ref = math.max(0, supplied_ref - extra_loss)
             end
+            coasting = fw_total_j > 100 and deficit_ref <= 1e-4
           end
         end
       end
@@ -1807,8 +1874,8 @@ function M.update(tick, dt_ticks)
           alpha = 0
         end
       else
-        -- Unloaded shaft: spins freely if continuous sources / flywheels overcome shaft drag!
-        if tau_drive_ref > 0 and nom_root_rpm > 0 then
+        -- An unloaded wheel retains angular velocity even at zero net torque.
+        if (tau_drive_ref > 0 or coasting) and nom_root_rpm > 0 then
           alpha = 1.0
         else
           alpha = 0
@@ -1817,23 +1884,24 @@ function M.update(tick, dt_ticks)
 
       local root_rpm = nom_root_rpm * alpha
 
-      -- Deduct exact metered steam & combustion fuel proportional to actual shaft work performed!
-      if sim_dt_sec > 0 and #metered_fuel_sources > 0 and root_rpm > 0 then
-        local total_work_tau_ref = math.min(
-          tau_raw_ref,
-          tau_loss_ref + alpha * tau_demand_ref + math.max(0, -fw_tau_delta_ref)
-        )
-        local util_frac = (tau_raw_ref > 0) and math.min(1.0, math.max(0.0, total_work_tau_ref / tau_raw_ref)) or 0
-        for i = 1, #metered_fuel_sources do
-          local ms = metered_fuel_sources[i]
+      -- The load slows once: work = K * nominal RPM * alpha * load torque.
+      -- Each mover offers its rated watts (already limited by fuel/charge).
+      -- Applying alpha to the input RPM again would create work under overload.
+      if sim_dt_sec > 0 and #metered_sources > 0 and root_rpm > 0 then
+        local used_ref = tau_loss_ref + alpha * tau_demand_ref + math.max(0, -fw_tau_delta_ref)
+        local util_frac = tau_raw_ref > 0 and math.min(1, used_ref / tau_raw_ref) or 0
+        for i = 1, #metered_sources do
+          local ms = metered_sources[i]
           local sn = ms.node
           local sent = sn.entity
-          local sub = subshafts[sn.sub_id]
-          local local_rpm = root_rpm * sub.rho
-          local used_tau = ms.tau_local * util_frac
-          local mech_work_j = math.min(ms.max_mech_j or math.huge, KAPPA * local_rpm * used_tau * sim_dt_sec)
-          used_tau = (sim_dt_sec > 0 and local_rpm > 0) and (mech_work_j / (KAPPA * local_rpm * sim_dt_sec)) or 0
-          if ms.kind == "steam" or ms.kind == "hp_turbine" then
+          local local_rpm = root_rpm * subshafts[sn.sub_id].rho
+          local mech_work_j = ms.rated_w * util_frac * sim_dt_sec
+          local used_tau = mech_work_j / (KAPPA * local_rpm * sim_dt_sec)
+          if ms.kind == "motor" then
+            bus.modules.power.settle_motor(sent.unit_number, mech_work_j, sim_dt_sec, local_rpm)
+            sn.last_rpm_out = mech_work_j > 0 and local_rpm or 0
+            sn.last_tau_out = used_tau
+          elseif ms.kind == "steam" or ms.kind == "hp_turbine" then
             local req_steam = (mech_work_j / ms.eff) / (ms.delta_t * STEAM_SPECIFIC_HEAT)
             if req_steam > 1e-5 then
               local rem = sent.remove_fluid(1, req_steam)
@@ -1870,13 +1938,15 @@ function M.update(tick, dt_ticks)
             end
           end
         end
-      elseif sim_dt_sec > 0 and #metered_fuel_sources > 0 then
-        for i = 1, #metered_fuel_sources do
-          local sn = metered_fuel_sources[i].node
+      elseif sim_dt_sec > 0 and #metered_sources > 0 then
+        for i = 1, #metered_sources do
+          local sn = metered_sources[i].node
           sn.last_rpm_out = 0
           sn.last_tau_out = 0
           sn.last_steam_rate = 0
-          if metered_fuel_sources[i].kind == "combustion" and sn.entity and sn.entity.valid then
+          if metered_sources[i].kind == "motor" then
+            bus.modules.power.settle_motor(sn.entity.unit_number, 0, sim_dt_sec, 0)
+          elseif metered_sources[i].kind == "combustion" and sn.entity and sn.entity.valid then
             sn.entity.disabled_by_script = true
             sn.entity.custom_status = {
               diode = defines.entity_status_diode.yellow,
@@ -1900,37 +1970,14 @@ function M.update(tick, dt_ticks)
         sub.anim_speed = s_new
       end
 
-      -- Sync retained rotor animations across shafts, gearboxes & prime movers
-      for i = 1, #net.nodes do
-        local n = nodes[net.nodes[i]]
-        if n and n.entity.valid then
-          local sp = ENTITY_SPECS[n.name]
-          local sub = n.sub_id and subshafts[n.sub_id]
-          if sub then
-            n.sub_rpm = sub.rpm
-            if n.name == "er-shaft" then
-              sync_node_rotor(n, "er-shaft-rotor-" .. (n.shaft_mask or 0), sub.anim_speed, sub.anim_offset, tick, ROTOR_FRAMES)
-            elseif n.name == "er-gearbox" then
-              local anim, nframes = resolve_node_rotor_anim(n, sp)
-              local g_speed = math.max(sub.anim_speed, (n.sub_out and subshafts[n.sub_out].anim_speed) or 0)
-              sync_node_rotor(n, anim, g_speed, nil, tick, nframes)
-            else
-              local anim, nframes = resolve_node_rotor_anim(n, sp)
-              if anim then
-                local active_src = (n.last_rpm_out or 0) > 0.25
-                sync_node_rotor(n, anim, active_src and sub.anim_speed or 0, nil, tick, nframes)
-              end
-            end
-          end
-        end
-      end
+      shaft_motion.update(net, nodes, subshafts, ENTITY_SPECS, root_rpm, tick, motion_phase + nid)
 
       -- Apply allocated mechanical power to Generators (strictly energy-conserving!)
       local total_gen_alloc_legacy_rpm = 0
       for i = 1, #gen_entries do
         local ge = gen_entries[i]
         local local_rpm = ge.sub.rpm
-        local actual_tau = ge.tau_local * alpha
+        local actual_tau = ge.tau_local -- already slowed through ge.sub.rpm
         local absorbed_mech_w = KAPPA * local_rpm * actual_tau
         local eq_legacy_rpm = absorbed_mech_w / energy.WATTS_PER_RPM
         ge.node.gen_allocated_rpm = eq_legacy_rpm
@@ -1954,6 +2001,7 @@ function M.update(tick, dt_ticks)
           })
           p.last_filled_amt = cap
           p.last_temp = temp
+          p.last_shaft_rpm = local_rpm
         else
           srec.anchor.clear_fluid_segment_fluid(1)
           p.last_filled_amt = 0
@@ -1977,15 +2025,13 @@ function M.update(tick, dt_ticks)
           local tr = active_turrets[i]
           local local_rpm = subshafts[tr.node.sub_id].rpm
           if local_rpm > 0.25 then
-            local add_j = KAPPA * local_rpm * (tr.tau * alpha) * sim_dt_sec
+            local add_j = KAPPA * local_rpm * tr.tau * sim_dt_sec
             tr.node.entity.energy = math.min(tr.cap, (tr.node.entity.energy or 0) + add_j)
           end
         end
       end
 
       -- Apply rigid sub-shaft speed to Consumers (ZERO `-99.99%` local_effect leak!)
-      local ready_set = {}
-      for i = 1, #ready_consumers do ready_set[ready_consumers[i]] = true end
       local active_machines = 0
       local sum_active_rpm = 0
 
@@ -1996,45 +2042,15 @@ function M.update(tick, dt_ticks)
         local sp = n and ENTITY_SPECS[n.name]
         if ent and ent.valid and sp then
           local ms = mech.machine_state[u]
-          if not ms then
-            ms = {}
-            mech.machine_state[u] = ms
-          end
           local local_rpm = energy.clamp_rpm(subshafts[n.sub_id].rpm, rpm_cap)
-          local is_ready = ready_set[u] == true
-          local has_speed_fx = (sp.kind == "crafter" or sp.kind == "drill" or sp.kind == "lab")
-
-          if is_ready and local_rpm > 0.05 then
-            ms.rpm = local_rpm
-            ms.active = true
+          ms.active = ms.ready and local_rpm > 0
+          ms.rpm = ms.active and local_rpm or 0
+          if ms.active then
             active_machines = active_machines + 1
             sum_active_rpm = sum_active_rpm + local_rpm
-            if has_speed_fx then
-              local bonus = math.min(energy.MAX_SPEED_BONUS, math.max(energy.MIN_SPEED_BONUS, (local_rpm / BASE_RPM) - 1.0))
-              ent.disabled_by_script = false
-              ent.custom_status = nil
-              ent.local_effect = (math.abs(bonus) > 1e-4) and { speed = bonus } or nil
-            end
-          elseif local_rpm <= 0.05 then
-            -- Shaft stopped (0 RPM): pause via disabled_by_script, set local_effect = nil (no -99.99%!)
-            ms.rpm = 0
-            ms.active = false
-            if has_speed_fx then
-              ent.disabled_by_script = true
-              ent.local_effect = nil
-              show_stall(ent, ms.reason, false)
-            end
-          else
-            -- Live spinning shaft, but this consumer is unready (no recipe / missing input / output full):
-            -- Keep enabled with live shaft speed bonus (NEVER -0.9999!) so native status & clean speed show!
-            ms.rpm = 0
-            ms.active = false
-            if has_speed_fx then
-              local bonus = math.min(energy.MAX_SPEED_BONUS, math.max(energy.MIN_SPEED_BONUS, (local_rpm / BASE_RPM) - 1.0))
-              ent.disabled_by_script = false
-              ent.custom_status = nil
-              ent.local_effect = (math.abs(bonus) > 1e-4) and { speed = bonus } or nil
-            end
+          end
+          if sp.kind == "crafter" or sp.kind == "drill" or sp.kind == "lab" then
+            apply_consumer_speed(ent, ms, local_rpm, sim_dt_sec)
           end
         end
       end
@@ -2053,7 +2069,7 @@ function M.update(tick, dt_ticks)
       net.available_rpm = root_rpm
       net.allocated_per_machine = (active_machines > 0) and (sum_active_rpm / active_machines) or root_rpm
       net.active_count = active_machines
-      net.ready_count = #ready_consumers
+      net.ready_count = ready_count
       net.total_gen_demand = total_gen_req_legacy_rpm
       net.total_gen_allocated = total_gen_alloc_legacy_rpm
       net.flywheel_needs_charge = fw_needs_charge
@@ -2061,7 +2077,7 @@ function M.update(tick, dt_ticks)
       net.potential_steam_rpm = pot_steam_w / energy.WATTS_PER_RPM
 
       if milestones and milestones.trigger and active_machines >= 2 then
-        local sample = nodes[ready_consumers[1]]
+        local sample = nodes[first_ready]
         if sample and sample.entity.valid then
           milestones.trigger(sample.entity.force, "first_shared_mechanical_row")
         end
@@ -2190,12 +2206,14 @@ function M.on_built(entity)
   end
 end
 
-function M.on_removed(entity, unit_number)
+function M.on_removed(entity, unit_number, surface_index, registered_bounds)
   local mech = get_mech()
   local node = mech.nodes[unit_number]
   if node then
-    local sidx = (entity and entity.valid and entity.surface_index) or nil
-    local bounds = nil
+    -- The registry retains the last footprint even when the native entity
+    -- has already been destroyed. Avoid scanning every surviving shaft.
+    local sidx = surface_index or (entity and entity.valid and entity.surface_index)
+    local bounds = registered_bounds
     if entity and entity.valid then
       local x1, y1, x2, y2 = bus.grid.entity_tile_bounds(entity)
       bounds = { x1 = x1, y1 = y1, x2 = x2, y2 = y2 }
@@ -2247,6 +2265,12 @@ function M.on_controls_changed(entity)
   if entity and entity.valid and ENTITY_SPECS[entity.name] then
     get_mech().dirty = true
   end
+end
+
+M.on_flipped = M.on_controls_changed
+
+function M.on_forces_merged()
+  get_mech().dirty = true
 end
 
 function M.on_settings_pasted(event)
@@ -2353,16 +2377,18 @@ function M.set_control(unit_number, opts)
   local mech = get_mech()
   local node = mech.nodes[unit_number]
   if not (node and type(opts) == "table") then return false end
-  if opts.manual_engaged ~= nil then
+  if opts.manual_engaged ~= nil and node.manual_engaged ~= (opts.manual_engaged == true) then
     node.manual_engaged = opts.manual_engaged == true
+    mech.dirty = true
   end
-  if opts.gear_ratio_mode == "torque_2_1" or opts.gear_ratio_mode == "speed_1_2" then
+  if (opts.gear_ratio_mode == "torque_2_1" or opts.gear_ratio_mode == "speed_1_2")
+    and node.gear_ratio_mode ~= opts.gear_ratio_mode then
     node.gear_ratio_mode = opts.gear_ratio_mode
+    mech.dirty = true
   end
   if opts.crank_until_tick ~= nil then
     node.crank_until_tick = tonumber(opts.crank_until_tick) or 0
   end
-  mech.dirty = true
   return true
 end
 

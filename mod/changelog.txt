@@ -1,4 +1,16 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.1.1
+Date: 2026-12-31
+  Bugfixes:
+    - Prevent feeding back four ore to create five indefinitely. Each recovery batch now consumes four mineral tailings.
+    - Fix empty furnace placement after reloading a Quality game and restore inserter input to launch support buildings.
+    - Restore the native Space Age ending for existing freeplay games. Keep old ground trials separate from rocket milestones.
+  Changes:
+    - Use local launch-control links and show the active station and its backups.
+    - Animate equipment and show the working parts, power connections and heat loads along the ground route.
+    - Reuse steady shaft animations. Charge drives for actual mechanical work and account for flywheel energy.
+    - Try the wind-powered starter factory and the launch range in the sandbox.
+---------------------------------------------------------------------------------------------------
 Version: 0.1.0
 Date: 2026-12-30
   Major Features:

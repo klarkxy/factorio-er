@@ -1,6 +1,7 @@
 -- PR-4e (Issue #38 & #40 Guard): 4-Building Modular Ground Launch Complex,
 -- [CORE] Common-Material Reachability, 24-Tile Launch Control Arming Gate,
--- First-Rocket-Launch Ground Victory, Automated Repeat Launches & 5 Infinite SPM Sinks.
+-- Accelerated launch-event fixtures and 5 infinite research sinks. For actual
+-- automatic production, loading, launches and reloads use line_check.py --mode orbit.
 -- Runs inside default `er-tests` AND standalone via `-TestArg aerospace -TestTicks 2400`.
 
 local catalog = require("__engineering-revolution__/prototypes/tech_catalog")
@@ -45,6 +46,47 @@ end
 -- ============================================================================
 -- 1. Static [CORE] Reachability, Prototype & Infinite SPM Audit
 -- ============================================================================
+-- In addition to progression's two reachability simulations, test actual
+-- unlocks for the conventional (non-alloy) recipes and handling equipment.
+-- An alternative that produces the same item must not hide a locked recipe.
+local function check_common_route(check, forbidden)
+  local techs = { ["er-launch-complex"] = prototypes.technology["er-launch-complex"] }
+  collect_ancestors("er-launch-complex", techs)
+  local unlocked, missing = {}, {}
+  for name, tech in pairs(techs) do
+    if not (catalog.BY_NAME[name] and catalog.BY_NAME[name].is_core) or tech.hidden then
+      missing[#missing + 1] = "tech:" .. name
+    end
+    for _, card in pairs(tech.research_unit_ingredients or {}) do
+      if card.name == "er-card-control" or card.name == "er-card-optical" then
+        missing[#missing + 1] = name .. ":" .. card.name
+      end
+    end
+    for _, effect in ipairs(tech.effects or {}) do
+      if effect.type == "unlock-recipe" then unlocked[effect.recipe] = true end
+    end
+  end
+  for _, name in ipairs({
+    "er-precision-frame", "er-iron-rod", "er-electric-motor", "steel-plate", "pipe", "pump", "concrete",
+    "low-density-structure", "rocket-fuel", "processing-unit", "accumulator", "solar-panel", "radar",
+    "offshore-pump", "storage-tank", "fast-inserter", "iron-chest", "substation", "cargo-landing-pad",
+    "lubricant", "chemical-plant", "advanced-oil-processing", "er-distill-coal-tar", "er-coal-coking-gas",
+    "er-propellant-umbilical", "er-launch-control-station", "er-launch-pad", "er-rocket-assembly-bay",
+    "er-rocket-stage", "er-orbital-payload", "er-condition-propellant", "er-decode-orbital-telemetry"
+  }) do
+    local recipe = prototypes.recipe[name]
+    if not recipe or recipe.hidden or not (recipe.enabled or unlocked[name]) then
+      missing[#missing + 1] = "recipe:" .. name
+    else
+      for _, ing in pairs(recipe.ingredients) do
+        if forbidden[ing.name] then missing[#missing + 1] = name .. ":" .. ing.name end
+      end
+    end
+  end
+  check(#missing == 0, "Ordinary ground route unlocks both oil sources, handling and flight recipes. Gaps: "
+    .. table.concat(missing, ", "))
+end
+
 function M.run_static_audit(assert_true, tlog)
   tlog("=== PR-4e (#38 / #40): Modular Launch Complex, [CORE] Common-Material Reachability & Infinite SPM Audit ===")
   local is_sa = script.active_mods and script.active_mods["space-age"] ~= nil
@@ -69,6 +111,13 @@ function M.run_static_audit(assert_true, tlog)
     and pad.effect_receiver.uses_beacon_effects == false,
     "PR-4e Prototype: er-launch-pad (9x9 rocket-silo, 20 modular stage integrations, 4 mod slots)")
 
+  -- A hopper flag accidentally shared by these prototypes prevents inserters
+  -- from delivering rocket fuel and payload ingredients in quality-only games.
+  local reject = "no-automated-item-insertion"
+  assert_true(bay and (bay.flags[reject] == true) == (script.active_mods.quality ~= nil)
+    and umb and not umb.flags[reject] and ctrl and not ctrl.flags[reject] and pad and not pad.flags[reject],
+    "Only the mixed-quality bay redirects insertion. Tower, station and pad accept native inserters")
+
   if is_sa then
     assert_true(pad ~= nil and pad.launch_to_space_platforms == true,
       "PR-4e Space Age (#40 Guard): er-launch-pad inherits launch_to_space_platforms == true")
@@ -92,9 +141,12 @@ function M.run_static_audit(assert_true, tlog)
     "PR-4e Overhaul: monolithic vanilla rocket-silo & rocket-part recipes hidden while keeping prototypes non-nil")
 
   -- 1C. Verify [CORE] Common-Material-Only Launch Complex Ingredients (0 specialty alloys, 0 O/C cards, 0 ONI/circuits)
-  local specialty_set = {}
+  local specialty_set = {
+    ["er-high-energy-matrix"] = true, ["er-superconducting-wire"] = true, ["er-thermal-coolant"] = true
+  }
   for _, sid in ipairs(SPECIALTY_ALLOY_IDS) do specialty_set[sid] = true end
 
+  if not is_sa then check_common_route(assert_true, specialty_set) end
   local core_aerospace_recipes = {
     "er-rocket-assembly-bay",
     "er-propellant-umbilical",
@@ -112,7 +164,7 @@ function M.run_static_audit(assert_true, tlog)
       specialty_leaks[#specialty_leaks + 1] = rname .. ":missing"
     else
       for _, ing in pairs(rp.ingredients or {}) do
-        if specialty_set[ing.name] or ing.name == "er-high-energy-matrix" or ing.name == "er-superconducting-wire" then
+        if specialty_set[ing.name] then
           specialty_leaks[#specialty_leaks + 1] = rname .. ":" .. ing.name
         end
       end
@@ -126,7 +178,14 @@ function M.run_static_audit(assert_true, tlog)
   local stage_al = prototypes.recipe["er-rocket-stage-aluminum"]
   local stage_ti = prototypes.recipe["er-rocket-stage-titanium"]
   local prop_cryo = prototypes.recipe["er-condition-propellant-cryo"]
-  assert_true(stage_al ~= nil and stage_ti ~= nil and prop_cryo ~= nil,
+  local function yields(recipe, name, count)
+    for _, item in pairs(recipe and recipe.products or {}) do
+      if item.name == name and item.amount == count and (item.probability or 1) == 1 then return true end
+    end
+    return false
+  end
+  assert_true(yields(stage_al, "er-rocket-stage", 2) and yields(stage_ti, "er-rocket-stage", 3)
+    and yields(prop_cryo, "er-conditioned-propellant", 200),
     "PR-4e Optional Payoff Routes: aluminum (2x) & titanium (3x) stage routes and cryo (2x) propellant route registered")
 
   -- Both crude-oil and oil-free coal-gasification [CORE] progression simulations reach all 4 launch complex buildings & launch inputs
@@ -141,7 +200,7 @@ function M.run_static_audit(assert_true, tlog)
     for _, ing in ipairs((tp and tp.research_unit_ingredients) or {}) do
       actual_cards[ing.name] = true
     end
-    local cards_ok = true
+    local cards_ok = table_size(actual_cards) == #sink.cards
     for _, cid in ipairs(sink.cards) do
       if not actual_cards[cid] then cards_ok = false end
     end
@@ -296,6 +355,13 @@ function M.setup(surface, assert_true)
   local spm_motor = place(surface, { name = "er-electric-motor", position = { -146.5, 14.5 }, direction = N })
   local spm_lab = place(surface, { name = "er-research-center", position = { -143.5, 14.5 }, direction = N })
 
+  local cold = place(surface, {name="er-propellant-umbilical", position={-135.5,14.5}})
+  pf.recipes["er-condition-propellant-cryo"].enabled = true
+  cold.set_recipe("er-condition-propellant-cryo")
+  cold.insert{name="rocket-fuel",count=2}
+  cold.set_fluid(1,{name="water",amount=40,temperature=15})
+  cold.set_fluid(4,{name="er-thermal-coolant",amount=30,temperature=15})
+
   remote.call(API, "get_aerospace_state", pad.unit_number)
   assert_true(pad.disabled_by_script == true,
     "PR-4e Initial Gate: er-launch-pad starts disarmed (disabled_by_script=true) when nearest control station is 30 > 24 tiles away")
@@ -305,6 +371,7 @@ function M.setup(surface, assert_true)
     is_sa = is_sa,
     pad = pad,
     umb = umb,
+    cold = cold,
     prop_p1 = prop_p1,
     prop_p2 = prop_p2,
     water_src = water_src,
@@ -332,6 +399,23 @@ function M.step(tick, assert_true, tlog)
   -- Tick 30: Verify >24-tile control station leaves pad disarmed (`no_station`),
   --          then place IN-RANGE (19.2 tiles <= 24) UNPOWERED control station!
   -- --------------------------------------------------------------------------
+  if tick == 30 or tick == 55 then
+    local info = remote.call(API,"get_entity_info",st.cold.unit_number)
+    local gaps = table.concat(info.bottlenecks, " ")
+    if tick == 30 then
+      assert_true(gaps:find("er-thermal-coolant 0 / 30",1,true) ~= nil,
+        "Warm coolant in the return pipe does not satisfy the inlet: "..gaps)
+      st.cold.set_fluid(2,{name="er-thermal-coolant",amount=30,temperature=15})
+    else
+      assert_true(info.status_text == "Check inlet temperature" and gaps:find("15 °C",1,true) ~= nil
+        and gaps:find("≤ -20 °C",1,true) ~= nil,
+        "Warm inlet explains current and required temperature: "..gaps)
+      st.cold.set_fluid(2,{name="er-thermal-coolant",amount=30,temperature=-20})
+    end
+  elseif tick == 100 then
+    assert_true(st.cold.crafting_progress > 0, "A -20 C inlet resumes cryogenic propellant production")
+  end
+
   if tick == 30 then
     local astate = remote.call(API, "get_aerospace_state", pad.unit_number)
     local info = remote.call(API, "get_entity_info", pad.unit_number)
@@ -412,7 +496,7 @@ function M.step(tick, assert_true, tlog)
 
   -- --------------------------------------------------------------------------
   -- Tick 370: Rebuild Powered Control Station within 24 Tiles & Supply Continuous Propellant
-  --           so Automated Launch #1 and Automated Launch #2 Run Back-to-Back!
+  --           before priming the two accelerated dispatch events.
   -- --------------------------------------------------------------------------
   if tick == 370 then
     assert_true(pad.disabled_by_script == true,
@@ -443,7 +527,7 @@ function M.step(tick, assert_true, tlog)
   end
 
   -- In Space Age (`launch_to_space_platforms == true`), dispatch ready rockets to our Nauvis orbital platform automatically
-  -- and top up background stage integration so 2 full automated launches complete inside the 2160-tick budget!
+  -- and prefill stage counts for this short event-only test in all presets.
   if tick > 385 and tick < 2050 and tick % 15 == 0 then
     local fstate = remote.call(API, "get_aerospace_state", "player")
     if fstate and fstate.launches == 1 and not st.relaunch_primed and (pad.rocket_parts or 0) >= 1 and (pad.rocket_parts or 0) < 19 then
@@ -469,9 +553,8 @@ function M.step(tick, assert_true, tlog)
     end
   end
 
-  -- Tick 1950: Save-serialize live aerospace state & queue post-launch Infinite SPM Sink `er-infinite-mechanical-drive`!
+  -- Tick 1950: Queue post-launch Infinite SPM Sink `er-infinite-mechanical-drive`!
   if tick == 1950 then
-    pcall(function() game.auto_save("er_pr4e_aerospace") end)
     local pf = game.forces.player
     local inf_tech = pf.technologies["er-infinite-mechanical-drive"]
     if inf_tech and inf_tech.researched then
@@ -497,7 +580,7 @@ function M.step(tick, assert_true, tlog)
     assert_true(fstate ~= nil and fstate.victory == true and summary.ground_victory == true,
       "PR-4e First-Launch Ground Victory: first rocket launch from er-launch-pad achieved ground victory milestone")
     assert_true(fstate ~= nil and (fstate.launches or 0) >= 2 and (summary.rockets_launched or 0) >= 2,
-      string.format("PR-4e Repeatable Automated Launches: er-launch-pad completed %d consecutive automated rocket launches (>= 2)",
+      string.format("Accelerated launch event test: %d launches with prefilled stages (>= 2)",
         fstate and fstate.launches or 0))
     assert_true(ctrl_state ~= nil and (ctrl_state.telemetry_received or 0) >= 4
       and ((st.ctrl.products_finished or 0) >= 2
@@ -507,7 +590,7 @@ function M.step(tick, assert_true, tlog)
 
     if st.is_sa then
       assert_true(st.sa_platform ~= nil and st.sa_platform.valid and st.sa_platform.hub ~= nil,
-        "PR-4e Space Age (#40): er-launch-pad launched directly to Nauvis Space Platform without overriding Space Age end-of-game state")
+        "Space Age dispatch fixture: orbital destination and hub are still valid")
     else
       local returned_telemetry = (st.landing_pad and st.landing_pad.valid
         and st.landing_pad.get_item_count("er-orbital-telemetry") or 0)
@@ -527,7 +610,7 @@ function M.step(tick, assert_true, tlog)
       string.format("PR-4e Infinite SPM Sink Active: shaft-powered Research Center actively advancing er-infinite-mechanical-drive (progress=%.4f)",
         pf.research_progress or 0))
 
-    tlog("=== PR-4e (#38 / #40) ALL MODULAR LAUNCH COMPLEX, GROUND VICTORY & REPEAT-LAUNCH ASSERTIONS PASSED ===")
+    tlog("=== End of accelerated aerospace event checks. See scenario summary for failures. ===")
     return true
   end
 

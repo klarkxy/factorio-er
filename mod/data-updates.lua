@@ -303,11 +303,14 @@ if mods["quality"] then
   }
 
   local function add_flag_once(proto, flag)
-    proto.flags = proto.flags or {}
-    for i = 1, #proto.flags do
-      if proto.flags[i] == flag then return end
+    local flags = proto.flags or {}
+    for i = 1, #flags do
+      if flags[i] == flag then return end
     end
-    proto.flags[#proto.flags + 1] = flag
+    -- Prototypes can share a flags table. Only hopper owners should reject
+    -- native inserters, not their siblings (e.g. the propellant tower).
+    proto.flags = table.deepcopy(flags)
+    proto.flags[#flags + 1] = flag
   end
 
   for _, mname in ipairs(HOPPER_ELIGIBLE_MACHINES) do

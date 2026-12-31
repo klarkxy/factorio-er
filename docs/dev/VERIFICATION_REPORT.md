@@ -1,5 +1,7 @@
 # Engineering Revolution 0.1.0 verification
 
+Historical snapshot. See [the current ground route evidence](GROUND_ROUTE.md) for the wind-powered opening, real flight tests and the new animation pipeline.
+
 [Developer index](README.md) · [Test scenarios](../../mod/scenarios/er-tests/) · [Balance calculations](../../tools/balance/README.md)
 
 The December 30, 2026 local build uses Factorio 2.1.28. All tests use disposable worlds, isolated write paths and separate mod directories. The play profile contains the base game, its built-in content and Engineering Revolution. The test scenarios are excluded from the player zip.

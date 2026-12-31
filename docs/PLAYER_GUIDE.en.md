@@ -1,47 +1,80 @@
-# Player guide
+# Player guide · 0.1.1
 
-[Engineering Revolution](../README.en.md) / Player guide · [简体中文](PLAYER_GUIDE.md)
+[Factorio: Megastructures](../README.en.md) · [简体中文](PLAYER_GUIDE.md) · [Troubleshooting](REFERENCE.en.md)
 
-Choose **Freeplay** to build from scratch. To take apart a working production line, try the [Interactive Sandbox](#interactive-sandbox). On Windows you can start either mode from a [separate play profile](#separate-play-profile).
+Start a Freeplay map to build from scratch. To experiment with a working line first, try the [Interactive Sandbox](#interactive-sandbox). On Windows a [separate play profile](#separate-play-profile) can launch either mode.
 
-## From hand-gathering to your first automated line
+## First automatic line
 
-Freeplay **does not gift pre-built prime movers, mining drills, or furnaces** (vanilla burner drills and stone furnaces are retired). Instead, you land wearing an **Emergency Engineering Suit** pre-fitted with solar panels, a fully charged 20 MJ battery, and a starter personal roboport, plus 10 wear-free construction robots and 10 repair packs so personal blueprint layout and trial-and-error work from tick 0. The crashed spaceship and debris wrecks are passive salvage containers with zero power, crafting, or charging functions — loot them or preserve the ship untouched as a monument.
+You land in an Emergency engineering suit with solar panels, a charged battery and a Starter construction harness. Your inventory includes 10 construction robots and 10 repair packs. The wreck is optional salvage. You start without a drill or a furnace.
 
-### Zero-metal anti-deadlock opening (even inland with zero metal)
+1. **Mine with wind.** Short on metal? Look for recipes marked with wood or stone. One Small Wind Turbine, one Drive Shaft, one Mechanical Mining Drill, one Starter Firebox and one Basic Heat Smelter take **28 wood and 54 stone** together. Include a wooden chest and a wood-and-stone research center for **44 wood and 68 stone in total**. Fuel is extra. Face the drill north over iron ore. Place the north-facing turbine to its left with a one-tile gap. Connect the middle side ports with the shaft and put a chest above the drill.
+2. **Separate fuel and ore.** Place the firebox and smelter edge to edge or connect them with an Industrial Heat Pipe. Feed wood or coal to the firebox. Carry ore to the smelter. At **350 °C in the smelter**, you can make iron plates, copper plates or stone bricks. Smelt 10 iron plates to unlock thermal cards. Salvaged plates do not count.
+3. **Drive research.** Keep smelting. At default cost **the first 10 mechanical cards take 45 iron plates** if you make all 20 gears and 10 metal rods yourself. Handcraft the cards. Connect the Unified Research Center to the turbine’s other side, select **Continuous Belt & Shaft-Driven Logistics** and insert the cards. Research needs an active project and a turning shaft.
+4. **Automate handling.** Belts need no power. Line up pass-through inserters facing the same way and drive the row from either end. Feed ore from a belt, clear the plate output and arrange fuel delivery to the firebox.
 
-Every core starter machine has an alternate wood/stone fallback recipe (marked with a wood or stone corner badge) that outputs the **exact same entity**:
+Try running the drill and research center on one shaft. Limit the ore chest to one open slot. Once it fills and the drill stops, begin research and take the ore out. Compare **shaft speed, torque and research progress**. If both machines slow down, try a shorter shaft, a separate drive or a second turbine. In a straight row keep small turbine centers at least 5 tiles apart to avoid wake loss.
 
-1. **Wind-powered mining**: Harvest wood and stone by hand to craft a **Small Wind Turbine** (90 RPM, 15 N·m), **Drive Shafts**, and a **Mechanical Mining Drill** (12 N·m). Connect the turbine's West/East/South shaft flange to drills placed on iron, copper, and coal deposits for continuous fuel-free mining.
-2. **Separated heat & smelting**: Craft a **Starter Firebox** (max 450°C), **Industrial Heat Pipes**, and a **Basic Heat Smelter** (min 350°C). Place the smelter directly against the firebox or link them via heat pipes, burn wood or coal to cross 350°C, and manually transfer your first mined ore batches to smelt iron and copper plates (smelting 10 iron plates naturally triggers Thermal Practice and unlocks Thermal Science Cards `T`).
-3. **Hand-crafted Mechanical Science & continuous logistics**: Turn your first iron plates into gears and metal rods to hand-craft **10 Mechanical Science Cards (`M`)**. Connect a **Unified Research Center** to your wind shaft and research **Continuous Belt & Shaft-Driven Logistics** (`er-continuous-logistics`) to unlock **unpowered** transport belts, underground belts, and splitters alongside W/E pass-through shaft-powered **Mechanical Pass-Through Inserters** (powering one end drives the entire row, drawing torque only while swinging).
+## Research and expansion
 
-## Eight flat discipline cards & electrification
+Open the book at the top left. **Next step** skips research your team has completed. **First rocket** previews one possible order. Independent projects can run in parallel. **Milestones** record discoveries. Press **Esc** to close the book.
 
-- Research uses **8 flat, tierless discipline science cards** (Mechanical `M`, Thermal `T`, Material `A`, Fluid `F`, Chemical `H`, Electrical `E`, Optical `O`, Control `C`). `M` is hand-craftable from tick 0; the other seven unlock automatically via engineering-practice milestones once their prerequisite discipline tech is reached (`T`: smelt 10 iron plates from tick 0; `A`: smelt 5 steel plates after Alloy Smelting; `F`: produce 500 steam after Steam Engineering; `H`: craft 5 sulfur after Distillation Processing; `E`: build 1 shaft generator after Electrification; `O`: craft 5 optical glass blanks after Optical Glassmaking; `C`: craft 10 electronic circuits after Electrification).
-- The **Unified Research Center** accepts all 8 cards and requires external mechanical shaft rotation (60 RPM = 1.0x researching speed; pauses cleanly at 0 RPM). Technologies consume only the cards matching their disciplines, leaving Optics and Control completely optional on the path to orbital rocket launch.
-- Scale up with 2:1 gearboxes, shoreline waterwheels and excavated millraces, heat-pipe steam engines, or internal combustion engines, then unlock electrification to transmit power long-distance via shaft alternators and industrial electric motors (with deliberate conversion losses and zero downstream rebuilds).
+The Unified Research Center accepts eight discipline cards. Supply only those listed for the selected technology. Base speed is 60 RPM. Mechanical cards are available immediately. For other disciplines, complete any prerequisite listed below and perform the indicated action.
 
-**To check supply**, hover over a Unified Research Center and read **Made / used** under **Surface · last minute**. The figures cover your team’s production and consumption across all qualities on that surface. A reading of `4 / 6` means you used two more cards than you made in the last minute. Stocks or imports can cover the difference.
+| Card | Unlock | One production route |
+| --- | --- | --- |
+| Mechanical M | From the start | Gears and rods, by hand or in a Mechanical Assembler |
+| Thermal T | Smelt 10 iron plates | In a Mechanical Assembler, use 2 copper plates, 1 heat pipe and 1 coal for 2 cards |
+| Material A | Produce 5 steel plates after alloy smelting | Steel, copper and stone bricks in an assembler or crusher |
+| Fluid F | Produce 500 steam after steam research | Pipes, gears and steam. Feed steam from the north into a north-facing Mechanical Assembler |
+| Electrical E | Build 1 shaft-driven generator after electrification | Electronic circuits, coils and copper plates in an assembler or lathe |
+| Chemical H | Produce 5 sulfur after distillation | Sulfur, glass sheets and petroleum gas or coal gas. Match the recipe to the gas |
+| Optical O · optional | Make 5 optical glass blanks after optical glassmaking | Glass blanks, steel and copper plates in a beam-driven processor |
+| Control C · optional | Make 10 electronic circuits after electrification | Electronic circuits, bearings and copper cable in an assembler or lathe |
 
-## Reading the machines
+- **First steam branch.** Mechanical transmission costs 15 M cards. Steam research requires that technology and thermal practice, then 25 each of M and T by default. Face the boiler north. Water enters from either side, heat from the south and steam leaves north. The heat inlet needs 165 °C.
+- **First steel.** Research crushing and forced draft, then alloy smelting. Connect a Forced-Draft Combustion Chamber to an Industrial Alloy Smelter and feed iron plates. Steel requires 750 °C. A starter firebox tops out at 450 °C. Crush stone on a separate line and smelt the sand into glass.
+- **First long-distance drive.** Steam and precision machining lead to electrification. Drive a generator, run poles to a motor and reconnect the existing workshop shaft. Waterwheels, combustion engines and flywheels are optional.
 
-| What you see | What to check |
+**Recovering ore.** A crusher takes four mineral tailings and four iron or copper ore and returns five ore of the selected kind. Send four back and one to the furnace. Without tailings, send ore straight to smelting. Older layouts with only an ore input can add a tailings feed or bypass this machine.
+
+## When a machine stops
+
+Hover over it. Read **Live Engineering Readings** and **Next-Step Troubleshooting** on the left. Machines with controls pin automatically. Click **Switch** and hover over another target, including a shaft or heat pipe without a separate window.
+
+| Symptom | What to check first |
 | --- | --- |
-| Green square in Alt mode | The machine is running. Flywheels also light up while charging or discharging. |
-| Amber dash | Standby. Check the recipe, input and output space. A power source may be waiting for demand. |
-| Red vertical bar | Power shortage. Check the shaft and clutch, steam supply or electric grid as appropriate. |
-| Inspector stays on the last machine | Devices with controls pin automatically. Unpin the panel or click its target button and hover briefly over a new machine. |
+| Whole row slows down | Compare shaft speed and torque. Disconnect a secondary line. If two gearbox paths form a loop, check their overall ratios |
+| Only one machine stops | Check recipe, inputs, output space and enable conditions. For a smelter check its own temperature |
+| Cards present, research idle | Verify every required card and the shaft speed. Statistics from the last minute cover your team on this surface across all qualities |
+| Protective trip | Restore power, cooling or reflux as indicated and watch the recovery reading. Keep heat and byproduct outlets working |
 
-The **book** button at the top left opens the Engineering Handbook. **Next step** follows your research and working equipment. You can also browse the main route, side routes and milestones. Press **Esc** to close it. Milestones record team discoveries. Research progresses independently.
+After electrification the wrench opens [Engineering tenders](PROJECTS.en.md). One contract can run per team. Closing the panel leaves its clock running. You keep the goods and can skip tenders entirely.
 
-After electrification, the **wrench** opens [Engineering tenders](PROJECTS.en.md). The 13 topics unlock progressively. Bids are optional, with one active bid per team. You keep the goods. Closing the board leaves the timer running. Hover over the wrench to track progress.
+## Launch complex
+
+Research Aerospace Structural Frames & Stage Assembly and Rocket Propellants & Umbilical Conditioning alongside Industrial Electronics. The two paths meet at **Modular Rocket Launch Complex**, which costs 250 each of M, A, T, F, H and E by default. Ordinary materials and normal quality work. You can skip circuit wiring, optics, cryogenics, specialty alloys, nuclear power and particle acceleration.
+
+| Facility | First launch setup |
+| --- | --- |
+| Rocket Stage Assembly Bay · 5×5 | Pipe lubricant into a side port. Each standard stage takes 5 low density structures, 2 precision frames, 2 steel plates and 20 lubricant. Prepare a separate telemetry payload |
+| Propellant Umbilical Tower · 3×3 | Condition 2 rocket fuel and 50 water into 100 propellant. Connect the outlet to the center of the pad’s south, west or east side |
+| Launch Control & Telemetry Center · 3×3 | Same team and surface, within 24 tiles of the pad, center to center. Maintain power and satisfy any enable conditions. For telemetry, select decoding or recovery in advance and leave room in the input |
+| Modular Heavy Launch Pad · 9×9 | Connect power and insert stages. Each integration takes 100 propellant. Without productivity bonuses, plan for 20 stages and 2,000 propellant. At 20/20 check cargo and launch settings |
+
+**In the base game or with Quality alone**, load an Orbital Telemetry Payload. The first successful launch wins and you can continue playing. **With Space Age**, deliver cargo to platforms. The launch counts as a ground milestone. The final objective remains reaching the solar system edge.
+
+Keep supplying the pad for repeat launches. Decode each telemetry package for 2 of each of the six core cards. Launch complex research leads to five infinite technologies, some with additional specialty prerequisites. Joint trials have no effect on victory.
 
 ## Interactive Sandbox
 
-Go to **Singleplayer → New game → Mod scenarios** and select **Engineering Revolution — Interactive Sandbox**. It has a separate save, unlocked research and automatic supply and collection. You’ll need to rebuild any equipment you remove.
+Go to **Singleplayer → New game → Mod scenarios** and select **Factorio: Megastructures — Interactive Sandbox**. It has a separate save, unlocked research and automatic supply and collection. You’ll need to rebuild any equipment you remove.
 
-Exit vehicles and remote view before picking a stop in the **Workshop guide** at the top left. A yellow ring marks the control. Select the same stop to locate it again. At **Shafts**, disengage and re-engage the clutch below the wheel and watch the upper gear assembler. At **Defense**, click **Add exhaust** and watch the tower reduce local pollution. Targets appear only on request.
+Exit vehicles and remote view, then pick a stop in the **Workshop guide** at the top left. Select the same stop again to return.
+
+- **Wind-powered opening.** Follow the shaft from the turbine to the drill. Trace fuel to the firebox and ore to the smelter. Compare the readings at the source and the machine.
+- **Stop 6 · Launch complex.** Follow stages out of the assembly bay and propellant out of the tower. Watch launch control authorize the pad, then compare the launch count before and after liftoff. Stay for the next rocket. If assembly stalls, check [control, stage and propellant supply](REFERENCE.en.md#launch-complex-and-tenders).
+- **Other workshops.** Open and close the clutch at the shaft demonstration. In the defense area, add exhaust to test scrubbing. Targets appear only on request.
 
 ## Installation paths
 
@@ -71,30 +104,21 @@ The profile starts in Simplified Chinese. Its shortcuts have Chinese labels.
 
 | Shortcut | What it opens |
 | --- | --- |
-| 工程革命 · 标准开局 | A fresh start from `Riverside.zip` with standard terrain and enemies. Save your progress under a new name. |
-| 工程革命 · 继续游戏 | The profile’s main menu, where you can continue your own save. |
-| 工程革命 · 互动沙盒 | The demonstration factory. |
+| 异星工厂：巨构 · 标准开局 | A fresh start from `Riverside.zip` with standard terrain and enemies. Save your progress under a new name. |
+| 异星工厂：巨构 · 继续游戏 | The profile’s main menu, where you can continue your own save. |
+| 异星工厂：巨构 · 互动沙盒 | The demonstration factory. |
 
-By default only the base game and Engineering Revolution are enabled. Append `-SpaceAge` for Quality, Elevated Rails and Space Age, or `-Seed` followed by a different map seed. Use `-PackageOnly` to build just the mod archive. Choose a new directory for each profile.
+By default only the base game and Factorio: Megastructures are enabled. Append `-SpaceAge` for Quality, Elevated Rails and Space Age, or `-Seed` followed by a different map seed. Use `-PackageOnly` to build just the mod archive. Choose a new directory for each profile.
 
 ## Mod settings
 
 | Scope | Settings and defaults |
 | --- | --- |
-| Per player | Engineering inspector defaults to **Hover or open**. Choose **Open only** or **Off**. In Open only mode, the target button can select a machine without a window. |
+| Per player | Engineering inspector defaults to **Hover or open**. Choose **Open only** or **Off**. In Open only mode, the Switch button can select a machine without a window. |
 | Per player | Range and path overlays are on. The default overlay radius is 32 tiles, adjustable from 8 to 96. |
 | Map | Mechanical networks update every 15 ticks by default. Values from 1 to 60 are allowed. Lower values respond faster. |
 | Startup | Machine RPM Cap defaults to 0 (uncapped). Replace Main Menu Simulations is on. Disabling it mixes mod scenes with the regular rotation. |
 
 ## Further help
 
-[Troubleshooting](REFERENCE.en.md) · [Defense, pollution and interlocks](DEFENSE.en.md) · [Armor and portable equipment](ARMOR.en.md) · [Engineering tenders](PROJECTS.en.md)
-
-<details>
-<summary>Content list and late-game guides (spoilers)</summary>
-
-The ground endgame centers on a **four-building modular launch complex**: the **Rocket Stage Assembly Bay** (`5×5`, manufacturing modular rocket stages and orbital science payloads from common `[CORE]` materials, with optional aluminum and titanium-superalloy high-yield routes), **Propellant Umbilical Tower** (`3×3`, conditioning rocket fuel into piped conditioned propellant, with an optional sub-zero coolant route), **Launch Control & Telemetry Center** (`3×3`, standing powered within 24 tiles to arm the pad while receiving and decoding orbital telemetry packages into multi-discipline science cards), and **Modular Heavy Launch Pad** (`9×9`, integrating 20 rocket stages and 2,000 conditioned propellant).
-
-Your **first successful rocket launch** from the Modular Heavy Launch Pad wins the ground campaign (optics, circuit/ONI control, cryogenics, specialty alloys, and particle acceleration remain completely optional; when Space Age is enabled, the launch pad dispatches directly to orbital platforms without overriding Space Age’s end-of-game victory). After winning, sustain automated repeatable launches and feed the five multi-discipline infinite technologies to benchmark long-term megastructure throughput. [Resource and time estimates](BALANCE.en.md) explain the planning assumptions.
-
-</details>
+[Troubleshooting](REFERENCE.en.md) · [Defense and pollution](DEFENSE.en.md) · [Armor and equipment](ARMOR.en.md) · [Optional tenders](PROJECTS.en.md) · [Legacy joint trials](TRIAL.en.md) · [Research costs and historical estimates](BALANCE.en.md)

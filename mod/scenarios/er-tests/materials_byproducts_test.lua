@@ -442,7 +442,18 @@ function M.setup_live_rigs(surface, assert_true)
   lds_titanium.insert({ name = "copper-plate", count = 80 })
   lds_titanium.insert({ name = "plastic-bar", count = 60 })
 
+  -- One finite batch of tailings must not turn into a self-feeding ore loop.
+  local recovery = {}
+  for i, ore in ipairs({"iron-ore", "copper-ore"}) do
+    local x = 224.5 + (i-1)*9
+    place(surface, {name="er-electric-motor", position={x,32.5}}, assert_true)
+    local mill = place(surface, {name="er-crusher-screener", position={x+3,32.5}}, assert_true)
+    mill.set_recipe("er-crush-" .. ore)
+    assert_true(mill.insert{name=ore, count=4} == 4, "Recovery input: " .. ore)
+    recovery[ore] = mill
+  end
   rigs = {
+    recovery = recovery,
     crusher = crusher,
     inc = inc,
     ore_chest_1 = ore_chest_1,
@@ -478,7 +489,23 @@ end
 -- 3. Live Tick Verification
 -- ============================================================================
 function M.on_tick(tick, surface, assert_true, tlog)
-  local _ = surface
+  if tick == 270 or tick == 570 or tick == 1140 then
+    for ore, mill in pairs(rigs.recovery) do
+      local out = mill.get_output_inventory()
+      if tick == 270 then
+        assert_true(mill.products_finished == 0 and out.is_empty(), "Raw ore alone cannot multiply: " .. ore)
+        assert_true(mill.insert{name="er-mineral-tailings",count=4} == 4, "Tailings input: " .. ore)
+      elseif tick == 570 then
+        assert_true(mill.products_finished == 1 and out.get_item_count(ore) == 5,
+          "Four tailings yield one net ore: " .. ore)
+        local returned = out.remove{name=ore,count=4}
+        assert_true(returned == 4 and mill.insert{name=ore,count=returned} == 4, "Return four " .. ore)
+      else
+        assert_true(mill.products_finished == 1 and out.get_item_count(ore) == 1,
+          "No second batch after exhausting tailings: " .. ore)
+      end
+    end
+  end
   if tick ~= 1140 then
     return false
   end

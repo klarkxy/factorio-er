@@ -10,6 +10,7 @@
 --   er-shaft-corner, er-shaft-junction, er-power-splitter
 
 local gfx = require("prototypes.sounds_and_sprites")
+local works = require("prototypes.works")
 
 local FULL_EFFECTS = { "speed", "consumption", "productivity", "pollution", "quality" }
 
@@ -36,10 +37,10 @@ end
 
 -- Helper: clone storage-tank pictures structure cleanly for steam prime movers
 local steam_engine_pictures = table.deepcopy(data.raw["storage-tank"]["storage-tank"].pictures)
-steam_engine_pictures.picture = gfx.entity_sprite_4way("er-steam-engine", 3, 3)
+steam_engine_pictures.picture = works.picture("er-steam-engine")
 
 local hp_turbine_pictures = table.deepcopy(data.raw["storage-tank"]["storage-tank"].pictures)
-hp_turbine_pictures.picture = gfx.entity_sprite_4way("er-high-pressure-turbine", 3, 5)
+hp_turbine_pictures.picture = works.picture("er-high-pressure-turbine")
 
 -- Helper: clone circuit connector definition from small-lamp for er-clutch
 local base_lamp = data.raw["lamp"]["small-lamp"]
@@ -51,183 +52,24 @@ local shaft_housing_variations = {}
 local rotor_animations = {}
 
 for mask = 0, 15 do
-  local mtag = string.format("%02d", mask)
-  local mstem = "__engineering-revolution__/graphics/pilot/er-shaft/er-shaft-m" .. mtag
-  shaft_housing_variations[mask + 1] = {
-    layers = {
-      {
-        filename = mstem .. "-base.png",
-        priority = "high",
-        width = 128,
-        height = 128,
-        scale = 0.5
-      },
-      {
-        filename = mstem .. "-base-shadow.png",
-        priority = "high",
-        width = 128,
-        height = 128,
-        scale = 0.5,
-        draw_as_shadow = true
-      }
-    }
-  }
-
-  rotor_animations[#rotor_animations + 1] = {
-    type = "animation",
-    name = "er-shaft-rotor-" .. mask,
-    filename = mstem .. "-rotor.png",
-    priority = "high",
-    width = 128,
-    height = 128,
-    frame_count = 16,
-    line_length = 8,
-    scale = 0.5
-  }
+  local id = string.format("er-shaft-%02d", mask)
+  shaft_housing_variations[mask+1] = works.still(id)
+  rotor_animations[#rotor_animations+1] = works.rotor(id, "er-shaft-rotor-" .. mask)
 end
 
-for _, dir_suf in ipairs({ "n", "e", "s", "w" }) do
-  rotor_animations[#rotor_animations + 1] = {
-    type = "animation",
-    name = "er-gearbox-rotor-" .. dir_suf,
-    filename = "__engineering-revolution__/graphics/pilot/er-gearbox/er-gearbox-" .. dir_suf .. "-anim.png",
-    priority = "high",
-    width = 128,
-    height = 128,
-    frame_count = 16,
-    line_length = 8,
-    scale = 0.5
-  }
-
-  rotor_animations[#rotor_animations + 1] = {
-    type = "animation",
-    name = "er-waterwheel-rotor-" .. dir_suf,
-    layers = {
-      {
-        filename = "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-" .. dir_suf .. "-anim.png",
-        priority = "high",
-        width = 320,
-        height = 320,
-        frame_count = 24,
-        line_length = 8,
-        scale = 0.5
-      },
-      {
-        filename = "__engineering-revolution__/graphics/pilot/er-waterwheel/er-waterwheel-" .. dir_suf .. "-anim-shadow.png",
-        priority = "high",
-        width = 320,
-        height = 320,
-        frame_count = 24,
-        line_length = 8,
-        scale = 0.5,
-        draw_as_shadow = true
-      }
-    }
-  }
-
-  rotor_animations[#rotor_animations + 1] = {
-    type = "animation",
-    name = "er-windmill-rotor-" .. dir_suf,
-    layers = {
-      {
-        filename = "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-" .. dir_suf .. "-anim.png",
-        priority = "high",
-        width = 320,
-        height = 320,
-        frame_count = 24,
-        line_length = 8,
-        scale = 0.5
-      },
-      {
-        filename = "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-" .. dir_suf .. "-anim-shadow.png",
-        priority = "high",
-        width = 320,
-        height = 320,
-        frame_count = 24,
-        line_length = 8,
-        scale = 0.5,
-        draw_as_shadow = true
-      }
-    }
-  }
+for _, direction in ipairs({ "n", "e", "s", "w" }) do
+  for _, id in ipairs({"er-gearbox", "er-waterwheel", "er-windmill"}) do
+    rotor_animations[#rotor_animations+1] = works.rotor(id, id .. "-rotor-" .. direction)
+  end
 end
 
--- Upgrade-safety alias so retained LuaRenderObjects in existing saves never fail animation lookup before tick-1 refresh
-rotor_animations[#rotor_animations + 1] = {
-  type = "animation",
-  name = "er-windmill-rotor",
-  layers = {
-    {
-      filename = "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-n-anim.png",
-      priority = "high",
-      width = 320,
-      height = 320,
-      frame_count = 24,
-      line_length = 8,
-      scale = 0.5
-    },
-    {
-      filename = "__engineering-revolution__/graphics/pilot/er-windmill/er-windmill-n-anim-shadow.png",
-      priority = "high",
-      width = 320,
-      height = 320,
-      frame_count = 24,
-      line_length = 8,
-      scale = 0.5,
-      draw_as_shadow = true
-    }
-  }
-}
+-- Old saves may briefly retain this name until the first mechanical sample.
+rotor_animations[#rotor_animations + 1] = works.rotor("er-windmill", "er-windmill-rotor")
 
-rotor_animations[#rotor_animations + 1] = {
-  type = "animation",
-  name = "er-hand-crank-rotor",
-  filename = "__engineering-revolution__/graphics/entity/er-hand-crank-rotor.png",
-  priority = "high",
-  width = 128,
-  height = 128,
-  frame_count = 16,
-  line_length = 16,
-  scale = 0.5
-}
-
-rotor_animations[#rotor_animations + 1] = {
-  type = "animation",
-  name = "er-large-windmill-rotor",
-  layers = {
-    {
-      filename = "__engineering-revolution__/graphics/entity/er-large-windmill-rotor.png",
-      priority = "high",
-      width = 320,
-      height = 320,
-      frame_count = 16,
-      line_length = 16,
-      scale = 0.5
-    },
-    {
-      filename = "__engineering-revolution__/graphics/entity/er-large-windmill-rotor-shadow.png",
-      priority = "high",
-      width = 320,
-      height = 320,
-      frame_count = 16,
-      line_length = 16,
-      scale = 0.5,
-      draw_as_shadow = true
-    }
-  }
-}
-
-rotor_animations[#rotor_animations + 1] = {
-  type = "animation",
-  name = "er-combustion-engine-rotor",
-  filename = "__engineering-revolution__/graphics/entity/er-combustion-engine-rotor.png",
-  priority = "high",
-  width = 192,
-  height = 192,
-  frame_count = 16,
-  line_length = 16,
-  scale = 0.5
-}
+for _, id in ipairs({"er-combustion-engine", "er-steam-engine", "er-flywheel", "er-generator",
+                       "er-electric-motor", "er-blower", "er-electric-fan", "er-hand-crank", "er-large-windmill", "er-high-pressure-turbine"}) do
+  rotor_animations[#rotor_animations + 1] = works.rotor(id, id .. "-rotor")
+end
 
 data:extend(rotor_animations)
 
@@ -290,6 +132,7 @@ local function make_mechanical_inserter(name, base_name, peak_watts, tint)
   for _, key in ipairs({ "hand_base_picture", "hand_closed_picture", "hand_open_picture", "platform_picture" }) do
     tint_sprite_node(ins[key], tint)
   end
+  ins.platform_picture = works.picture("er-mechanical-inserter")
   return ins
 end
 
@@ -325,7 +168,7 @@ ug_shaft.fluid_box = {
     }
   }
 }
-ug_shaft.pictures = gfx.entity_sprite_4way("er-underground-shaft", 1, 1)
+ug_shaft.pictures = works.picture("er-underground-shaft")
 
 local mech_inserter = make_mechanical_inserter(
   "er-mechanical-inserter",
@@ -352,7 +195,7 @@ data:extend({
     max_health = 180,
     collision_box = { { -0.8, -0.8 }, { 0.8, 0.8 } },
     selection_box = { { -1.0, -1.0 }, { 1.0, 1.0 } },
-    picture = gfx.entity_sprite_4way("er-hand-crank", 2, 2),
+    picture = works.picture("er-hand-crank"),
     working_sound = gfx.working_sound("mechanical")
   },
 
@@ -366,7 +209,7 @@ data:extend({
     max_health = 280,
     collision_box = { { -1.2, -1.2 }, { 1.2, 1.2 } },
     selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
-    picture = gfx.pilot_sprite_4way("er-windmill", 320),
+    picture = works.picture("er-windmill"),
     working_sound = gfx.working_sound("mechanical")
   },
 
@@ -391,7 +234,7 @@ data:extend({
     allowed_effects = FULL_EFFECTS,
     effect_receiver = make_effect_receiver(),
     vector_to_place_result = { 0, -2.85 },
-    graphics_set = gfx.crafting_graphics_set("er-large-windmill", 5, 5),
+    graphics_set = { animation=works.picture("er-large-windmill") },
     working_sound = gfx.working_sound("mechanical")
   },
 
@@ -419,7 +262,7 @@ data:extend({
         colliding_tiles = { layers = {} }
       }
     },
-    picture = gfx.pilot_sprite_4way("er-waterwheel", 320),
+    picture = works.picture("er-waterwheel"),
     working_sound = gfx.working_sound("mechanical")
   },
 
@@ -456,7 +299,7 @@ data:extend({
       }
     },
     fluid_boxes_off_when_no_fluid_recipe = false,
-    graphics_set = gfx.crafting_graphics_set("er-combustion-engine", 3, 3),
+    graphics_set = {animation=works.picture("er-combustion-engine")},
     working_sound = gfx.working_sound("mechanical")
   },
 
@@ -536,7 +379,7 @@ data:extend({
     max_health = 160,
     collision_box = { { -0.4, -0.4 }, { 0.4, 0.4 } },
     selection_box = { { -0.5, -0.5 }, { 0.5, 0.5 } },
-    picture = gfx.pilot_sprite_4way("er-gearbox", 128),
+    picture = works.picture("er-gearbox"),
     working_sound = gfx.working_sound("mechanical")
   },
 
@@ -554,8 +397,8 @@ data:extend({
     energy_source = { type = "void" },
     energy_usage_per_tick = "1W",
     light = { intensity = 0, size = 0 },
-    picture_off = gfx.entity_sprite("er-clutch", 1, 1, { tint = { r = 0.55, g = 0.55, b = 0.55, a = 1.0 } }),
-    picture_on = gfx.entity_sprite("er-clutch", 1, 1),
+    picture_off = works.still("er-clutch", { r=.49, g=.45, b=.42, a=1 }),
+    picture_on = works.still("er-clutch"),
     circuit_connector = clutch_circuit_connector,
     circuit_wire_max_distance = clutch_wire_dist
   },
@@ -581,7 +424,7 @@ data:extend({
     allowed_effects = FULL_EFFECTS,
     effect_receiver = make_effect_receiver(),
     vector_to_place_result = { 0, -1.85 },
-    graphics_set = gfx.crafting_graphics_set("er-flywheel", 3, 3),
+    graphics_set = {animation=works.picture("er-flywheel")},
     working_sound = gfx.working_sound("mechanical")
   },
 
@@ -608,7 +451,7 @@ data:extend({
     energy_source = { type = "void" },
     allowed_effects = FULL_EFFECTS,
     effect_receiver = make_effect_receiver(),
-    graphics_set = { animation = gfx.pilot_animation_4way("er-mechanical-drill", 320, 24, 8) },
+    graphics_set = works.machine("er-mechanical-drill", .58),
     working_sound = gfx.working_sound("mechanical")
   },
 
@@ -648,7 +491,7 @@ data:extend({
       }
     },
     fluid_boxes_off_when_no_fluid_recipe = false,
-    graphics_set = { animation = gfx.pilot_animation_4way("er-mechanical-assembler", 320, 24, 8) },
+    graphics_set = works.machine("er-mechanical-assembler"),
     working_sound = gfx.working_sound("mechanical")
   },
 
@@ -744,9 +587,7 @@ data:extend({
       }
     },
     fluid_boxes_off_when_no_fluid_recipe = false,
-    graphics_set = gfx.crafting_graphics_set("er-rolling-mill", 3, 3, {
-      tint = { r = 0.86, g = 0.78, b = 0.64, a = 1.0 }
-    }),
+    graphics_set = works.machine("er-crusher-screener", .51),
     working_sound = gfx.working_sound("mechanical")
   },
 
@@ -779,9 +620,7 @@ data:extend({
       }
     },
     fluid_boxes_off_when_no_fluid_recipe = false,
-    graphics_set = gfx.crafting_graphics_set("er-mechanical-assembler", 3, 3, {
-      tint = { r = 0.76, g = 0.86, b = 0.96, a = 1.0 }
-    }),
+    graphics_set = works.machine("er-precision-lathe", .39),
     working_sound = gfx.working_sound("mechanical")
   }
 })
@@ -823,19 +662,7 @@ if base_lab then
     "er-card-optical",
     "er-card-control"
   }
-  local function tint_lab_anim(anim, tint)
-    if type(anim) ~= "table" then return end
-    if anim.layers then
-      for _, layer in ipairs(anim.layers) do
-        if not layer.draw_as_shadow and not layer.draw_as_glow and not layer.draw_as_light then
-          layer.tint = tint
-        end
-      end
-    elseif not anim.draw_as_shadow then
-      anim.tint = tint
-    end
-  end
-  tint_lab_anim(rc.on_animation, { r = 0.94, g = 0.82, b = 0.62, a = 1.0 })
-  tint_lab_anim(rc.off_animation, { r = 0.86, g = 0.76, b = 0.58, a = 1.0 })
+  rc.on_animation = works.lab(rc.name, true)
+  rc.off_animation = works.lab(rc.name, false)
   data:extend({ rc })
 end

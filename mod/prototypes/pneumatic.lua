@@ -7,6 +7,7 @@
 --   - er-air-duct (piped airflow retired; never craftable and never channels airflow at runtime)
 
 local gfx = require("prototypes.sounds_and_sprites")
+local works = require("prototypes.works")
 
 local FULL_EFFECTS = { "speed", "consumption", "productivity", "pollution", "quality" }
 
@@ -81,11 +82,8 @@ er_cooling_fin.heat_buffer = {
 }
 
 if gfx.USE_CUSTOM_SPRITES then
-  local fin_sp = gfx.entity_sprite("er-cooling-fin", 1, 1)
-  local fin_glow = gfx.entity_sprite("er-cooling-fin", 1, 1, {
-    tint = { r = 0.55, g = 0.85, b = 1.0, a = 0.6 },
-    no_shadow = true
-  })
+  local fin_sp = works.still("er-cooling-fin")
+  local fin_glow = works.still("er-cooling-fin", {r=.55,g=.85,b=1,a=.6}).layers[1]
   local conn, glow = {}, {}
   for _, key in ipairs(HEAT_PIPE_SPRITE_KEYS) do
     conn[key] = table.deepcopy(fin_sp)
@@ -119,7 +117,7 @@ data:extend({
     allowed_effects = FULL_EFFECTS,
     effect_receiver = make_effect_receiver(),
     vector_to_place_result = { 0, -1.35 },
-    graphics_set = gfx.crafting_graphics_set("er-blower", 2, 2),
+    graphics_set = {animation=works.picture("er-blower")},
     working_sound = gfx.working_sound("pneumatic")
   },
 
@@ -148,7 +146,7 @@ data:extend({
     allowed_effects = FULL_EFFECTS,
     effect_receiver = make_effect_receiver(),
     vector_to_place_result = { 0, -1.35 },
-    graphics_set = gfx.crafting_graphics_set("er-electric-fan", 2, 2),
+    graphics_set = {animation=works.picture("er-electric-fan")},
     working_sound = gfx.working_sound("pneumatic")
   },
 

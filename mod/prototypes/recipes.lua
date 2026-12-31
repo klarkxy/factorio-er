@@ -46,26 +46,7 @@ local function item_ing(name, amount)
 end
 
 local function fallback_recipe_icons(product, domain, badge_item)
-  local layers
-  if product == "er-firebox" then
-    local mark = table.deepcopy(gfx.icons("er-heat-pipe", "thermal")[1])
-    mark.scale = 0.28
-    mark.shift = { 8, 8 }
-    layers = {
-      { icon = "__base__/graphics/icons/stone-furnace.png", icon_size = 64 },
-      mark
-    }
-  elseif product == "er-basic-smelter" then
-    local mark = table.deepcopy(gfx.icons("er-heat-pipe", "thermal")[1])
-    mark.scale = 0.28
-    mark.shift = { 8, 8 }
-    layers = {
-      { icon = "__base__/graphics/icons/steel-furnace.png", icon_size = 64 },
-      mark
-    }
-  else
-    layers = table.deepcopy(gfx.icons(product, domain))
-  end
+  local layers = gfx.icons(product, domain)
   layers[#layers + 1] = {
     icon = "__base__/graphics/icons/" .. (badge_item or "wood") .. ".png",
     icon_size = 64,
@@ -809,7 +790,7 @@ local universal_intermediate_recipes = {
     auto_recycle = false,
     icons = {
       { icon = "__base__/graphics/icons/iron-gear-wheel.png", icon_size = 64 },
-      { icon = "__engineering-revolution__/graphics/pilot/icons/er-mechanical-assembler.png", icon_size = 64, scale = 0.23, shift = { 8, 8 }, tint = { r = 0.76, g = 0.86, b = 0.96, a = 1.0 } }
+      { icon = "__engineering-revolution__/graphics/works/precision-lathe/icon.png", icon_size = 64, scale = 0.23, shift = { 8, 8 }, tint = { r = 0.76, g = 0.86, b = 0.96, a = 1.0 } }
     },
     subgroup = "er-intermediates",
     order = "00[iron-gear-wheel]-b[lathe]",
@@ -1072,16 +1053,16 @@ local universal_intermediate_recipes = {
     categories = { "er-crushing-screening" },
     enabled = false,
     energy_required = 2.5,
-    allow_productivity = true,
+    allow_productivity = false,
     allow_decomposition = false,
     auto_recycle = false,
     icons = {
       { icon = "__base__/graphics/icons/iron-ore.png", icon_size = 64 },
-      { icon = "__engineering-revolution__/graphics/icons/er-rolling-mill.png", icon_size = 64, scale = 0.23, shift = { 8, 8 } }
+      { icon = "__engineering-revolution__/graphics/works/crusher-screener/icon.png", icon_size = 64, scale = 0.23, shift = { 8, 8 } }
     },
     subgroup = "er-intermediates",
     order = "06c[beneficiation]-a[iron]",
-    ingredients = { item_ing("iron-ore", 4) },
+    ingredients = { item_ing("iron-ore", 4), item_ing("er-mineral-tailings", 4) },
     results = {
       { type = "item", name = "iron-ore", amount = 5, ignored_by_productivity = 4 }
     }
@@ -1092,16 +1073,16 @@ local universal_intermediate_recipes = {
     categories = { "er-crushing-screening" },
     enabled = false,
     energy_required = 2.5,
-    allow_productivity = true,
+    allow_productivity = false,
     allow_decomposition = false,
     auto_recycle = false,
     icons = {
       { icon = "__base__/graphics/icons/copper-ore.png", icon_size = 64 },
-      { icon = "__engineering-revolution__/graphics/icons/er-rolling-mill.png", icon_size = 64, scale = 0.23, shift = { 8, 8 } }
+      { icon = "__engineering-revolution__/graphics/works/crusher-screener/icon.png", icon_size = 64, scale = 0.23, shift = { 8, 8 } }
     },
     subgroup = "er-intermediates",
     order = "06c[beneficiation]-b[copper]",
-    ingredients = { item_ing("copper-ore", 4) },
+    ingredients = { item_ing("copper-ore", 4), item_ing("er-mineral-tailings", 4) },
     results = {
       { type = "item", name = "copper-ore", amount = 5, ignored_by_productivity = 4 }
     }
@@ -2510,7 +2491,8 @@ local function disposal_icons(base_layers, sink_id, sink_domain)
 end
 
 local function base_item_icon(name)
-  local proto = data.raw.item[name] or data.raw.fluid[name]
+  local proto = data.raw.item[name] or data.raw.fluid[name] or data.raw.ammo[name]
+    or data.raw.capsule[name] or data.raw.tool[name] or data.raw.module[name]
   if proto and proto.icons then
     return table.deepcopy(proto.icons)
   elseif proto and proto.icon then

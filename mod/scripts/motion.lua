@@ -3,29 +3,28 @@
 local M = {}
 local bus
 local S = defines.entity_status
+local links = require("scripts.util.launch_links")
 
--- Offsets from the centre of the original artwork (64 px per tile). Directional
--- variants move the pipe/shaft connections, not the chassis or the wheel hubs.
-local function mount(kind, lamp_x, lamp_y, animation, x, y, frames)
-  return {
-    kind = kind, lens = { lamp_x / 64, lamp_y / 64 },
-    animation = animation and ("er-motion-" .. animation),
-    hub = animation and { x / 64, y / 64 }, frames = frames
-  }
+-- The client draws the moving assemblies. Alt-mode lamps are a separate
+-- diagnostic channel. Only the powered dish and standalone fan need a motor
+-- outside the native crafting animations and the shaft simulation.
+local function mount(kind, lamp_x, lamp_y)
+  return { kind=kind, lens={lamp_x/64, lamp_y/64} }
 end
 
--- Pilot entities with real Blender 5.2 mechanism animations (`er-waterwheel`,
--- `er-mechanical-assembler`, `er-mechanical-drill`) mount Alt-only status diodes
--- with zero legacy static-glint overlays (#29 / #003 / #009).
 local machines = {
+  ["er-launch-control-station"] = mount("station", 43, 56),
   ["er-waterwheel"]           = mount("water",     38,  62),
-  ["er-flywheel"]             = mount("flywheel",  34,  60, "rim",      -1,  -1, 32),
-  ["er-steam-engine"]         = mount("steam",    -55,  66, "pinion",   40,  14, 16),
+  ["er-flywheel"]             = mount("flywheel",  34,  60),
+  ["er-steam-engine"]         = mount("steam",    -55,  66),
   ["er-mechanical-assembler"] = mount("machine",   55,  55),
   ["er-mechanical-drill"]     = mount("machine",  -59,  62),
-  ["er-rolling-mill"]         = mount("machine",   44,  47, "roller",  -35, -65, 16),
-  ["er-blower"]               = mount("blower",     0,  40, "impeller",  4,  -2, 24),
-  ["er-electric-fan"]         = mount("fan",       32,  31, "impeller",  0,  -3, 24),
+  ["er-crusher-screener"]     = mount("machine",   50,  58),
+  ["er-scrap-recycler"]       = mount("machine",   50,  58),
+  ["er-precision-lathe"]      = mount("machine",   50,  58),
+  ["er-rolling-mill"]         = mount("machine",   44,  47),
+  ["er-blower"]               = mount("blower",     0,  40),
+  ["er-electric-fan"]         = mount("fan",       32,  31),
   ["er-generator"]            = mount("generator", 45,  59),
   ["er-electric-motor"]       = mount("motor",    -48,  62)
 }
@@ -34,7 +33,11 @@ local RUN, WAIT, STOP = "er-motion-running", "er-motion-waiting", "er-motion-sta
 
 local function condition(er, unit, e, kind)
   local mech = er.mechanical
-  if kind == "machine" or kind == "blower" then
+  if kind == "station" then
+    if not links.powered(e) then return STOP end
+    if links.held(e) or e.disabled_by_script then return WAIT end
+    return RUN, 60
+  elseif kind == "machine" or kind == "blower" then
     local work = mech.machine_state[unit]
     if not (work and work.ready) then return WAIT end
     local rpm = work.rpm or 0
@@ -82,6 +85,7 @@ local function condition(er, unit, e, kind)
 end
 
 local function destroy(record)
+  if record.mechanism and record.mechanism.valid then record.mechanism.destroy() end
   local lamp, mark = record.lamp, record.mark
   if lamp and lamp.valid then lamp.destroy() end
   if mark and mark.valid then mark.destroy() end
@@ -108,33 +112,23 @@ local function refresh(er, unit, record, audit)
   end
   record.state = state
 
-  if not spec.animation then return end
-  local mark = record.mark
-  if not rpm then
-    if record.speed and mark and mark.valid then
-      mark.animation_speed = 0
-      mark.visible = false
+  if spec.kind == "station" or spec.kind == "fan" then
+    local station = spec.kind == "station"
+    local frames = station and 48 or 24
+    -- Hold the last visible azimuth on a power cut, then resume at that angle.
+    local speed = state == RUN and (station and .31 or .79) or 0
+    local rotor = record.mechanism
+    if not (rotor and rotor.valid) then
+      record.mechanism = rendering.draw_animation{
+        animation=station and "er-range-dish" or "er-electric-fan-rotor", target=e, surface=e.surface, render_layer="object",
+        animation_offset=unit % frames, animation_speed=speed
+      }
+    elseif math.abs(rotor.animation_speed - speed) > .0001 then
+      rotor.animation_offset = (rotor.animation_offset + game.tick * (rotor.animation_speed - speed)) % frames
+      rotor.animation_speed = speed
     end
-    record.speed = nil
     return
   end
-
-  -- A few speed bands keep the marks legible under heavy load and prevent
-  -- rapid spinning or repeated property writes on a fluctuating shaft.
-  local band = math.max(2, math.min(10, math.floor(5 * math.sqrt(rpm / 60) + 0.5)))
-  local speed = spec.frames * band / 600
-  if not (mark and mark.valid) then
-    record.mark = rendering.draw_animation{
-      animation = spec.animation, animation_speed = speed,
-      animation_offset = (unit * 13) % spec.frames,
-      target = { entity = e, offset = spec.hub }, surface = e.surface,
-      forces = { e.force }, render_layer = "higher-object-above"
-    }
-  elseif speed ~= record.speed then
-    mark.animation_speed = speed
-    if not record.speed then mark.visible = true end
-  end
-  record.speed = speed
 end
 
 function M.bind(runtime_bus)
@@ -159,8 +153,11 @@ function M.on_built(entity)
   local old = records[unit]
   if old and old.entity == entity and old.surface == entity.surface_index then return end
   if old then destroy(old) end
-  -- Defer drawing until the first sample, after all domains have registered.
-  records[unit] = { name = entity.name, entity = entity, surface = entity.surface_index }
+  local record = { name = entity.name, entity = entity, surface = entity.surface_index }
+  records[unit] = record
+  -- The radio dish and fan blades are part of the silhouette even at rest.
+  local kind = machines[record.name].kind
+  if kind == "station" or kind == "fan" then refresh(er, unit, record, -1) end
 end
 
 function M.on_removed(_, unit)

@@ -3,6 +3,7 @@
 -- Note: Placeable type="item" prototypes are defined centrally in mod/prototypes/items.lua.
 
 local gfx = require("prototypes.sounds_and_sprites")
+local works = require("prototypes.works")
 
 local FULL_ALLOWED_EFFECTS = { "speed", "consumption", "productivity", "pollution", "quality" }
 
@@ -175,7 +176,7 @@ data:extend({
     effect_receiver = make_effect_receiver(),
     module_slots = 2,
     working_sound = gfx.working_sound("mechanical"),
-    graphics_set = gfx.crafting_graphics_set("er-rolling-mill", 3, 3)
+    graphics_set = works.machine("er-rolling-mill", .51)
   },
 
   -- ==========================================================================
@@ -200,9 +201,7 @@ data:extend({
     effect_receiver = make_effect_receiver(),
     module_slots = 2,
     working_sound = gfx.working_sound("mechanical"),
-    graphics_set = gfx.crafting_graphics_set("er-rolling-mill", 3, 3, {
-      tint = { r = 0.70, g = 0.76, b = 0.86, a = 1.0 }
-    })
+    graphics_set = works.machine("er-scrap-recycler", .49)
   },
 
   -- ==========================================================================
@@ -235,9 +234,7 @@ data:extend({
     effect_receiver = make_effect_receiver(),
     module_slots = 0,
     working_sound = gfx.working_sound("thermal"),
-    graphics_set = gfx.crafting_graphics_set("er-electric-heater", 2, 2, {
-      tint = { r = 0.74, g = 0.52, b = 0.42, a = 1.0 }
-    })
+    graphics_set = works.machine("er-solid-incinerator", .32)
   },
 
   -- ==========================================================================
@@ -277,9 +274,7 @@ data:extend({
     effect_receiver = make_effect_receiver(),
     module_slots = 0,
     working_sound = gfx.working_sound("chemistry"),
-    graphics_set = gfx.crafting_graphics_set("er-waste-heat-recoverer", 2, 2, {
-      tint = { r = 0.94, g = 0.68, b = 0.34, a = 1.0 }
-    })
+    graphics_set = works.machine("er-flare-stack", .58, true)
   },
 
   -- ==========================================================================
@@ -329,9 +324,7 @@ data:extend({
     effect_receiver = make_effect_receiver(),
     module_slots = 0,
     working_sound = gfx.working_sound("cryogenics"),
-    graphics_set = gfx.crafting_graphics_set("er-cooling-tower", 3, 3, {
-      tint = { r = 0.72, g = 0.90, b = 0.78, a = 1.0 }
-    })
+    graphics_set = works.machine("er-effluent-evaporator", .39)
   }
 })
 

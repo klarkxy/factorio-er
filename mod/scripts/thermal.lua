@@ -56,6 +56,10 @@ local FIN_MIN_TEMP = 60.0
 local RECOVERER_MAX_TEMP = energy.WASTE_HEAT_MAX_TEMP_C -- 350.0 °C
 local RECOVERER_SCAN_RADIUS = 2
 
+-- Native heat conduction can settle a few ULPs above the working threshold.
+-- Both smelters hold less than 0.4 mJ across this entire rounding interval.
+local HEAT_ROUNDOFF_C = 1e-9
+
 local RECOVERABLE_FURNACE_BASE_W = {
   ["er-basic-smelter"]    =  350000.0,
   ["er-central-smelter"]  =  450000.0,
@@ -322,6 +326,8 @@ local function step_forced_draft_reactor(ent, rec, base_w, coeff, specific_heat,
       local delta_t = burned_j / specific_heat
       ent.temperature = math.min(max_temp, (ent.temperature or 15) + delta_t)
       rec.last_boost_w = burned_j / dt_sec
+      -- Both fireboxes and chambers qualify only when draft actually adds heat.
+      if milestones and milestones.trigger then milestones.trigger(ent.force, "first_blower_furnace") end
       if bus.modules.defense then bus.modules.defense.on_extra_fuel(ent, burned_j) end
     end
   end
@@ -379,6 +385,14 @@ function M.update(tick, dt_ticks)
     if ent and ent.valid then
       local need_750 = smelter_requires_750(ent)
       local temp = ent.temperature or 15.0
+      -- A dry network at 350.0000000000001 C otherwise reports "working"
+      -- indefinitely and gains microscopic crafting progress. At exactly 350
+      -- the next heat exchange can put the residue back. Round down once,
+      -- leaving the native stop, heat supply and automatic restart in control.
+      if dt_sec > 0 and temp > energy.TEMP_TIER_3 and temp < energy.TEMP_TIER_3 + HEAT_ROUNDOFF_C
+        and ent.status == defines.entity_status.working then
+        ent.temperature = energy.TEMP_TIER_3 - HEAT_ROUNDOFF_C
+      end
       if need_750 and temp < energy.TEMP_TIER_4 then
         ent.disabled_by_script = true
         rec.gated_750 = true
@@ -906,7 +920,7 @@ local function inspect_reactor_core(ent, rec, base_w, max_temp, boost_ceil, T)
   local label, level, hint
   if not has_fuel then
     label, level = T("no-fuel", "Out of Fuel"), "error"
-    hint = T("feed-fuel", "Out of chemical fuel. Feed coal or solid fuel.")
+    hint = T("feed-fuel", "Refill the firebox or chamber with wood, coal or another accepted fuel.")
   elseif ent.status == S.disabled_by_control_behavior then
     label, level = T("circuit", "Disabled by circuit network"), "warn"
     hint = T("check-circuit", "Check the enable condition and signal.")
@@ -967,7 +981,13 @@ function M.get_inspector_data(unit_number, localised)
     if working then
       label, level = T("smelt", "Smelting (%s)", energy.format_temp(temp)), "ok"
     elseif srec.gated_750 or (not label and (ent.status == S.low_temperature or temp < req_temp)) then
-      label, level = T("smelter-cold", "Below %s", req_str), "error"
+      -- At the heat floor the rounded thermometer reads 350.0 °C.
+      if temp >= req_temp - 0.05 then
+        label = localised and { "er-status.low-heat" } or "Insufficient heat"
+      else
+        label = T("smelter-cold", "Below %s", req_str)
+      end
+      level = "error"
       hint = T("heat-smelter", "Connect a heat pipe to a heat source reaching %s.", req_str)
     end
     return {

@@ -62,9 +62,6 @@ function M.is_unlocked(force_or_name, milestone_id)
   if not (force and force.valid) then return false end
   local records = force_records(force)
   if not records then return false end
-  if milestone_id == "first_rocket_launch" or milestone_id == "first_joint_trial_victory" then
-    return records.first_rocket_launch ~= nil or records.first_joint_trial_victory ~= nil
-  end
   return records[milestone_id] ~= nil
 end
 

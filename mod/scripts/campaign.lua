@@ -69,7 +69,7 @@ local function configure_freeplay_opening(freeplay)
   end
 end
 
-local function setup()
+local function setup(data)
   local freeplay = remote.interfaces.freeplay
   if not freeplay then return end
   configure_freeplay_opening(freeplay)
@@ -79,10 +79,19 @@ local function setup()
       remote.call("freeplay", "set_custom_intro_message", { "er-campaign.intro" })
     end
   end
-  for _, name in ipairs({"silo_script", "space_finish_script"}) do
-    local iface = remote.interfaces[name]
-    if iface and iface.set_no_victory then remote.call(name, "set_no_victory", true) end
+  if script.active_mods["space-age"] then
+    -- 0.1.0 unconditionally disabled the native freeplay finish script. Repair that
+    -- once on upgrade. Do not claim the ending or reset another mod's choice later.
+    local change = data and data.mod_changes and data.mod_changes[script.mod_name]
+    local finish = remote.interfaces.space_finish_script
+    if change and change.old_version == "0.1.0" and finish and finish.set_no_victory
+      and finish.get_no_victory and remote.call("space_finish_script", "get_no_victory") then
+      remote.call("space_finish_script", "set_no_victory", false)
+    end
+    return
   end
+  local silo = remote.interfaces.silo_script
+  if silo and silo.set_no_victory then remote.call("silo_script", "set_no_victory", true) end
   game.set_win_ending_info{
     image_path = "__engineering-revolution__/graphics/ground-victory.png",
     title = {"er-campaign.victory"},

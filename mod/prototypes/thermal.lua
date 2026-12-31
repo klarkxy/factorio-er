@@ -14,6 +14,7 @@
 --  10. er-central-smelter (3x3 industrial alloy smelter, min_temp = 350 °C / 750 °C T4 high-temp tier)
 
 local gfx = require("prototypes.sounds_and_sprites")
+local works = require("prototypes.works")
 
 local FULL_EFFECTS = { "speed", "consumption", "productivity", "pollution", "quality" }
 
@@ -101,7 +102,7 @@ local MIDPOINT_3X3_HEAT_CONNECTIONS = {
 -- ============================================================================
 -- 1. ER Firebox (2x2 starter burner reactor, max_temp = 450 °C, 1.5 MW)
 -- ============================================================================
-local er_firebox_icons = marked_icon("__base__/graphics/icons/stone-furnace.png", "er-heat-pipe", "thermal")
+local er_firebox_icons = gfx.icons("er-firebox", "thermal")
 local er_firebox = {
   type = "reactor",
   name = "er-firebox",
@@ -131,53 +132,8 @@ local er_firebox = {
     minimum_glow_temperature = 280,
     connections = table.deepcopy(PERIMETER_2X2_HEAT_CONNECTIONS)
   },
-  picture = {
-    layers = {
-      {
-        filename = "__base__/graphics/entity/stone-furnace/stone-furnace.png",
-        priority = "extra-high",
-        width = 151,
-        height = 146,
-        shift = { -0.25 / 32, 6 / 32 },
-        scale = 0.5,
-        tint = { r = 1.0, g = 0.86, b = 0.72, a = 1.0 }
-      },
-      {
-        filename = "__base__/graphics/entity/stone-furnace/stone-furnace-shadow.png",
-        priority = "extra-high",
-        width = 164,
-        height = 74,
-        draw_as_shadow = true,
-        shift = { 14.5 / 32, 13 / 32 },
-        scale = 0.5
-      }
-    }
-  },
-  working_light_picture = {
-    layers = {
-      {
-        filename = "__base__/graphics/entity/stone-furnace/stone-furnace-fire.png",
-        priority = "extra-high",
-        line_length = 8,
-        width = 41,
-        height = 100,
-        frame_count = 48,
-        draw_as_glow = true,
-        shift = { -0.75 / 32, 5.5 / 32 },
-        scale = 0.5
-      },
-      {
-        filename = "__base__/graphics/entity/stone-furnace/stone-furnace-light.png",
-        blend_mode = "additive",
-        width = 106,
-        height = 144,
-        repeat_count = 48,
-        draw_as_glow = true,
-        shift = { 0, 5 / 32 },
-        scale = 0.5
-      }
-    }
-  },
+  picture = works.still("er-firebox"),
+  working_light_picture = works.burner("er-firebox"),
   working_sound = gfx.working_sound("thermal")
 }
 
@@ -211,7 +167,8 @@ local er_combustion_chamber = {
     minimum_glow_temperature = 350,
     connections = table.deepcopy(MIDPOINT_3X3_HEAT_CONNECTIONS)
   },
-  picture = gfx.entity_sprite("er-combustion-chamber", 3, 3),
+  picture = works.still("er-combustion-chamber"),
+  working_light_picture = works.burner("er-combustion-chamber"),
   working_sound = gfx.working_sound("thermal")
 }
 
@@ -246,23 +203,8 @@ tint_sprite_tree(er_heat_pipe.connection_sprites, { r = 1.0, g = 0.72, b = 0.45,
 -- 4. ER Underground Heat Pipe (1x1 rotatable cardinal coupler, span <= 4, 8% transfer loss)
 --    Uses 4-way rotatable assembling-machine + HeatEnergySource (North surface port, South underground drop).
 -- ============================================================================
-local ug_icons = marked_icon("__base__/graphics/icons/pipe-to-ground.png", "er-heat-pipe", "thermal")
-local ptg_pics = table.deepcopy(data.raw["pipe-to-ground"]["pipe-to-ground"].pictures)
-local ug_anim_4way = {}
-for _, dkey in ipairs({ "north", "east", "south", "west" }) do
-  local sp = table.deepcopy(ptg_pics[dkey])
-  tint_sprite_tree(sp, { r = 1.0, g = 0.70, b = 0.44, a = 1.0 })
-  if sp.layers then
-    for _, layer in ipairs(sp.layers) do
-      layer.frame_count = 1
-      layer.line_length = 1
-    end
-  else
-    sp.frame_count = 1
-    sp.line_length = 1
-  end
-  ug_anim_4way[dkey] = sp
-end
+local ug_icons = gfx.icons("er-underground-heat-pipe", "thermal")
+local ug_anim_4way = works.picture("er-underground-heat-pipe")
 
 local er_underground_heat_pipe = {
   type = "assembling-machine",
@@ -344,18 +286,15 @@ local er_heat_boiler = {
       { position = { 0, 0.5 }, direction = defines.direction.south }
     }
   },
-  pictures = gfx.boiler_pictures("er-heat-boiler", 3, 2),
+  pictures = works.boiler("er-heat-boiler"),
   working_sound = gfx.working_sound("thermal")
 }
 
 -- ============================================================================
 -- 6. ER Thermal Accumulator (3x3 5 MJ/°C thermal storage block, max_temp = 1200 °C)
 -- ============================================================================
-local accum_sprite = gfx.entity_sprite("er-thermal-accumulator", 3, 3)
-local accum_glow = gfx.entity_sprite("er-thermal-accumulator", 3, 3, {
-  tint = { r = 1.0, g = 0.55, b = 0.2, a = 0.65 },
-  no_shadow = true
-})
+local accum_sprite = works.still("er-thermal-accumulator")
+local accum_glow = works.still("er-thermal-accumulator", {r=1,g=.4,b=.13,a=.65}).layers[1]
 local accum_conn_sprites, accum_glow_sprites = make_uniform_heat_pipe_sprites(accum_sprite, accum_glow)
 
 local er_thermal_accumulator = {
@@ -401,7 +340,7 @@ local er_waste_heat_recoverer = {
     minimum_glow_temperature = 250,
     connections = table.deepcopy(PERIMETER_2X2_HEAT_CONNECTIONS)
   },
-  picture = gfx.entity_sprite("er-waste-heat-recoverer", 2, 2)
+  picture = works.still("er-waste-heat-recoverer")
 }
 
 -- ============================================================================
@@ -460,9 +399,8 @@ tint_sprite_tree(er_geothermal_well.graphics_set_flipped, { r = 1.0, g = 0.76, b
 -- ============================================================================
 -- 9. ER Basic Smelter (2x2 basic heat smelter, min_temp = 350 °C)
 -- ============================================================================
-local basic_smelter_icons = marked_icon("__base__/graphics/icons/steel-furnace.png", "er-heat-pipe", "thermal")
-local basic_smelter_gfx = table.deepcopy(data.raw["furnace"]["steel-furnace"].graphics_set)
-tint_sprite_tree(basic_smelter_gfx.animation, { r = 1.0, g = 0.80, b = 0.62, a = 1.0 })
+local basic_smelter_icons = gfx.icons("er-basic-smelter", "thermal")
+local basic_smelter_gfx = works.machine("er-basic-smelter", .25)
 
 local er_basic_smelter = {
   type = "furnace",
@@ -530,7 +468,7 @@ local er_central_smelter = {
   },
   allowed_effects = FULL_EFFECTS,
   effect_receiver = make_effect_receiver(),
-  graphics_set = gfx.crafting_graphics_set("er-central-smelter", 3, 3),
+  graphics_set = works.machine("er-central-smelter", .22),
   working_sound = gfx.working_sound("thermal")
 }
 

@@ -1,5 +1,14 @@
 # 专题回归测试
 
+## 地面主线
+
+[0.1.1 验收记录和复现命令](../../docs/dev/GROUND_ROUTE.md)包含 [原生自由模式](line_check.py) 和 [传动对照](shaft_check.py)。前者支持直接测试玩家 ZIP，也可从 0.1.0 的源码目录新建受影响存档，加载其副本后检查原生胜利开关。测试目录使用独立新路径，不使用个人存档。
+
+- `--mode industrial` 从自然资源起步，`--industrial-soak` 加入换热源、堵料和一小时持续运行。
+- `--mode orbit` 检查自动化发射、两次读回与产量。可加 `--orbit-endurance` 完成十二次发射。仅在本体和品质启用。
+- `--mode tour` 加载玩家沙盒，验证两次升空且游戏未结束。
+- `--mode capture` 使用桌面图形引擎保存画面。`--shot lineup` 用于无标签轮廓对照。`--movie` 输出序列帧。`verify_motion.py` 仅用于默认地面录制。
+
 ## 原生 GUI
 
 从仓库根目录运行，需要 Python 3.9 或更高版本和 Factorio 2.1（已验证 2.1.28）。脚本只用 Python 标准库。Python 和 Factorio 在同一系统中运行，Linux 下可用 `python3` 和 Linux headless 版。
