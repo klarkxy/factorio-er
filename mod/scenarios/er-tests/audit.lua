@@ -9,10 +9,10 @@ local ALL_ENTITIES, ALL_TECHS, ALL_ITEMS, ALL_FLUIDS
 -- Canonical Prototype Lists (industrial buildings, defense, terrain, resources, field equipment and science)
 -- ============================================================================
 ALL_ENTITIES = {
-  -- Thermal & Solid Disposal (11)
+  -- Thermal & Solid Disposal (12)
   "er-firebox", "er-combustion-chamber", "er-heat-pipe", "er-underground-heat-pipe",
   "er-basic-smelter", "er-central-smelter", "er-heat-boiler", "er-thermal-accumulator",
-  "er-waste-heat-recoverer", "er-geothermal-well", "er-solid-incinerator",
+  "er-waste-heat-recoverer", "er-geothermal-well", "er-solid-incinerator", "er-fission-reactor",
   -- Mechanical, Shared Process, Unified Research & Shaft Defense (20 active; er-shaft-corner/junction/splitter retired to migration aliases)
   "er-hand-crank", "er-windmill", "er-large-windmill",
   "er-waterwheel", "er-combustion-engine", "er-steam-engine", "er-high-pressure-turbine",
@@ -28,8 +28,8 @@ ALL_ENTITIES = {
   "er-blast-furnace", "er-molten-pool", "er-casting-machine", "er-rolling-mill", "er-scrap-recycler",
   -- Chemistry & Gas Flare Disposal (3)
   "er-distillation-stage", "er-reflux-condenser", "er-flare-stack",
-  -- Cryogenics & Thermal Effluent Evaporation (4)
-  "er-heat-exchanger", "er-heat-pump", "er-cooling-tower", "er-effluent-evaporator",
+  -- Cryogenics & Thermal Effluent Evaporation (5)
+  "er-heat-exchanger", "er-heat-pump", "er-cooling-tower", "er-effluent-evaporator", "er-fusion-reactor",
   -- Optics (11)
   "er-laser-emitter", "er-solar-heliostat", "er-optical-mirror", "er-beam-splitter", "er-beam-combiner",
   "er-focusing-lens", "er-optical-shutter", "er-underground-optics",

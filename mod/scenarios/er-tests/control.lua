@@ -96,6 +96,7 @@ local mat_byprod_test = require("__engineering-revolution__/scenarios/er-tests/m
 local opening_deadlock_test = require("__engineering-revolution__/scenarios/er-tests/opening_deadlock_test")
 local aerospace_victory_test = require("__engineering-revolution__/scenarios/er-tests/aerospace_victory_test")
 local protection_test = require("__engineering-revolution__/scenarios/er-tests/protection_test")
+local nuclear_cryo_test = require("__engineering-revolution__/scenarios/er-tests/nuclear_cryo_test")
 
 -- Arena Builder (flat grass + long shoreline water strip at y in [-25, -20])
 -- ============================================================================
@@ -989,6 +990,23 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
+  if mode == "nuclear_cryo" then
+    if tick == 1 then
+      local surface = game.surfaces[1]
+      unlock_all_er_techs()
+      nuclear_cryo_test.setup(surface, assert_true, tlog)
+    elseif nuclear_cryo_test.step(tick, assert_true, tlog) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      if state.failed then
+        for i, f in ipairs(state.failures) do
+          tlog(string.format("  FAILURE #%d: %s", i, f))
+        end
+      end
+      script.finish_test(not state.failed)
+    end
+    return
+  end
+
   if mode == "stress100" or mode == "stress1000" then
     if tick == 1 then
       local target = (mode == "stress1000") and 1000 or 100
@@ -1023,6 +1041,7 @@ script.on_event(defines.events.on_tick, function(event)
     control_ui_test.setup(surface, assert_true)
     protection_test.setup(surface, assert_true, tlog)
     quality_mod_test.setup(surface, assert_true, assert_near, tlog)
+    nuclear_cryo_test.setup(surface, assert_true, tlog)
     optics_suite.setup_hazard_rig(surface)
     armor.run(assert_true)
     defense_test.setup_embedded(surface, assert_true)
@@ -1037,6 +1056,7 @@ script.on_event(defines.events.on_tick, function(event)
   thermal_airflow_test.step(tick, assert_true, assert_near, tlog)
   control_ui_test.step(tick, assert_true, tlog)
   protection_test.step(tick, assert_true, tlog)
+  nuclear_cryo_test.step(tick, assert_true, tlog)
   quality_mod_test.step(tick, game.surfaces[1], assert_true, assert_near, tlog)
   if tick > 1 then
     transport_test.observe_tick(tick, assert_true, tlog)

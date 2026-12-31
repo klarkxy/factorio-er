@@ -462,6 +462,23 @@ add_building_recipe("er-effluent-evaporator", false, 4.0, {
   item_ing("pipe", 6)
 }, 1, "cryogenics", 4)
 
+-- Issue #36 Nuclear Fission & Cryogenic Fusion Reactors (100% optional parallel tracks)
+add_building_recipe("er-fission-reactor", false, 10.0, {
+  item_ing("concrete", 200),
+  item_ing("steel-plate", 150),
+  item_ing("er-precision-frame", 40),
+  item_ing("advanced-circuit", 80),
+  item_ing("copper-plate", 150)
+}, 1, "thermal", 11)
+
+add_building_recipe("er-fusion-reactor", false, 16.0, {
+  item_ing("er-precision-frame", 80),
+  item_ing("er-superconducting-wire", 120),
+  item_ing("processing-unit", 80),
+  item_ing("steel-plate", 200),
+  item_ing("er-heat-pipe", 40)
+}, 1, "cryogenics", 5)
+
 -- Domain 8: Optics (8)
 add_building_recipe("er-laser-emitter", false, 8.0, {
   item_ing("er-precision-frame", 6),
@@ -2120,6 +2137,28 @@ local cryo_recipes = {
     },
     results = {
       { type = "fluid", name = "er-thermal-coolant", amount = 20, temperature = 15, ignored_by_productivity = 20, ignored_by_stats = 20 }
+    }
+  },
+  -- Cryogenic Magnetic-Confinement Fusion Cycle (#36: 10 MW electric + cryo <= -20°C -> 58.2 MW 500°C steam + 320°C return)
+  {
+    type = "recipe",
+    name = "er-fusion-confinement-cycle",
+    categories = { "er-fusion-cycle" },
+    enabled = false,
+    energy_required = 2.0,
+    allow_productivity = false,
+    allow_decomposition = false,
+    icons = gfx.icons("er-fusion-reactor", "cryogenics"),
+    subgroup = "er-cryogenics",
+    order = "f-fusion-01[confinement-cycle]",
+    ingredients = {
+      { type = "fluid", name = "er-subterranean-brine", amount = 30, fluidbox_index = 1 },
+      { type = "fluid", name = "water", amount = 1200, fluidbox_index = 2 },
+      { type = "fluid", name = "er-thermal-coolant", amount = 20, maximum_temperature = -20.0, fluidbox_index = 3, ignored_by_stats = 20 }
+    },
+    results = {
+      { type = "fluid", name = "steam", amount = 1200, temperature = 500, fluidbox_index = 1, ignored_by_productivity = 1200 },
+      { type = "fluid", name = "er-thermal-coolant", amount = 20, temperature = 320, fluidbox_index = 2, ignored_by_productivity = 20, ignored_by_stats = 20 }
     }
   }
 }
