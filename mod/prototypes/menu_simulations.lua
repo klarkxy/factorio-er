@@ -4,6 +4,7 @@ local defaults = data.raw["utility-constants"]["default"]
 local replace = settings.startup["er-replace-menu-simulations"]
 if not replace or replace.value or not defaults.main_menu_simulations then
   defaults.main_menu_simulations = {}
+  defaults.main_menu_background_image_location = "__engineering-revolution__/graphics/main-menu-background.jpg"
 end
 local scenes = defaults.main_menu_simulations
 
