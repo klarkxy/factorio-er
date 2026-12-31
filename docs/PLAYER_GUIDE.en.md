@@ -17,7 +17,7 @@ Try running the drill and research center on one shaft. Limit the ore chest to o
 
 ## Research and expansion
 
-Open the book at the top left. **Next step** skips research your team has completed. **First rocket** previews one possible order. Independent projects can run in parallel. **Milestones** record discoveries. Press **Esc** to close the book.
+Open the book at the top left. **Next step** skips research your team has completed. **First rocket** previews one possible order. Independent projects can run in parallel. **Milestones** record discoveries. Press **Esc** to close the book. Factorio’s native **Tips and Tricks** panel also includes 6 live interactive real-rule simulations (mechanical drive, thermal tiers, optical routing, cryogenic loop, fission SCRAM and bioreactor warmth).
 
 The Unified Research Center accepts eight discipline cards. Supply only those listed for the selected technology. Base speed is 60 RPM. Mechanical cards are available immediately. For other disciplines, complete any prerequisite listed below and perform the indicated action.
 
@@ -35,6 +35,8 @@ The Unified Research Center accepts eight discipline cards. Supply only those li
 - **First steam branch.** Mechanical transmission costs 15 M cards. Steam research requires that technology and thermal practice, then 25 each of M and T by default. Face the boiler north. Water enters from either side, heat from the south and steam leaves north. The heat inlet needs 165 °C.
 - **First steel.** Research crushing and forced draft, then alloy smelting. Connect a Forced-Draft Combustion Chamber to an Industrial Alloy Smelter and feed iron plates. Steel requires 750 °C. A starter firebox tops out at 450 °C. Crush stone on a separate line and smelt the sand into glass.
 - **First long-distance drive.** Steam and precision machining lead to electrification. Drive a generator, run poles to a motor and reconnect the existing workshop shaft. Waterwheels, combustion engines and flywheels are optional.
+
+- **Optional late-game specialties.** Industrial Fission Reactors (40 MW base, +100% neighbor bonus, non-destructive SCRAM at ≥ 940 °C) and Cryogenic Magnetic-Confinement Fusion Reactors (10 MW + brine + water + ≤ −20 °C coolant → 500 °C steam, non-destructive quench protection) supply high-density energy; Regulated Bioreactors run at 2× speed and +25% yield in the 25–75 °C warm window while scrubbing local pollution (> 80 °C safe sterilization trip); Catalytic Fine Chemistry and cooled focused lithography (+15% speed) feed back into core production. None are required for first launch.
 
 **Recovering ore.** A crusher takes four mineral tailings and four iron or copper ore and returns five ore of the selected kind. Send four back and one to the furnace. Without tailings, send ore straight to smelting. Older layouts with only an ore input can add a tailings feed or bypass this machine.
 

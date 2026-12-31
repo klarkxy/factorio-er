@@ -59,6 +59,34 @@ function M.still(id, tint)
   return drawing
 end
 
+function M.still_dir(id, suffix)
+  return view(id, suffix or "n")
+end
+
+function M.anim_view(id, suffix, speed)
+  return view(id, suffix or "n", "run", speed or .45)
+end
+
+function M.motion_anim(id, speed)
+  return mechanism(id, "motion", speed or .45)
+end
+
+function M.rotated_still(id, direction_count)
+  local drawing = view(id, "n")
+  for _, layer in ipairs(drawing.layers) do
+    layer.direction_count = direction_count or 1
+  end
+  return drawing
+end
+
+function M.rotated_motion(id)
+  local def = models[id]
+  local mot = sprite(id, "motion", def.motion)
+  mot.direction_count = def.frames
+  mot.line_length = 8
+  return { layers = { mot } }
+end
+
 function M.picture(id)
   local sides = {}
   for dir, suffix in pairs(views) do sides[dir] = view(id, suffix) end

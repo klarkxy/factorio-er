@@ -152,7 +152,7 @@ Send hot coolant to a cooling tower or steam to a consumer. Separate the streams
 
 Sustained overload raises stress. A warning starts at 50%, derating at 80% and a protective trip at 100%. Remove the cause and keep support equipment running. The machine resets at 25% stress. Protective trips do not damage buildings. Beams and enemies can still do damage.
 
-Reduce draft and draw heat from an overheated chamber. Drain a blocked heat pump outlet. Check reflux and heat input on a hot distillation stage. Check power at induction furnaces, cavities and targets, plus cooling in high fields or under high beam current. Watch recovery in the inspector or read stress on `signal-S` through a sensor bridge.
+Reduce draft and draw heat from an overheated chamber. Drain a blocked heat pump outlet. Check reflux and heat input on a hot distillation stage. A fission reactor trips non-destructive SCRAM at 940 °C and auto-resumes below 910 °C once heat draw is restored; a fusion reactor quenches safely if power or ≤ −20 °C cryo coolant drops or the 320 °C return backs up; a bioreactor trips sterilization protection above 80 °C and resumes automatically below 75 °C. Check power at induction furnaces, cavities and targets, plus cooling in high fields or under high beam current. Watch recovery in the inspector or read stress on `signal-S` through a sensor bridge.
 
 </details>
 
@@ -161,7 +161,7 @@ Reduce draft and draw heat from an overheated chamber. Drain a blocked heat pump
 <details>
 <summary>The laser reaches the processor but it won’t start</summary>
 
-Check received power. The processor needs at least 500 kW. Split a 1.4 MW beam evenly twice and a branch gets less than 350 kW. Remove splitters first. A focus of 2× grants 25% productivity but cannot replace missing power.
+Check received power. The processor needs at least 500 kW. Split a 1.4 MW beam evenly twice and a branch gets less than 350 kW. Remove splitters first. A focus of 2× grants 25% productivity but cannot replace missing power; combining ≥ 2× focus with active cryogenic or airflow cooling adds a further +15% thermal-stability lithography speed bonus.
 
 Range is 48 tiles or 16 after focusing. Each tile retains 99.5% of power, mirrors retain 98% and combiners 96%. Cooling raises output to 2.8 MW and power draw from 2 MW to 4 MW. Shut off the beam before moving mirrors to avoid burning obstructions.
 
