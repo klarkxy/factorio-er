@@ -226,32 +226,7 @@ data:extend({
     effect_receiver = make_effect_receiver(),
     module_slots = 2,
     working_sound = gfx.working_sound("chemistry"),
-    graphics_set = {
-      animation = {
-        layers = {
-          {
-            filename = "__base__/graphics/entity/chemical-plant/chemical-plant.png",
-            priority = "high",
-            width = 220,
-            height = 292,
-            frame_count = 1,
-            scale = 0.5,
-            shift = { 0.015625, -0.28125 },
-            tint = { r = 0.48, g = 0.92, b = 0.56, a = 1.0 }
-          },
-          {
-            filename = "__base__/graphics/entity/chemical-plant/chemical-plant-shadow.png",
-            priority = "high",
-            width = 312,
-            height = 222,
-            frame_count = 1,
-            scale = 0.5,
-            shift = { 0.84375, 0.1875 },
-            draw_as_shadow = true
-          }
-        }
-      }
-    }
+    graphics_set = works.machine("er-bioreactor", .42)
   }
 })
 

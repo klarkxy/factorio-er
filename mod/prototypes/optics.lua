@@ -9,6 +9,7 @@
 -- linked game control inputs for live 8-way in-place rotation and pre-placement danger preview.
 
 local gfx = require("prototypes.sounds_and_sprites")
+local works = require("prototypes.works")
 
 local STANDARD_FLAGS = { "placeable-neutral", "placeable-player", "player-creation" }
 local EIGHT_WAY_FLAGS = { "placeable-neutral", "placeable-player", "player-creation", "building-direction-8-way" }
@@ -210,7 +211,7 @@ data:extend({
     energy_usage = "2MW",
     energy_production = "0W",
     gui_mode = "none",
-    pictures = gfx.entity_sprite_4way("er-laser-emitter", 3, 3)
+    pictures = works.picture("er-laser-emitter")
   },
 
   -- 2. Solar-Thermal Heliostat (2x2 8-way daytime 400 kW solar concentrator mirror array)
@@ -288,7 +289,7 @@ data:extend({
     collision_box = { { -0.8, -0.8 }, { 0.8, 0.8 } },
     selection_box = { { -1.0, -1.0 }, { 1.0, 1.0 } },
     gui_mode = "none",
-    picture = gfx.entity_sprite("er-optical-absorber", 2, 2),
+    picture = works.still("er-optical-absorber"),
     heat_buffer = {
       max_temperature = 1200,
       specific_heat = "150kJ",
@@ -328,7 +329,7 @@ data:extend({
     energy_usage = "0W",
     energy_production = "0W",
     gui_mode = "none",
-    picture = gfx.entity_sprite("er-optical-pv", 2, 2)
+    picture = works.still("er-optical-pv")
   },
 
   -- 11. Laser & Lithography Processor (3x3 void assembling-machine driven strictly by received beam, 3 module slots)
@@ -348,7 +349,7 @@ data:extend({
     module_slots = 3,
     allowed_effects = ALLOWED_EFFECTS,
     effect_receiver = standard_effect_receiver(),
-    graphics_set = gfx.crafting_graphics_set("er-optical-processor", 3, 3),
+    graphics_set = works.machine("er-optical-processor", .45),
     working_sound = gfx.working_sound("optics")
   }
 })

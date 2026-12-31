@@ -72,7 +72,7 @@ data:extend({
     effect_receiver = make_effect_receiver(),
     module_slots = 2,
     working_sound = gfx.working_sound("metallurgy"),
-    graphics_set = gfx.crafting_graphics_set("er-blast-furnace", 4, 4)
+    graphics_set = works.machine("er-blast-furnace", .38)
   },
 
   -- ==========================================================================
@@ -101,7 +101,7 @@ data:extend({
       }
     },
     pictures = {
-      picture = gfx.entity_sprite_4way("er-molten-pool", 3, 3)
+      picture = works.picture("er-molten-pool")
     },
     working_sound = gfx.working_sound("metallurgy"),
     circuit_wire_max_distance = 9
@@ -142,7 +142,7 @@ data:extend({
     effect_receiver = make_effect_receiver(),
     module_slots = 2,
     working_sound = gfx.working_sound("metallurgy"),
-    graphics_set = gfx.crafting_graphics_set("er-casting-machine", 3, 3)
+    graphics_set = works.machine("er-casting-machine", .46)
   },
 
   -- ==========================================================================

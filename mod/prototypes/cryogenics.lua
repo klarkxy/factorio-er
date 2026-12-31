@@ -150,7 +150,7 @@ data:extend({
     effect_receiver = make_effect_receiver(),
     module_slots = 2,
     working_sound = gfx.working_sound("cryogenics"),
-    graphics_set = gfx.crafting_graphics_set("er-heat-pump", 3, 3)
+    graphics_set = works.machine("er-heat-pump", .46)
   },
 
   -- ==========================================================================
@@ -198,7 +198,7 @@ data:extend({
     effect_receiver = make_effect_receiver(),
     module_slots = 2,
     working_sound = gfx.working_sound("cryogenics"),
-    graphics_set = gfx.crafting_graphics_set("er-cooling-tower", 3, 3)
+    graphics_set = works.machine("er-cooling-tower", .52)
   },
 
   -- ==========================================================================
@@ -273,44 +273,7 @@ data:extend({
     effect_receiver = make_effect_receiver(),
     module_slots = 2,
     working_sound = gfx.working_sound("highenergy"),
-    graphics_set = {
-      animation = {
-        layers = {
-          {
-            filename = "__base__/graphics/entity/nuclear-reactor/reactor.png",
-            priority = "high",
-            width = 302,
-            height = 318,
-            scale = 0.5,
-            shift = { -0.03, -0.18 },
-            tint = { r = 0.45, g = 0.86, b = 1.00, a = 1.0 }
-          },
-          {
-            filename = "__base__/graphics/entity/nuclear-reactor/reactor-shadow.png",
-            priority = "high",
-            width = 525,
-            height = 323,
-            scale = 0.5,
-            shift = { 1.62, 0.0 },
-            draw_as_shadow = true
-          }
-        }
-      },
-      working_visualisations = {
-        {
-          animation = {
-            filename = "__base__/graphics/entity/nuclear-reactor/reactor-lights-color.png",
-            priority = "high",
-            width = 320,
-            height = 320,
-            scale = 0.5,
-            shift = { -0.03, -0.18 },
-            draw_as_glow = true,
-            tint = { r = 0.25, g = 0.85, b = 1.00, a = 0.9 }
-          }
-        }
-      }
-    }
+    graphics_set = works.machine("er-fusion-reactor", .50)
   }
 })
 

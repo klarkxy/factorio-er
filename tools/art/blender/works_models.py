@@ -81,4 +81,36 @@ MODELS = {
     "mechanical-assembler": Model("shop", "press", 3, 4, THROUGH+OIL+((2,0,"out"),)),
     "mechanical-drill": Model("shop", "miner", 3, 4, THROUGH+((0,0,"chute"),)),
     "research-center": Model("shop", "lab", 3, 1, THROUGH),
+    # Issue #29 / #36 / #37 Advanced Optional Megastructure Models
+    "fission-reactor": Model("advanced", "fission_reactor", 5, 1,
+        tuple((edge, x, "heat") for edge in range(4) for x in (-2, 0, 2))),
+    "fusion-reactor": Model("advanced", "fusion_reactor", 5, 1, (
+        (3,-1,"in"), (3,1,"water"), (2,1,"water"), (2,-1,"water"),
+        (0,-1,"out"), (0,1,"out"), (1,0,"out"))),
+    "heat-pump": Model("advanced", "heat_pump", 3, 4, (
+        (3,1,"water"), (3,-1,"in"), (1,-1,"water"), (1,1,"out"))),
+    "cooling-tower": Model("advanced", "cooling_tower", 3, 4, (
+        (3,0,"in"), (1,0,"in"), (2,0,"water"))),
+    "bioreactor": Model("advanced", "bioreactor", 3, 4, (
+        (3,0,"water"), (2,0,"in"), (0,0,"out"), (1,0,"out"))),
+    "blast-furnace": Model("advanced", "blast_furnace", 4, 1, (
+        (2,.5,"heat"), (2,-.5,"heat"), (0,-.5,"out"), (0,.5,"out"),
+        (3,0,"in"), (1,0,"in"))),
+    "molten-pool": Model("advanced", "molten_pool", 3, 1,
+        tuple((edge, 0, "out") for edge in range(4)), frames=0),
+    "casting-machine": Model("advanced", "casting_machine", 3, 4, (
+        (3,0,"in"), (1,0,"in"))),
+    "superconducting-coil": Model("advanced", "superconducting_coil", 2, 1, (
+        (3,0,"water"), (1,0,"out"))),
+    "induction-heater": Model("advanced", "induction_heater", 3, 1),
+    "particle-injector": Model("advanced", "particle_injector", 3, 4),
+    "accelerator-cavity": Model("advanced", "accelerator_cavity", 3, 1),
+    "bending-magnet": Model("advanced", "bending_magnet", 3, 4, frames=0),
+    "beam-extractor": Model("advanced", "beam_extractor", 3, 4, frames=0),
+    "particle-target": Model("advanced", "particle_target", 3, 1),
+    "laser-emitter": Model("advanced", "laser_emitter", 3, 4),
+    "optical-processor": Model("advanced", "optical_processor", 3, 1),
+    "solar-heliostat": Model("advanced", "solar_heliostat", 2, 1),
+    "optical-absorber": Model("advanced", "optical_absorber", 2, 1, HEAT2, frames=0),
+    "optical-pv": Model("advanced", "optical_pv", 2, 1, frames=0),
 }
