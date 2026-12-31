@@ -1,0 +1,2908 @@
+{
+  "basic-smelter": {
+    "activity": {
+      "changed": 1219,
+      "median_step": 294,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        320,
+        320,
+        "b2606b82e11a5d834a11"
+      ],
+      "icon": [
+        64,
+        64,
+        "1edbeaf53629f4da224c"
+      ],
+      "motion": [
+        912,
+        258,
+        "668102e7585f6b34429f"
+      ],
+      "shadow-n": [
+        320,
+        320,
+        "f08fbff93aa2f5a4a306"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      114,
+      86,
+      -13,
+      -45
+    ],
+    "size": 320,
+    "variants": 1
+  },
+  "blower": {
+    "activity": {
+      "changed": 833,
+      "median_step": 297,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        320,
+        320,
+        "f7e4d8d0eebd05cee256"
+      ],
+      "base-n": [
+        320,
+        320,
+        "e33d3f9a1833c8e55bf4"
+      ],
+      "base-s": [
+        320,
+        320,
+        "fb471addb477164c70c9"
+      ],
+      "base-w": [
+        320,
+        320,
+        "350ac83331e62079efa6"
+      ],
+      "icon": [
+        64,
+        64,
+        "b0e78e9a94a768b33a72"
+      ],
+      "motion": [
+        800,
+        216,
+        "1b133004adf335d983b2"
+      ],
+      "shadow-e": [
+        320,
+        320,
+        "b6bc5b3bac7b37340a65"
+      ],
+      "shadow-n": [
+        320,
+        320,
+        "e6c3fb26ea374f2c2844"
+      ],
+      "shadow-s": [
+        320,
+        320,
+        "818c9582fac65f4ba3d3"
+      ],
+      "shadow-w": [
+        320,
+        320,
+        "c537a2a50fb21cc334b2"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      100,
+      72,
+      4,
+      -22
+    ],
+    "size": 320,
+    "variants": 4
+  },
+  "central-smelter": {
+    "activity": {
+      "changed": 2647,
+      "median_step": 754,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        384,
+        384,
+        "80eefc42341b60ea72bc"
+      ],
+      "icon": [
+        64,
+        64,
+        "3f6ee286d02d1c7c6621"
+      ],
+      "motion": [
+        1328,
+        366,
+        "43c6fd152ea97ad605b1"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "4fb3527b3a88024ce4ea"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      166,
+      122,
+      -19,
+      -57
+    ],
+    "size": 384,
+    "variants": 1
+  },
+  "clutch": {
+    "files": {
+      "base-n": [
+        256,
+        256,
+        "bfea407c5768a6684536"
+      ],
+      "icon": [
+        64,
+        64,
+        "a3b721cf5937372e3270"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "42c44c68e0a65d3d46db"
+      ]
+    },
+    "frames": 0,
+    "size": 256,
+    "variants": 1
+  },
+  "combustion-chamber": {
+    "activity": {
+      "changed": 825,
+      "median_step": 271,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        384,
+        384,
+        "5eadb8cabb077384d9d3"
+      ],
+      "icon": [
+        64,
+        64,
+        "a64fcf5c13aa6cb909e4"
+      ],
+      "motion": [
+        640,
+        510,
+        "dd1988aee30e5cca07c2"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "b0c93b3fa4b76c3fe9c9"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      80,
+      170,
+      0,
+      -17
+    ],
+    "size": 384,
+    "variants": 1
+  },
+  "combustion-engine": {
+    "activity": {
+      "changed": 1024,
+      "median_step": 452,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "0fc29579aca49a6e2c2b"
+      ],
+      "base-n": [
+        384,
+        384,
+        "8446ff0c68f1e86cfcb5"
+      ],
+      "base-s": [
+        384,
+        384,
+        "91b629556f7a7285cd96"
+      ],
+      "base-w": [
+        384,
+        384,
+        "75ce4be41ad30af05e7e"
+      ],
+      "icon": [
+        64,
+        64,
+        "bc919cff82b9a5942c9b"
+      ],
+      "motion": [
+        960,
+        312,
+        "05ac7f63900d63acbb0c"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "cf4a804c53c0814eaa19"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "aade0495f45bc13da433"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "6116deb8eff55e9eed0c"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "afd3d1702f67ec8c8a4f"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      120,
+      104,
+      0,
+      16
+    ],
+    "size": 384,
+    "variants": 4
+  },
+  "cooling-fin": {
+    "files": {
+      "base-n": [
+        256,
+        256,
+        "856e4c066737e008f9e1"
+      ],
+      "icon": [
+        64,
+        64,
+        "d065fdd89c49858635c4"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "80d483e79fb35264d13f"
+      ]
+    },
+    "frames": 0,
+    "size": 256,
+    "variants": 1
+  },
+  "crusher-screener": {
+    "activity": {
+      "changed": 2170,
+      "median_step": 869,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "850b240be96d6c4f60f0"
+      ],
+      "base-n": [
+        384,
+        384,
+        "e6e52770d0f7ba70853e"
+      ],
+      "base-s": [
+        384,
+        384,
+        "ac2bea41aacedc6ff269"
+      ],
+      "base-w": [
+        384,
+        384,
+        "79edd8d0bfab87c63991"
+      ],
+      "icon": [
+        64,
+        64,
+        "5f57f7314a59570781f8"
+      ],
+      "motion": [
+        928,
+        438,
+        "e6862f577f6492e082d1"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "d36429c637a797d1fd89"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "7e17d4f75a2fc33c37f2"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "039e49fb5294ab32dfb0"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "fbe77f44adbaf4972bc4"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      116,
+      146,
+      0,
+      -25
+    ],
+    "size": 384,
+    "variants": 4
+  },
+  "distillation-stage": {
+    "activity": {
+      "changed": 400,
+      "median_step": 219,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "70b9e22fbccf09545719"
+      ],
+      "base-n": [
+        384,
+        384,
+        "921cb457a87faf5e158a"
+      ],
+      "base-s": [
+        384,
+        384,
+        "86fbd52efe3a2dcc2590"
+      ],
+      "base-w": [
+        384,
+        384,
+        "fa93f8d60ee57ea100f9"
+      ],
+      "icon": [
+        64,
+        64,
+        "76c9a5b56022573dfafd"
+      ],
+      "motion": [
+        496,
+        162,
+        "143614271f37832be4c9"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "ddcac7800e924d93eb68"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "cd59ca9a5ad3f2eda030"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "96cd2324426bc5a91169"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "90c1d170743d76060a4e"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      62,
+      54,
+      -7,
+      29
+    ],
+    "size": 384,
+    "variants": 4
+  },
+  "effluent-evaporator": {
+    "activity": {
+      "changed": 2626,
+      "median_step": 770,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "250957dc473b3c9146a6"
+      ],
+      "base-n": [
+        384,
+        384,
+        "73c13bebba8dcb086b63"
+      ],
+      "base-s": [
+        384,
+        384,
+        "ed91a2a19f3cd949470b"
+      ],
+      "base-w": [
+        384,
+        384,
+        "4b74c1059a61a343875e"
+      ],
+      "icon": [
+        64,
+        64,
+        "6544368dc1774bb86ff0"
+      ],
+      "motion": [
+        960,
+        372,
+        "f7f532ea92f542f8a2d3"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "411acaad2007cdb9c816"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "cf467fd0e5f352064439"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "cf467fd0e5f352064439"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "411acaad2007cdb9c816"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      120,
+      124,
+      0,
+      -50
+    ],
+    "size": 384,
+    "variants": 4
+  },
+  "electric-fan": {
+    "activity": {
+      "changed": 1495,
+      "median_step": 454,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        320,
+        320,
+        "61f00ee617db7b989076"
+      ],
+      "base-n": [
+        320,
+        320,
+        "05dae1c915a12749030f"
+      ],
+      "base-s": [
+        320,
+        320,
+        "7ab1fc4e9b2530d310c2"
+      ],
+      "base-w": [
+        320,
+        320,
+        "1447ce15266e2afe55d0"
+      ],
+      "icon": [
+        64,
+        64,
+        "0ec0a319531596147d90"
+      ],
+      "motion": [
+        800,
+        294,
+        "e98ea844912e7e614eb4"
+      ],
+      "shadow-e": [
+        320,
+        320,
+        "0ed629b23f3ce0801862"
+      ],
+      "shadow-n": [
+        320,
+        320,
+        "5e1165efce7d839d694f"
+      ],
+      "shadow-s": [
+        320,
+        320,
+        "ab181e4f97464c1b95db"
+      ],
+      "shadow-w": [
+        320,
+        320,
+        "74e538ded313dccb2204"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      100,
+      98,
+      0,
+      -57
+    ],
+    "size": 320,
+    "variants": 4
+  },
+  "electric-heater": {
+    "activity": {
+      "changed": 717,
+      "median_step": 244,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        320,
+        320,
+        "82a7a525957d797020c2"
+      ],
+      "icon": [
+        64,
+        64,
+        "9ec2c2a999c15ce43408"
+      ],
+      "motion": [
+        544,
+        210,
+        "cc6ad8032b57d68a696b"
+      ],
+      "shadow-n": [
+        320,
+        320,
+        "5d7e1690493f9ecc5f70"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      68,
+      70,
+      0,
+      -45
+    ],
+    "size": 320,
+    "variants": 1
+  },
+  "electric-motor": {
+    "activity": {
+      "changed": 1620,
+      "median_step": 450,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "0bd5354bd111f3ebc6c2"
+      ],
+      "base-n": [
+        384,
+        384,
+        "507834c56bf93aa4c3ab"
+      ],
+      "icon": [
+        64,
+        64,
+        "cf36137538aaa51ebaaf"
+      ],
+      "motion": [
+        800,
+        294,
+        "621a205fea9ca8918959"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "8ca70a1f5291b97c9b34"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "ed7fd71cfdcfd78864ec"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      100,
+      98,
+      0,
+      5
+    ],
+    "size": 384,
+    "variants": 2
+  },
+  "firebox": {
+    "activity": {
+      "changed": 385,
+      "median_step": 115,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        320,
+        320,
+        "7c71e4cd534b0137a218"
+      ],
+      "icon": [
+        64,
+        64,
+        "73b47a257226e7395a54"
+      ],
+      "motion": [
+        416,
+        360,
+        "2c821415b79daeed9b1f"
+      ],
+      "shadow-n": [
+        320,
+        320,
+        "6df18223debadea8acb5"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      52,
+      120,
+      0,
+      -16
+    ],
+    "size": 320,
+    "variants": 1
+  },
+  "flare-stack": {
+    "activity": {
+      "changed": 307,
+      "median_step": 76,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        320,
+        320,
+        "ea1e598a91e5fa93576c"
+      ],
+      "base-n": [
+        320,
+        320,
+        "9980fd6ef551c8ca9517"
+      ],
+      "base-s": [
+        320,
+        320,
+        "cd3e60ba82f41bec2940"
+      ],
+      "base-w": [
+        320,
+        320,
+        "2938de4c1e69a150635b"
+      ],
+      "icon": [
+        64,
+        64,
+        "a3691b13dd893977ff09"
+      ],
+      "motion": [
+        352,
+        198,
+        "9f7a1d6ee80ce6fd0038"
+      ],
+      "shadow-e": [
+        320,
+        320,
+        "e76b200766ec1f393ea1"
+      ],
+      "shadow-n": [
+        320,
+        320,
+        "a47c41f5e4e908ceab4b"
+      ],
+      "shadow-s": [
+        320,
+        320,
+        "5028cecfe914861dc532"
+      ],
+      "shadow-w": [
+        320,
+        320,
+        "8f410c84ee284c7e6578"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      44,
+      66,
+      4,
+      -97
+    ],
+    "size": 320,
+    "variants": 4
+  },
+  "flywheel": {
+    "activity": {
+      "changed": 2534,
+      "median_step": 900,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "6dec59ed4aec237adc75"
+      ],
+      "base-n": [
+        384,
+        384,
+        "1fe75154aae84ca3e394"
+      ],
+      "icon": [
+        64,
+        64,
+        "b7981273712b7935439b"
+      ],
+      "motion": [
+        1152,
+        360,
+        "24a69fc4e3e10ad89246"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "c75df3d2a2202b7a553c"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "e55ac65837430eca06f8"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      144,
+      120,
+      0,
+      -24
+    ],
+    "size": 384,
+    "variants": 2
+  },
+  "gearbox": {
+    "activity": {
+      "changed": 211,
+      "median_step": 94,
+      "unique": 16
+    },
+    "files": {
+      "base-e": [
+        256,
+        256,
+        "31e54dd790e28aac2c26"
+      ],
+      "base-n": [
+        256,
+        256,
+        "b9f9dd38b2bf0560baa8"
+      ],
+      "icon": [
+        64,
+        64,
+        "c47ef32efef50f308995"
+      ],
+      "motion": [
+        432,
+        76,
+        "4d2e5984c63b05b58fb4"
+      ],
+      "shadow-e": [
+        256,
+        256,
+        "4211fe32d962f228f464"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "8ceb6a1fc2cbf24096e6"
+      ]
+    },
+    "frames": 16,
+    "motion": [
+      54,
+      38,
+      -1,
+      -17
+    ],
+    "size": 256,
+    "variants": 2
+  },
+  "generator": {
+    "activity": {
+      "changed": 1544,
+      "median_step": 1040,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "38590cf0851911900bc2"
+      ],
+      "base-n": [
+        384,
+        384,
+        "723adf5f05a88c7c8243"
+      ],
+      "icon": [
+        64,
+        64,
+        "09c062264c715b9b325d"
+      ],
+      "motion": [
+        896,
+        252,
+        "d24a91b0ac12301823b7"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "d85ef1ecc8aa7874a329"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "91cf5f986632a9b1226e"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      112,
+      84,
+      0,
+      -18
+    ],
+    "size": 384,
+    "variants": 2
+  },
+  "hand-crank": {
+    "activity": {
+      "changed": 1273,
+      "median_step": 543,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        320,
+        320,
+        "9eaef0b26ef0c70cd4aa"
+      ],
+      "base-n": [
+        320,
+        320,
+        "0de83433ba5b0e4fb6bd"
+      ],
+      "icon": [
+        64,
+        64,
+        "827b170d90c0c57b9e94"
+      ],
+      "motion": [
+        672,
+        282,
+        "902df8d61f0baa850bb3"
+      ],
+      "shadow-e": [
+        320,
+        320,
+        "56735bc1dc8b86a09393"
+      ],
+      "shadow-n": [
+        320,
+        320,
+        "722dde742693389ed18c"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      84,
+      94,
+      0,
+      -47
+    ],
+    "size": 320,
+    "variants": 2
+  },
+  "heat-boiler": {
+    "activity": {
+      "changed": 253,
+      "median_step": 152,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "2354af5027a7545a3166"
+      ],
+      "base-n": [
+        384,
+        384,
+        "f79dfcc3bea9d002cb46"
+      ],
+      "base-s": [
+        384,
+        384,
+        "4be9a161d9dee0508fc3"
+      ],
+      "base-w": [
+        384,
+        384,
+        "2d554e89c24b43111d3b"
+      ],
+      "icon": [
+        64,
+        64,
+        "7a08b28551c50ceedaa3"
+      ],
+      "motion": [
+        416,
+        138,
+        "4a4a010c5aa85520ba68"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "6201fde24e94a83e7471"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "d212fa3b51327c8f9364"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "e74b1d0c6473972fc298"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "0b090c3609500e08c3df"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      52,
+      46,
+      0,
+      -83
+    ],
+    "size": 384,
+    "variants": 4
+  },
+  "heat-exchanger": {
+    "activity": {
+      "changed": 539,
+      "median_step": 169,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "546e293241bed6974b39"
+      ],
+      "base-n": [
+        384,
+        384,
+        "cf083645eebd4625563f"
+      ],
+      "base-s": [
+        384,
+        384,
+        "49529065200146bad302"
+      ],
+      "base-w": [
+        384,
+        384,
+        "bb661c1fc13ee207df6e"
+      ],
+      "icon": [
+        64,
+        64,
+        "bdee72c30e3d9ef2400b"
+      ],
+      "motion": [
+        864,
+        120,
+        "9d9a7c55270ba851e62e"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "62d0321870b1a67a4c6a"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "2115f28db7a472396c4a"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "8e418177570e30f1c5ec"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "a2deb72a8082f4cd3dd7"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      108,
+      40,
+      0,
+      -64
+    ],
+    "size": 384,
+    "variants": 4
+  },
+  "high-pressure-turbine": {
+    "activity": {
+      "changed": 1879,
+      "median_step": 571,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        512,
+        512,
+        "d55905dd44acb9638386"
+      ],
+      "base-n": [
+        512,
+        512,
+        "2f88c14b728687822380"
+      ],
+      "base-s": [
+        512,
+        512,
+        "ba78eba33413944cbfbb"
+      ],
+      "base-w": [
+        512,
+        512,
+        "99c4e1f0a10d37c4e0a5"
+      ],
+      "icon": [
+        64,
+        64,
+        "12da5e675727db3af461"
+      ],
+      "motion": [
+        864,
+        312,
+        "21d03a4bc0583364e41d"
+      ],
+      "shadow-e": [
+        512,
+        512,
+        "0ee64e3f61d1e3592cf9"
+      ],
+      "shadow-n": [
+        512,
+        512,
+        "cf5f8785f576bf844385"
+      ],
+      "shadow-s": [
+        512,
+        512,
+        "c3df80645bc073c1c35a"
+      ],
+      "shadow-w": [
+        512,
+        512,
+        "29f44e4910226e93bb78"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      108,
+      104,
+      0,
+      -80
+    ],
+    "size": 512,
+    "variants": 4
+  },
+  "large-windmill": {
+    "activity": {
+      "changed": 11410,
+      "median_step": 1447,
+      "unique": 32
+    },
+    "files": {
+      "base-e": [
+        512,
+        512,
+        "a92f3c02c81ed5283df0"
+      ],
+      "base-n": [
+        512,
+        512,
+        "0c3f9a3a6df29d3f18fd"
+      ],
+      "base-s": [
+        512,
+        512,
+        "e7d7bb602b9e83859c42"
+      ],
+      "base-w": [
+        512,
+        512,
+        "fd67a60d3051f99c38e7"
+      ],
+      "icon": [
+        64,
+        64,
+        "4d74d6a863dcff25099f"
+      ],
+      "motion": [
+        2496,
+        920,
+        "c8a6b500cbaf6c65db54"
+      ],
+      "shade": [
+        2752,
+        288,
+        "300649c1eb64a96d5571"
+      ],
+      "shadow-e": [
+        512,
+        512,
+        "2b7ba9e3bd1569e27e18"
+      ],
+      "shadow-n": [
+        512,
+        512,
+        "a98d72356645c557c88f"
+      ],
+      "shadow-s": [
+        512,
+        512,
+        "90164e1ddd866b4058a3"
+      ],
+      "shadow-w": [
+        512,
+        512,
+        "5b20b2691376c4078d9b"
+      ]
+    },
+    "frames": 32,
+    "motion": [
+      312,
+      230,
+      0,
+      -103
+    ],
+    "shade": [
+      344,
+      72,
+      76,
+      88
+    ],
+    "size": 512,
+    "variants": 4
+  },
+  "launch-control-station": {
+    "activity": {
+      "changed": 4687,
+      "median_step": 1143,
+      "unique": 48
+    },
+    "files": {
+      "base-n": [
+        384,
+        384,
+        "badab3f0bb59720fcc69"
+      ],
+      "icon": [
+        64,
+        64,
+        "d232080b4c4eebc6e024"
+      ],
+      "motion": [
+        1216,
+        972,
+        "84f9e5512b933ffe2894"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "8fcd11d4557811ff8363"
+      ]
+    },
+    "frames": 48,
+    "motion": [
+      152,
+      162,
+      -6,
+      -111
+    ],
+    "size": 384,
+    "variants": 1
+  },
+  "launch-pad": {
+    "files": {
+      "base-n": [
+        768,
+        768,
+        "cd03db28fdb1416d4299"
+      ],
+      "icon": [
+        64,
+        64,
+        "89a87293e944dbcbeeac"
+      ],
+      "shadow-n": [
+        768,
+        768,
+        "af800be1d6e90e611a7d"
+      ]
+    },
+    "frames": 0,
+    "size": 768,
+    "variants": 1
+  },
+  "magnet-pole": {
+    "files": {
+      "base-n": [
+        320,
+        320,
+        "0f1531a16e2c9b00d892"
+      ],
+      "icon": [
+        64,
+        64,
+        "4aadd29931d8b13cdff6"
+      ],
+      "shadow-n": [
+        320,
+        320,
+        "8fd41f04da5789d5cd0d"
+      ]
+    },
+    "frames": 0,
+    "size": 320,
+    "variants": 1
+  },
+  "magnetic-sorter": {
+    "activity": {
+      "changed": 1474,
+      "median_step": 960,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        384,
+        384,
+        "d3dabdb4aa80e18a38da"
+      ],
+      "icon": [
+        64,
+        64,
+        "a5934faeead8d8a93526"
+      ],
+      "motion": [
+        896,
+        192,
+        "77eea24a71561ee7b23d"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "b97067b1c09799f141db"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      112,
+      64,
+      0,
+      -24
+    ],
+    "size": 384,
+    "variants": 1
+  },
+  "mechanical-assembler": {
+    "activity": {
+      "changed": 3065,
+      "median_step": 1439,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "071cdb978802cfd1082a"
+      ],
+      "base-n": [
+        384,
+        384,
+        "250b08d6dac0f4c1451c"
+      ],
+      "base-s": [
+        384,
+        384,
+        "ae21e0a7ce53af195776"
+      ],
+      "base-w": [
+        384,
+        384,
+        "66b8da072c3ea0193d6c"
+      ],
+      "icon": [
+        64,
+        64,
+        "0bda1647acb670dd279e"
+      ],
+      "motion": [
+        1216,
+        522,
+        "6791d21777df4972b2e2"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "a06bcdef35adfb216424"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "8cc9d44f6b60cf3c6ca9"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "c7c7dc9c627461394bb2"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "ca907549f63499eaadfb"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      152,
+      174,
+      0,
+      -67
+    ],
+    "size": 384,
+    "variants": 4
+  },
+  "mechanical-drill": {
+    "activity": {
+      "changed": 2095,
+      "median_step": 824,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "ed76c84d00542066baab"
+      ],
+      "base-n": [
+        384,
+        384,
+        "06e9447331ac765e4f57"
+      ],
+      "base-s": [
+        384,
+        384,
+        "98a796e5758a0f862394"
+      ],
+      "base-w": [
+        384,
+        384,
+        "7448e3e1b6de8e1f7ce4"
+      ],
+      "icon": [
+        64,
+        64,
+        "96bb6024240038425904"
+      ],
+      "motion": [
+        864,
+        474,
+        "7d17cd41be0f9cf2ed5d"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "e2265e58c99a609b4e43"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "7c10ab3b15e62f8bc396"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "f8699a8b23c7fa900ce0"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "6f448ffa06b545015152"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      108,
+      158,
+      0,
+      -43
+    ],
+    "size": 384,
+    "variants": 4
+  },
+  "mechanical-inserter": {
+    "files": {
+      "base-e": [
+        256,
+        256,
+        "b57df87257bc41648073"
+      ],
+      "base-n": [
+        256,
+        256,
+        "e2a6c4cfc9f63d265695"
+      ],
+      "icon": [
+        64,
+        64,
+        "3e811a3bf179ac2928f5"
+      ],
+      "shadow-e": [
+        256,
+        256,
+        "86fdb2dd08ebbae603a7"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "a3dc329039f278d1f50b"
+      ]
+    },
+    "frames": 0,
+    "size": 256,
+    "variants": 2
+  },
+  "precision-lathe": {
+    "activity": {
+      "changed": 1308,
+      "median_step": 434,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "d668f74fa75be5e7e800"
+      ],
+      "base-n": [
+        384,
+        384,
+        "d12616351699d33f92c6"
+      ],
+      "base-s": [
+        384,
+        384,
+        "675c2cbde2f176738555"
+      ],
+      "base-w": [
+        384,
+        384,
+        "830230a08376d320513f"
+      ],
+      "icon": [
+        64,
+        64,
+        "c6c96980220213bab2ae"
+      ],
+      "motion": [
+        736,
+        300,
+        "c6b9a11aee0bff930dd6"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "c04c1b7116db9658daa2"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "ae450f10e3ee368cc507"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "7a1a0e2f05c51eec65c6"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "6dc35462bf470997aac2"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      92,
+      100,
+      8,
+      -38
+    ],
+    "size": 384,
+    "variants": 4
+  },
+  "propellant-umbilical": {
+    "activity": {
+      "changed": 875,
+      "median_step": 396,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "be4fdf97d4617227bf9e"
+      ],
+      "base-n": [
+        384,
+        384,
+        "a8cc3084eda29f24a088"
+      ],
+      "base-s": [
+        384,
+        384,
+        "aa6f9a324f7c09d2c133"
+      ],
+      "base-w": [
+        384,
+        384,
+        "5366b9e0d87c9cc73ff1"
+      ],
+      "icon": [
+        64,
+        64,
+        "b04f0a4f1d2f6ce7c49a"
+      ],
+      "motion": [
+        960,
+        252,
+        "33758d51ab9aa2f1d5e2"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "c8b9936a53f0183e02bd"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "33b0ccdff4e4bb5d18a6"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "df4820987fe9e29897e2"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "b8c3a8906d18cc3e87d5"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      120,
+      84,
+      0,
+      -10
+    ],
+    "size": 384,
+    "variants": 4
+  },
+  "reflux-condenser": {
+    "activity": {
+      "changed": 1104,
+      "median_step": 332,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "524e673b217fdc027363"
+      ],
+      "base-n": [
+        384,
+        384,
+        "6ce909b710f6996cf274"
+      ],
+      "base-s": [
+        384,
+        384,
+        "8e1cfb9d522bcf05fe3f"
+      ],
+      "base-w": [
+        384,
+        384,
+        "63c95c866c3061278cf9"
+      ],
+      "icon": [
+        64,
+        64,
+        "5f7762c9a0fcad0edad8"
+      ],
+      "motion": [
+        1056,
+        174,
+        "efcd73cd6c901549d6c3"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "5fa2f1e1cf208f323a69"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "886cc26fcc57bae493dc"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "00b43c56d2d64f67d06f"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "4135ca42ce9fb716e256"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      132,
+      58,
+      0,
+      -11
+    ],
+    "size": 384,
+    "variants": 4
+  },
+  "research-center": {
+    "activity": {
+      "changed": 2820,
+      "median_step": 1799,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        384,
+        384,
+        "7d2398ab4bd0bb4639c7"
+      ],
+      "icon": [
+        64,
+        64,
+        "ad16692bda28df4cc5b8"
+      ],
+      "motion": [
+        896,
+        516,
+        "97a058dbff299d6ea88e"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "93ce6dd626d724e3e8d5"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      112,
+      172,
+      0,
+      -44
+    ],
+    "size": 384,
+    "variants": 1
+  },
+  "rocket-assembly-bay": {
+    "activity": {
+      "changed": 14066,
+      "median_step": 4042,
+      "unique": 40
+    },
+    "files": {
+      "base-n": [
+        512,
+        512,
+        "8fb4f28744ef43a77df0"
+      ],
+      "icon": [
+        64,
+        64,
+        "095907df8ef357abe4a0"
+      ],
+      "motion": [
+        1984,
+        1550,
+        "1b1951020bae9756220b"
+      ],
+      "shadow-n": [
+        512,
+        512,
+        "e05213fb4fa8d38b116b"
+      ]
+    },
+    "frames": 40,
+    "motion": [
+      248,
+      310,
+      0,
+      -77
+    ],
+    "size": 512,
+    "variants": 1
+  },
+  "rolling-mill": {
+    "activity": {
+      "changed": 2469,
+      "median_step": 959,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "b4338477c72bff032276"
+      ],
+      "base-n": [
+        384,
+        384,
+        "85d06e5abc2ce381d1c6"
+      ],
+      "base-s": [
+        384,
+        384,
+        "cff2dc0070f635daa432"
+      ],
+      "base-w": [
+        384,
+        384,
+        "86735e22ef35a6490cb6"
+      ],
+      "icon": [
+        64,
+        64,
+        "35ff8f7f35d5440d18c0"
+      ],
+      "motion": [
+        800,
+        444,
+        "1d3cf3be0725669277eb"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "b35469e5bd4b5fcb7166"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "eb00e797b5e80b617a35"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "999759040f6205372d2f"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "fd4f7d9c7dbc28a44803"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      100,
+      148,
+      0,
+      -28
+    ],
+    "size": 384,
+    "variants": 4
+  },
+  "scrap-recycler": {
+    "activity": {
+      "changed": 1597,
+      "median_step": 566,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "459fbe7ba22fc46744f6"
+      ],
+      "base-n": [
+        384,
+        384,
+        "9771e985837b3c2371eb"
+      ],
+      "icon": [
+        64,
+        64,
+        "941b639bcfe398397a4f"
+      ],
+      "motion": [
+        800,
+        318,
+        "3a028ec36ab22a190165"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "fbe47200c7a7be93a149"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "ec0f5bec56dc80752678"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      100,
+      106,
+      0,
+      -47
+    ],
+    "size": 384,
+    "variants": 2
+  },
+  "shaft-00": {
+    "activity": {
+      "changed": 200,
+      "median_step": 77,
+      "unique": 16
+    },
+    "files": {
+      "base-n": [
+        256,
+        256,
+        "f0bbbd17993c4ed6bca7"
+      ],
+      "icon": [
+        64,
+        64,
+        "30bf2e660a04ddfa99bd"
+      ],
+      "motion": [
+        352,
+        72,
+        "96812b13f872fc66ed87"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "55dd549bfc8d91b4f9f8"
+      ]
+    },
+    "frames": 16,
+    "motion": [
+      44,
+      36,
+      0,
+      -18
+    ],
+    "size": 256,
+    "variants": 1
+  },
+  "shaft-01": {
+    "activity": {
+      "changed": 200,
+      "median_step": 77,
+      "unique": 16
+    },
+    "files": {
+      "base-n": [
+        256,
+        256,
+        "9165c07fc154c9acf25d"
+      ],
+      "icon": [
+        64,
+        64,
+        "e9ab28be7434ab93651b"
+      ],
+      "motion": [
+        352,
+        72,
+        "8e236c238e3972b405fd"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "9267c07b0f1e0510bd95"
+      ]
+    },
+    "frames": 16,
+    "motion": [
+      44,
+      36,
+      0,
+      -18
+    ],
+    "size": 256,
+    "variants": 1
+  },
+  "shaft-02": {
+    "activity": {
+      "changed": 200,
+      "median_step": 78,
+      "unique": 16
+    },
+    "files": {
+      "base-n": [
+        256,
+        256,
+        "0a1b5a02fbff55265a3b"
+      ],
+      "icon": [
+        64,
+        64,
+        "35383dd1768eb511ffae"
+      ],
+      "motion": [
+        352,
+        72,
+        "83e8771ce7059326e807"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "45cbfed9f9ce6bf422b7"
+      ]
+    },
+    "frames": 16,
+    "motion": [
+      44,
+      36,
+      0,
+      -18
+    ],
+    "size": 256,
+    "variants": 1
+  },
+  "shaft-03": {
+    "activity": {
+      "changed": 211,
+      "median_step": 90,
+      "unique": 16
+    },
+    "files": {
+      "base-n": [
+        256,
+        256,
+        "c393bd3640edc2caf140"
+      ],
+      "icon": [
+        64,
+        64,
+        "910f183e097280d2d24f"
+      ],
+      "motion": [
+        352,
+        72,
+        "a326c4946ef71b7199e4"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "04ce8985a6e48f01e297"
+      ]
+    },
+    "frames": 16,
+    "motion": [
+      44,
+      36,
+      0,
+      -18
+    ],
+    "size": 256,
+    "variants": 1
+  },
+  "shaft-04": {
+    "activity": {
+      "changed": 200,
+      "median_step": 78,
+      "unique": 16
+    },
+    "files": {
+      "base-n": [
+        256,
+        256,
+        "e608d9bb8e0190e14a4b"
+      ],
+      "icon": [
+        64,
+        64,
+        "8ea533e8d4427f1192b4"
+      ],
+      "motion": [
+        352,
+        72,
+        "25b465bfa8e625c2a59f"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "51799468136021203f44"
+      ]
+    },
+    "frames": 16,
+    "motion": [
+      44,
+      36,
+      0,
+      -18
+    ],
+    "size": 256,
+    "variants": 1
+  },
+  "shaft-05": {
+    "activity": {
+      "changed": 143,
+      "median_step": 59,
+      "unique": 16
+    },
+    "files": {
+      "base-n": [
+        256,
+        256,
+        "942e7794645314a02dd4"
+      ],
+      "icon": [
+        64,
+        64,
+        "30cba692916678e1f189"
+      ],
+      "motion": [
+        224,
+        84,
+        "83a28786e6f81e9ea5f6"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "7a694faee6c91eb1205f"
+      ]
+    },
+    "frames": 16,
+    "motion": [
+      28,
+      42,
+      0,
+      -17
+    ],
+    "size": 256,
+    "variants": 1
+  },
+  "shaft-06": {
+    "activity": {
+      "changed": 211,
+      "median_step": 92,
+      "unique": 16
+    },
+    "files": {
+      "base-n": [
+        256,
+        256,
+        "659285fee72dbef903f7"
+      ],
+      "icon": [
+        64,
+        64,
+        "d45e9df9c253eb3c8ea4"
+      ],
+      "motion": [
+        352,
+        72,
+        "571a7ea9bae608e441f7"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "7fd35029e846645f5bfa"
+      ]
+    },
+    "frames": 16,
+    "motion": [
+      44,
+      36,
+      0,
+      -18
+    ],
+    "size": 256,
+    "variants": 1
+  },
+  "shaft-07": {
+    "activity": {
+      "changed": 211,
+      "median_step": 91,
+      "unique": 16
+    },
+    "files": {
+      "base-n": [
+        256,
+        256,
+        "20b54ae41dfb519bb268"
+      ],
+      "icon": [
+        64,
+        64,
+        "a952a3af1f3413ddb7da"
+      ],
+      "motion": [
+        352,
+        72,
+        "6d737a31f25222280451"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "ff02f45c1a443c94e566"
+      ]
+    },
+    "frames": 16,
+    "motion": [
+      44,
+      36,
+      0,
+      -18
+    ],
+    "size": 256,
+    "variants": 1
+  },
+  "shaft-08": {
+    "activity": {
+      "changed": 201,
+      "median_step": 78,
+      "unique": 16
+    },
+    "files": {
+      "base-n": [
+        256,
+        256,
+        "dd0396d660a541705907"
+      ],
+      "icon": [
+        64,
+        64,
+        "664e1d0ed7522446d146"
+      ],
+      "motion": [
+        352,
+        72,
+        "28eb1400e738b576920e"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "69855b1017760c260437"
+      ]
+    },
+    "frames": 16,
+    "motion": [
+      44,
+      36,
+      0,
+      -18
+    ],
+    "size": 256,
+    "variants": 1
+  },
+  "shaft-09": {
+    "activity": {
+      "changed": 208,
+      "median_step": 91,
+      "unique": 16
+    },
+    "files": {
+      "base-n": [
+        256,
+        256,
+        "31dd0c83005e9fea573e"
+      ],
+      "icon": [
+        64,
+        64,
+        "a706fd85ff674f986427"
+      ],
+      "motion": [
+        352,
+        72,
+        "e25ef21c9416bc56ecb0"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "72625bcb47348c4614cc"
+      ]
+    },
+    "frames": 16,
+    "motion": [
+      44,
+      36,
+      0,
+      -18
+    ],
+    "size": 256,
+    "variants": 1
+  },
+  "shaft-10": {
+    "activity": {
+      "changed": 195,
+      "median_step": 79,
+      "unique": 16
+    },
+    "files": {
+      "base-n": [
+        256,
+        256,
+        "f0bbe39b892337e7761e"
+      ],
+      "icon": [
+        64,
+        64,
+        "a2220fb8f4dc7793bf44"
+      ],
+      "motion": [
+        352,
+        60,
+        "637824e05e7bb3d954df"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "e7ec4e17dad0cecf16a7"
+      ]
+    },
+    "frames": 16,
+    "motion": [
+      44,
+      30,
+      0,
+      -11
+    ],
+    "size": 256,
+    "variants": 1
+  },
+  "shaft-11": {
+    "activity": {
+      "changed": 208,
+      "median_step": 89,
+      "unique": 16
+    },
+    "files": {
+      "base-n": [
+        256,
+        256,
+        "1e5c0c8c24214a0494b0"
+      ],
+      "icon": [
+        64,
+        64,
+        "1550f89e0e129cf9a25f"
+      ],
+      "motion": [
+        352,
+        72,
+        "be2c4d90afd2d84dff88"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "2199a116d9ea366243d2"
+      ]
+    },
+    "frames": 16,
+    "motion": [
+      44,
+      36,
+      0,
+      -18
+    ],
+    "size": 256,
+    "variants": 1
+  },
+  "shaft-12": {
+    "activity": {
+      "changed": 210,
+      "median_step": 92,
+      "unique": 16
+    },
+    "files": {
+      "base-n": [
+        256,
+        256,
+        "eebe748e735eaaef95f3"
+      ],
+      "icon": [
+        64,
+        64,
+        "c42e7317a8bb5da5c4c1"
+      ],
+      "motion": [
+        352,
+        72,
+        "761f51d12cd4fb915941"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "a7d3197716f5f36c99fb"
+      ]
+    },
+    "frames": 16,
+    "motion": [
+      44,
+      36,
+      0,
+      -18
+    ],
+    "size": 256,
+    "variants": 1
+  },
+  "shaft-13": {
+    "activity": {
+      "changed": 209,
+      "median_step": 91,
+      "unique": 16
+    },
+    "files": {
+      "base-n": [
+        256,
+        256,
+        "4ff3d5490987eebbf8c0"
+      ],
+      "icon": [
+        64,
+        64,
+        "8628051847cc9d361404"
+      ],
+      "motion": [
+        352,
+        72,
+        "a209345423fdde20e8aa"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "2941179de2dfd5610dae"
+      ]
+    },
+    "frames": 16,
+    "motion": [
+      44,
+      36,
+      0,
+      -18
+    ],
+    "size": 256,
+    "variants": 1
+  },
+  "shaft-14": {
+    "activity": {
+      "changed": 210,
+      "median_step": 91,
+      "unique": 16
+    },
+    "files": {
+      "base-n": [
+        256,
+        256,
+        "f229e57666a56cbbcf8c"
+      ],
+      "icon": [
+        64,
+        64,
+        "cfd623714ee3d4cc8865"
+      ],
+      "motion": [
+        352,
+        72,
+        "e750652cd5a03788cd8e"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "46b90ff5ee7a1c276f5c"
+      ]
+    },
+    "frames": 16,
+    "motion": [
+      44,
+      36,
+      0,
+      -18
+    ],
+    "size": 256,
+    "variants": 1
+  },
+  "shaft-15": {
+    "activity": {
+      "changed": 209,
+      "median_step": 90,
+      "unique": 16
+    },
+    "files": {
+      "base-n": [
+        256,
+        256,
+        "d8e65d2c17f38e256c4a"
+      ],
+      "icon": [
+        64,
+        64,
+        "9688df99ac78e21beee3"
+      ],
+      "motion": [
+        352,
+        72,
+        "2bb6a37428404bc89e59"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "7985ebc1765b17b4e0c8"
+      ]
+    },
+    "frames": 16,
+    "motion": [
+      44,
+      36,
+      0,
+      -18
+    ],
+    "size": 256,
+    "variants": 1
+  },
+  "solid-incinerator": {
+    "activity": {
+      "changed": 1013,
+      "median_step": 394,
+      "unique": 24
+    },
+    "files": {
+      "base-n": [
+        320,
+        320,
+        "5e20856f639dc703e245"
+      ],
+      "icon": [
+        64,
+        64,
+        "ae1a15bf5257866dbd3f"
+      ],
+      "motion": [
+        512,
+        384,
+        "37183a94aaca65f3fe11"
+      ],
+      "shadow-n": [
+        320,
+        320,
+        "9ae9f54d52cb721c9e7f"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      64,
+      128,
+      0,
+      -26
+    ],
+    "size": 320,
+    "variants": 1
+  },
+  "steam-engine": {
+    "activity": {
+      "changed": 1253,
+      "median_step": 615,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "664840d6bc15c3356f5a"
+      ],
+      "base-n": [
+        384,
+        384,
+        "12c1489fb4ca2fa19a7e"
+      ],
+      "icon": [
+        64,
+        64,
+        "5070a5226a2ca11e1d61"
+      ],
+      "motion": [
+        1392,
+        228,
+        "cf7e19f6cc1cfb4fe895"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "76f337455b67f7cb8c4c"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "36b2ccd77a208421b30f"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      174,
+      76,
+      -7,
+      -14
+    ],
+    "size": 384,
+    "variants": 2
+  },
+  "thermal-accumulator": {
+    "files": {
+      "base-n": [
+        384,
+        384,
+        "044ba66254f216fe1ba5"
+      ],
+      "icon": [
+        64,
+        64,
+        "9005244f770c0ef730a3"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "f2f9e8b9aa27e8770421"
+      ]
+    },
+    "frames": 0,
+    "size": 384,
+    "variants": 1
+  },
+  "underground-heat-pipe": {
+    "files": {
+      "base-e": [
+        256,
+        256,
+        "401fdf23199420ee0c79"
+      ],
+      "base-n": [
+        256,
+        256,
+        "777f2be3396a072e551a"
+      ],
+      "base-s": [
+        256,
+        256,
+        "a1df891332bb776e6395"
+      ],
+      "base-w": [
+        256,
+        256,
+        "62bb73a7e0e85ab41823"
+      ],
+      "icon": [
+        64,
+        64,
+        "b6c521c98b889feba53e"
+      ],
+      "shadow-e": [
+        256,
+        256,
+        "e6a6f69fe67f89220878"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "61733af7edc726c3e899"
+      ],
+      "shadow-s": [
+        256,
+        256,
+        "3c134b9c304ed61e8b6c"
+      ],
+      "shadow-w": [
+        256,
+        256,
+        "b615047005dd46825e9c"
+      ]
+    },
+    "frames": 0,
+    "size": 256,
+    "variants": 4
+  },
+  "underground-shaft": {
+    "files": {
+      "base-e": [
+        256,
+        256,
+        "5b14a689736a9e2c0ba9"
+      ],
+      "base-n": [
+        256,
+        256,
+        "f9749161ea8f7ebf1b01"
+      ],
+      "base-s": [
+        256,
+        256,
+        "a9befe711c3e2bcd31d9"
+      ],
+      "base-w": [
+        256,
+        256,
+        "94d2b08738df08e563f8"
+      ],
+      "icon": [
+        64,
+        64,
+        "dcf5416bc42a48392f4b"
+      ],
+      "shadow-e": [
+        256,
+        256,
+        "14bd7a13865717a94a1b"
+      ],
+      "shadow-n": [
+        256,
+        256,
+        "ad98a7e47b49e1c6f33b"
+      ],
+      "shadow-s": [
+        256,
+        256,
+        "4b337faba4690c733f71"
+      ],
+      "shadow-w": [
+        256,
+        256,
+        "5b24d8dd74785c3bdd04"
+      ]
+    },
+    "frames": 0,
+    "size": 256,
+    "variants": 4
+  },
+  "waste-heat-recoverer": {
+    "files": {
+      "base-n": [
+        320,
+        320,
+        "33464b23615f35b38324"
+      ],
+      "icon": [
+        64,
+        64,
+        "8b86f3127ebfadf06d37"
+      ],
+      "shadow-n": [
+        320,
+        320,
+        "dc212b035188d1feb288"
+      ]
+    },
+    "frames": 0,
+    "size": 320,
+    "variants": 1
+  },
+  "waterwheel": {
+    "activity": {
+      "changed": 4209,
+      "median_step": 2204,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "f9bd9adbc2a710a92245"
+      ],
+      "base-n": [
+        384,
+        384,
+        "9e1bc77e9d318c275b1c"
+      ],
+      "base-s": [
+        384,
+        384,
+        "30c46052f6bf751132e6"
+      ],
+      "base-w": [
+        384,
+        384,
+        "ad8be2ca361284d4fa4f"
+      ],
+      "icon": [
+        64,
+        64,
+        "ea0ff1c1f7bff6d54036"
+      ],
+      "motion": [
+        1552,
+        486,
+        "af10aed8527fda0d1bed"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "be904e4a15a288ba6fe2"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "d906ec4d3e670b642d68"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "c941432834faaa7d84d3"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "8b235c57b0b31b2d2f5a"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      194,
+      162,
+      15,
+      -51
+    ],
+    "size": 384,
+    "variants": 4
+  },
+  "windmill": {
+    "activity": {
+      "changed": 4375,
+      "median_step": 1412,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        384,
+        384,
+        "ce78eb19f54da4dd9334"
+      ],
+      "base-n": [
+        384,
+        384,
+        "49b67cdc597ed1455972"
+      ],
+      "base-s": [
+        384,
+        384,
+        "bf2ed09e52d4a5d4a306"
+      ],
+      "base-w": [
+        384,
+        384,
+        "fcb68287de262d4bf16b"
+      ],
+      "icon": [
+        64,
+        64,
+        "daa5dc5dcb02f370ca9e"
+      ],
+      "motion": [
+        1472,
+        414,
+        "303d3d1158d3a8a522e2"
+      ],
+      "shade": [
+        1632,
+        126,
+        "3f0cb522c189daef488e"
+      ],
+      "shadow-e": [
+        384,
+        384,
+        "9e7e758b995eb23ba6d4"
+      ],
+      "shadow-n": [
+        384,
+        384,
+        "d2490c2ba85d3dcbb165"
+      ],
+      "shadow-s": [
+        384,
+        384,
+        "6ee686d0f74a2ff2312d"
+      ],
+      "shadow-w": [
+        384,
+        384,
+        "c8e6d93ae19530c0222d"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      184,
+      138,
+      0,
+      -55
+    ],
+    "shade": [
+      204,
+      42,
+      48,
+      61
+    ],
+    "size": 384,
+    "variants": 4
+  }
+}

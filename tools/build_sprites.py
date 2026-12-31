@@ -1035,7 +1035,12 @@ def validate_all(manifest: dict[str, Any]) -> int:
         checked += 1
 
     pilot_checked, pilot_paths = validate_pilot_manifest()
-    all_validated = validated_paths | pilot_paths
+    # The workshop atlas is authoritative for the new animated machines.
+    # The old pilot remains a separate reference for the offline art tools.
+    sys.path.insert(0, str(REPO_ROOT / "tools" / "art" / "blender"))
+    from pack_works import validate as validate_works
+    workshop = validate_works()
+    all_validated = validated_paths | pilot_paths | workshop
 
     shipping_pngs = {p.resolve() for p in mod_dir.rglob("*.png")}
     untracked = sorted(p.relative_to(mod_dir).as_posix() for p in (shipping_pngs - all_validated))
@@ -1045,10 +1050,10 @@ def validate_all(manifest: dict[str, Any]) -> int:
         )
 
     print(
-        f"[PASS] Validated {checked} manifest PNGs + {pilot_checked} pilot PNGs "
+        f"[PASS] Validated {checked} manifest PNGs + {pilot_checked} pilot PNGs + {len(workshop)} workshop PNGs "
         f"(100% of {len(shipping_pngs)} shipping PNGs)"
     )
-    return checked + pilot_checked
+    return checked + pilot_checked + len(workshop)
 
 
 PILOT_DIR = GRAPHICS_DIR / "pilot"

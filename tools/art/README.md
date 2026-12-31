@@ -1,5 +1,28 @@
 # Building equipment sprites
 
+## Ground route models · 主线设备
+
+The active atlas lives in [graphics/works](../../mod/graphics/works). A single model defines the stationary frame, actual edge sockets and pivots. [works_models.py](blender/works_models.py) lists footprints and views. X points east and Y north. Connections use tile edges at the shared axle height of 0.24. [works.lua](../../mod/prototypes/works.lua) places each trimmed sheet using the original pivot offset. The engine advances native crafting frames and persistent rotor handles.
+
+Use Blender 5.2 with Cycles, Python 3.10 or newer with Pillow and NumPy. Pick an empty render directory outside the repository. Example in PowerShell with the Blender executable and render directory set in the environment.
+
+```powershell
+$raw = $env:ER_RENDER_DIR
+& $env:BLENDER_BIN --background --factory-startup --python-exit-code 1 --python tools/art/blender/render_works.py -- --out $raw --samples 36
+python -B tools/art/blender/pack_works.py --raw $raw
+python -B tools/build_sprites.py --validate-only
+python -B tools/test_visuals.py
+```
+
+For a subset pass the same `--targets generator,electric-motor` to both scripts. Render previews with `--preview` or refresh shadows with `--shadows-only`. A full pack reads the rendered PNGs, preserves 64 source pixels per tile and writes the PNGs, pixel manifest and Lua offsets together. Individual rebuilds retain other entries. Device, Blender version and sampling can change grain. Do not treat pixel digests across different renders as a determinism test.
+
+- 共 46 种模型，其中一套传动轴按 16 种连接渲染，共 61 条记录。长短机械臂使用同一轴承平台，摆臂使用游戏原生运动。发射台增加三向管汇和勤务设施，保留原生舱门、夹臂和运载火箭。冷却片、蓄热器等静态部件按工况显示，不凭空旋转。
+- 同一视角的无标签对照用 `line_check.py --mode capture --shot lineup`。第一排依次是发电机、电动机、破碎筛分机、回收机、蒸汽机和内燃机。第二排中间是机械鼓风机和电风扇。即使停机也应可凭外形区分。用同一张底座和固定主光来校准接缝与阴影。
+- 用 [verify_motion.py](../tests/verify_motion.py) 检查地面镜头。单张静止图和图集帧差都无法证明动画随工况正确变化。对照与局限见[主线验收](../../docs/dev/GROUND_ROUTE.md)。
+- The old pilot sources and sheets remain for reference. The player ZIP omits the pilot directory. The legacy compositor below still serves other optional domains.
+
+## Earlier artwork and optional equipment
+
 Put each upright, transparent machine body in `tools/art/bodies/<entity-id>.png`.
 Keep the light at the upper left. Leave projecting shafts, pipe stubs, direction
 markers and cast shadows off the body. Use a square canvas except for the 3×2

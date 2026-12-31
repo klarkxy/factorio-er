@@ -537,33 +537,31 @@ local function try_feed_next_batch(unit, rec, from_crafted_event, cur_tick, targ
 
     if not chosen_entry then
       local partial_item = nil
-      for i = 1, #ORDERED_QUALITIES do
-        -- Scan items present in hopper and pick first smeltable item that has enough total across qualities
-        for slot = 1, math.min(#hinv, FURNACE_OPEN_SLOTS) do
-          local st = hinv[slot]
-          if st and st.valid_for_read then
-            local entry = resolve_furnace_recipe(ent, st.name)
-            if entry then
-              partial_item = partial_item or st.name
-              local have_cinv = cinv.get_item_count(st.name)
-              local have_hinv = count_item_any_quality(hinv, st.name)
-              if have_cinv + have_hinv >= entry.amount then
-                chosen_entry = entry
-                break
-              end
-            else
-              -- Non-smeltable junk accidentally dropped into an open furnace slot: spill out so furnace never clogs!
-              local junk = {
-                name = st.name,
-                count = st.count,
-                quality = (st.quality and st.quality.name) or "normal"
-              }
-              st.clear()
-              evacuate_stack(junk, target_inv, ent.surface, ent.position, ent.force)
+      -- Count the contents across qualities once. Empty furnaces are common
+      -- after loading a save, before any prototype cache has been populated.
+      for slot = 1, math.min(#hinv, FURNACE_OPEN_SLOTS) do
+        local st = hinv[slot]
+        if st and st.valid_for_read then
+          local entry = resolve_furnace_recipe(ent, st.name)
+          if entry then
+            partial_item = partial_item or st.name
+            local have_cinv = cinv.get_item_count(st.name)
+            local have_hinv = count_item_any_quality(hinv, st.name)
+            if have_cinv + have_hinv >= entry.amount then
+              chosen_entry = entry
+              break
             end
+          else
+            -- Non-smeltable junk accidentally dropped into an open furnace slot: spill out so furnace never clogs!
+            local junk = {
+              name = st.name,
+              count = st.count,
+              quality = (st.quality and st.quality.name) or "normal"
+            }
+            st.clear()
+            evacuate_stack(junk, target_inv, ent.surface, ent.position, ent.force)
           end
         end
-        if chosen_entry then break end
       end
 
       if not chosen_entry then

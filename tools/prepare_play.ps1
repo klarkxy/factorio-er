@@ -1,4 +1,4 @@
-﻿#requires -Version 7.2
+#requires -Version 7.2
 <#
 Build a self-contained Windows play profile outside AppData. The launcher uses
 the existing Steam installation. No changes to Steam, existing saves or mods.
@@ -44,7 +44,7 @@ $files = 0
 try {
   foreach ($file in (Get-ChildItem -LiteralPath $src -Recurse -File | Sort-Object FullName)) {
     $path = [IO.Path]::GetRelativePath($src, $file.FullName).Replace('\', '/')
-    if ($path.StartsWith('scenarios/er-tests/') -or $path.StartsWith('.') -or
+    if ($path.StartsWith('scenarios/er-tests/') -or $path.StartsWith('graphics/pilot/') -or $path.StartsWith('.') -or
         $path -notmatch '\.(lua|json|png|cfg|ogg|txt|jpg)$') { continue }
     if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Link in source: $path" }
     [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
@@ -110,7 +110,7 @@ $shell = New-Object -ComObject WScript.Shell
 foreach ($entry in @(
     @('异星工厂：巨构 · 继续游戏','menu','进入主菜单，从个人存档继续。'),
     @('异星工厂：巨构 · 标准开局','new','新开一局，标准地图与虫群。请另存自己的进度。'),
-    @('异星工厂：巨构 · 互动沙盒','sandbox','直接前往六个工区和联合试车场。')
+    @('异星工厂：巨构 · 互动沙盒','sandbox','直接前往六个工区，观察风力生产线和火箭发射。')
 )) {
   $path = Join-Path $dest ($entry[0] + '.lnk')
   $link = $shell.CreateShortcut($path)

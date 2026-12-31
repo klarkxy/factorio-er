@@ -117,64 +117,44 @@ function M.update_pre_mechanical(tick, dt_ticks)
     end
   end
 
-  -- 2. Electric Motors: strictly deduct actual Joules from electric buffer -> mechanical shaft drive
+  -- Offer the live buffer, even on a new shaft. The solver knows the current
+  -- load and any flywheel contribution. Only its accepted share is debited.
   for unit, rec in pairs(pwr.motors) do
     local ent = rec.entity
-    if ent and ent.valid then
-      ent.power_usage = 0
-
-      local wants_run = false
-      local net = (not ent.disabled_by_control_behavior and mechanical and mechanical.get_network_info)
-        and mechanical.get_network_info(unit) or nil
-      if net then
-        wants_run = ((net.ready_count or 0) > 0)
-          or ((net.tau_demand or 0) > 0)
-          or ((net.total_gen_demand or 0) > 0)
-          or (net.flywheel_needs_charge == true)
-          or (net.has_downstream_demand == true)
-      end
-
-      local actual_w = 0
-      local rpm_out = 0
-      local tau_out = 0
-
-      if wants_run then
-        if torque_mode then
-          local want_j = MOTOR_TORQUE_MAX_ELEC_W * dt_sec
-          local avail_j = ent.energy or 0
-          local used_j = math.min(avail_j, want_j)
-          if used_j > 0 then
-            ent.energy = math.max(0, avail_j - used_j)
-            actual_w = used_j / dt_sec
-            tau_out = math.min(MOTOR_MAX_TORQUE_NM, energy.motor_electric_to_torque_nm(actual_w, MOTOR_NOMINAL_RPM))
-            rpm_out = MOTOR_NOMINAL_RPM
-          end
-        else
-          local want_j = MOTOR_LEGACY_MAX_ELEC_W * dt_sec
-          local avail_j = ent.energy or 0
-          local used_j = math.min(avail_j, want_j)
-          if used_j > 0 then
-            ent.energy = math.max(0, avail_j - used_j)
-            actual_w = used_j / dt_sec
-            rpm_out = math.min(MOTOR_LEGACY_MAX_RPM, energy.motor_electric_w_to_rpm(actual_w))
-          end
-        end
-      end
-
-      rec.last_elec_w = actual_w
-      rec.last_rpm_out = rpm_out
-      rec.last_tau_out = tau_out
-      rec.last_standby = not wants_run
-
-      if torque_mode then
-        mechanical.set_external_source(unit, (tau_out > 0) and MOTOR_NOMINAL_RPM or 0, tau_out)
-      elseif mechanical and mechanical.set_external_rpm_source then
-        mechanical.set_external_rpm_source(unit, rpm_out)
-      end
-    else
+    if not (ent and ent.valid) then
       pwr.motors[unit] = nil
+    elseif torque_mode then
+      local input_w = ent.disabled_by_control_behavior and 0
+        or math.min(MOTOR_TORQUE_MAX_ELEC_W, ent.energy / dt_sec)
+      mechanical.set_external_source(unit, MOTOR_NOMINAL_RPM,
+        energy.motor_electric_to_torque_nm(input_w, MOTOR_NOMINAL_RPM))
+      rec.last_elec_w, rec.last_rpm_out, rec.last_tau_out = 0, 0, 0
+      rec.last_standby = true
+    elseif mechanical and mechanical.set_external_rpm_source then
+      -- Pre-torque saves use the original RPM-only interface.
+      local net = not ent.disabled_by_control_behavior and mechanical.get_network_info(unit)
+      local demand = net and ((net.ready_count or 0) > 0 or (net.tau_demand or 0) > 0
+        or (net.total_gen_demand or 0) > 0 or net.flywheel_needs_charge or net.has_downstream_demand)
+      local used_j = demand and math.min(ent.energy, MOTOR_LEGACY_MAX_ELEC_W * dt_sec) or 0
+      if used_j > 0 then ent.energy = ent.energy - used_j end
+      rec.last_elec_w = used_j / dt_sec
+      rec.last_rpm_out = math.min(MOTOR_LEGACY_MAX_RPM, energy.motor_electric_w_to_rpm(rec.last_elec_w))
+      rec.last_standby = not demand
+      mechanical.set_external_rpm_source(unit, rec.last_rpm_out)
     end
   end
+end
+
+function M.settle_motor(unit, mechanical_j, dt_sec, shaft_rpm)
+  local rec = get_power().motors[unit]
+  if not rec or dt_sec <= 0 then return end
+  local ent = rec.entity
+  local used_j = math.min(ent.energy, mechanical_j / energy.MOTOR_EFFICIENCY)
+  if used_j > 0 then ent.energy = ent.energy - used_j end
+  rec.last_standby = used_j <= 0 and ent.energy > 0
+  rec.last_elec_w = used_j / dt_sec
+  rec.last_rpm_out = used_j > 0 and shaft_rpm or 0
+  rec.last_tau_out = energy.motor_electric_to_torque_nm(rec.last_elec_w, shaft_rpm)
 end
 
 -- ============================================================================

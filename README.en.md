@@ -1,28 +1,25 @@
-# Engineering Revolution · 工程革命
+# Factorio: Megastructures
 
-[简体中文](README.md) · English
+[简体中文](README.md) · English · Factorio 2.1 · Development version 0.1.1
 
-![A waterwheel drives gears through a shaft on the riverbank](docs/images/waterwheel.webp)
-
-Engineering Revolution is a ground-based industrial overhaul for Factorio 2.1. Space Age and Quality are optional.
-
-Start on a riverbank. Connect two assemblers to one waterwheel and make gears in one and pipes in the other. Stop feeding the pipe assembler and watch the gear assembler speed up. Even after electrification, the original shaft can drive a line making cards for your labs.
+Drive a drill with a small wind turbine and carry the ore to a smelter with a separate firebox. Connect a research center to the same shaft. Watch its speed when the drill starts again. To keep both running, add another drive, shorten the shaft or split the load.
 
 ## Where to start
 
-- **Build your own factory.** Start a new Freeplay game. The book button at the top left opens the Engineering Handbook with a suggested next step and example layouts. Build the modular ground launch complex and launch your first rocket to win, then sustain repeatable launches and multi-discipline infinite research (with Space Age enabled, launches connect directly to orbital platforms without overriding Space Age’s end-of-game victory).
-- **Try a working line.** In the [Interactive Sandbox](docs/PLAYER_GUIDE.en.md#interactive-sandbox), choose **Shafts** in the Workshop guide. Disengage and re-engage the clutch and watch the gear assembler’s RPM. The sandbox includes late-game equipment.
+- **Build a factory.** Start a new Freeplay map. You can leave the wreck intact and start inland. Open the book at the top left and follow **Next step** through [your first plates and automatic line](docs/PLAYER_GUIDE.en.md#first-automatic-line).
+- **Explore a working factory.** Try the wind-powered opening in the [Interactive Sandbox](docs/PLAYER_GUIDE.en.md#interactive-sandbox), then visit stop 6 and follow the launch line through two successive rockets.
+- **Prepare for launch.** Send stages, propellant and cargo to the [launch complex](docs/PLAYER_GUIDE.en.md#launch-complex). The first successful launch from a Modular Heavy Launch Pad wins the base game. With Space Age, that launch is a ground milestone. Victory remains at the solar system edge.
 
 ## Install
 
-[Download and extract the source](https://github.com/klarkxy/factorio-er/archive/refs/heads/main.zip) or clone the repository. Copy just the `mod` folder into [Factorio’s mods directory](docs/PLAYER_GUIDE.en.md#installation-paths) and rename it `engineering-revolution`. Check for `mods/engineering-revolution/info.json`, then start Factorio and enable Engineering Revolution.
+[Download and extract the main branch](https://github.com/klarkxy/factorio-er/archive/refs/heads/main.zip) or use a local checkout. Check the version in [info.json](mod/info.json). The main branch may differ from this development version. Copy only the `mod` folder to [Factorio’s mods directory](docs/PLAYER_GUIDE.en.md#installation-paths) and rename it `engineering-revolution`. Check for `mods/engineering-revolution/info.json`, then start Factorio and enable **Factorio: Megastructures**.
 
-On Windows, you can also [create a separate play profile](docs/PLAYER_GUIDE.en.md#separate-play-profile) to keep these mods and saves apart from your usual game.
+Quality, Elevated Rails and Space Age are optional. Start a new map or make a separate copy of an older save before trying it. On Windows you can also [create a separate play profile](docs/PLAYER_GUIDE.en.md#separate-play-profile).
 
 ## Guides
 
-[Getting started](docs/PLAYER_GUIDE.en.md) · [Troubleshooting](docs/REFERENCE.en.md) · [Defense and pollution](docs/DEFENSE.en.md) · [Engineering armor](docs/ARMOR.en.md) · [Optional tenders](docs/PROJECTS.en.md)
+[Player guide](docs/PLAYER_GUIDE.en.md) · [Troubleshooting](docs/REFERENCE.en.md) · [Defense and pollution](docs/DEFENSE.en.md) · [Engineering armor](docs/ARMOR.en.md) · [Optional tenders](docs/PROJECTS.en.md)
 
-[Resource and time estimates](docs/BALANCE.en.md) and [joint trial supplies](docs/TRIAL.en.md) include late-game details.
+[Legacy joint trials](docs/TRIAL.en.md) and [0.1.0 time estimates](docs/BALANCE.en.md) are references for older saves, custom challenges and historical comparisons.
 
 [Report an issue](https://github.com/klarkxy/factorio-er/issues) · [Developer docs](docs/dev/README.md)

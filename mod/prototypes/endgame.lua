@@ -8,6 +8,7 @@
 --   *  er-joint-trial-hub         (5x5 assembling-machine, hidden & retired from victory path; kept for v0.1.0 save safety)
 
 local gfx = require("prototypes.sounds_and_sprites")
+local works = require("prototypes.works")
 
 local STANDARD_FLAGS = { "placeable-neutral", "placeable-player", "player-creation" }
 
@@ -75,9 +76,11 @@ launch_pad.fluid_boxes = {
   }
 }
 launch_pad.fluid_boxes_off_when_no_fluid_recipe = false
-if launch_pad.base_day_sprite then
-  launch_pad.base_day_sprite.tint = { r = 0.94, g = 0.88, b = 0.78, a = 1.0 }
-end
+-- Keep the native shutters and clamp timings clear of the three new service
+-- manifolds. The open center leaves the actual vehicle visible through liftoff.
+local apron = works.still("er-launch-pad").layers
+launch_pad.base_front_sprite = { layers = {launch_pad.base_front_sprite, apron[1]} }
+launch_pad.shadow_sprite = { layers = {launch_pad.shadow_sprite, apron[2]} }
 
 data:extend({
   -- 1. Rocket Stage Assembly Bay (5x5, 1.5 MW, 4 module slots, W/E lubricant/hydraulic ports)
@@ -114,7 +117,7 @@ data:extend({
     fluid_boxes_off_when_no_fluid_recipe = true,
     allowed_effects = ALLOWED_EFFECTS,
     effect_receiver = standard_effect_receiver(),
-    graphics_set = gfx.crafting_graphics_set("er-rocket-assembly-bay", 5, 5),
+    graphics_set = works.machine("er-rocket-assembly-bay", .31),
     working_sound = gfx.working_sound("endgame")
   },
 
@@ -172,11 +175,12 @@ data:extend({
     fluid_boxes_off_when_no_fluid_recipe = true,
     allowed_effects = ALLOWED_EFFECTS,
     effect_receiver = standard_effect_receiver(),
-    graphics_set = gfx.crafting_graphics_set("er-propellant-umbilical", 3, 3, { directional = true }),
+    graphics_set = works.machine("er-propellant-umbilical", .53),
     working_sound = gfx.working_sound("cryogenics")
   },
 
-  -- 3. Launch Control & Telemetry Center (3x3, 500 kW + R/G wire, arms er-launch-pad within 24 tiles)
+  -- Radar power is independent of whether a telemetry recipe is selected.
+  works.rotor("er-launch-control-station", "er-range-dish"),
   {
     type = "assembling-machine",
     name = "er-launch-control-station",
@@ -201,7 +205,7 @@ data:extend({
     circuit_connector = base_asm2 and table.deepcopy(base_asm2.circuit_connector) or nil,
     allowed_effects = ALLOWED_EFFECTS,
     effect_receiver = standard_effect_receiver(),
-    graphics_set = gfx.crafting_graphics_set("er-launch-control-station", 3, 3),
+    graphics_set = { animation=works.picture("er-launch-control-station") },
     working_sound = gfx.working_sound("endgame")
   },
 

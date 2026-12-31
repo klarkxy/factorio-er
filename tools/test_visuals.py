@@ -188,7 +188,13 @@ class VisualAndPrototypeInvariantsTest(unittest.TestCase):
                 "manifest.json and pilot_manifest.json must not duplicate entries",
             )
 
-        tracked_files = manifest_files | pilot_files
+        workshop = GRAPHICS_DIR / "works"
+        catalog = json.loads((workshop / "manifest.json").read_text(encoding="utf8"))
+        current = {(workshop / model / (key + ".png")).resolve()
+                   for model, spec in catalog.items() for key in spec["files"]}
+        self.assertEqual(sum(k.startswith("shaft-") for k in catalog), 16)
+        self.assertTrue(current.isdisjoint(manifest_files | pilot_files))
+        tracked_files = manifest_files | pilot_files | current
         all_disk_pngs = {p.resolve() for p in MOD_DIR.rglob("*.png")}
         self.assertEqual(
             tracked_files,

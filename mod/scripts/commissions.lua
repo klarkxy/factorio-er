@@ -17,7 +17,7 @@ local function topic(id, technology, sprite, guide, a, count_a, b, count_b)
   by_id[id] = row
 end
 
-topic("drive", BASE, "er-mechanical-assembler", "mechanical",
+topic("drive", BASE, "er-mechanical-assembler", "drive",
   "iron-gear-wheel", 24, "pipe", 12)
 topic("grid", BASE, "er-generator", "power",
   "electronic-circuit", 40, "copper-cable", 120)
@@ -41,7 +41,7 @@ topic("beam", "er-particle-acceleration", "er-particle-target", "highenergy",
   "er-high-energy-matrix", 2, "er-card-electrical", 4)
 topic("orbit", "er-superconductivity", "er-bending-magnet", "ring",
   "er-high-energy-matrix", 4, "er-superconducting-wire", 12)
-topic("expo", "er-launch-complex", "er-research-center", "endgame",
+topic("expo", "er-launch-complex", "er-research-center", "relay",
   "er-precision-frame", 12, "er-card-electrical", 8)
 
 local TECH_FALLBACK = {
@@ -64,7 +64,8 @@ end
 local function available(force, row)
   if not row or not studied(force, row.technology) then return false end
   if row.id == "expo" then
-    return bus.modules.milestones.is_unlocked(force, "first_joint_trial_victory")
+    return bus.modules.milestones.is_unlocked(force, "first_rocket_launch")
+      or bus.modules.milestones.is_unlocked(force, "first_joint_trial_victory")
       or (force.rockets_launched or 0) > 0
   elseif row.id == "orbit" then
     return studied(force, "er-particle-acceleration")

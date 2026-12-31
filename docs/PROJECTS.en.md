@@ -1,17 +1,17 @@
 # Engineering tenders
 
-[Engineering Revolution](../README.en.md) / [Player guide](PLAYER_GUIDE.en.md) · [中文](PROJECTS.md)
+[Factorio: Megastructures](../README.en.md) / [Player guide](PLAYER_GUIDE.en.md) · [中文](PROJECTS.md)
 
 After electrification, open the wrench button at the top of the screen. Each team can sign one bid at a time. The board measures new production and operating equipment. You keep all the goods. Bids are optional and do not affect research or victory. Labs consume science cards as usual. Size your card lines by comparing production and consumption per minute.
 
 ## Try Twin drive first
 
-Run two mechanical assemblers on one waterwheel. Set one to gears and one to pipes. Feed both iron plates and leave room for the outputs. Choose **Twin drive**, grade 1, and take a steady bid.
+Connect two Mechanical Assemblers to the same shaft. A waterwheel works if you have one. Set one to gears and one to pipes. Feed both iron plates and leave room for the outputs. Choose **Twin drive**, grade 1, and take a steady bid.
 
 | Batch | Iron gears | Pipes | A possible adjustment |
 | --- | ---: | ---: | --- |
 | 1 | 48 | 12 | Favor gears while keeping both machines working together for part of the batch |
-| 2 | 24 | 24 | Send more shaft power back to the pipe line |
+| 2 | 24 | 24 | Keep the pipe assembler supplied for longer |
 | 3 | 48 | 24 | Speed up both lines and check plate supply and output space |
 
 Each batch needs a reading of two mechanical assemblers working simultaneously on the same shaft network. It advances as soon as both quotas and the equipment check pass. Press Esc to close the board. The number on the top button shows the batch. Hover for time, output and any outstanding check. **View layout** opens the corresponding handbook page while the timer continues.
@@ -24,7 +24,7 @@ Each batch needs a reading of two mechanical assemblers working simultaneously o
 | Rush | 30 s | Restart from batch 1 on timeout | Grade + 1 |
 | Precision | 60 s | Retry this batch on timeout or if either output exceeds 125% of target | Grade + 2 |
 
-Precision opens at team mastery 4. Keep both products within the displayed ranges. Upper limits round down. Precision has no carryover. For example, the first batch of Twin drive at grade 1 requires 48–60 gears and 12–15 pipes. Equal shaft shares can easily produce too many pipes. Try a clutch or circuit-controlled feed. Other workshops producing the same goods count toward the limit too.
+Precision opens at team mastery 4. Keep both products within the displayed ranges. Upper limits round down. Precision has no carryover. For example, the first batch of Twin drive at grade 1 requires 48–60 gears and 12–15 pipes. Running both machines continuously can produce too many pipes. Try a clutch or circuit-controlled feed. Other workshops producing the same goods count toward the limit too.
 
 **Each topic keeps its highest score as its mastery level.** Winning a grade 1 rush bid gives level 2 and opens grade 3. Replaying a lower score cannot add levels. Ties keep the faster delivery, including time spent retrying. The plus value on a bid shows the potential gain in mastery.
 
@@ -39,16 +39,18 @@ Topics appear with the relevant research. The table gives one share at grade 1. 
 | Kiln air | 24 stone bricks | 6 steel plates | A cooling tower completes a wash that removes pollution |
 | Cast iron | 250 molten iron | 12 iron gears | A casting machine working |
 | Oil reflux | 100 light oil | 150 petroleum gas | A working distillation stage with active reflux |
-| Card line | 2 precision frames | 1 engineering data card | A mechanical assembler producing engineering data cards |
+| Card line | 2 precision frames | 2 mechanical cards | A Mechanical Assembler or Precision Lathe producing mechanical cards |
 | Waste heat | 60 iron plates | 10 steel plates | A recoverer capturing heat |
 | Heat & cold | 240 steam | 12 plastic bars | A heat pump actively chilling |
-| Optics | 12 advanced circuits | 2 engineering data cards | An optical processor working with at least 500 kW of incoming light |
+| Optics | 12 advanced circuits | 2 optical cards | An optical processor working with at least 500 kW of incoming light |
 | Magnetics | 6 superconducting wires | 24 copper plates | A working magnetic sorter in at least 2 T |
-| Beamline | 2 high-energy matrices | 4 engineering data cards | A working target at 150 MeV or more, straight or ring |
+| Beamline | 2 high-energy matrices | 4 electrical cards | A working target at 150 MeV or more, straight or ring |
 | Orbit | 4 high-energy matrices | 12 superconducting wires | A working target fed by a closed ring at 150 MeV or more |
-| Plant relay | 12 precision frames | 8 engineering data cards | Batch 1 needs 50 kW generation, batch 2 a 2 T sorter and batch 3 a 150 MeV target |
+| Plant relay | 12 precision frames | 8 electrical cards | Batch 1 needs 50 kW generation, batch 2 a 2 T sorter and batch 3 a 150 MeV target |
 
-Kiln air needs pollution enabled and a surface with industrial pollution. Orbit requires superconductivity and particle acceleration. **Plant relay opens after your team first passes a joint trial.** A straight accelerator is enough for its final batch. The board never signs the next order automatically.
+Check your recipes before signing. Card line needs alloy smelting for the frames. Optics also needs advanced circuits, Magnetics needs superconducting wire and Heat & cold needs plastic. Kiln air needs pollution enabled on a suitable surface. Orbit needs superconductivity and particle acceleration.
+
+**Plant relay** appears after launch complex research and your team’s first rocket launch. Older saves also retain access through a recorded joint trial milestone. The final batch needs a particle target, so research particle acceleration before signing. A straight beam works. An order never renews automatically.
 
 ## Mastery rewards
 

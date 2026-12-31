@@ -35,7 +35,7 @@ end
 items[#items + 1] = {
   type = "item",
   name = "er-firebox",
-  icons = marked_base_icon("__base__/graphics/icons/stone-furnace.png", "er-heat-pipe", "thermal"),
+  icons = gfx.icons("er-firebox", "thermal"),
   subgroup = "er-thermal",
   order = "00a[er-firebox]",
   place_result = "er-firebox",
@@ -54,7 +54,7 @@ add_entity_group("thermal", "er-thermal", {
 items[#items + 1] = {
   type = "item",
   name = "er-underground-heat-pipe",
-  icons = marked_base_icon("__base__/graphics/icons/pipe-to-ground.png", "er-heat-pipe", "thermal"),
+  icons = gfx.icons("er-underground-heat-pipe", "thermal"),
   subgroup = "er-thermal",
   order = "02b[er-underground-heat-pipe]",
   place_result = "er-underground-heat-pipe",
@@ -64,7 +64,7 @@ items[#items + 1] = {
 items[#items + 1] = {
   type = "item",
   name = "er-basic-smelter",
-  icons = marked_base_icon("__base__/graphics/icons/steel-furnace.png", "er-heat-pipe", "thermal"),
+  icons = gfx.icons("er-basic-smelter", "thermal"),
   subgroup = "er-thermal",
   order = "02c[er-basic-smelter]",
   place_result = "er-basic-smelter",

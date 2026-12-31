@@ -612,7 +612,7 @@ local function setup_all_rigs(surface)
     inj = r_inj, cav1 = r_cav1, cav2 = r_cav2, ext1 = r_ext1, tgt1 = r_tgt1
   }
 
-  -- 6D: Ground Endgame — Joint Trial Hub (Failure test first, then Tier 1 Victory test!)
+  -- 6D: Ground Endgame — Joint Trial Hub (Failure test first, then Tier 1 completion test!)
   local eg_hub = place(surface, { name = "er-joint-trial-hub", position = { -10.5, 62.5 } })
   state.rigs.endgame = { hub = eg_hub }
 
@@ -1236,7 +1236,7 @@ script.on_event(defines.events.on_tick, function(event)
     assert_true(hub_info ~= nil and hub_info.status_level == "error" and hub_info.bottlenecks ~= nil and #hub_info.bottlenecks > 0,
       "Endgame Failure: recorded structured deficit diagnostics (" .. tostring(hub_info and hub_info.status_text) .. ")")
 
-    -- Now supply full Tier 1 resources + steam + coolant and launch Tier 1 Victory Run (duration_override=3s/phase = 9s total)!
+    -- Now supply full Tier 1 resources + steam + coolant and launch Tier 1 trial (duration_override=3s/phase = 9s total)!
     local surface = game.surfaces[1]
     hub.set_recipe("er-joint-trial-tier-1")
     hub.insert({ name = "iron-plate", count = 400 })
@@ -1378,9 +1378,9 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
-  -- Tick 2160 (36s): Check P2 Autonomous Recovery & Endgame Tier 1 Victory!
+  -- Tick 2160 (36s): Check P2 Autonomous Recovery & Legacy Tier 1 Trial!
   if tick == 2160 then
-    tlog("=== TICK 2160: P2 Autonomous Cold-Start Recovery & Endgame Tier 1 Victory ===")
+    tlog("=== TICK 2160: P2 Autonomous Cold-Start Recovery & Legacy Tier 1 Trial ===")
     local p2 = state.rigs.p2
     assert_true((not p2.asms[1].disabled_by_script) and p2.asms[1].products_finished > p2.products_at_refill,
       string.format("P2 Autonomous Recovery: coal/water refill autonomously restarted steam loop & assemblers (+%d gears)",
@@ -1388,7 +1388,7 @@ script.on_event(defines.events.on_tick, function(event)
 
     local summary = remote.call("engineering_revolution", "get_storage_summary")
     assert_true((summary.trials_completed or 0) >= 1,
-      string.format("Endgame Tier 1 Victory: Ground Joint-Run Trial completed cleanly (trials_completed=%d)", summary.trials_completed or 0))
+      string.format("Legacy Tier 1 Trial: Ground Joint-Run Trial completed cleanly (trials_completed=%d)", summary.trials_completed or 0))
 
     -- Check HE Superconducting target actually crafted er-high-energy-matrix
     local he = state.rigs.he

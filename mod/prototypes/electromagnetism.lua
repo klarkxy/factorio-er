@@ -4,6 +4,7 @@
 -- Note: Placeable item prototypes are created in prototypes/items.lua.
 
 local gfx = require("prototypes.sounds_and_sprites")
+local works = require("prototypes.works")
 
 local STANDARD_FLAGS = { "placeable-neutral", "placeable-player", "player-creation" }
 
@@ -71,7 +72,7 @@ data:extend({
     energy_usage = "500kW",
     energy_production = "0W",
     gui_mode = "none",
-    picture = gfx.entity_sprite("er-magnet-pole", 2, 2)
+    picture = works.still("er-magnet-pole")
   },
 
   -- 2. Superconducting Coil (2x2 assembling-machine, 100 kW + chilled coolant -> 10.0 Tesla over radius 7 / 15x15)
@@ -134,7 +135,7 @@ data:extend({
     },
     allowed_effects = ALLOWED_EFFECTS,
     effect_receiver = standard_effect_receiver(),
-    graphics_set = gfx.crafting_graphics_set("er-magnetic-sorter", 3, 3),
+    graphics_set = works.machine("er-magnetic-sorter", .53),
     working_sound = gfx.working_sound("electromagnetism")
   },
 

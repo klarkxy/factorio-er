@@ -5,6 +5,7 @@
 --   3. er-electric-heater (2x2 electric resistance heater, eta_heater = 0.92: 3.68 MW heat / 4.00 MW elec, T4 750+ °C)
 
 local gfx = require("prototypes.sounds_and_sprites")
+local works = require("prototypes.works")
 
 data:extend({
   -- 1. ER Generator (3x3 demand-driven mechanical shaft -> electric primary-output, 85% eff)
@@ -26,7 +27,7 @@ data:extend({
     },
     energy_production = "0W",
     energy_usage = "0W",
-    pictures = gfx.entity_sprite_4way("er-generator", 3, 3),
+    pictures = works.picture("er-generator"),
     working_sound = gfx.working_sound("power")
   },
 
@@ -49,7 +50,7 @@ data:extend({
     },
     energy_production = "0W",
     energy_usage = "0W",
-    pictures = gfx.entity_sprite_4way("er-electric-motor", 3, 3),
+    pictures = works.picture("er-electric-motor"),
     working_sound = gfx.working_sound("power")
   },
 
@@ -89,7 +90,8 @@ data:extend({
         { position = { -0.5, -0.5 }, direction = defines.direction.west  }
       }
     },
-    picture = gfx.entity_sprite("er-electric-heater", 2, 2),
+    picture = works.still("er-electric-heater"),
+    working_light_picture = works.burner("er-electric-heater"),
     working_sound = gfx.working_sound("power")
   }
 })

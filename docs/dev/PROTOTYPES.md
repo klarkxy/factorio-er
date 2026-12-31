@@ -330,7 +330,7 @@ The Unified Research Center (`er-research-center`, `3×3` `lab`) accepts all 8 `
 
 ## Recipes
 
-[recipes.lua](../../mod/prototypes/recipes.lua) supplies 115 active recipes (plus hidden internal `er-internal-combustion-cycle` and retired `er-air-duct`), [Defense](../../mod/prototypes/defense.lua) adds five, [armor](../../mod/prototypes/armor.lua) adds eighteen, [terrain_tools.lua](../../mod/prototypes/terrain_tools.lua) adds three and [transport.lua](../../mod/prototypes/transport.lua) adds eight (`149` active non-hidden ER recipes total across all domains). Initially enabled starter ER building recipes include `er-hand-crank`, `er-windmill`, `er-waterwheel`, `er-mechanical-assembler`, `er-shaft`, `er-blower`, `er-firebox`, `er-heat-pipe` and `er-basic-smelter` (plus `er-starter-suit`, `er-starter-roboport` and early wood/stone fallbacks).
+[Recipe definitions](../../mod/prototypes/recipes.lua) include wood and stone fallbacks for inland startup. Continuous logistics opens belts and through-shaft inserters. Hydraulic engineering opens waterwheels. Forced airflow opens blowers. The two `er-crush-*-ore` recovery recipes accept four mineral tailings and four ordinary ore, returning five ore. The fifth unit requires an external tailings stream. Plain ore can go directly to the furnace.
 
 ### Three ways to make engineering data
 

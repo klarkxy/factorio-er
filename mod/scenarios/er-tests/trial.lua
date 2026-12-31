@@ -264,12 +264,12 @@ function M.tick(tick)
       check(action(r.hub, "collect_trial_items"), "inserter surplus lost")
       log("[ER-TRIAL] Tier " .. rank .. " real inserters: " .. data.status_text)
     end
-    check(metric(t.live[1].hub, "Ground Victory") == "Yes" and metric(t.other.hub, "Ground Victory") == "No",
+    check(metric(t.live[1].hub, "Tier 1 Completed") == "Yes" and metric(t.other.hub, "Tier 1 Completed") == "No",
       "victory leaked across forces")
     check(metric(t.other.hub, "Force Trials Completed") == "0", "other force credited early")
     check(start(t.live[3].hub, 3), "tier 3 restart")
   elseif tick == 11999 then
-    check(metric(t.other.hub, "Ground Victory") == "Yes" and metric(t.other.hub, "Force Trials Completed") == "1",
+    check(metric(t.other.hub, "Tier 1 Completed") == "Yes" and metric(t.other.hub, "Force Trials Completed") == "1",
       "second force failed to earn its own victory")
     check(metric(t.live[1].hub, "Force Trials Completed") == "3", "first force total changed")
     no_drop(t.retry.hub)
@@ -282,10 +282,10 @@ function M.tick(tick)
       "global total must include all forces")
     game.merge_forces("er-trial-retry", "player")
   elseif tick == 22610 then
-    check(metric(t.other.hub, "Force Trials Completed") == "5" and metric(t.other.hub, "Ground Victory") == "Yes",
+    check(metric(t.other.hub, "Force Trials Completed") == "5" and metric(t.other.hub, "Tier 1 Completed") == "Yes",
       "force merge lost history")
     t.other.hub.force = game.create_force("er-trial-retry")
-    check(metric(t.other.hub, "Ground Victory") == "No" and metric(t.other.hub, "Force Trials Completed") == "0",
+    check(metric(t.other.hub, "Tier 1 Completed") == "No" and metric(t.other.hub, "Force Trials Completed") == "0",
       "reused force name inherited victory")
     log(string.format("[ER-TRIAL] SUMMARY: %d checks, %d failed", t.checks, t.failures))
     script.finish_test(t.failures == 0)

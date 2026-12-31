@@ -1,6 +1,6 @@
 {
   "name": "engineering-revolution",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "title": "Factorio: Megastructures (异星工厂：巨构)",
   "author": "Factorio: Megastructures Team",
   "factorio_version": "2.1",
@@ -10,5 +10,5 @@
     "? elevated-rails",
     "? space-age"
   ],
-  "description": "A ground-based industrial overhaul. Start with a waterwheel and a row of assemblers. How you connect the machines determines how they share power."
+  "description": "A ground-based industrial overhaul. Start with wind power, transfer heat to your first furnace and launch a rocket. Shaft layout and load determine how fast the whole line runs."
 }

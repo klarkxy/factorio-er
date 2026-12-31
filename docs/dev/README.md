@@ -1,14 +1,16 @@
 # 开发文档 · Developer documentation
 
+[《异星工厂：巨构》系统设计总纲](MEGASTRUCTURES.md)描述目标体验与验收边界。[施工索引 #18](https://github.com/klarkxy/factorio-er/issues/18)跟踪进度和依赖。下文记录现有版本，施工前请区分两者。
+
 [中文首页](../../README.md) · [English home](../../README.en.md) · [玩家手册](../PLAYER_GUIDE.md) · [Player guide](../PLAYER_GUIDE.en.md)
 
 这里会涉及完整科技树和胜利条件。These pages include the full research tree and victory conditions.
 
 | 需要查什么 / Task | 入口 / Start here |
 | --- | --- |
-| 实体、配方、科技卡和前置 / IDs, recipes, cards and prerequisites | [Prototype index](PROTOTYPES.md) · [22-node ground route](PROTOTYPES.md#ground-route) |
+| 实体、配方、科技卡和前置 / IDs, recipes, cards and prerequisites | [Prototype index](PROTOTYPES.md) · [22-node ground route](PROTOTYPES.md#ground-route) · [0.1.1 主线验收 / Ground route checks](GROUND_ROUTE.md) |
 | 模块调度、存档和蓝图覆盖 / Scheduling, saves and blueprint overlays | [Architecture](ARCHITECTURE.md) · [Update order](ARCHITECTURE.md#update-order) · [Controls](ARCHITECTURE.md#entity-lifecycle-and-blueprints) |
-| 试车扣料、检查器和手册 / Trial accounting, inspector and handbook | [Joint trials](ARCHITECTURE.md#joint-trials) · [Remote calls](ARCHITECTURE.md#inspector-and-remote-calls) |
+| 航天、旧试车、检查器 / Launch, legacy trials and inspector | [Flight and telemetry](ARCHITECTURE.md#launch-control) · [Legacy trials](ARCHITECTURE.md#joint-trials) · [Remote calls](ARCHITECTURE.md#inspector-native-tooltip-boundary-and-remote-calls) |
 | 复现检查 / Reproduce a check | [Testing](#testing) · [GUI](../../tools/tests/README.md) · [Art](../../tools/art/README.md) · [Economy](../../tools/balance/README.md) |
 | 设计沿革 / Design history | [玩法设计草案](DESIGN_SPEC.md)保留原始提案。[Verification report](VERIFICATION_REPORT.md) records earlier runs. Use the source and current commands below for new work. |
 
@@ -35,13 +37,15 @@ pwsh -File .\tools\prepare_play.ps1 -FactorioExe "$env:FACTORIO_BIN" -Destinatio
 | `-Seed` | 指定开局种子，默认 `427520`。Choose the starter map seed. |
 | `-PackageOnly` | 仍需提供游戏路径。Only build and inspect the archive under `mods/`. Skip the profile, save, engine checks and shortcuts. |
 
-ZIP 保留 `er-sandbox`，排除 `scenarios/er-tests/`。开局存档放在个人存档目录外，游玩后请另存。The archive retains the sandbox and excludes `er-tests`. The starter save stays outside the profile's personal saves. Save progress under a new name.
+ZIP 保留互动沙盒和三段标题演示，排除 `scenarios/er-tests/` 和已被替换的 `graphics/pilot/`。开局存档与玩家存档分开。The player archive contains the sandbox, menu simulations and active artwork. Developer scenarios and the retired pilot sheets stay in the source tree.
 
 ### 源码联接 · Developer installation
 
 [deploy_local.ps1](../../tools/deploy_local.ps1) 单独管理 Windows 模组目录中的 `engineering-revolution`，默认位置为 `%APPDATA%\Factorio\mods`。需要直接从源码试玩时再选择此方式。修改代码后重启游戏。
 
 The deployment helper writes to the selected mods directory. A junction follows edits in [mod/](../../mod/). A copy must be refreshed after edits. Restart Factorio to load changes. Choose the relevant command.
+
+同名旧版源码目录和新版 ZIP 并存时，先核对 `factorio-current.log` 的 `Loading mod engineering-revolution`。2.1.28 会选用更高的版本。Check which version actually loaded before debugging a source edit.
 
 | 操作 / Action | PowerShell |
 | --- | --- |
@@ -73,15 +77,15 @@ pwsh -File .\tools\run_tests.ps1 -Scenario engineering-revolution/er-sandbox -Te
 
 | 入口 / Entry | 范围 / What the source checks | 完成点 / Completion |
 | --- | --- | --- |
-| [默认 / Default](../../mod/scenarios/er-tests/control.lua) | [Prototype audit](../../mod/scenarios/er-tests/audit.lua), [22-node progression](../../mod/scenarios/er-tests/progression.lua), [blueprint overlays and revival](../../mod/scenarios/er-tests/blueprints.lua), [armor and mixed grids](../../mod/scenarios/er-tests/armor.lua), industrial rigs, cold starts and shortened trial cases | Tick 1,980 |
-| [`startup`](../../mod/scenarios/er-tests/startup.lua) | 旋转后选择配方，齿轮和电路触发，研究中心产耗。Checks a vertical shaft, unpowered research and the 10 + 20 + 20 red-card route through steam power. | Tick 43,000 |
+| [默认 / Default](../../mod/scenarios/er-tests/control.lua) | [Prototype audit](../../mod/scenarios/er-tests/audit.lua), [22-node progression](../../mod/scenarios/er-tests/progression.lua), [blueprint overlays and revival](../../mod/scenarios/er-tests/blueprints.lua), [armor and mixed grids](../../mod/scenarios/er-tests/armor.lua), industrial rigs, cold starts and shortened trial cases | Tick 2,160 |
+| [`startup`](../../mod/scenarios/er-tests/startup.lua) | 冷启动、轴驱科研与风助炉。M and T cards are manufactured and consumed in the steam research rig. The separate [industrial test](../../tools/tests/line/industrial.lua) starts in freeplay with a character. | Tick 42,000 |
 | [`defense`](../../mod/scenarios/er-tests/defense.lua) | 洗涤、雷达、联锁、蒸汽和脉冲攻击。Checks pollution hysteresis, radar hold and reset, projectile areas and friendly protection. | Tick 1,170 |
-| [`trial`](../../mod/scenarios/er-tests/trial.lua) | 三档完整试车、断供与恢复。Checks inserter-fed tiers 1–3, power dips, exact debits, recipe tampering, retained surplus, replay, separate force victories and force merges. | Tick 22,610 |
-| [`er-sandbox`](../../mod/scenarios/er-sandbox/control.lua) | 六区与联合试车场启动。A short launch checks scenario loading and initialization. | Open-ended. Inspect for errors through the requested tick limit. |
+| [`trial`](../../mod/scenarios/er-tests/trial.lua) | 三档完整试车、断供与恢复。Checks inserter-fed tiers 1–3, power dips, exact debits, recipe tampering, retained surplus, replay, per-force trial records and force merges. | Tick 22,610 |
+| [`er-sandbox`](../../mod/scenarios/er-sandbox/control.lua) | 六个展区和防御靶场。Run `line_check.py --mode tour` to check two flights without a victory interruption. | A short smoke run only checks loading. |
 
 对断言场景，确认进程正常退出、汇总失败数为零且日志显示测试完成。只跑到 tick 上限不能判为通过。For assertion suites require a clean exit, zero failures in the suite summary and a completed test. The sandbox has no automatic finish. Exercise travel, the range and a full tier 1 run separately.
 
-`-TestArg stress100` and `-TestArg stress1000` select factory builders. They request an autosave at tick 60 and finish at tick 120. `-Benchmark` creates its own map and benchmarks that save. To time a stress factory, point Factorio's `--benchmark` at the actual stress save. Keep the tested save and settings with any reported timings.
+Use the [shaft comparison](../../tools/tests/shaft_check.py) for actual factory saves. The default `-Benchmark` creates a fresh map. A test that merely requests an autosave cannot establish that a usable checkpoint was written. See the [reproduction commands](GROUND_ROUTE.md).
 
 ### 专题检查 · Focused checks
 

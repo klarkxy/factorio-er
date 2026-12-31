@@ -1,3 +1,7 @@
+-- The default 2,160-tick smoke test uses warm buffers and supplemental stock.
+-- The longer startup scenario runs cold with normal crafting and research speed.
+-- Both use an isolated test surface. See tools/tests/line/industrial.lua for
+-- the freeplay route with native mining time, actual starter inventory and map.
 -- PR-3a (Issue #23 / P0 #008 + Live Blender 5.2 Art Pilot Wiring) Verification Suite:
 --   1. Crash-wreckage-only opening: passive salvageable containers (0 power/crafting/charging/repair),
 --      untouched monument preservation, and 0 pre-built starter buildings in Freeplay created_items.
@@ -8,7 +12,7 @@
 --        er-shaft-wood-fallback, er-windmill-wood-fallback, er-mechanical-drill-wood-fallback,
 --        er-firebox-stone-fallback, er-heat-pipe-stone-fallback, er-basic-smelter-stone-fallback,
 --        er-hand-crank-wood-fallback, er-research-center-wood-fallback.
---   4. Full opening progression: wind-powered mining -> manual ore transfer into separated firebox +
+--   4. Linked fixtures: wind-powered mining -> manual ore transfer into separated firebox +
 --      basic smelter (both direct-adjacent and heat-pipe-coupled) -> smelted iron/copper -> hand-crafted
 --      `er-card-mechanical` -> shaft-powered `er-research-center` -> `er-continuous-logistics` ->
 --      automated unpowered-belt + W/E pass-through `er-mechanical-inserter` smelting line!
@@ -19,6 +23,16 @@
 local M = {}
 
 local API = "engineering_revolution"
+
+-- Same checks, with the longer budget allowing for passive heating and real lab time.
+local cold = script.test_arg == "startup"
+local at = cold and {
+  fire = 5500, feed = 20500, collect = 24500, cards = 25300, study = 30200,
+  automate = 34200, overload = 39450, cut = 39570, reconnect = 39660, done = 40100
+} or {
+  fire = 480, feed = 660, collect = 960, cards = 1050, study = 1170,
+  automate = 1560, overload = 1830, cut = 1950, reconnect = 2040, done = 2150
+}
 local N = defines.direction.north
 local E = defines.direction.east
 local S = defines.direction.south
@@ -234,10 +248,12 @@ function M.run_static_audit(assert_true, tlog)
 end
 
 -- ============================================================================
--- Live End-to-End Dry-Inland Zero-Metal Opening Loop Simulation
+-- Dry-inland assembly, smelting, research and automatic transfer
 -- ============================================================================
 function M.setup(assert_true, tlog)
   M.run_static_audit(assert_true, tlog)
+  tlog(cold and "Cold-start fixture: four smelters, normal crafting and research speeds."
+    or "Accelerated fixtures: bonus crafting/research speed, supplemental stock and warm-start heat buffers.")
 
   local sname = "er_opening_dry_inland"
   if game.surfaces[sname] then
@@ -342,9 +358,19 @@ function M.setup(assert_true, tlog)
     and count_metal_in_character(eng) == 0,
     "PR-3a Hand Gathering: engineer mined real tree & rock into wood + stone with 0 metal")
 
-  -- Supply remaining hand-gathered wood & stone (still 0 metal!) and queue ALL 8 fallback recipes via C++ `begin_crafting`!
-  eng.insert({ name = "wood", count = 160 })
-  eng.insert({ name = "stone", count = 230 })
+  -- Instant mining is deliberate in this fixture. The freeplay check holds
+  -- mining_state instead so the native mining time is included there.
+  for i = 1, 40 do
+    local tree = assert(s.create_entity({ name = "tree-01", position = { -1.5, 4.5 } }))
+    assert(eng.mine_entity(tree))
+  end
+  local stone = assert(s.find_entity("stone", { -13.5, 7.5 }))
+  local coal = assert(s.find_entity("coal", { -13.5, 2.5 }))
+  for i = 1, 210 do
+    eng.mine_entity(stone)
+    eng.mine_entity(coal)
+  end
+  assert(main_inv.get_item_count("stone") >= 210 and main_inv.get_item_count("coal") >= 210)
   assert_true(count_metal_in_character(eng) == 0, "PR-3a Pre-Craft Check: engineer still holds 0 metal")
 
   local craft_plan = {
@@ -358,8 +384,10 @@ function M.setup(assert_true, tlog)
     { recipe = "er-research-center-wood-fallback",  count = 2  },
     { recipe = "wooden-chest",                      count = 4  }
   }
-  rf.manual_crafting_speed_modifier = 120.0
-  rf.worker_robots_speed_modifier = 1.5
+  if not cold then
+    rf.manual_crafting_speed_modifier = 120.0
+    rf.worker_robots_speed_modifier = 1.5
+  end
   for _, order in ipairs(craft_plan) do
     local started = eng.begin_crafting({ count = order.count, recipe = order.recipe })
     assert_true(started == order.count,
@@ -411,6 +439,28 @@ function M.setup(assert_true, tlog)
   }
 end
 
+local function supply_coal(eng, firebox, amount)
+  local bag = eng.get_main_inventory()
+  local stack = {name = "coal", count = amount}
+  assert(bag.remove(stack) == amount and firebox.burner.inventory.insert(stack) == amount)
+end
+
+local function feed_iron(st, amount)
+  local source = st.chest_iron.get_inventory(defines.inventory.chest)
+  local before = source.get_item_count("iron-ore")
+  for _, sm in ipairs({st.sm_adj, st.sm_adj_n, st.sm_adj_s}) do
+    local slot = sm.get_inventory(defines.inventory.crafter_input)[1]
+    local remaining = amount
+    while remaining > 0 do
+      local stack = assert(source.find_item_stack("iron-ore"))
+      local n = math.min(remaining, stack.count)
+      assert(slot.transfer_stack(stack, n))
+      remaining = remaining - n
+    end
+  end
+  assert(before - source.get_item_count("iron-ore") == 3 * amount)
+end
+
 function M.step(tick, assert_true, tlog)
   local st = storage.er_opening_test
   if not st then return false end
@@ -419,10 +469,10 @@ function M.step(tick, assert_true, tlog)
   local eng = st.eng
 
   -- --------------------------------------------------------------------------
-  -- Phase 1 (Tick 480): Verify Personal Bots Built Ghosts from Wood/Stone Fallbacks,
+  -- Phase 1: Verify Personal Bots Built Ghosts from Wood/Stone Fallbacks,
   --                     Verify Wind Mining & Pilot Animations, Fuel Firebox & Transfer Ore!
   -- --------------------------------------------------------------------------
-  if tick == 480 then
+  if tick == at.fire then
     local wm_iron = s.find_entity("er-windmill", { -7.5, -1.5 })
     local drill_iron = s.find_entity("er-mechanical-drill", { -2.5, -1.5 })
     local chest_iron = s.find_entity("wooden-chest", { -2.5, -3.5 })
@@ -469,20 +519,24 @@ function M.step(tick, assert_true, tlog)
       string.format("PR-3a Wind Mining: 1x er-windmill (15 N*m) drives er-mechanical-drill (12 N*m) at %.1f RPM",
         iron_dbg and iron_dbg.rpm or 0))
 
-    -- Fuel separated Firebox with harvested wood & coal while ALL smelters start STRICTLY BELOW 350°C (335°C < 350°C),
-    -- so live C++ HeatBuffer transfer from the burning Firebox must genuinely raise & sustain every smelter >= 350°C!
-    firebox.insert({ name = "coal", count = 40 })
-    firebox.insert({ name = "wood", count = 10 })
-    firebox.temperature = 435
-    hp1.temperature = 340
-    hp2.temperature = 338
-    sm_adj.temperature = 335
-    sm_adj_n.temperature = 335
-    sm_adj_s.temperature = 335
-    sm_pipe.temperature = 335
+    if cold then
+      for _, e in ipairs({firebox, hp1, hp2, sm_adj, sm_adj_n, sm_adj_s, sm_pipe}) do
+        assert(e.temperature == 15)
+      end
+    else
+      firebox.temperature = 435
+      hp1.temperature = 340
+      hp2.temperature = 338
+      sm_adj.temperature = 335
+      sm_adj_n.temperature = 335
+      sm_adj_s.temperature = 335
+      sm_pipe.temperature = 335
+    end
+    supply_coal(eng, firebox, cold and 100 or 40)
     assert_true(sm_adj.temperature < 350 and sm_pipe.temperature < 350
       and not rf.technologies["er-practice-thermal"].researched,
-      "PR-3a Cold Smelter Pre-Check: smelters start below 350°C min_working_temperature before firebox heat transfer")
+      string.format("PR-3a Heat check: direct and piped smelters start at %.1f°C and %.1f°C",
+        sm_adj.temperature, sm_pipe.temperature))
 
     st.wm_iron = wm_iron
     st.drill_iron = drill_iron
@@ -500,10 +554,10 @@ function M.step(tick, assert_true, tlog)
   end
 
   -- --------------------------------------------------------------------------
-  -- Phase 2 (Tick 660): Verify Live Firebox -> Smelter Heat Conduction (>= 350°C)
+  -- Phase 2: Verify Live Firebox -> Smelter Heat Conduction (>= 350°C)
   --                     & Manual Machine-to-Machine Ore Transfer!
   -- --------------------------------------------------------------------------
-  if tick == 660 then
+  if tick == at.feed then
     local mined_iron = st.chest_iron.get_inventory(defines.inventory.chest).get_item_count("iron-ore")
     local mined_cop = st.chest_cop.get_inventory(defines.inventory.chest).get_item_count("copper-ore")
     assert_true(mined_iron >= 2 and mined_cop >= 2,
@@ -515,21 +569,20 @@ function M.step(tick, assert_true, tlog)
       string.format("PR-3a Live Heat Conduction: burning firebox heated cold (<350°C) direct & heat-pipe smelters to %.1f°C / %.1f°C",
         st.sm_adj.temperature, st.sm_pipe.temperature))
 
-    -- Simulate player manually picking mined ore from drill drop chests and feeding firebox-heated smelters
-    st.chest_iron.get_inventory(defines.inventory.chest).remove({ name = "iron-ore", count = mined_iron })
-    st.chest_cop.get_inventory(defines.inventory.chest).remove({ name = "copper-ore", count = mined_cop })
-    st.sm_adj.insert({ name = "iron-ore", count = mined_iron + 16 })
-    st.sm_adj_n.insert({ name = "iron-ore", count = 16 })
-    st.sm_adj_s.insert({ name = "iron-ore", count = 16 })
-    st.sm_pipe.insert({ name = "copper-ore", count = mined_cop + 10 })
+    if cold then supply_coal(eng, st.firebox, 60) end
+    feed_iron(st, cold and 30 or 2)
+    local copper = assert(st.chest_cop.get_inventory(defines.inventory.chest).find_item_stack("copper-ore"))
+    assert(st.sm_pipe.get_inventory(defines.inventory.crafter_input)[1].transfer_stack(copper, math.min(mined_cop, 20)))
     return false
   end
 
+  if not cold and (tick == 930 or tick == 1190) then feed_iron(st, 1) end
+
   -- --------------------------------------------------------------------------
-  -- Phase 3 (Tick 960): Collect Smelted Iron/Copper, Hand-Craft `10x er-card-mechanical`,
+  -- Phase 3: Collect Smelted Iron/Copper, Hand-Craft `10x er-card-mechanical`,
   --                     Start Shaft-Driven Research while Smelters Finish >=10 Iron Plates!
   -- --------------------------------------------------------------------------
-  if tick == 960 then
+  if tick == at.collect then
     local out_adj = st.sm_adj.get_output_inventory()
     local out_pipe = st.sm_pipe.get_output_inventory()
     local fe_cnt = (out_adj and out_adj.get_item_count("iron-plate") or 0)
@@ -541,30 +594,36 @@ function M.step(tick, assert_true, tlog)
       string.format("PR-3a Separated Heat Smelting: direct-adjacent smelters made %d iron-plate & heat-pipe smelter made %d copper-plate",
         fe_cnt, cu_cnt))
 
-    -- Transfer smelted plates to engineer inventory (leaving input ore smelting so >=10 real smelted iron-plates fire er-practice-thermal!)
-    out_adj.clear()
-    st.sm_adj_n.get_output_inventory().clear()
-    st.sm_adj_s.get_output_inventory().clear()
-    out_pipe.clear()
-    eng.insert({ name = "iron-plate", count = fe_cnt + 45 })
-    eng.insert({ name = "copper-plate", count = cu_cnt + 10 })
+    local inv = eng.get_main_inventory()
+    for _, sm in ipairs({st.sm_adj, st.sm_adj_n, st.sm_adj_s, st.sm_pipe}) do
+      inv.transfer_from_inventory(sm.get_output_inventory())
+    end
+    assert_true(inv.get_item_count("iron-plate") == fe_cnt and inv.get_item_count("copper-plate") == cu_cnt,
+      "PR-3a Manual transfer: all plates from the four output slots reached the character")
+    -- The default suite ends long before 45 plates can be smelted.
+    local extra = 45 - fe_cnt
+    if cold then
+      assert_true(extra <= 0, "Four cold-start smelters supplied all iron for the first ten cards")
+    elseif extra > 0 then
+      assert(eng.insert({ name = "iron-plate", count = extra }) == extra)
+    end
 
     -- Hand-craft `20x iron-gear-wheel`, `5x er-iron-rod` (-> 10 rods), and `10x er-card-mechanical` via real C++ `begin_crafting`!
     local g_q = eng.begin_crafting({ count = 20, recipe = "iron-gear-wheel" })
     local r_q = eng.begin_crafting({ count = 5, recipe = "er-iron-rod" })
     assert_true(g_q == 20 and r_q == 5,
-      "PR-3a Manual Intermediates: engineer queued 20x iron-gear-wheel + 5x er-iron-rod from smelted iron-plate")
+      "PR-3a Manual intermediates: queued 20 gears and 5 rod crafts")
     return false
   end
 
-  if tick == 1050 then
+  if tick == at.cards then
     local c_q = eng.begin_crafting({ count = 10, recipe = "er-card-mechanical" })
     assert_true(c_q == 10,
       "PR-3a Hand-Crafted Mechanical Science: engineer queued 10x er-card-mechanical by hand")
     return false
   end
 
-  if tick == 1170 then
+  if tick == at.study then
     local cards_ready = eng.get_main_inventory().get_item_count("er-card-mechanical")
     assert_true(cards_ready >= 10,
       string.format("PR-3a Hand-Crafted Mechanical Science Completed: %d er-card-mechanical in inventory", cards_ready))
@@ -575,21 +634,25 @@ function M.step(tick, assert_true, tlog)
 
     -- Verify shaft-powered Research Center speed before boosting isolated force lab speed
     assert_true(rf.add_research("er-continuous-logistics"), "PR-3a Research: queued er-continuous-logistics (10x M)")
-    eng.get_main_inventory().remove({ name = "er-card-mechanical", count = 10 })
-    st.lab1.insert({ name = "er-card-mechanical", count = 5 })
-    st.lab2.insert({ name = "er-card-mechanical", count = 5 })
+    local card = "er-card-mechanical"
+    for _, lab in ipairs({st.lab1, st.lab2}) do
+      local slot = assert(lab.get_inventory(defines.inventory.lab_input).find_empty_stack(card))
+      assert(slot.transfer_stack(eng.get_main_inventory().find_item_stack(card), 5))
+    end
+    assert_true(eng.get_main_inventory().get_item_count(card) == 0,
+      "PR-3a Research: the labs received exactly ten hand-crafted cards")
     remote.call(API, "force_sync")
     assert_true(not st.lab1.disabled_by_script and not st.lab2.disabled_by_script,
       "PR-3a Shaft-Powered Research: 2 pass-through er-research-centers active on er-windmill shaft")
-    rf.laboratory_speed_modifier = 8.0
+    if not cold then rf.laboratory_speed_modifier = 8.0 end
     return false
   end
 
   -- --------------------------------------------------------------------------
-  -- Phase 4 (Tick 1560): Verify `er-continuous-logistics` Unlocked -> Hand-Craft Belts &
+  -- Phase 4: Verify `er-continuous-logistics` Unlocked -> Hand-Craft Belts &
   --                      Pass-Through Inserters -> Build Automated Line & Unpowered Belt Proofs!
   -- --------------------------------------------------------------------------
-  if tick == 1560 then
+  if tick == at.automate then
     local total_smelted_fe = st.sm_adj.products_finished + st.sm_adj_n.products_finished + st.sm_adj_s.products_finished
     assert_true(total_smelted_fe >= 10
       and rf.technologies["er-practice-thermal"].researched
@@ -606,13 +669,20 @@ function M.step(tick, assert_true, tlog)
       "PR-3a Research Milestone: er-continuous-logistics researched via shaft lab -> unlocked unpowered belts & er-mechanical-inserter")
 
     -- Real character hand-crafting of newly unlocked `transport-belt` & `er-mechanical-inserter`!
-    eng.insert({ name = "iron-plate", count = 30 })
-    eng.insert({ name = "iron-gear-wheel", count = 20 })
-    eng.insert({ name = "er-shaft", count = 6 })
+    local inv = eng.get_main_inventory()
+    for _, sm in ipairs({st.sm_adj, st.sm_adj_n, st.sm_adj_s}) do
+      inv.transfer_from_inventory(sm.get_output_inventory())
+    end
+    local shortfall = 27 - inv.get_item_count("iron-plate")
+    if cold then
+      assert_true(total_smelted_fe == 90 and shortfall <= 0, "All 90 mined iron ore smelted before logistics construction")
+    elseif shortfall > 0 then
+      assert(eng.insert({ name = "iron-plate", count = shortfall }) == shortfall)
+    end
     local b_q = eng.begin_crafting({ count = 6, recipe = "transport-belt" })
     local i_q = eng.begin_crafting({ count = 3, recipe = "er-mechanical-inserter" })
     assert_true(b_q == 6 and i_q == 3,
-      "PR-3a Unlocked Logistics Crafting: character hand-crafted transport-belt & er-mechanical-inserter")
+      "PR-3a Unlocked Logistics Crafting: character queued belts and mechanical inserters")
 
     -- Proof A: Unpowered belt + underground-belt + splitter transport items with ZERO power!
     assert(s.create_entity({ name = "transport-belt", position = { -16.5, 18.5 }, direction = E, force = rf }))
@@ -631,9 +701,7 @@ function M.step(tick, assert_true, tlog)
     belt_gap_asm.insert({ name = "iron-plate", count = 20 })
     st.belt_gap_asm = belt_gap_asm
 
-    -- Proof C: First Automated Mining -> Unpowered Belt -> Pass-Through Mechanical Inserter Row -> Smelter -> Chest!
-    -- Clear copper drill manual chest (5.5, -3.5) and route unpowered belts from (5.5, -3.5) East to (8.5, -3.5),
-    -- then South to feed Smelter B? Even cleaner: build a dedicated self-contained automated Wind-Mine-to-Plate line at x = 16..26, y = -3..4!
+    -- Proof C: the new drill is the only ore source for this automatic line.
     for dx = 17, 20 do
       for dy = -3, 0 do
         s.create_entity({ name = "iron-ore", position = { dx + 0.5, dy + 0.5 }, amount = 4000 })
@@ -669,15 +737,19 @@ function M.step(tick, assert_true, tlog)
       la.insert({ name = "iron-plate", count = 200 })
     end
 
-    -- Separated Firebox + Smelter for the automated line (Smelter at (21.0, 5.0) starts <350°C at 330°C, Firebox at (21.0, 7.0))
+    -- The second rig has its own firebox, furnace, drill and empty receiving chest.
     local auto_sm = assert(s.create_entity({ name = "er-basic-smelter", position = { 21.0, 5.0 }, force = rf, raise_built = true }))
     local auto_fb = assert(s.create_entity({ name = "er-firebox", position = { 21.0, 7.0 }, force = rf, raise_built = true }))
-    auto_fb.insert({ name = "coal", count = 40 })
-    auto_fb.temperature = 440
-    auto_sm.temperature = 330
-    -- Pre-seed 2 smelted plates in output + ore on belt so both pass-through inserters swing continuously right away!
-    auto_sm.get_output_inventory().insert({ name = "iron-plate", count = 4 })
-    s.spill_item_stack({ position = { 19.5, 2.5 }, stack = { name = "iron-ore", count = 8 }, enable_looted = false })
+    if cold then
+      assert(auto_fb.temperature == 15 and auto_sm.temperature == 15)
+    else
+      auto_fb.temperature = 440
+      auto_sm.temperature = 330
+    end
+    supply_coal(eng, auto_fb, 40)
+    assert_true(auto_sm.get_output_inventory().is_empty() and auto_sm.products_finished == 0
+      and out_chest.get_inventory(defines.inventory.chest).is_empty(),
+      "PR-3a Automatic line starts with empty furnace output and destination chest")
 
     -- Also place a shoreline Pilot Waterwheel + Gearbox + Mechanical Assembler test rig on a small isolated pond far away at (-34..-28, 26..32)
     -- ONLY after dry-inland opening proof is complete, to verify Pilot Waterwheel & Gearbox live animations too!
@@ -708,10 +780,15 @@ function M.step(tick, assert_true, tlog)
   end
 
   -- --------------------------------------------------------------------------
-  -- Phase 5 (Tick 1830): Check Active Automated Line, Swing Torque Load, Unpowered Belts,
+  -- Phase 5: Check Active Automated Line, Swing Torque Load, Unpowered Belts,
   --                      Pilot Waterwheel/Gearbox/Assembler Motion -> Trigger Overload!
   -- --------------------------------------------------------------------------
-  if tick == 1830 then
+  if tick > at.automate and tick <= at.automate + 270 and tick % 15 == 0 then
+    local auto = st.auto
+    local dbg = remote.call(API, "get_mechanical_debug", auto.ins_load.unit_number)
+    auto.peak_torque = math.max(auto.peak_torque or 0, dbg and dbg.segment_last_tau or 0)
+  end
+  if tick == at.overload then
     local auto = st.auto
     -- 1. Unpowered belt + underground + splitter moved items with 0 power
     local end_items = st.belt_end.get_transport_line(1).get_item_count("iron-ore")
@@ -724,16 +801,12 @@ function M.step(tick, assert_true, tlog)
     assert_true(st.belt_gap_asm.disabled_by_script == true and (gap_dbg and gap_dbg.rpm or 0) == 0,
       "PR-3a Belt Power Isolation: transport-belt does NOT transmit mechanical shaft power (0.0 RPM)")
 
-    -- 3. Automated line produced plates & pass-through inserter row reports observable active-swing torque!
-    local delivered = auto.out_chest.get_inventory(defines.inventory.chest).get_item_count("iron-plate")
-    local sm_in_inv = auto.sm.get_inventory(defines.inventory.crafter_input)
-    local sm_in = sm_in_inv and sm_in_inv.get_item_count("iron-ore") or 0
+    -- Measure actual work before the overload and count deliveries after reconnection.
     local ins_dbg = remote.call(API, "get_mechanical_debug", auto.ins_load.unit_number)
-    assert_true(delivered >= 2 and (sm_in >= 1 or auto.sm.products_finished >= 1),
-      string.format("PR-3a Automated Opening Line: wind-drill -> unpowered belt -> pass-through inserters -> smelter delivered %d plates", delivered))
-    assert_true(ins_dbg ~= nil and (ins_dbg.segment_last_tau or 0) > 0.05,
-      string.format("PR-3a Inserter Swing Load: active pass-through inserter row draws measurable shaft torque (tau=%.3f N*m > 0)",
-        ins_dbg and ins_dbg.segment_last_tau or 0))
+    assert_true(auto.sm.crafting_progress > 0 or auto.sm.products_finished > 0,
+      "PR-3a Automatic line: the belt and inserter started smelting mined ore")
+    assert_true(ins_dbg ~= nil and auto.peak_torque > 0.05,
+      string.format("PR-3a Inserter Swing Load: measured peak shaft torque %.3f N*m", auto.peak_torque))
 
     -- 4. Pilot Waterwheel, Gearbox & Mechanical Assembler live motion + 0 legacy glint check
     local ww_dbg = remote.call(API, "get_mechanical_debug", auto.pilot_ww.unit_number)
@@ -759,9 +832,9 @@ function M.step(tick, assert_true, tlog)
   end
 
   -- --------------------------------------------------------------------------
-  -- Phase 6 (Tick 1950): Verify Overload Slowdown on Pass-Through Inserters -> Cut Shaft!
+  -- Phase 6: Verify Overload Slowdown on Pass-Through Inserters -> Cut Shaft!
   -- --------------------------------------------------------------------------
-  if tick == 1950 then
+  if tick == at.cut then
     local auto = st.auto
     local ins_dbg = remote.call(API, "get_mechanical_debug", auto.ins_load.unit_number)
     local seg_f = auto.ins_load.get_fluid_segment_fluid(1)
@@ -778,9 +851,9 @@ function M.step(tick, assert_true, tlog)
   end
 
   -- --------------------------------------------------------------------------
-  -- Phase 7 (Tick 2040): Verify 0-RPM Shaft Cut Halts Inserters + Monument Ship 100% Untouched!
+  -- Phase 7: Verify 0-RPM Shaft Cut Halts Inserters + Monument Ship 100% Untouched!
   -- --------------------------------------------------------------------------
-  if tick == 2040 then
+  if tick == at.reconnect then
     local auto = st.auto
     local cut_dbg = remote.call(API, "get_mechanical_debug", auto.ins_load.unit_number)
     local cut_f = auto.ins_load.get_fluid_segment_fluid(1)
@@ -810,7 +883,19 @@ function M.step(tick, assert_true, tlog)
     assert_true(intact_all,
       "PR-3a Crash-Wreckage Monument: untouched spaceship & debris wrecks preserved 100% HP and all salvage items")
 
-    tlog("=== PR-3a (#23 / #008 / #29 Pilot) ALL OPENING ANTI-DEADLOCK & REAL-MOTION ASSERTIONS PASSED ===")
+    return false
+  end
+
+  if tick == at.done then
+    local auto = st.auto
+    local delivered = auto.out_chest.get_inventory(defines.inventory.chest).get_item_count("iron-plate")
+    assert_true(delivered >= (cold and 2 or 1) and delivered <= auto.sm.products_finished,
+      string.format("PR-3a Automated Opening Line: smelted=%d, delivered=%d from mined ore",
+        auto.sm.products_finished, delivered))
+    local inv = eng.get_main_inventory()
+    assert_true(inv.get_item_count("transport-belt") == 12 and inv.get_item_count("er-mechanical-inserter") == 3,
+      "PR-3a Unlocked recipe queue produced twelve belts and three inserters")
+    tlog(cold and "Cold-start opening fixtures complete" or "Accelerated opening fixtures complete")
     return true
   end
 
