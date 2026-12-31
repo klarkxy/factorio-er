@@ -115,6 +115,12 @@ local function run_static_biter_and_peaceful_audit(check)
   check(fly_p and table_size(fly_p.collision_mask.layers or {}) == 0,
     "er-flying-spitter uses empty collision_mask.layers = {}")
 
+  local wall_p = prototypes.entity["stone-wall"]
+  local emb_p = prototypes.entity["er-rock-embankment"]
+  check(wall_p and wall_p.collision_mask.layers["er-fortification-layer"] == true
+    and emb_p and emb_p.collision_mask.layers["er-fortification-layer"] == true,
+    "stone-wall and er-rock-embankment both carry er-fortification-layer")
+
   local siege_p = prototypes.entity["er-siege-behemoth"]
   local phys_res = siege_p and siege_p.resistances and siege_p.resistances["physical"]
   local siege_hp = siege_p and siege_p.get_max_health() or 0
@@ -132,7 +138,7 @@ local function run_static_biter_and_peaceful_audit(check)
     if uname == "er-siege-behemoth" then
       found_siege = true
       for _, pt in ipairs(ru.spawn_points or {}) do
-        if pt.evolution_factor < 0.848 and pt.weight > 0 then
+        if pt.evolution_factor < 0.85 and pt.weight > 0 then
           siege_gated = false
         end
       end
@@ -143,7 +149,7 @@ local function run_static_biter_and_peaceful_audit(check)
     if ru.unit == "er-flying-spitter" then
       found_fly = true
       for _, pt in ipairs(ru.spawn_points or {}) do
-        if pt.evolution_factor < 0.648 and pt.weight > 0 then
+        if pt.evolution_factor < 0.65 and pt.weight > 0 then
           fly_gated = false
         end
       end
@@ -291,19 +297,19 @@ local function prepare(s, check)
   r.rounds_full_t0 = count_turret_rounds(r.mt_full)
   r.tgt_mt_full = stationary(s, 202.0, -101.0, "behemoth-biter")
 
-  -- Lane A2: Overloaded Shaft (1 Windmill 15 N*m driving 3 Mechanical Assemblers 3x20=60 N*m + Turret 12 N*m = 72 N*m!)
+  -- Lane A2: Overloaded Shaft (1 Windmill 15 N*m driving 5 Mechanical Assemblers 5x15=75 N*m + Turret 12 N*m = 87 N*m!)
   r.mt_ww_slow = put(s, "er-windmill", 224.5, -92.5)
-  for li = 0, 2 do
+  for li = 0, 4 do
     local asm = put(s, "er-mechanical-assembler", 227.5 + li * 3.0, -92.5)
     asm.set_recipe("iron-gear-wheel")
     asm.insert{ name = "iron-plate", count = 300 }
   end
-  r.mt_slow = put(s, "er-mechanical-turret", 236.0, -93.0)
+  r.mt_slow = put(s, "er-mechanical-turret", 242.0, -93.0)
   r.mt_slow.insert{ name = "er-induction-magazine", count = 120 }
   r.rounds_slow_t0 = count_turret_rounds(r.mt_slow)
-  r.tgt_mt_slow = stationary(s, 236.0, -101.0, "behemoth-biter")
+  r.tgt_mt_slow = stationary(s, 242.0, -101.0, "behemoth-biter")
 
-  -- Lane A3: Motor -> Source Clutch -> Flywheel -> Turret (`x = 258`, 57 tiles from raid radar > 44!)
+  -- Lane A3: Motor -> Source Clutch -> Flywheel -> Turret (`x = 259`, >64 tiles from raid radar `(312.5, -118.5)`? `dx=53.5, dy=25.5`, dist=59.3 -> target destroyed at tick 360 before cooldown!)
   power_hub(s, 250, -88)
   r.mt_motor_fw = put(s, "er-electric-motor", 252.5, -92.5)
   r.mt_fw_clutch = put(s, "er-clutch", 254.5, -92.5, { mode = "manual", enabled = true })
@@ -768,7 +774,7 @@ local function run_step(t, check)
     check(r.tgt_mt_full.health < r.hp_restore_start - 40,
       string.format("er-mechanical-turret resumes firing automatically when shaft power is restored (dmg=%.1f)",
         r.hp_restore_start - r.tgt_mt_full.health))
-    -- Destroy mechanical turret combat targets at tick 360 so raid-reserve radar (`ALERT_RADIUS=44`) cools down before tick 1110!
+    -- Destroy mechanical turret combat targets at tick 360 so raid-reserve radar (`ALERT_RADIUS=64`) cools down before tick 1110!
     for _, u in ipairs({ r.tgt_mt_full, r.tgt_mt_slow, r.tgt_mt_fw }) do
       if u and u.valid then u.destroy() end
     end

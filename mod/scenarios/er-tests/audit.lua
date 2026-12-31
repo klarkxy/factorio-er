@@ -130,7 +130,7 @@ local function audit(assert_true, tlog)
     assert_true(modules[name], "Active module: " .. name)
   end
 
-  -- 87 Active Placeable ER Entities (+ 3 deprecated mechanical migration aliases still loadable)
+  -- 95 Active Placeable ER Entities (+ 3 deprecated mechanical migration aliases still loadable)
   local ent_missing = {}
   for _, name in ipairs(ALL_ENTITIES) do
     if not prototypes.entity[name] then ent_missing[#ent_missing + 1] = name end

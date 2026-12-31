@@ -105,15 +105,21 @@ do
     ["tile"] = true
   }
 
+  local FORCE_FORTIFICATION = {
+    ["stone-wall"] = true,
+    ["gate"] = true,
+    ["er-rock-embankment"] = true
+  }
+
   for ptype in pairs(defines.prototypes.entity) do
     local bucket = data.raw[ptype]
     if not EXCLUDED_TYPES[ptype] and type(bucket) == "table" then
       local ok_def, _ = pcall(collision_mask_util.get_default_mask, ptype)
       if ok_def then
-        for _, proto in pairs(bucket) do
+        for pname, proto in pairs(bucket) do
           if type(proto) == "table" then
             local mask = collision_mask_util.get_mask(proto)
-            if mask and mask.layers and mask.layers.is_object then
+            if mask and mask.layers and (mask.layers.is_object or mask.layers.object or FORCE_FORTIFICATION[pname]) then
               mask.layers["er-fortification-layer"] = true
               proto.collision_mask = mask
             end

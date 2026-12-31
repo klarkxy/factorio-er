@@ -2544,7 +2544,7 @@ function M.set_prism_tower_mode(unit_number, mode)
   return false
 end
 
--- Check if `unit_number` prism tower's outgoing 8-way relay ray hits a downstream `er-prism-tower`
+-- Check if `unit_number` prism tower's outgoing 8-way relay ray hits a reachable downstream `er-prism-tower`
 function M.find_downstream_prism_tower(unit_number)
   local opt = get_opt()
   local node = opt.nodes[unit_number]
@@ -2554,8 +2554,12 @@ function M.find_downstream_prism_tower(unit_number)
   local ent = node.entity
   local dir = bus.grid.snap_8way(ent.direction)
   local sx, sy = source_launch_origin(ent.position, "er-prism-tower", dir)
+  local w = node.last_in_watts or 0
+  local irr = node.prism_irradiance or w
+  local avg_focus = (w > 0) and math.min(MAX_FOCUS_FACTOR, irr / math.max(1.0, w)) or 1.0
+  local relay_range = (avg_focus >= 2.0) and FOCUSED_BEAM_RANGE or BASE_BEAM_RANGE
   local kind, hit_unit, hit_obj = find_optical_hit_8way(
-    opt, make_obstacle_cache(), nil, ent.surface_index, sx, sy, dir, BASE_BEAM_RANGE, unit_number, nil
+    opt, make_obstacle_cache(), nil, ent.surface_index, sx, sy, dir, relay_range, unit_number, nil
   )
   if kind == "node" and hit_obj and hit_obj.name == "er-prism-tower" then
     return hit_unit

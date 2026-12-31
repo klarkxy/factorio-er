@@ -206,7 +206,7 @@ mech_turret.energy_source = {
   render_no_power_icon = false,
   render_no_network_icon = false
 }
-mech_turret.energy_per_shot = "9.6kJ"
+mech_turret.energy_per_shot = "4.8kJ"
 mech_turret.attack_parameters.range = 20
 mech_turret.attack_parameters.cooldown = 6
 mech_turret.attack_parameters.damage_modifier = 1.15
@@ -727,7 +727,7 @@ if biter_spawner and type(biter_spawner.result_units) == "table" then
   }
   biter_spawner.result_units[#biter_spawner.result_units + 1] = {
     "er-siege-behemoth",
-    { { 0.0, 0.0 }, { 0.849, 0.0 }, { 0.85, 0.02 }, { 1.0, 0.06 } }
+    { { 0.0, 0.0 }, { 0.85, 0.0 }, { 0.90, 0.02 }, { 1.0, 0.06 } }
   }
 end
 
@@ -735,7 +735,7 @@ local spitter_spawner = data.raw["unit-spawner"] and data.raw["unit-spawner"]["s
 if spitter_spawner and type(spitter_spawner.result_units) == "table" then
   spitter_spawner.result_units[#spitter_spawner.result_units + 1] = {
     "er-flying-spitter",
-    { { 0.0, 0.0 }, { 0.649, 0.0 }, { 0.65, 0.02 }, { 1.0, 0.05 } }
+    { { 0.0, 0.0 }, { 0.65, 0.0 }, { 0.72, 0.02 }, { 1.0, 0.05 } }
   }
 end
 

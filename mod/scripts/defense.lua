@@ -103,11 +103,18 @@ end
 -- ============================================================================
 
 local function ensure_artillery_power_proxy(ent, rec)
-  if rec.power_proxy and rec.power_proxy.valid then
-    if rec.power_proxy.force ~= ent.force then
-      rec.power_proxy.force = ent.force
+  local existing = rec.power_proxy
+  if existing and existing.valid then
+    local dx = (existing.position.x or 0) - (ent.position.x or 0)
+    local dy = (existing.position.y or 0) - (ent.position.y or 0)
+    if existing.surface_index == ent.surface_index and (dx * dx + dy * dy) <= 0.25 then
+      if existing.force ~= ent.force then
+        existing.force = ent.force
+      end
+      return existing
     end
-    return rec.power_proxy
+    existing.destroy()
+    rec.power_proxy = nil
   end
   local surf = ent.surface
   if not (surf and surf.valid) then return nil end
@@ -427,23 +434,30 @@ end
 
 local function has_active_brittle_frost(d, entity, tick)
   local u = entity.unit_number
-  if u then
-    local exp = d.frosted_units[u]
-    if exp then
-      if exp >= tick then
-        return true
-      end
-      d.frosted_units[u] = nil
-    end
-  end
   local stickers = entity.stickers
   if stickers then
     for i = 1, #stickers do
       local st = stickers[i]
       if st and st.valid and st.name == "er-brittle-frost" then
-        if u then d.frosted_units[u] = tick + BRITTLE_DURATION_TICKS end
+        if u then
+          local ttl = tonumber(st.time_to_live)
+          local rem = ttl and math.min(BRITTLE_DURATION_TICKS, math.max(1, math.floor(ttl))) or 1
+          local exp = tick + rem
+          local prev = d.frosted_units[u]
+          d.frosted_units[u] = (prev and prev < exp) and prev or exp
+        end
         return true
       end
+    end
+    -- Live sticker list has no active `er-brittle-frost`: expire cache immediately
+    if u then d.frosted_units[u] = nil end
+    return false
+  end
+  if u then
+    local exp = d.frosted_units[u]
+    if exp then
+      if exp >= tick then return true end
+      d.frosted_units[u] = nil
     end
   end
   return false
@@ -473,14 +487,15 @@ function M.on_physical_entity_damaged(event)
   local after_flat
   if d_eff <= 0.0 then
     after_flat = raw
-  elseif raw > d_eff + 1.0 then
-    after_flat = raw - d_eff
+  elseif raw <= d_eff then
+    after_flat = 1.0 / (1.0 + (d_eff - raw))
   else
-    after_flat = 1.0 / (1.0 + d_eff - raw)
+    after_flat = math.max(1.0, raw - d_eff)
   end
   local target_final = math.max(0.0, after_flat * (1.0 - p_eff))
   local extra = target_final - (event.final_damage_amount or 0.0)
-  if extra <= 0.01 then return end
+  if not (extra > 0.01 and extra < math.huge) or extra ~= extra then return end
+  if extra > raw then extra = raw end
 
   in_brittle_bonus = true
   local cur_hp = entity.health or 0
@@ -608,23 +623,45 @@ local function step_prism_towers(d, dt_s)
     end
   end
 
-  -- Pass 2: If a prism tower is aimed directly into a downstream prism tower that ALSO has a live
-  -- enemy in range, chain into the downstream lead tower instead of splitting into weak beams!
+  -- Pass 2: If a prism tower is aimed directly into a reachable downstream prism tower that ALSO has
+  -- a live enemy in range, chain into the downstream lead tower instead of splitting into weak beams.
+  -- General cycle tie-break: if walking downstream returns to `id` (any cycle length >= 2), only the
+  -- highest `unit_number` in that cycle fires while the rest chain into it.
+  local down_map = {}
+  if opt_mod.find_downstream_prism_tower then
+    for id in pairs(has_enemy) do
+      local down_id = opt_mod.find_downstream_prism_tower(id)
+      if down_id and down_id ~= id and has_enemy[down_id] then
+        down_map[id] = down_id
+      end
+    end
+  end
+
   local graph_changed = false
   for id, rec in pairs(d.prism_towers) do
     local should_engage = false
     if has_enemy[id] then
-      local down_id = opt_mod.find_downstream_prism_tower and opt_mod.find_downstream_prism_tower(id)
-      -- Guard against 2-tower mutual-aim cycles: only yield to downstream if downstream isn't yielding back to us
-      if down_id and has_enemy[down_id] then
-        local rev_id = opt_mod.find_downstream_prism_tower(down_id)
-        if rev_id == id and id < down_id then
-          should_engage = true
-        else
-          should_engage = false
-        end
-      else
+      local nxt = down_map[id]
+      if not nxt then
         should_engage = true
+      else
+        local visited = { [id] = true }
+        local curr = nxt
+        local max_id = id
+        local in_own_cycle = false
+        while curr do
+          if curr == id then
+            in_own_cycle = true
+            break
+          end
+          if visited[curr] then
+            break
+          end
+          visited[curr] = true
+          if curr > max_id then max_id = curr end
+          curr = down_map[curr]
+        end
+        should_engage = in_own_cycle and (id == max_id) or false
       end
     end
     rec.engaged = should_engage
