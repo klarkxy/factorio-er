@@ -48,9 +48,9 @@ Topics appear with the relevant research. The table gives one share at grade 1. 
 | Orbit | 4 high-energy matrices | 12 superconducting wires | A working target fed by a closed ring at 150 MeV or more |
 | Plant relay | 12 precision frames | 8 electrical cards | Batch 1 needs 50 kW generation, batch 2 a 2 T sorter and batch 3 a 150 MeV target |
 
-Check your recipes before signing. Card line needs alloy smelting for the frames. Optics also needs advanced circuits, Magnetics needs superconducting wire and Heat & cold needs plastic. Kiln air needs pollution enabled on a suitable surface. Orbit needs superconductivity and particle acceleration.
+Check your recipes before signing. Card line needs alloy smelting for the frames. Kiln air needs pollution enabled on a suitable surface. Orbit needs superconductivity and particle acceleration.
 
-**Plant relay** appears after launch complex research and your team’s first rocket launch. Older saves also retain access through a recorded joint trial milestone. The final batch needs a particle target, so research particle acceleration before signing. A straight beam works. An order never renews automatically.
+**Plant relay** appears after launch complex research and your team’s first rocket launch. The final batch needs a particle target, so research particle acceleration before signing. A straight beam works. An order never renews automatically.
 
 ## Mastery rewards
 
@@ -60,7 +60,7 @@ Check your recipes before signing. Card line needs alloy smelting for the frames
 
 ## Multiplayer and accounting
 
-- The board samples your team’s production on the signing surface once per second across item qualities. Moving old stock between chests or belts adds nothing. Products still count when consumed. Other surfaces and teams have separate totals.
+- The board samples your team’s production on the signing surface once per second across item qualities. Products still count when consumed. Other surfaces and teams have separate totals.
 - A qualifying machine must be observed during each batch. A different workshop on the same team and surface can supply the goods. If both quotas are full, check the outstanding condition. A tower must actually remove pollution. It pauses in clean air.
 - The signer and admins can withdraw with a second confirmation. Teammates can also withdraw if the signer disconnects, leaves the team or is removed. Withdrawal clears only the current bid.
 - When the last teammate disconnects, time and accounting pause. On return, the board takes a fresh baseline. Saves retain the grade and batch. A lost surface or missing required technology withdraws the bid.

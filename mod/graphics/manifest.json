@@ -575,105 +575,6 @@
         }
       }
     },
-    "er-shaft-corner": {
-      "domain": "mechanical",
-      "tile_w": 1,
-      "tile_h": 1,
-      "width": 64,
-      "height": 64,
-      "scale": 0.5,
-      "shift": [
-        0.0,
-        0.0
-      ],
-      "filename": "__engineering-revolution__/graphics/entity/er-shaft-corner.png",
-      "shadow": {
-        "filename": "__engineering-revolution__/graphics/entity/er-shaft-corner-shadow.png",
-        "width": 64,
-        "height": 64,
-        "scale": 0.5,
-        "shift": [
-          0.2,
-          0.1
-        ],
-        "draw_as_shadow": true
-      },
-      "icon": "__engineering-revolution__/graphics/icons/er-shaft-corner.png",
-      "icon_size": 64,
-      "directions": {
-        "n": {
-          "filename": "__engineering-revolution__/graphics/entity/er-shaft-corner-n.png",
-          "shadow_filename": "__engineering-revolution__/graphics/entity/er-shaft-corner-n-shadow.png",
-          "width": 64,
-          "height": 64,
-          "scale": 0.5,
-          "shift": [
-            0.0,
-            0.0
-          ]
-        },
-        "e": {
-          "filename": "__engineering-revolution__/graphics/entity/er-shaft-corner-e.png",
-          "shadow_filename": "__engineering-revolution__/graphics/entity/er-shaft-corner-e-shadow.png",
-          "width": 64,
-          "height": 64,
-          "scale": 0.5,
-          "shift": [
-            0.0,
-            0.0
-          ]
-        },
-        "s": {
-          "filename": "__engineering-revolution__/graphics/entity/er-shaft-corner-s.png",
-          "shadow_filename": "__engineering-revolution__/graphics/entity/er-shaft-corner-s-shadow.png",
-          "width": 64,
-          "height": 64,
-          "scale": 0.5,
-          "shift": [
-            0.0,
-            0.0
-          ]
-        },
-        "w": {
-          "filename": "__engineering-revolution__/graphics/entity/er-shaft-corner-w.png",
-          "shadow_filename": "__engineering-revolution__/graphics/entity/er-shaft-corner-w-shadow.png",
-          "width": 64,
-          "height": 64,
-          "scale": 0.5,
-          "shift": [
-            0.0,
-            0.0
-          ]
-        }
-      }
-    },
-    "er-shaft-junction": {
-      "domain": "mechanical",
-      "tile_w": 1,
-      "tile_h": 1,
-      "width": 64,
-      "height": 64,
-      "scale": 0.5,
-      "shift": [
-        0.0,
-        0.0
-      ],
-      "filename": "__engineering-revolution__/graphics/entity/er-shaft-junction.png",
-      "shadow": {
-        "filename": "__engineering-revolution__/graphics/entity/er-shaft-junction-shadow.png",
-        "width": 64,
-        "height": 64,
-        "scale": 0.5,
-        "shift": [
-          0.2,
-          0.1
-        ],
-        "draw_as_shadow": true
-      },
-      "icon": "__engineering-revolution__/graphics/icons/er-shaft-junction.png",
-      "icon_size": 64,
-      "directions": null
-    },
     "er-clutch": {
       "domain": "mechanical",
       "tile_w": 1,
@@ -700,78 +601,6 @@
       "icon": "__engineering-revolution__/graphics/icons/er-clutch.png",
       "icon_size": 64,
       "directions": null
-    },
-    "er-power-splitter": {
-      "domain": "mechanical",
-      "tile_w": 1,
-      "tile_h": 1,
-      "width": 64,
-      "height": 64,
-      "scale": 0.5,
-      "shift": [
-        0.0,
-        0.0
-      ],
-      "filename": "__engineering-revolution__/graphics/entity/er-power-splitter.png",
-      "shadow": {
-        "filename": "__engineering-revolution__/graphics/entity/er-power-splitter-shadow.png",
-        "width": 64,
-        "height": 64,
-        "scale": 0.5,
-        "shift": [
-          0.2,
-          0.1
-        ],
-        "draw_as_shadow": true
-      },
-      "icon": "__engineering-revolution__/graphics/icons/er-power-splitter.png",
-      "icon_size": 64,
-      "directions": {
-        "n": {
-          "filename": "__engineering-revolution__/graphics/entity/er-power-splitter-n.png",
-          "shadow_filename": "__engineering-revolution__/graphics/entity/er-power-splitter-n-shadow.png",
-          "width": 64,
-          "height": 64,
-          "scale": 0.5,
-          "shift": [
-            0.0,
-            0.0
-          ]
-        },
-        "e": {
-          "filename": "__engineering-revolution__/graphics/entity/er-power-splitter-e.png",
-          "shadow_filename": "__engineering-revolution__/graphics/entity/er-power-splitter-e-shadow.png",
-          "width": 64,
-          "height": 64,
-          "scale": 0.5,
-          "shift": [
-            0.0,
-            0.0
-          ]
-        },
-        "s": {
-          "filename": "__engineering-revolution__/graphics/entity/er-power-splitter-s.png",
-          "shadow_filename": "__engineering-revolution__/graphics/entity/er-power-splitter-s-shadow.png",
-          "width": 64,
-          "height": 64,
-          "scale": 0.5,
-          "shift": [
-            0.0,
-            0.0
-          ]
-        },
-        "w": {
-          "filename": "__engineering-revolution__/graphics/entity/er-power-splitter-w.png",
-          "shadow_filename": "__engineering-revolution__/graphics/entity/er-power-splitter-w-shadow.png",
-          "width": 64,
-          "height": 64,
-          "scale": 0.5,
-          "shift": [
-            0.0,
-            0.0
-          ]
-        }
-      }
     },
     "er-flywheel": {
       "domain": "mechanical",
@@ -981,78 +810,6 @@
           "shadow_filename": "__engineering-revolution__/graphics/entity/er-electric-fan-w-shadow.png",
           "width": 128,
           "height": 128,
-          "scale": 0.5,
-          "shift": [
-            0.0,
-            0.0
-          ]
-        }
-      }
-    },
-    "er-air-duct": {
-      "domain": "pneumatic",
-      "tile_w": 1,
-      "tile_h": 1,
-      "width": 64,
-      "height": 64,
-      "scale": 0.5,
-      "shift": [
-        0.0,
-        0.0
-      ],
-      "filename": "__engineering-revolution__/graphics/entity/er-air-duct.png",
-      "shadow": {
-        "filename": "__engineering-revolution__/graphics/entity/er-air-duct-shadow.png",
-        "width": 64,
-        "height": 64,
-        "scale": 0.5,
-        "shift": [
-          0.2,
-          0.1
-        ],
-        "draw_as_shadow": true
-      },
-      "icon": "__engineering-revolution__/graphics/icons/er-air-duct.png",
-      "icon_size": 64,
-      "directions": {
-        "n": {
-          "filename": "__engineering-revolution__/graphics/entity/er-air-duct-n.png",
-          "shadow_filename": "__engineering-revolution__/graphics/entity/er-air-duct-n-shadow.png",
-          "width": 64,
-          "height": 64,
-          "scale": 0.5,
-          "shift": [
-            0.0,
-            0.0
-          ]
-        },
-        "e": {
-          "filename": "__engineering-revolution__/graphics/entity/er-air-duct-e.png",
-          "shadow_filename": "__engineering-revolution__/graphics/entity/er-air-duct-e-shadow.png",
-          "width": 64,
-          "height": 64,
-          "scale": 0.5,
-          "shift": [
-            0.0,
-            0.0
-          ]
-        },
-        "s": {
-          "filename": "__engineering-revolution__/graphics/entity/er-air-duct-s.png",
-          "shadow_filename": "__engineering-revolution__/graphics/entity/er-air-duct-s-shadow.png",
-          "width": 64,
-          "height": 64,
-          "scale": 0.5,
-          "shift": [
-            0.0,
-            0.0
-          ]
-        },
-        "w": {
-          "filename": "__engineering-revolution__/graphics/entity/er-air-duct-w.png",
-          "shadow_filename": "__engineering-revolution__/graphics/entity/er-air-duct-w-shadow.png",
-          "width": 64,
-          "height": 64,
           "scale": 0.5,
           "shift": [
             0.0,
@@ -2321,33 +2078,6 @@
       "icon_size": 64,
       "directions": null
     },
-    "er-joint-trial-hub": {
-      "domain": "endgame",
-      "tile_w": 5,
-      "tile_h": 5,
-      "width": 320,
-      "height": 320,
-      "scale": 0.5,
-      "shift": [
-        0.0,
-        0.0
-      ],
-      "filename": "__engineering-revolution__/graphics/entity/er-joint-trial-hub.png",
-      "shadow": {
-        "filename": "__engineering-revolution__/graphics/entity/er-joint-trial-hub-shadow.png",
-        "width": 320,
-        "height": 320,
-        "scale": 0.5,
-        "shift": [
-          0.2,
-          0.1
-        ],
-        "draw_as_shadow": true
-      },
-      "icon": "__engineering-revolution__/graphics/icons/er-joint-trial-hub.png",
-      "icon_size": 64,
-      "directions": null
-    },
     "er-solar-heliostat": {
       "domain": "optics",
       "tile_w": 2,
@@ -3273,30 +3003,9 @@
       "width": 64,
       "height": 64
     },
-    "er-shaft-corner": {
-      "kind": "entity",
-      "filename": "__engineering-revolution__/graphics/icons/er-shaft-corner.png",
-      "icon_size": 64,
-      "width": 64,
-      "height": 64
-    },
-    "er-shaft-junction": {
-      "kind": "entity",
-      "filename": "__engineering-revolution__/graphics/icons/er-shaft-junction.png",
-      "icon_size": 64,
-      "width": 64,
-      "height": 64
-    },
     "er-clutch": {
       "kind": "entity",
       "filename": "__engineering-revolution__/graphics/icons/er-clutch.png",
-      "icon_size": 64,
-      "width": 64,
-      "height": 64
-    },
-    "er-power-splitter": {
-      "kind": "entity",
-      "filename": "__engineering-revolution__/graphics/icons/er-power-splitter.png",
       "icon_size": 64,
       "width": 64,
       "height": 64
@@ -3318,13 +3027,6 @@
     "er-electric-fan": {
       "kind": "entity",
       "filename": "__engineering-revolution__/graphics/icons/er-electric-fan.png",
-      "icon_size": 64,
-      "width": 64,
-      "height": 64
-    },
-    "er-air-duct": {
-      "kind": "entity",
-      "filename": "__engineering-revolution__/graphics/icons/er-air-duct.png",
       "icon_size": 64,
       "width": 64,
       "height": 64
@@ -3539,13 +3241,6 @@
       "width": 64,
       "height": 64
     },
-    "er-joint-trial-hub": {
-      "kind": "entity",
-      "filename": "__engineering-revolution__/graphics/icons/er-joint-trial-hub.png",
-      "icon_size": 64,
-      "width": 64,
-      "height": 64
-    },
     "er-precision-frame": {
       "kind": "item",
       "filename": "__engineering-revolution__/graphics/icons/er-precision-frame.png",
@@ -3563,13 +3258,6 @@
     "er-high-energy-matrix": {
       "kind": "item",
       "filename": "__engineering-revolution__/graphics/icons/er-high-energy-matrix.png",
-      "icon_size": 64,
-      "width": 64,
-      "height": 64
-    },
-    "er-engineering-data": {
-      "kind": "item",
-      "filename": "__engineering-revolution__/graphics/icons/er-engineering-data.png",
       "icon_size": 64,
       "width": 64,
       "height": 64
@@ -6156,6 +5844,2015 @@
       "rel_path": "graphics/entity/er-fire-control-center-director.png",
       "width": 768,
       "height": 768,
+      "is_shadow": false
+    },
+    "industry-accumulator": {
+      "filename": "__engineering-revolution__/graphics/industry-art/accumulator.png",
+      "rel_path": "graphics/industry-art/accumulator.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-active-provider-chest": {
+      "filename": "__engineering-revolution__/graphics/industry-art/active-provider-chest.png",
+      "rel_path": "graphics/industry-art/active-provider-chest.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-arithmetic-combinator": {
+      "filename": "__engineering-revolution__/graphics/industry-art/arithmetic-combinator.png",
+      "rel_path": "graphics/industry-art/arithmetic-combinator.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-big-electric-pole": {
+      "filename": "__engineering-revolution__/graphics/industry-art/big-electric-pole.png",
+      "rel_path": "graphics/industry-art/big-electric-pole.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-buffer-chest": {
+      "filename": "__engineering-revolution__/graphics/industry-art/buffer-chest.png",
+      "rel_path": "graphics/industry-art/buffer-chest.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-bulk-inserter": {
+      "filename": "__engineering-revolution__/graphics/industry-art/bulk-inserter.png",
+      "rel_path": "graphics/industry-art/bulk-inserter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-cargo-landing-pad": {
+      "filename": "__engineering-revolution__/graphics/industry-art/cargo-landing-pad.png",
+      "rel_path": "graphics/industry-art/cargo-landing-pad.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-centrifuge": {
+      "filename": "__engineering-revolution__/graphics/industry-art/centrifuge.png",
+      "rel_path": "graphics/industry-art/centrifuge.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-chemical-plant": {
+      "filename": "__engineering-revolution__/graphics/industry-art/chemical-plant.png",
+      "rel_path": "graphics/industry-art/chemical-plant.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-constant-combinator": {
+      "filename": "__engineering-revolution__/graphics/industry-art/constant-combinator.png",
+      "rel_path": "graphics/industry-art/constant-combinator.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-decider-combinator": {
+      "filename": "__engineering-revolution__/graphics/industry-art/decider-combinator.png",
+      "rel_path": "graphics/industry-art/decider-combinator.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-display-panel": {
+      "filename": "__engineering-revolution__/graphics/industry-art/display-panel.png",
+      "rel_path": "graphics/industry-art/display-panel.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-electric-mining-drill": {
+      "filename": "__engineering-revolution__/graphics/industry-art/electric-mining-drill.png",
+      "rel_path": "graphics/industry-art/electric-mining-drill.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-accelerator-cavity": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-accelerator-cavity.png",
+      "rel_path": "graphics/industry-art/er-accelerator-cavity.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-airport": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-airport.png",
+      "rel_path": "graphics/industry-art/er-airport.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-analog-gauge": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-analog-gauge.png",
+      "rel_path": "graphics/industry-art/er-analog-gauge.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-basic-smelter": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-basic-smelter.png",
+      "rel_path": "graphics/industry-art/er-basic-smelter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-beam-combiner": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-beam-combiner.png",
+      "rel_path": "graphics/industry-art/er-beam-combiner.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-beam-extractor": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-beam-extractor.png",
+      "rel_path": "graphics/industry-art/er-beam-extractor.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-beam-splitter": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-beam-splitter.png",
+      "rel_path": "graphics/industry-art/er-beam-splitter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-bending-magnet": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-bending-magnet.png",
+      "rel_path": "graphics/industry-art/er-bending-magnet.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-bioreactor": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-bioreactor.png",
+      "rel_path": "graphics/industry-art/er-bioreactor.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-blast-furnace": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-blast-furnace.png",
+      "rel_path": "graphics/industry-art/er-blast-furnace.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-blower": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-blower.png",
+      "rel_path": "graphics/industry-art/er-blower.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-cargo-aircraft": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-cargo-aircraft.png",
+      "rel_path": "graphics/industry-art/er-cargo-aircraft.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-cargo-barge": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-cargo-barge.png",
+      "rel_path": "graphics/industry-art/er-cargo-barge.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-cargo-ship": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-cargo-ship.png",
+      "rel_path": "graphics/industry-art/er-cargo-ship.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-casting-machine": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-casting-machine.png",
+      "rel_path": "graphics/industry-art/er-casting-machine.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-central-smelter": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-central-smelter.png",
+      "rel_path": "graphics/industry-art/er-central-smelter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-clutch": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-clutch.png",
+      "rel_path": "graphics/industry-art/er-clutch.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-combustion-chamber": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-combustion-chamber.png",
+      "rel_path": "graphics/industry-art/er-combustion-chamber.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-combustion-engine": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-combustion-engine.png",
+      "rel_path": "graphics/industry-art/er-combustion-engine.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-cooling-fin": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-cooling-fin.png",
+      "rel_path": "graphics/industry-art/er-cooling-fin.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-cooling-tower": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-cooling-tower.png",
+      "rel_path": "graphics/industry-art/er-cooling-tower.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-crusher-screener": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-crusher-screener.png",
+      "rel_path": "graphics/industry-art/er-crusher-screener.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-cryo-turret": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-cryo-turret.png",
+      "rel_path": "graphics/industry-art/er-cryo-turret.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-distillation-stage": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-distillation-stage.png",
+      "rel_path": "graphics/industry-art/er-distillation-stage.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-effluent-evaporator": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-effluent-evaporator.png",
+      "rel_path": "graphics/industry-art/er-effluent-evaporator.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-electric-fan": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-electric-fan.png",
+      "rel_path": "graphics/industry-art/er-electric-fan.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-electric-heater": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-electric-heater.png",
+      "rel_path": "graphics/industry-art/er-electric-heater.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-electric-motor": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-electric-motor.png",
+      "rel_path": "graphics/industry-art/er-electric-motor.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-fire-control-center": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-fire-control-center.png",
+      "rel_path": "graphics/industry-art/er-fire-control-center.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-firebox": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-firebox.png",
+      "rel_path": "graphics/industry-art/er-firebox.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-fission-reactor": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-fission-reactor.png",
+      "rel_path": "graphics/industry-art/er-fission-reactor.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-flare-stack": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-flare-stack.png",
+      "rel_path": "graphics/industry-art/er-flare-stack.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-flywheel": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-flywheel.png",
+      "rel_path": "graphics/industry-art/er-flywheel.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-focusing-lens": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-focusing-lens.png",
+      "rel_path": "graphics/industry-art/er-focusing-lens.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-fusion-reactor": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-fusion-reactor.png",
+      "rel_path": "graphics/industry-art/er-fusion-reactor.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-gearbox": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-gearbox.png",
+      "rel_path": "graphics/industry-art/er-gearbox.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-generator": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-generator.png",
+      "rel_path": "graphics/industry-art/er-generator.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-geothermal-well": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-geothermal-well.png",
+      "rel_path": "graphics/industry-art/er-geothermal-well.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-hand-crank": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-hand-crank.png",
+      "rel_path": "graphics/industry-art/er-hand-crank.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-heat-boiler": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-heat-boiler.png",
+      "rel_path": "graphics/industry-art/er-heat-boiler.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-heat-exchanger": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-heat-exchanger.png",
+      "rel_path": "graphics/industry-art/er-heat-exchanger.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-heat-pipe": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-heat-pipe.png",
+      "rel_path": "graphics/industry-art/er-heat-pipe.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-heat-pump": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-heat-pump.png",
+      "rel_path": "graphics/industry-art/er-heat-pump.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-heavy-artillery": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-heavy-artillery.png",
+      "rel_path": "graphics/industry-art/er-heavy-artillery.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-high-pressure-turbine": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-high-pressure-turbine.png",
+      "rel_path": "graphics/industry-art/er-high-pressure-turbine.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-hysteresis-switch": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-hysteresis-switch.png",
+      "rel_path": "graphics/industry-art/er-hysteresis-switch.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-induction-heater": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-induction-heater.png",
+      "rel_path": "graphics/industry-art/er-induction-heater.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-large-windmill": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-large-windmill.png",
+      "rel_path": "graphics/industry-art/er-large-windmill.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-laser-emitter": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-laser-emitter.png",
+      "rel_path": "graphics/industry-art/er-laser-emitter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-launch-control-station": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-launch-control-station.png",
+      "rel_path": "graphics/industry-art/er-launch-control-station.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-launch-pad": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-launch-pad.png",
+      "rel_path": "graphics/industry-art/er-launch-pad.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-long-mechanical-inserter": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-long-mechanical-inserter.png",
+      "rel_path": "graphics/industry-art/er-long-mechanical-inserter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-magnet-pole": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-magnet-pole.png",
+      "rel_path": "graphics/industry-art/er-magnet-pole.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-magnetic-sorter": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-magnetic-sorter.png",
+      "rel_path": "graphics/industry-art/er-magnetic-sorter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-mechanical-assembler": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-mechanical-assembler.png",
+      "rel_path": "graphics/industry-art/er-mechanical-assembler.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-mechanical-drill": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-mechanical-drill.png",
+      "rel_path": "graphics/industry-art/er-mechanical-drill.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-mechanical-inserter": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-mechanical-inserter.png",
+      "rel_path": "graphics/industry-art/er-mechanical-inserter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-mechanical-turret": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-mechanical-turret.png",
+      "rel_path": "graphics/industry-art/er-mechanical-turret.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-memory-latch": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-memory-latch.png",
+      "rel_path": "graphics/industry-art/er-memory-latch.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-molten-pool": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-molten-pool.png",
+      "rel_path": "graphics/industry-art/er-molten-pool.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-optical-absorber": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-optical-absorber.png",
+      "rel_path": "graphics/industry-art/er-optical-absorber.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-optical-mirror": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-optical-mirror.png",
+      "rel_path": "graphics/industry-art/er-optical-mirror.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-optical-processor": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-optical-processor.png",
+      "rel_path": "graphics/industry-art/er-optical-processor.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-optical-pv": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-optical-pv.png",
+      "rel_path": "graphics/industry-art/er-optical-pv.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-optical-shutter": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-optical-shutter.png",
+      "rel_path": "graphics/industry-art/er-optical-shutter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-particle-injector": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-particle-injector.png",
+      "rel_path": "graphics/industry-art/er-particle-injector.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-particle-target": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-particle-target.png",
+      "rel_path": "graphics/industry-art/er-particle-target.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-port": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-port.png",
+      "rel_path": "graphics/industry-art/er-port.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-precision-lathe": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-precision-lathe.png",
+      "rel_path": "graphics/industry-art/er-precision-lathe.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-prism-tower": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-prism-tower.png",
+      "rel_path": "graphics/industry-art/er-prism-tower.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-propellant-umbilical": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-propellant-umbilical.png",
+      "rel_path": "graphics/industry-art/er-propellant-umbilical.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-pulse-counter": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-pulse-counter.png",
+      "rel_path": "graphics/industry-art/er-pulse-counter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-reflux-condenser": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-reflux-condenser.png",
+      "rel_path": "graphics/industry-art/er-reflux-condenser.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-research-center": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-research-center.png",
+      "rel_path": "graphics/industry-art/er-research-center.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-rock-embankment": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-rock-embankment.png",
+      "rel_path": "graphics/industry-art/er-rock-embankment.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-rocket-assembly-bay": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-rocket-assembly-bay.png",
+      "rel_path": "graphics/industry-art/er-rocket-assembly-bay.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-rolling-mill": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-rolling-mill.png",
+      "rel_path": "graphics/industry-art/er-rolling-mill.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-scrap-recycler": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-scrap-recycler.png",
+      "rel_path": "graphics/industry-art/er-scrap-recycler.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-sensor-bridge": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-sensor-bridge.png",
+      "rel_path": "graphics/industry-art/er-sensor-bridge.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-shaft": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-shaft.png",
+      "rel_path": "graphics/industry-art/er-shaft.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-shipping-lane": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-shipping-lane.png",
+      "rel_path": "graphics/industry-art/er-shipping-lane.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-signal-delay": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-signal-delay.png",
+      "rel_path": "graphics/industry-art/er-signal-delay.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-signal-filter": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-signal-filter.png",
+      "rel_path": "graphics/industry-art/er-signal-filter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-signal-selector": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-signal-selector.png",
+      "rel_path": "graphics/industry-art/er-signal-selector.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-signal-timer": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-signal-timer.png",
+      "rel_path": "graphics/industry-art/er-signal-timer.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-solar-heliostat": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-solar-heliostat.png",
+      "rel_path": "graphics/industry-art/er-solar-heliostat.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-solid-incinerator": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-solid-incinerator.png",
+      "rel_path": "graphics/industry-art/er-solid-incinerator.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-steam-engine": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-steam-engine.png",
+      "rel_path": "graphics/industry-art/er-steam-engine.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-steam-turret": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-steam-turret.png",
+      "rel_path": "graphics/industry-art/er-steam-turret.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-step-sequencer": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-step-sequencer.png",
+      "rel_path": "graphics/industry-art/er-step-sequencer.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-superconducting-coil": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-superconducting-coil.png",
+      "rel_path": "graphics/industry-art/er-superconducting-coil.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-tanker-barge": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-tanker-barge.png",
+      "rel_path": "graphics/industry-art/er-tanker-barge.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-thermal-accumulator": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-thermal-accumulator.png",
+      "rel_path": "graphics/industry-art/er-thermal-accumulator.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-underground-heat-pipe": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-underground-heat-pipe.png",
+      "rel_path": "graphics/industry-art/er-underground-heat-pipe.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-underground-optics": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-underground-optics.png",
+      "rel_path": "graphics/industry-art/er-underground-optics.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-underground-shaft": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-underground-shaft.png",
+      "rel_path": "graphics/industry-art/er-underground-shaft.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-waste-heat-recoverer": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-waste-heat-recoverer.png",
+      "rel_path": "graphics/industry-art/er-waste-heat-recoverer.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-waterwheel": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-waterwheel.png",
+      "rel_path": "graphics/industry-art/er-waterwheel.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-windmill": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-windmill.png",
+      "rel_path": "graphics/industry-art/er-windmill.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-express-splitter": {
+      "filename": "__engineering-revolution__/graphics/industry-art/express-splitter.png",
+      "rel_path": "graphics/industry-art/express-splitter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-express-transport-belt": {
+      "filename": "__engineering-revolution__/graphics/industry-art/express-transport-belt.png",
+      "rel_path": "graphics/industry-art/express-transport-belt.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-express-underground-belt": {
+      "filename": "__engineering-revolution__/graphics/industry-art/express-underground-belt.png",
+      "rel_path": "graphics/industry-art/express-underground-belt.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-fast-inserter": {
+      "filename": "__engineering-revolution__/graphics/industry-art/fast-inserter.png",
+      "rel_path": "graphics/industry-art/fast-inserter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-fast-splitter": {
+      "filename": "__engineering-revolution__/graphics/industry-art/fast-splitter.png",
+      "rel_path": "graphics/industry-art/fast-splitter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-fast-transport-belt": {
+      "filename": "__engineering-revolution__/graphics/industry-art/fast-transport-belt.png",
+      "rel_path": "graphics/industry-art/fast-transport-belt.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-fast-underground-belt": {
+      "filename": "__engineering-revolution__/graphics/industry-art/fast-underground-belt.png",
+      "rel_path": "graphics/industry-art/fast-underground-belt.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-flamethrower-turret": {
+      "filename": "__engineering-revolution__/graphics/industry-art/flamethrower-turret.png",
+      "rel_path": "graphics/industry-art/flamethrower-turret.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-gate": {
+      "filename": "__engineering-revolution__/graphics/industry-art/gate.png",
+      "rel_path": "graphics/industry-art/gate.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-gun-turret": {
+      "filename": "__engineering-revolution__/graphics/industry-art/gun-turret.png",
+      "rel_path": "graphics/industry-art/gun-turret.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-heat-exchanger": {
+      "filename": "__engineering-revolution__/graphics/industry-art/heat-exchanger.png",
+      "rel_path": "graphics/industry-art/heat-exchanger.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-inserter": {
+      "filename": "__engineering-revolution__/graphics/industry-art/inserter.png",
+      "rel_path": "graphics/industry-art/inserter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-iron-chest": {
+      "filename": "__engineering-revolution__/graphics/industry-art/iron-chest.png",
+      "rel_path": "graphics/industry-art/iron-chest.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-land-mine": {
+      "filename": "__engineering-revolution__/graphics/industry-art/land-mine.png",
+      "rel_path": "graphics/industry-art/land-mine.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-laser-turret": {
+      "filename": "__engineering-revolution__/graphics/industry-art/laser-turret.png",
+      "rel_path": "graphics/industry-art/laser-turret.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-long-handed-inserter": {
+      "filename": "__engineering-revolution__/graphics/industry-art/long-handed-inserter.png",
+      "rel_path": "graphics/industry-art/long-handed-inserter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-medium-electric-pole": {
+      "filename": "__engineering-revolution__/graphics/industry-art/medium-electric-pole.png",
+      "rel_path": "graphics/industry-art/medium-electric-pole.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-offshore-pump": {
+      "filename": "__engineering-revolution__/graphics/industry-art/offshore-pump.png",
+      "rel_path": "graphics/industry-art/offshore-pump.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-oil-refinery": {
+      "filename": "__engineering-revolution__/graphics/industry-art/oil-refinery.png",
+      "rel_path": "graphics/industry-art/oil-refinery.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-passive-provider-chest": {
+      "filename": "__engineering-revolution__/graphics/industry-art/passive-provider-chest.png",
+      "rel_path": "graphics/industry-art/passive-provider-chest.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-pipe": {
+      "filename": "__engineering-revolution__/graphics/industry-art/pipe.png",
+      "rel_path": "graphics/industry-art/pipe.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-pipe-to-ground": {
+      "filename": "__engineering-revolution__/graphics/industry-art/pipe-to-ground.png",
+      "rel_path": "graphics/industry-art/pipe-to-ground.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-power-switch": {
+      "filename": "__engineering-revolution__/graphics/industry-art/power-switch.png",
+      "rel_path": "graphics/industry-art/power-switch.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-programmable-speaker": {
+      "filename": "__engineering-revolution__/graphics/industry-art/programmable-speaker.png",
+      "rel_path": "graphics/industry-art/programmable-speaker.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-pump": {
+      "filename": "__engineering-revolution__/graphics/industry-art/pump.png",
+      "rel_path": "graphics/industry-art/pump.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-pumpjack": {
+      "filename": "__engineering-revolution__/graphics/industry-art/pumpjack.png",
+      "rel_path": "graphics/industry-art/pumpjack.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-radar": {
+      "filename": "__engineering-revolution__/graphics/industry-art/radar.png",
+      "rel_path": "graphics/industry-art/radar.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-rail": {
+      "filename": "__engineering-revolution__/graphics/industry-art/rail.png",
+      "rel_path": "graphics/industry-art/rail.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-rail-chain-signal": {
+      "filename": "__engineering-revolution__/graphics/industry-art/rail-chain-signal.png",
+      "rel_path": "graphics/industry-art/rail-chain-signal.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-rail-signal": {
+      "filename": "__engineering-revolution__/graphics/industry-art/rail-signal.png",
+      "rel_path": "graphics/industry-art/rail-signal.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-recycler": {
+      "filename": "__engineering-revolution__/graphics/industry-art/recycler.png",
+      "rel_path": "graphics/industry-art/recycler.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-requester-chest": {
+      "filename": "__engineering-revolution__/graphics/industry-art/requester-chest.png",
+      "rel_path": "graphics/industry-art/requester-chest.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-roboport": {
+      "filename": "__engineering-revolution__/graphics/industry-art/roboport.png",
+      "rel_path": "graphics/industry-art/roboport.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-selector-combinator": {
+      "filename": "__engineering-revolution__/graphics/industry-art/selector-combinator.png",
+      "rel_path": "graphics/industry-art/selector-combinator.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-small-electric-pole": {
+      "filename": "__engineering-revolution__/graphics/industry-art/small-electric-pole.png",
+      "rel_path": "graphics/industry-art/small-electric-pole.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-small-lamp": {
+      "filename": "__engineering-revolution__/graphics/industry-art/small-lamp.png",
+      "rel_path": "graphics/industry-art/small-lamp.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-solar-panel": {
+      "filename": "__engineering-revolution__/graphics/industry-art/solar-panel.png",
+      "rel_path": "graphics/industry-art/solar-panel.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-splitter": {
+      "filename": "__engineering-revolution__/graphics/industry-art/splitter.png",
+      "rel_path": "graphics/industry-art/splitter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-stack-inserter": {
+      "filename": "__engineering-revolution__/graphics/industry-art/stack-inserter.png",
+      "rel_path": "graphics/industry-art/stack-inserter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-steam-turbine": {
+      "filename": "__engineering-revolution__/graphics/industry-art/steam-turbine.png",
+      "rel_path": "graphics/industry-art/steam-turbine.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-steel-chest": {
+      "filename": "__engineering-revolution__/graphics/industry-art/steel-chest.png",
+      "rel_path": "graphics/industry-art/steel-chest.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-stone-wall": {
+      "filename": "__engineering-revolution__/graphics/industry-art/stone-wall.png",
+      "rel_path": "graphics/industry-art/stone-wall.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-storage-chest": {
+      "filename": "__engineering-revolution__/graphics/industry-art/storage-chest.png",
+      "rel_path": "graphics/industry-art/storage-chest.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-storage-tank": {
+      "filename": "__engineering-revolution__/graphics/industry-art/storage-tank.png",
+      "rel_path": "graphics/industry-art/storage-tank.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-substation": {
+      "filename": "__engineering-revolution__/graphics/industry-art/substation.png",
+      "rel_path": "graphics/industry-art/substation.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-tab-combat": {
+      "filename": "__engineering-revolution__/graphics/industry-art/tab-combat.png",
+      "rel_path": "graphics/industry-art/tab-combat.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "industry-tab-engineering-revolution": {
+      "filename": "__engineering-revolution__/graphics/industry-art/tab-engineering-revolution.png",
+      "rel_path": "graphics/industry-art/tab-engineering-revolution.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "industry-tab-er-advanced-tech": {
+      "filename": "__engineering-revolution__/graphics/industry-art/tab-er-advanced-tech.png",
+      "rel_path": "graphics/industry-art/tab-er-advanced-tech.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "industry-tab-er-control-logistics": {
+      "filename": "__engineering-revolution__/graphics/industry-art/tab-er-control-logistics.png",
+      "rel_path": "graphics/industry-art/tab-er-control-logistics.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "industry-tab-er-materials-cards": {
+      "filename": "__engineering-revolution__/graphics/industry-art/tab-er-materials-cards.png",
+      "rel_path": "graphics/industry-art/tab-er-materials-cards.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "industry-tab-er-thermal-process": {
+      "filename": "__engineering-revolution__/graphics/industry-art/tab-er-thermal-process.png",
+      "rel_path": "graphics/industry-art/tab-er-thermal-process.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "industry-tab-fluids": {
+      "filename": "__engineering-revolution__/graphics/industry-art/tab-fluids.png",
+      "rel_path": "graphics/industry-art/tab-fluids.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "industry-tab-intermediate-products": {
+      "filename": "__engineering-revolution__/graphics/industry-art/tab-intermediate-products.png",
+      "rel_path": "graphics/industry-art/tab-intermediate-products.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "industry-tab-logistics": {
+      "filename": "__engineering-revolution__/graphics/industry-art/tab-logistics.png",
+      "rel_path": "graphics/industry-art/tab-logistics.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "industry-tab-production": {
+      "filename": "__engineering-revolution__/graphics/industry-art/tab-production.png",
+      "rel_path": "graphics/industry-art/tab-production.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "industry-tab-signals": {
+      "filename": "__engineering-revolution__/graphics/industry-art/tab-signals.png",
+      "rel_path": "graphics/industry-art/tab-signals.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "industry-tab-space": {
+      "filename": "__engineering-revolution__/graphics/industry-art/tab-space.png",
+      "rel_path": "graphics/industry-art/tab-space.png",
+      "width": 128,
+      "height": 128,
+      "is_shadow": false
+    },
+    "industry-train-stop": {
+      "filename": "__engineering-revolution__/graphics/industry-art/train-stop.png",
+      "rel_path": "graphics/industry-art/train-stop.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-transport-belt": {
+      "filename": "__engineering-revolution__/graphics/industry-art/transport-belt.png",
+      "rel_path": "graphics/industry-art/transport-belt.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-turbo-splitter": {
+      "filename": "__engineering-revolution__/graphics/industry-art/turbo-splitter.png",
+      "rel_path": "graphics/industry-art/turbo-splitter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-turbo-transport-belt": {
+      "filename": "__engineering-revolution__/graphics/industry-art/turbo-transport-belt.png",
+      "rel_path": "graphics/industry-art/turbo-transport-belt.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-turbo-underground-belt": {
+      "filename": "__engineering-revolution__/graphics/industry-art/turbo-underground-belt.png",
+      "rel_path": "graphics/industry-art/turbo-underground-belt.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-underground-belt": {
+      "filename": "__engineering-revolution__/graphics/industry-art/underground-belt.png",
+      "rel_path": "graphics/industry-art/underground-belt.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-wooden-chest": {
+      "filename": "__engineering-revolution__/graphics/industry-art/wooden-chest.png",
+      "rel_path": "graphics/industry-art/wooden-chest.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "research-artillery-shell-damage": {
+      "filename": "__engineering-revolution__/graphics/research-art/artillery-shell-damage.png",
+      "rel_path": "graphics/research-art/artillery-shell-damage.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-artillery-shell-range": {
+      "filename": "__engineering-revolution__/graphics/research-art/artillery-shell-range.png",
+      "rel_path": "graphics/research-art/artillery-shell-range.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-artillery-shell-speed": {
+      "filename": "__engineering-revolution__/graphics/research-art/artillery-shell-speed.png",
+      "rel_path": "graphics/research-art/artillery-shell-speed.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-asteroid-productivity": {
+      "filename": "__engineering-revolution__/graphics/research-art/asteroid-productivity.png",
+      "rel_path": "graphics/research-art/asteroid-productivity.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-braking-force": {
+      "filename": "__engineering-revolution__/graphics/research-art/braking-force.png",
+      "rel_path": "graphics/research-art/braking-force.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-efficiency-module": {
+      "filename": "__engineering-revolution__/graphics/research-art/efficiency-module.png",
+      "rel_path": "graphics/research-art/efficiency-module.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-electric-weapons-damage": {
+      "filename": "__engineering-revolution__/graphics/research-art/electric-weapons-damage.png",
+      "rel_path": "graphics/research-art/electric-weapons-damage.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-aerospace-structures": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-aerospace-structures.png",
+      "rel_path": "graphics/research-art/er-aerospace-structures.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-alloy-smelting": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-alloy-smelting.png",
+      "rel_path": "graphics/research-art/er-alloy-smelting.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-ammunition-rolling": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-ammunition-rolling.png",
+      "rel_path": "graphics/research-art/er-ammunition-rolling.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-aviation-logistics": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-aviation-logistics.png",
+      "rel_path": "graphics/research-art/er-aviation-logistics.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-catalytic-chemistry": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-catalytic-chemistry.png",
+      "rel_path": "graphics/research-art/er-catalytic-chemistry.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-continuous-logistics": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-continuous-logistics.png",
+      "rel_path": "graphics/research-art/er-continuous-logistics.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-continuous-metallurgy": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-continuous-metallurgy.png",
+      "rel_path": "graphics/research-art/er-continuous-metallurgy.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-cryogenic-engineering": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-cryogenic-engineering.png",
+      "rel_path": "graphics/research-art/er-cryogenic-engineering.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-distillation-processing": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-distillation-processing.png",
+      "rel_path": "graphics/research-art/er-distillation-processing.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-early-defense": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-early-defense.png",
+      "rel_path": "graphics/research-art/er-early-defense.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-electric-distribution": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-electric-distribution.png",
+      "rel_path": "graphics/research-art/er-electric-distribution.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-electrification": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-electrification.png",
+      "rel_path": "graphics/research-art/er-electrification.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-electrochemistry": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-electrochemistry.png",
+      "rel_path": "graphics/research-art/er-electrochemistry.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-engineering-exosuit": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-engineering-exosuit.png",
+      "rel_path": "graphics/research-art/er-engineering-exosuit.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-exosuit-engineering": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-exosuit-engineering.png",
+      "rel_path": "graphics/research-art/er-exosuit-engineering.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-field-commissioning": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-field-commissioning.png",
+      "rel_path": "graphics/research-art/er-field-commissioning.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-field-engineering-1": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-field-engineering-1.png",
+      "rel_path": "graphics/research-art/er-field-engineering-1.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-field-roboport": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-field-roboport.png",
+      "rel_path": "graphics/research-art/er-field-roboport.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-field-robotics-grid": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-field-robotics-grid.png",
+      "rel_path": "graphics/research-art/er-field-robotics-grid.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-fine-polymer-chemistry": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-fine-polymer-chemistry.png",
+      "rel_path": "graphics/research-art/er-fine-polymer-chemistry.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-fluid-handling": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-fluid-handling.png",
+      "rel_path": "graphics/research-art/er-fluid-handling.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-flux-shield": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-flux-shield.png",
+      "rel_path": "graphics/research-art/er-flux-shield.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-flywheel-storage": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-flywheel-storage.png",
+      "rel_path": "graphics/research-art/er-flywheel-storage.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-forced-airflow": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-forced-airflow.png",
+      "rel_path": "graphics/research-art/er-forced-airflow.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-high-speed-belts": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-high-speed-belts.png",
+      "rel_path": "graphics/research-art/er-high-speed-belts.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-induction-ammunition": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-induction-ammunition.png",
+      "rel_path": "graphics/research-art/er-induction-ammunition.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-industrial-biotech": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-industrial-biotech.png",
+      "rel_path": "graphics/research-art/er-industrial-biotech.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-industrial-electronics": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-industrial-electronics.png",
+      "rel_path": "graphics/research-art/er-industrial-electronics.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-industrial-modules": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-industrial-modules.png",
+      "rel_path": "graphics/research-art/er-industrial-modules.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-industrial-optics": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-industrial-optics.png",
+      "rel_path": "graphics/research-art/er-industrial-optics.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-infinite-chemical-synthesis": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-infinite-chemical-synthesis.png",
+      "rel_path": "graphics/research-art/er-infinite-chemical-synthesis.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-infinite-mechanical-drive": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-infinite-mechanical-drive.png",
+      "rel_path": "graphics/research-art/er-infinite-mechanical-drive.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-infinite-optical-energy": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-infinite-optical-energy.png",
+      "rel_path": "graphics/research-art/er-infinite-optical-energy.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-infinite-research-coordination": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-infinite-research-coordination.png",
+      "rel_path": "graphics/research-art/er-infinite-research-coordination.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-infinite-thermal-metallurgy": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-infinite-thermal-metallurgy.png",
+      "rel_path": "graphics/research-art/er-infinite-thermal-metallurgy.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-internal-combustion": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-internal-combustion.png",
+      "rel_path": "graphics/research-art/er-internal-combustion.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-launch-complex": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-launch-complex.png",
+      "rel_path": "graphics/research-art/er-launch-complex.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-maritime-shipping": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-maritime-shipping.png",
+      "rel_path": "graphics/research-art/er-maritime-shipping.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-mechanical-transmission": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-mechanical-transmission.png",
+      "rel_path": "graphics/research-art/er-mechanical-transmission.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-mineral-beneficiation": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-mineral-beneficiation.png",
+      "rel_path": "graphics/research-art/er-mineral-beneficiation.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-mobility-armor": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-mobility-armor.png",
+      "rel_path": "graphics/research-art/er-mobility-armor.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-modular-artillery": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-modular-artillery.png",
+      "rel_path": "graphics/research-art/er-modular-artillery.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-nuclear-fission": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-nuclear-fission.png",
+      "rel_path": "graphics/research-art/er-nuclear-fission.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-nuclear-fusion": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-nuclear-fusion.png",
+      "rel_path": "graphics/research-art/er-nuclear-fusion.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-oni-automation": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-oni-automation.png",
+      "rel_path": "graphics/research-art/er-oni-automation.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-optical-glassmaking": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-optical-glassmaking.png",
+      "rel_path": "graphics/research-art/er-optical-glassmaking.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-particle-acceleration": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-particle-acceleration.png",
+      "rel_path": "graphics/research-art/er-particle-acceleration.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-point-defense-turret": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-point-defense-turret.png",
+      "rel_path": "graphics/research-art/er-point-defense-turret.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-portable-fusion-core": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-portable-fusion-core.png",
+      "rel_path": "graphics/research-art/er-portable-fusion-core.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-practice-chemical": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-practice-chemical.png",
+      "rel_path": "graphics/research-art/er-practice-chemical.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-practice-control": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-practice-control.png",
+      "rel_path": "graphics/research-art/er-practice-control.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-practice-electrical": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-practice-electrical.png",
+      "rel_path": "graphics/research-art/er-practice-electrical.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-practice-fluid": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-practice-fluid.png",
+      "rel_path": "graphics/research-art/er-practice-fluid.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-practice-material": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-practice-material.png",
+      "rel_path": "graphics/research-art/er-practice-material.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-practice-optical": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-practice-optical.png",
+      "rel_path": "graphics/research-art/er-practice-optical.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-practice-thermal": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-practice-thermal.png",
+      "rel_path": "graphics/research-art/er-practice-thermal.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-precision-machining": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-precision-machining.png",
+      "rel_path": "graphics/research-art/er-precision-machining.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-prism-beam-defense": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-prism-beam-defense.png",
+      "rel_path": "graphics/research-art/er-prism-beam-defense.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-pulse-rocketry": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-pulse-rocketry.png",
+      "rel_path": "graphics/research-art/er-pulse-rocketry.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-railway-transport": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-railway-transport.png",
+      "rel_path": "graphics/research-art/er-railway-transport.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-rocket-propulsion": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-rocket-propulsion.png",
+      "rel_path": "graphics/research-art/er-rocket-propulsion.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-semiconductor-lithography": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-semiconductor-lithography.png",
+      "rel_path": "graphics/research-art/er-semiconductor-lithography.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-sequence-control": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-sequence-control.png",
+      "rel_path": "graphics/research-art/er-sequence-control.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-solar-concentrator": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-solar-concentrator.png",
+      "rel_path": "graphics/research-art/er-solar-concentrator.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-steam-engineering": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-steam-engineering.png",
+      "rel_path": "graphics/research-art/er-steam-engineering.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-superconductivity": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-superconductivity.png",
+      "rel_path": "graphics/research-art/er-superconductivity.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-thermal-fluid-defense": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-thermal-fluid-defense.png",
+      "rel_path": "graphics/research-art/er-thermal-fluid-defense.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-thermal-recovery": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-thermal-recovery.png",
+      "rel_path": "graphics/research-art/er-thermal-recovery.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-vacuum-metallurgy": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-vacuum-metallurgy.png",
+      "rel_path": "graphics/research-art/er-vacuum-metallurgy.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-vehicle-engineering": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-vehicle-engineering.png",
+      "rel_path": "graphics/research-art/er-vehicle-engineering.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-water-power": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-water-power.png",
+      "rel_path": "graphics/research-art/er-water-power.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-wind-megastructures": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-wind-megastructures.png",
+      "rel_path": "graphics/research-art/er-wind-megastructures.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-work-suit": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-work-suit.png",
+      "rel_path": "graphics/research-art/er-work-suit.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-follower-robot-count": {
+      "filename": "__engineering-revolution__/graphics/research-art/follower-robot-count.png",
+      "rel_path": "graphics/research-art/follower-robot-count.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-health": {
+      "filename": "__engineering-revolution__/graphics/research-art/health.png",
+      "rel_path": "graphics/research-art/health.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-inserter-capacity-bonus": {
+      "filename": "__engineering-revolution__/graphics/research-art/inserter-capacity-bonus.png",
+      "rel_path": "graphics/research-art/inserter-capacity-bonus.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-laser-shooting-speed": {
+      "filename": "__engineering-revolution__/graphics/research-art/laser-shooting-speed.png",
+      "rel_path": "graphics/research-art/laser-shooting-speed.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-laser-weapons-damage": {
+      "filename": "__engineering-revolution__/graphics/research-art/laser-weapons-damage.png",
+      "rel_path": "graphics/research-art/laser-weapons-damage.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-low-density-structure-productivity": {
+      "filename": "__engineering-revolution__/graphics/research-art/low-density-structure-productivity.png",
+      "rel_path": "graphics/research-art/low-density-structure-productivity.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-military": {
+      "filename": "__engineering-revolution__/graphics/research-art/military.png",
+      "rel_path": "graphics/research-art/military.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-military-2": {
+      "filename": "__engineering-revolution__/graphics/research-art/military-2.png",
+      "rel_path": "graphics/research-art/military-2.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-military-3": {
+      "filename": "__engineering-revolution__/graphics/research-art/military-3.png",
+      "rel_path": "graphics/research-art/military-3.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-military-4": {
+      "filename": "__engineering-revolution__/graphics/research-art/military-4.png",
+      "rel_path": "graphics/research-art/military-4.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-mining-productivity": {
+      "filename": "__engineering-revolution__/graphics/research-art/mining-productivity.png",
+      "rel_path": "graphics/research-art/mining-productivity.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-physical-projectile-damage": {
+      "filename": "__engineering-revolution__/graphics/research-art/physical-projectile-damage.png",
+      "rel_path": "graphics/research-art/physical-projectile-damage.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-plastic-bar-productivity": {
+      "filename": "__engineering-revolution__/graphics/research-art/plastic-bar-productivity.png",
+      "rel_path": "graphics/research-art/plastic-bar-productivity.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-processing-unit-productivity": {
+      "filename": "__engineering-revolution__/graphics/research-art/processing-unit-productivity.png",
+      "rel_path": "graphics/research-art/processing-unit-productivity.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-productivity-module": {
+      "filename": "__engineering-revolution__/graphics/research-art/productivity-module.png",
+      "rel_path": "graphics/research-art/productivity-module.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-quality-module": {
+      "filename": "__engineering-revolution__/graphics/research-art/quality-module.png",
+      "rel_path": "graphics/research-art/quality-module.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-railgun-damage": {
+      "filename": "__engineering-revolution__/graphics/research-art/railgun-damage.png",
+      "rel_path": "graphics/research-art/railgun-damage.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-railgun-shooting-speed": {
+      "filename": "__engineering-revolution__/graphics/research-art/railgun-shooting-speed.png",
+      "rel_path": "graphics/research-art/railgun-shooting-speed.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-refined-flammables": {
+      "filename": "__engineering-revolution__/graphics/research-art/refined-flammables.png",
+      "rel_path": "graphics/research-art/refined-flammables.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-research-productivity": {
+      "filename": "__engineering-revolution__/graphics/research-art/research-productivity.png",
+      "rel_path": "graphics/research-art/research-productivity.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-research-speed": {
+      "filename": "__engineering-revolution__/graphics/research-art/research-speed.png",
+      "rel_path": "graphics/research-art/research-speed.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-rocket-fuel-productivity": {
+      "filename": "__engineering-revolution__/graphics/research-art/rocket-fuel-productivity.png",
+      "rel_path": "graphics/research-art/rocket-fuel-productivity.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-rocket-part-productivity": {
+      "filename": "__engineering-revolution__/graphics/research-art/rocket-part-productivity.png",
+      "rel_path": "graphics/research-art/rocket-part-productivity.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-scrap-recycling-productivity": {
+      "filename": "__engineering-revolution__/graphics/research-art/scrap-recycling-productivity.png",
+      "rel_path": "graphics/research-art/scrap-recycling-productivity.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-speed-module": {
+      "filename": "__engineering-revolution__/graphics/research-art/speed-module.png",
+      "rel_path": "graphics/research-art/speed-module.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-steel-plate-productivity": {
+      "filename": "__engineering-revolution__/graphics/research-art/steel-plate-productivity.png",
+      "rel_path": "graphics/research-art/steel-plate-productivity.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-stronger-explosives": {
+      "filename": "__engineering-revolution__/graphics/research-art/stronger-explosives.png",
+      "rel_path": "graphics/research-art/stronger-explosives.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-transport-belt-capacity": {
+      "filename": "__engineering-revolution__/graphics/research-art/transport-belt-capacity.png",
+      "rel_path": "graphics/research-art/transport-belt-capacity.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-weapon-shooting-speed": {
+      "filename": "__engineering-revolution__/graphics/research-art/weapon-shooting-speed.png",
+      "rel_path": "graphics/research-art/weapon-shooting-speed.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-worker-robots-speed": {
+      "filename": "__engineering-revolution__/graphics/research-art/worker-robots-speed.png",
+      "rel_path": "graphics/research-art/worker-robots-speed.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-worker-robots-storage": {
+      "filename": "__engineering-revolution__/graphics/research-art/worker-robots-storage.png",
+      "rel_path": "graphics/research-art/worker-robots-storage.png",
+      "width": 256,
+      "height": 256,
       "is_shadow": false
     }
   }

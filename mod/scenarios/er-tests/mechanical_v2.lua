@@ -67,8 +67,7 @@ function M.setup(surface, assert_true, assert_near)
   --   North  (-98.5, -61.5) -> further North (-98.5, -62.5):
   --     (-98.5, -61.5) has N & S -> mask = 1+4 = 5 (variation 6)
   --     (-98.5, -62.5) has S only -> mask = 4 (variation 5)
-  --   East   (-97.5, -60.5) -> South turn (-97.5, -59.5):
-  --     (-97.5, -60.5) has W & S -> corner mask = 8+4 = 12 (variation 13)
+  --   East through (-97.5, -60.5) turns south at (-96.5, -60.5).
   --   Isolated shaft at (-103.5, -60.5) -> mask = 0 (variation 1)
   -- --------------------------------------------------------------------------
   local iso = place(surface, { name = "er-shaft", position = { -103.5, -60.5 } })
@@ -78,12 +77,8 @@ function M.setup(surface, assert_true, assert_near)
   local s_w1 = place(surface, { name = "er-shaft", position = { -99.5, -60.5 } })
   local s_s1 = place(surface, { name = "er-shaft", position = { -98.5, -59.5 } })
   local s_e1 = place(surface, { name = "er-shaft", position = { -97.5, -60.5 } })
-  local s_corner_s = place(surface, { name = "er-shaft", position = { -97.5, -59.5 } })
-  -- Wait: s_s1 (-98.5, -59.5) and s_corner_s (-97.5, -59.5) are ALSO adjacent E/W, forming a 2x2 loop!
-  -- Move s_w1/s_s1 cleanly: test pure cross + pure corner separately!
-  s_corner_s.destroy({ raise_destroy = true })
   local s_e2 = place(surface, { name = "er-shaft", position = { -96.5, -60.5 } })
-  local s_turn_s = place(surface, { name = "er-shaft", position = { -96.5, -59.5 } })
+  place(surface, { name = "er-shaft", position = { -96.5, -59.5 } })
 
   assert_true(iso.graphics_variation == 1, "M1: isolated er-shaft has mask=0 (variation=1)")
   assert_true(s_center.graphics_variation == 16, "M1: 4-way cross er-shaft auto-selects mask=15 (variation=16) on build tick")
@@ -91,6 +86,25 @@ function M.setup(surface, assert_true, assert_near)
   assert_true(s_n2.graphics_variation == 5, "M1: northern dead-end er-shaft auto-selects mask=4 (variation=5)")
   assert_true(s_e1.graphics_variation == 11, "M1: horizontal straight er-shaft auto-selects mask=10 (variation=11)")
   assert_true(s_e2.graphics_variation == 13, "M1: 90-degree corner er-shaft auto-selects mask=12 (W+S, variation=13)")
+
+  -- The same shaft must switch between a corner, a tee and a four-way
+  -- connection as neighbours change. Exercise all 16 masks without rotation.
+  local neighbours = {}
+  local steps = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}}
+  for mask = 1, 15 do
+    for i, step in ipairs(steps) do
+      local connected = bit32.band(mask, 2 ^ (i - 1)) ~= 0
+      if connected and not neighbours[i] then
+        neighbours[i] = place(surface, { name = "er-shaft", position = { -103.5 + step[1], -60.5 + step[2] } })
+      elseif not connected and neighbours[i] then
+        neighbours[i].destroy({ raise_destroy = true })
+        neighbours[i] = nil
+      end
+    end
+    assert_true(iso.graphics_variation == mask + 1, "M1: shaft responds to neighbour mask " .. mask)
+  end
+  for _, neighbour in ipairs(neighbours) do neighbour.destroy({ raise_destroy = true }) end
+  assert_true(iso.graphics_variation == 1, "M1: disconnecting all four branches restores the isolated shaft")
 
   -- Break center cross tile -> neighbors must immediately update their visual masks on the same tick!
   s_center.destroy({ raise_destroy = true })
@@ -194,7 +208,7 @@ function M.setup(surface, assert_true, assert_near)
   -- Windmill (-24.5, -50.5) -> top branch Gearbox1 (W->E, torque_2_1) & bottom branch Gearbox2 (W->E, speed_1_2) -> merged on East into Assembler (-18.5, -50.5)
   -- --------------------------------------------------------------------------
   local m6_wm = place(surface, { name = "er-windmill", position = { -24.5, -50.5 }, direction = N })
-  -- Left vertical splitter shaft spine at x = -22.5, y = -51.5 .. -49.5
+  -- Left branch of the unified shaft at x = -22.5, y = -51.5 .. -49.5
   place(surface, { name = "er-shaft", position = { -22.5, -50.5 } })
   place(surface, { name = "er-shaft", position = { -22.5, -51.5 } })
   place(surface, { name = "er-shaft", position = { -22.5, -49.5 } })

@@ -1,4 +1,3 @@
--- Launch complex inspection is kept separate from the legacy joint trial.
 local inspect = require("scripts.util.inspector")
 local links = require("scripts.util.launch_links")
 local quality_hopper = require("scripts.quality_hopper")
@@ -164,7 +163,8 @@ return function(eg, unit_number, localised)
       { label = T("pad-metric-stages", "Stage Integration"), value = string.format("%d / %d", active_vehicle and req or parts, req) },
       { label = T("pad-metric-propellant", "Conditioned Propellant"), value = string.format("%.0f / 2000", prop) },
       { label = T("pad-metric-launches", "Rockets Launched"), value = tostring(frec.launches or 0) },
-      { label = T("trial-victory", "Ground Victory"), value = frec.victory and T("trial-won-yes", "Yes") or T("trial-won-no", "No") }
+      { label = localised and { "er-campaign.victory" } or "Ground Victory",
+        value = localised and { frec.victory and "gui.yes" or "gui.no" } or (frec.victory and "Yes" or "No") }
     }
     return {
       title = { "entity-name.er-launch-pad" },

@@ -1,5 +1,4 @@
--- Issue #30 (PR-2b): Consolidated 6-Block Left-Side Diagnostic Panel, Dynamic Native
--- Tooltip Suppression, On-Demand Cursor Overlays & 10 ONI-Style Zero-Code Control Elements.
+-- Native inspection, optional detailed diagnostics, cursor overlays and zero-code controls.
 -- Runs both standalone (`-TestArg control_ui`) and inside the full 3-preset integration suite.
 -- Dedicated southern arena: x in [-76, 76], y in [96, 156] (zero overlap with Suites 1..6,
 -- PR-1a [160..360], PR-1b [88..146], or PR-1g [-112..112, -148..-52]).
@@ -107,7 +106,7 @@ function M.setup(surface, assert_true)
   local rigs = {}
   storage.er_control_ui_rigs = rigs
 
-  -- Vanilla objects for native tooltip restore checks (ore, chest)
+  -- Vanilla objects must never acquire engineering rows or lose their tooltip.
   local ore = surface.create_entity{ name = "iron-ore", position = { -70.5, 108.5 }, amount = 2500 }
   local chest = place(surface, { name = "steel-chest", position = { -68.5, 108.5 } })
   rigs.vanilla = { ore = ore, chest = chest }
@@ -305,7 +304,7 @@ function M.step(tick, assert_true, tlog)
   if not rigs then return false end
   local c = rigs.ctrl
 
-  -- Tick 30: Verify UI tooltip suppression lifecycle, 6 diagnostic states, sensor-bridge & analog-gauge,
+  -- Tick 30: Verify tooltip ownership, 6 diagnostic states, sensor-bridge & analog-gauge,
   -- and drive initial wave of ONI gate stimulus signals!
   if tick == 30 then
     sync_all()
@@ -315,81 +314,103 @@ function M.step(tick, assert_true, tlog)
     local p = game.get_player(1)
     assert_true(p ~= nil and p.valid, "Control UI Test: player 1 present in headless scenario")
 
-    -- (a) Dynamic show_entity_tooltip hide/restore lifecycle
+    -- (a) Native hover and optional panel are independent. Use the actual
+    -- selection and setting events, including a sibling mod reusing our ID.
+    local api = "engineering_revolution"
+    local function ui() return remote.call(api, "get_player_ui_state", p.index) end
+    local function mode(value)
+      remote.call(api, "set_player_inspector_mode", p.index, value)
+    end
+    local function fields(entity)
+      local result = {}
+      for _, field in ipairs(entity.get_tooltip_fields()) do
+        if type(field.name) == "table" and field.name[1] == "er-panel.native-field" then
+          result[field.name[2][1]] = field
+        end
+      end
+      return result
+    end
+    local old_mode = p.mod_settings["er-inspector-mode"].value
+    local old_native = p.game_view_settings.show_entity_tooltip
     p.selected = nil
-    assert_true(p.game_view_settings.show_entity_tooltip == true,
-      "Tooltip Lifecycle: baseline show_entity_tooltip starts true on nil selection")
-
-    p.selected = rigs.diag.running
-    local uis1 = remote.call("engineering_revolution", "get_player_ui_state", p.index)
-    assert_true(p.game_view_settings.show_entity_tooltip == false and uis1.saved_native_tooltip == true,
-      "Tooltip Lifecycle: selecting tracked ER entity hides native right tooltip & saves baseline=true")
-
-    -- Switch directly ER -> ER: saved_native_tooltip must remain true!
-    p.selected = c.sb_fire
-    local uis2 = remote.call("engineering_revolution", "get_player_ui_state", p.index)
-    assert_true(p.game_view_settings.show_entity_tooltip == false and uis2.saved_native_tooltip == true,
-      "Tooltip Lifecycle: ER->ER hover transition keeps tooltip hidden without overwriting saved_native_tooltip")
-
-    -- Switch to untracked vanilla ore -> immediately restores true!
-    p.selected = rigs.vanilla.ore
-    assert_true(p.game_view_settings.show_entity_tooltip == true,
-      "Tooltip Lifecycle: hovering vanilla ore immediately restores native right tooltip")
-
-    -- Switch to ER -> false -> vanilla steel-chest -> true!
-    p.selected = rigs.diag.running
-    assert_true(p.game_view_settings.show_entity_tooltip == false, "Tooltip Lifecycle: re-selecting ER entity hides tooltip")
-    p.selected = rigs.vanilla.chest
-    assert_true(p.game_view_settings.show_entity_tooltip == true,
-      "Tooltip Lifecycle: hovering vanilla steel-chest immediately restores native right tooltip")
-
-    -- Switch to ER -> false -> nil -> true!
-    p.selected = rigs.diag.running
-    assert_true(p.game_view_settings.show_entity_tooltip == false, "Tooltip Lifecycle: ER entity hides tooltip before nil check")
-    p.selected = nil
-    assert_true(p.game_view_settings.show_entity_tooltip == true,
-      "Tooltip Lifecycle: clearing selection (nil) immediately restores native right tooltip")
-
-    -- Mode = "off" -> restores true even while hovering ER entity!
-    p.selected = rigs.diag.running
-    assert_true(p.game_view_settings.show_entity_tooltip == false, "Tooltip Lifecycle: suppressed before mode=off")
-    remote.call("engineering_revolution", "set_player_inspector_mode", p.index, "off")
-    assert_true(p.game_view_settings.show_entity_tooltip == true and p.gui.left.er_inspector_frame == nil,
-      "Tooltip Lifecycle: er-inspector-mode='off' immediately restores native right tooltip & closes left panel")
-    p.selected = nil
-    remote.call("engineering_revolution", "set_player_inspector_mode", p.index, "hover")
-
-    -- Pinned entity A vs hovering entity B: native tooltip must be restored on B while panel stays pinned to A!
-    p.selected = c.sb_therm -- er-sensor-bridge has actions -> auto-pins immediately when active_unit is nil!
-    assert_true(p.game_view_settings.show_entity_tooltip == false,
-      "Tooltip Lifecycle: selecting auto-pinned sensor-bridge suppresses tooltip on that entity")
-    p.selected = rigs.diag.running
-    assert_true(p.game_view_settings.show_entity_tooltip == true,
-      "Tooltip Lifecycle: hovering a different entity B while panel is pinned to A restores native tooltip on B")
-    remote.call("engineering_revolution", "focus_inspector", p.index, nil)
-
-    -- Respect player baseline show_entity_tooltip == false (never clobber user preference to true!)
-    p.selected = nil
-    p.game_view_settings.show_entity_tooltip = false
-    p.selected = rigs.vanilla.ore
-    assert_true(p.game_view_settings.show_entity_tooltip == false,
-      "Tooltip Lifecycle: player with native tooltips disabled keeps false on vanilla entities")
-    p.selected = rigs.diag.running
-    local uis_false = remote.call("engineering_revolution", "get_player_ui_state", p.index)
-    assert_true(uis_false.show_entity_tooltip == false and uis_false.saved_native_tooltip == false,
-      "Tooltip Lifecycle: get_player_ui_state preserves boolean false for show_entity_tooltip & saved_native_tooltip")
-    p.selected = rigs.vanilla.chest
-    assert_true(p.game_view_settings.show_entity_tooltip == false,
-      "Tooltip Lifecycle: leaving ER entity restores player's false baseline instead of forcing true")
-    p.selected = nil
+    remote.call(api, "focus_inspector", p.index, nil)
+    mode("native")
     p.game_view_settings.show_entity_tooltip = true
+    local running = rigs.diag.running
+    local external = running.set_tooltip_field{name = "Third-party field", value = "Keep"}
+    p.selected = running
+    local rows, initial = fields(running), ui()
+    assert_true(initial.show_entity_tooltip and initial.saved_native_tooltip == nil and not initial.tooltip_suppressed
+        and not initial.active_unit and not p.gui.left.er_inspector_frame,
+      "Native hover: no left panel, suppression or saved visibility")
+    local rpm, torque = rows["er-drive.shaft-rpm"], rows["er-panel.torque-compact"]
+    assert_true(rpm and rpm.value:find("RPM", 1, true) and torque and torque.value:find("N·m", 1, true),
+      "Native hover: working machine exposes shaft speed and torque in the engine's tooltip")
+    local reused = running.set_tooltip_field{id = rpm.id, name = "Replaced by another mod", value = "Still theirs"}
+    p.selected = c.sb_therm
+    assert_true(p.game_view_settings.show_entity_tooltip and not p.gui.left.er_inspector_frame
+        and fields(c.sb_therm)["er-control.sig-env"] and not next(fields(running)),
+      "Native hover: moving to an actionable sensor changes readings without opening or pinning")
+    assert_true(running.get_tooltip_field(external).value == "Keep" and running.get_tooltip_field(reused).value == "Still theirs",
+      "Native hover: leaving preserves third-party fields including a reused ID")
+    running.clear_tooltip_field(external)
+    running.clear_tooltip_field(reused)
+    p.selected = c.sb_fire
+    assert_true(fields(c.sb_fire)["er-drive.thermal-output"] and not next(fields(c.sb_therm)),
+      "Native hover: the firebox provides live thermal output")
+    p.selected = rigs.diag.cold
+    local furnace = fields(rigs.diag.cold)["er-drive.temperature"]
+    assert_true(furnace and type(furnace.value) == "table" and furnace.value[1] == "er-drive.min-temperature"
+        and not next(fields(c.sb_fire)), "Native hover: temperature and heat requirement follow the actual furnace")
+    p.selected = rigs.vanilla.ore
+    assert_true(ui().show_entity_tooltip and not ui().native_unit and not next(fields(rigs.diag.cold)),
+      "Native hover: ore restores no stale engineering rows")
+    p.selected = rigs.vanilla.chest
+    assert_true(ui().show_entity_tooltip and not next(fields(rigs.vanilla.chest)),
+      "Native hover: vanilla chest remains unchanged")
+    p.selected = running
+    p.selected = nil
+    assert_true(ui().show_entity_tooltip and not next(fields(running)) and ui().selection_overlay_count == 0,
+      "Native hover: clearing selection removes readings and private drawings")
+    p.selected = running
+    mode("off")
+    assert_true(ui().show_entity_tooltip and not next(fields(running)) and not p.gui.left.er_inspector_frame
+        and not remote.call(api, "focus_inspector", p.index, running.unit_number),
+      "Inspector off: remove our fields, block explicit focus and leave the native tooltip enabled")
+    mode("hover")
+    p.selected = nil
+    remote.call(api, "focus_inspector", p.index, nil)
+    p.selected = c.sb_therm
+    assert_true(ui().pinned_unit == c.sb_therm.unit_number and ui().show_entity_tooltip,
+      "Opt-in hover mode keeps the action panel and the native tooltip")
+    p.selected = running
+    assert_true(ui().show_entity_tooltip and ui().pinned_unit == c.sb_therm.unit_number
+        and fields(running)["er-drive.shaft-rpm"] and not next(fields(c.sb_therm)),
+      "Pinned A, hovering B: engineering rows follow B while controls stay on A")
+
+    p.selected = nil
+    mode("native")
+    p.game_view_settings.show_entity_tooltip = false
+    p.selected = running
+    local hidden = ui()
+    assert_true(hidden.show_entity_tooltip == false and hidden.saved_native_tooltip == nil
+        and not hidden.active_unit and not next(fields(running)),
+      "Disabled native tooltips stay disabled without injecting rows or a replacement panel")
+    p.selected = rigs.vanilla.chest
+    mode("off")
+    assert_true(p.game_view_settings.show_entity_tooltip == false,
+      "Toggling the inspector never enables a previously disabled tooltip")
+    p.selected = nil
+    p.game_view_settings.show_entity_tooltip = old_native
+    mode(old_mode)
 
     -- Verify labeled header controls (NO cryptic icon-only sprite-buttons!) & < 100% health bar
     rigs.diag.running.health = rigs.diag.running.max_health * 0.60
     p.selected = nil
     p.selected = rigs.diag.running
+    remote.call(api, "focus_inspector", p.index, rigs.diag.running.unit_number)
     local frame = p.gui.left.er_inspector_frame
-    assert_true(frame ~= nil and frame.valid, "6-Block Left Panel: opened er_inspector_frame on selection")
+    assert_true(frame ~= nil and frame.valid, "Explicit inspection opens er_inspector_frame")
     local btn_pin = find_gui(frame, "er_inspector_pin")
     local btn_pick = find_gui(frame, "er_inspector_pick")
     local btn_cfg = find_gui(frame, "er_inspector_configure")

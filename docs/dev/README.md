@@ -8,11 +8,11 @@
 
 | 需要查什么 / Task | 入口 / Start here |
 | --- | --- |
-| 实体、配方、科技卡和前置 / IDs, recipes, cards and prerequisites | [Prototype index](PROTOTYPES.md) · [22-node ground route](PROTOTYPES.md#ground-route) · [0.1.1 主线验收 / Ground route checks](GROUND_ROUTE.md) |
+| 实体、配方、科技卡和前置 / IDs, recipes, cards and prerequisites | [Prototype index](PROTOTYPES.md) · [22-node ground route](PROTOTYPES.md#ground-route) · [0.2.0 主线验收 / Ground route checks](GROUND_ROUTE.md) |
 | 模块调度、存档和蓝图覆盖 / Scheduling, saves and blueprint overlays | [Architecture](ARCHITECTURE.md) · [Update order](ARCHITECTURE.md#update-order) · [Controls](ARCHITECTURE.md#entity-lifecycle-and-blueprints) |
-| 航天、旧试车、检查器 / Launch, legacy trials and inspector | [Flight and telemetry](ARCHITECTURE.md#launch-control) · [Legacy trials](ARCHITECTURE.md#joint-trials) · [Remote calls](ARCHITECTURE.md#inspector-native-tooltip-boundary-and-remote-calls) |
+| 航天和检查器 / Flight and inspection | [Launch](ARCHITECTURE.md#launch-control) · [Native tooltips](ARCHITECTURE.md#inspector-native-tooltip-boundary-and-remote-calls) |
 | 复现检查 / Reproduce a check | [Testing](#testing) · [GUI](../../tools/tests/README.md) · [Art](../../tools/art/README.md) · [Economy](../../tools/balance/README.md) |
-| 设计沿革 / Design history | [玩法设计草案](DESIGN_SPEC.md)保留原始提案。[Verification report](VERIFICATION_REPORT.md) records earlier runs. Use the source and current commands below for new work. |
+| 科研与配比 / Progression and economy | [Research](PROGRESSION.md) · [中文预算](../BALANCE.md) · [English budget](../BALANCE.en.md) |
 
 ## 本地开发 · Local development
 
@@ -45,7 +45,7 @@ ZIP 保留互动沙盒、四段标题演示与 6 个原生“提示与技巧”�
 
 The deployment helper writes to the selected mods directory. A junction follows edits in [mod/](../../mod/). A copy must be refreshed after edits. Restart Factorio to load changes. Choose the relevant command.
 
-同名旧版源码目录和新版 ZIP 并存时，先核对 `factorio-current.log` 的 `Loading mod engineering-revolution`。2.1.28 会选用更高的版本。Check which version actually loaded before debugging a source edit.
+同名源码目录和 ZIP 并存时，先核对 `factorio-current.log` 的 `Loading mod engineering-revolution`。2.1.28 会选用更高的版本。Check which version actually loaded before debugging a source edit.
 
 | 操作 / Action | PowerShell |
 | --- | --- |
@@ -69,7 +69,6 @@ pwsh -File .\tools\run_tests.ps1 -TestTicks 2400
 pwsh -File .\tools\run_tests.ps1 -TestTicks 2400 -EnableOptionalMods
 pwsh -File .\tools\run_tests.ps1 -TestArg startup -TestTicks 45000
 pwsh -File .\tools\run_tests.ps1 -TestArg defense -TestTicks 1500
-pwsh -File .\tools\run_tests.ps1 -TestArg trial -TestTicks 24000
 pwsh -File .\tools\run_tests.ps1 -Scenario engineering-revolution/er-sandbox -TestTicks 720
 ```
 
@@ -77,10 +76,9 @@ pwsh -File .\tools\run_tests.ps1 -Scenario engineering-revolution/er-sandbox -Te
 
 | 入口 / Entry | 范围 / What the source checks | 完成点 / Completion |
 | --- | --- | --- |
-| [默认 / Default](../../mod/scenarios/er-tests/control.lua) | [Prototype audit](../../mod/scenarios/er-tests/audit.lua), [22-node progression](../../mod/scenarios/er-tests/progression.lua), [blueprint overlays and revival](../../mod/scenarios/er-tests/blueprints.lua), [armor and mixed grids](../../mod/scenarios/er-tests/armor.lua), industrial rigs, cold starts and shortened trial cases | Tick 2,160 |
+| [默认 / Default](../../mod/scenarios/er-tests/control.lua) | [Prototype audit](../../mod/scenarios/er-tests/audit.lua), [22-node progression](../../mod/scenarios/er-tests/progression.lua), [blueprint overlays and revival](../../mod/scenarios/er-tests/blueprints.lua), [armor and mixed grids](../../mod/scenarios/er-tests/armor.lua), industrial rigs, cold starts and flight telemetry | Tick 2,160 |
 | [`startup`](../../mod/scenarios/er-tests/startup.lua) | 冷启动、轴驱科研与风助炉。M and T cards are manufactured and consumed in the steam research rig. The separate [industrial test](../../tools/tests/line/industrial.lua) starts in freeplay with a character. | Tick 42,000 |
 | [`defense`](../../mod/scenarios/er-tests/defense.lua) | 洗涤、雷达、联锁、蒸汽和脉冲攻击。Checks pollution hysteresis, radar hold and reset, projectile areas and friendly protection. | Tick 1,170 |
-| [`trial`](../../mod/scenarios/er-tests/trial.lua) | 三档完整试车、断供与恢复。Checks inserter-fed tiers 1–3, power dips, exact debits, recipe tampering, retained surplus, replay, per-force trial records and force merges. | Tick 22,610 |
 | [`worldgen`](../../mod/scenarios/er-tests/worldgen_test.lua) / [`protection`](../../mod/scenarios/er-tests/protection_test.lua) / [`nuclear_cryo`](../../mod/scenarios/er-tests/nuclear_cryo_test.lua) / [`advanced_industry`](../../mod/scenarios/er-tests/advanced_industry_test.lua) / [`handbook_menu`](../../mod/scenarios/er-tests/handbook_menu_test.lua) / [`perf_baseline`](../../mod/scenarios/er-tests/perf.lua) | 专题独立回归（34 资源地貌、非破坏保护、核裂变/聚变与深冷、生物/催化/光刻、主菜单 #4 长循环、性能基线烟测），亦已并入默认集成套件。 | Tick 900–2,400 |
 | [`er-sandbox`](../../mod/scenarios/er-sandbox/control.lua) | 六个展区和防御靶场。Run `line_check.py --mode tour` to check two flights without a victory interruption. | A short smoke run only checks loading. |
 
@@ -106,12 +104,10 @@ The runner requires exit code zero and `[ER-GUI] PASS`. [The scenario](../../too
 ```sh
 python -B tools/build_sprites.py --validate-only
 python -B tools/test_visuals.py
-python -B tools/balance/analyze.py
-python -B tools/balance/test_balance.py -v
 ```
 
 ## 维护文档 · Editing documentation
 
 - 首页保留安装和玩法概览。Keep the home pages concise and update paired player guides together.
-- 玩家专题包括 [防务](../DEFENSE.md)、[装备](../ARMOR.md)、[委托](../PROJECTS.md)、[试车](../TRIAL.md)与[供给估算](../BALANCE.md)。English references cover [defense](../DEFENSE.en.md), [equipment](../ARMOR.en.md), [commissions](../PROJECTS.en.md), [trials](../TRIAL.en.md) and [balance](../BALANCE.en.md).
+- [玩家手册](../PLAYER_GUIDE.md)和 [Player guide](../PLAYER_GUIDE.en.md)收录当前玩法入口及专题链接。
 - [文档插图](../images/)与[游戏贴图](../../mod/graphics/)分开维护。Use the [sprite registry](../../mod/prototypes/sounds_and_sprites.lua) for in-game assets and the diagrams for connections.

@@ -1,9 +1,6 @@
--- Unified 6-Block Left-Side Engineering Diagnostic Panel (Issue #30 / #004).
--- Keeps the same native frame and action-button identities across refreshes for
--- a target so live buttons never jump or lose identity under the player's cursor.
--- Replaces cryptic icon-only header buttons with clear labeled controls and embeds
--- full health, recipe, fuel, fluid and inventory summaries while the native right
--- entity tooltip is dynamically suppressed.
+-- Detailed, per-player diagnosis and operator controls. Keep the frame and live
+-- button identities stable across updates, including while the user compares a
+-- pinned machine with the native tooltip on a different one.
 
 local gfx = require("prototypes.sounds_and_sprites")
 local protection = require("scripts.util.protection")
@@ -266,7 +263,7 @@ local function set_heading(player, frame, ps, entity, info)
 
   hctrl.er_inspector_close.tooltip = { "er-panel.close" }
 
-  -- Health bar shown automatically whenever entity HP < 100% (preserving native right-tooltip info!)
+  -- A pinned machine's health stays visible even after moving the pointer away.
   local hp_row = frame.health_row
   local max_hp = (entity.is_entity_with_health and entity.max_health) or 0
   local cur_hp = (max_hp > 0 and entity.health) or max_hp

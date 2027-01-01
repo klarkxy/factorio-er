@@ -3,7 +3,7 @@
 --   1. er-generator: demand-driven mechanical -> electric at eta_gen = 0.85 (0 shaft draw when electric grid idle!)
 --   2. er-electric-motor: metered electric -> mechanical at eta_motor = 0.85 (round-trip = 0.7225 < 1.0!)
 --   3. er-electric-heater: native electric reactor -> HeatBuffer at eta_heater = 0.92 (3.68 MW heat / 4.00 MW elec, T4 850 °C max)
--- Strictly energy-conserving across BOTH v0.1.0 RPM-share mechanical.lua AND PR-1a rigid-shaft torque mechanical.lua.
+-- Electric motors offer torque first and pay for accepted shaft work during settlement.
 
 local energy = require("scripts.util.energy")
 local inspect = require("scripts.util.inspector")
@@ -14,12 +14,7 @@ local M = {}
 local bus = nil
 
 local GEN_MAX_EQ_RPM = 720.0
-local GEN_LEGACY_MAX_RPM = 600.0
-local GEN_LEGACY_MAX_ELEC_W = energy.gen_rpm_to_electric_w(GEN_LEGACY_MAX_RPM)     -- 2.55 MW
 local GEN_TORQUE_MAX_ELEC_W = 3.06e6                                               -- 3.06 MW (240 RPM * 150 N·m * 100 * 0.85)
-
-local MOTOR_LEGACY_MAX_RPM = 360.0
-local MOTOR_LEGACY_MAX_ELEC_W = energy.motor_rpm_to_electric_w(MOTOR_LEGACY_MAX_RPM) -- ~2.1176 MW
 
 local MOTOR_NOMINAL_RPM = 120.0
 local MOTOR_MAX_TORQUE_NM = 85.0
@@ -35,10 +30,6 @@ local function get_power()
   return bus.storage.get().power
 end
 
-local function is_torque_mechanical(mechanical)
-  return mechanical ~= nil and mechanical.set_external_source ~= nil
-end
-
 -- ============================================================================
 -- Pre-Mechanical Update (runs right BEFORE mechanical.update)
 -- ============================================================================
@@ -46,7 +37,6 @@ end
 function M.update_pre_mechanical(tick, dt_ticks)
   local pwr = get_power()
   local mechanical = bus.modules.mechanical
-  local torque_mode = is_torque_mechanical(mechanical)
 
   local elapsed_ticks
   if pwr.last_pre_tick ~= nil then
@@ -62,9 +52,6 @@ function M.update_pre_mechanical(tick, dt_ticks)
 
   -- 1. Generators: measure electric grid demand via target headroom buffer
   --    Public-facility modules scale tau_gen,max (150 N*m * m_cap) and eta_gen <= 0.92 (< 1.0, zero free energy!).
-  local base_max_elec_w = torque_mode and GEN_TORQUE_MAX_ELEC_W or GEN_LEGACY_MAX_ELEC_W
-  local base_max_rpm = torque_mode and GEN_MAX_EQ_RPM or GEN_LEGACY_MAX_RPM
-
   for unit, rec in pairs(pwr.generators) do
     local ent = rec.entity
     if ent and ent.valid then
@@ -79,20 +66,16 @@ function M.update_pre_mechanical(tick, dt_ticks)
       rec.eta_gen = eta_gen
       rec.max_tau_nm = 150.0 * m_cap
 
-      local max_gen_elec_w = base_max_elec_w * m_cap * (eta_gen / energy.GENERATOR_EFFICIENCY)
-      local max_gen_rpm = base_max_rpm * m_cap
+      local max_gen_elec_w = GEN_TORQUE_MAX_ELEC_W * m_cap * (eta_gen / energy.GENERATOR_EFFICIENCY)
+      local max_gen_rpm = GEN_MAX_EQ_RPM * m_cap
 
-      if mechanical and mechanical.set_generator_max_tau then
-        mechanical.set_generator_max_tau(unit, rec.max_tau_nm)
-      end
+      mechanical.set_generator_max_tau(unit, rec.max_tau_nm)
 
       local cap = ent.electric_buffer_size or 8e6
       local shaft_cap_w = max_gen_elec_w
-      if torque_mode and mechanical and mechanical.get_network_info then
-        local net = mechanical.get_network_info(unit)
-        if net and (net.nom_root_rpm or 0) > 0 and (net.tau_avail or 0) > 0 then
-          shaft_cap_w = math.min(max_gen_elec_w, energy.mech_watts(net.nom_root_rpm, net.tau_avail) * eta_gen)
-        end
+      local net = mechanical.get_network_info(unit)
+      if net and (net.nom_root_rpm or 0) > 0 and (net.tau_avail or 0) > 0 then
+        shaft_cap_w = math.min(max_gen_elec_w, energy.mech_watts(net.nom_root_rpm, net.tau_avail) * eta_gen)
       end
       local target_e = math.min(cap, math.max(150000.0, shaft_cap_w * dt_sec * 1.15))
       local cur_e = ent.energy or 0
@@ -107,11 +90,9 @@ function M.update_pre_mechanical(tick, dt_ticks)
       rec.last_demand_w = demand_w
       rec.last_rpm_needed = rpm_needed
 
-      -- Both v0.1.0 and PR-1a mechanical.lua translate gen_demand_rpm -> exact absorbed shaft work
-      -- (accounting for overload slowdown alpha and setting has_active_work = true!).
-      if mechanical and mechanical.set_generator_rpm_demand then
-        mechanical.set_generator_rpm_demand(unit, rpm_needed)
-      end
+      -- The generator uses equivalent RPM as a power unit. The shaft solver
+      -- converts this demand to torque at the actual gearbox ratio.
+      mechanical.set_generator_rpm_demand(unit, rpm_needed)
     else
       pwr.generators[unit] = nil
     end
@@ -123,24 +104,13 @@ function M.update_pre_mechanical(tick, dt_ticks)
     local ent = rec.entity
     if not (ent and ent.valid) then
       pwr.motors[unit] = nil
-    elseif torque_mode then
+    else
       local input_w = ent.disabled_by_control_behavior and 0
         or math.min(MOTOR_TORQUE_MAX_ELEC_W, ent.energy / dt_sec)
       mechanical.set_external_source(unit, MOTOR_NOMINAL_RPM,
         energy.motor_electric_to_torque_nm(input_w, MOTOR_NOMINAL_RPM))
       rec.last_elec_w, rec.last_rpm_out, rec.last_tau_out = 0, 0, 0
       rec.last_standby = true
-    elseif mechanical and mechanical.set_external_rpm_source then
-      -- Pre-torque saves use the original RPM-only interface.
-      local net = not ent.disabled_by_control_behavior and mechanical.get_network_info(unit)
-      local demand = net and ((net.ready_count or 0) > 0 or (net.tau_demand or 0) > 0
-        or (net.total_gen_demand or 0) > 0 or net.flywheel_needs_charge or net.has_downstream_demand)
-      local used_j = demand and math.min(ent.energy, MOTOR_LEGACY_MAX_ELEC_W * dt_sec) or 0
-      if used_j > 0 then ent.energy = ent.energy - used_j end
-      rec.last_elec_w = used_j / dt_sec
-      rec.last_rpm_out = math.min(MOTOR_LEGACY_MAX_RPM, energy.motor_electric_w_to_rpm(rec.last_elec_w))
-      rec.last_standby = not demand
-      mechanical.set_external_rpm_source(unit, rec.last_rpm_out)
     end
   end
 end
@@ -170,8 +140,7 @@ function M.update_post_mechanical(tick, dt_ticks)
   for unit, rec in pairs(pwr.generators) do
     local ent = rec.entity
     if ent and ent.valid then
-      local alloc_rpm = (mechanical and mechanical.get_generator_allocated_rpm)
-        and mechanical.get_generator_allocated_rpm(unit) or 0
+      local alloc_rpm = mechanical.get_generator_allocated_rpm(unit)
       local eta_gen = math.min(0.92, rec.eta_gen or energy.GENERATOR_EFFICIENCY)
       local prod_w = (alloc_rpm * energy.WATTS_PER_RPM) * eta_gen
       ent.power_production = prod_w / 60.0 -- Factorio electric-energy-interface uses J/tick

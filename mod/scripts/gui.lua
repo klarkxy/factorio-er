@@ -1,9 +1,7 @@
--- One consolidated left-side inspector per player (Issue #30 / #004).
--- Dynamically suppresses Factorio's native right-hand entity tooltip ONLY while
--- player.selected is an inspected Megastructures entity (restoring the player's
--- saved baseline immediately on vanilla entities, nil selection, mode="off",
--- surface change, disconnect, or configuration change).
-
+-- Native entity details for ordinary inspection. The optional, per-player
+-- diagnostics panel owns the operator controls, target pin and private overlays.
+local native = require("scripts.ui.inspector_tooltip")
+local energy = require("scripts.util.energy")
 local panel = require("scripts.ui.panel")
 local overlays = require("scripts.ui.panel_overlays")
 local M = {}
@@ -28,7 +26,7 @@ end
 
 local function mode(player)
   local s = player and player.valid and player.mod_settings and player.mod_settings["er-inspector-mode"]
-  return (s and s.value) or "hover"
+  return (s and s.value) or "native"
 end
 
 local function available(player, entity)
@@ -36,14 +34,15 @@ local function available(player, entity)
     and entity.surface_index == player.surface_index and entity.force == player.force
 end
 
-local function query_inspector_data(unit_number)
+local function query_inspector_data(unit_number, summary)
+  if not bus.storage.get().entities[unit_number] then return end
   for _, name in ipairs(INSPECTOR_MODULE_ORDER) do
     local mod = bus.modules[name]
     if mod and mod.get_inspector_data then
       local info = mod.get_inspector_data(unit_number, true)
       if info then
         local qh = bus.modules.quality_hopper
-        if qh and qh.enrich_inspector_info then
+        if not summary and qh and qh.enrich_inspector_info then
           info = qh.enrich_inspector_info(unit_number, info, true)
         end
         return info, name
@@ -52,51 +51,28 @@ local function query_inspector_data(unit_number)
   end
 end
 
-local function restore_native_tooltip(player, ps)
-  if not ps then return end
-  if ps.tooltip_suppressed or ps.saved_native_tooltip ~= nil then
-    if player and player.valid and player.game_view_settings and ps.saved_native_tooltip ~= nil then
-      if player.game_view_settings.show_entity_tooltip ~= ps.saved_native_tooltip then
-        player.game_view_settings.show_entity_tooltip = ps.saved_native_tooltip
-      end
+-- A laboratory's detailed report uses force-wide production statistics. Only
+-- the shaft speed has a place on the machine's public tooltip.
+local function summary_for(entity)
+  local research = bus.modules.research
+  if entity.type == "lab" and research then
+    local metrics = {}
+    if entity.name == "er-research-center" then
+      metrics[1] = {
+        label = { "er-drive.shaft-rpm" },
+        value = energy.format_rpm(research.get_machine_rpm(entity.unit_number))
+      }
     end
-    ps.tooltip_suppressed = false
-    ps.saved_native_tooltip = nil
+    return { domain = "research", metrics = metrics }
   end
-end
-
-local function sync_native_tooltip(player, ps)
-  if not (player and player.valid and player.game_view_settings and ps) then return end
-  if mode(player) == "off" then
-    restore_native_tooltip(player, ps)
-    return
-  end
-  local sel = player.selected
-  local sel_unit = (available(player, sel) and query_inspector_data(sel.unit_number) ~= nil)
-    and sel.unit_number or nil
-  -- Only suppress the native right-hand tooltip when the left panel is actively
-  -- inspecting (or mid-hover-dwell acquiring) `player.selected` itself. If the
-  -- panel is pinned/opened on entity A or closed in `open` mode while hovering
-  -- entity B, restore B's native tooltip so B is never left blank!
-  local tracking_sel = sel_unit ~= nil and (ps.active_unit == sel_unit or ps.pending_unit == sel_unit)
-  if tracking_sel then
-    if ps.saved_native_tooltip == nil then
-      ps.saved_native_tooltip = (player.game_view_settings.show_entity_tooltip ~= false)
-    end
-    ps.tooltip_suppressed = true
-    if player.game_view_settings.show_entity_tooltip ~= false then
-      player.game_view_settings.show_entity_tooltip = false
-    end
-  else
-    restore_native_tooltip(player, ps)
-  end
+  return query_inspector_data(entity.unit_number, true)
 end
 
 local function reset(index)
   local players = states()
   local ps = players[index]
   local player = game.get_player(index)
-  restore_native_tooltip(player, ps)
+  native.release(bus.storage.get().ui, index, ps)
   if ps then overlays.clear(ps) end
   if player and player.valid then panel.remove(player) end
   players[index] = nil
@@ -105,16 +81,15 @@ end
 local function state_for(player)
   local players = states()
   local ps = players[player.index]
-  if ps and ps.surface_index ~= player.surface_index then
-    local saved = ps.saved_native_tooltip
+  if ps and (ps.surface_index ~= player.surface_index or (ps.force_index and ps.force_index ~= player.force_index)) then
     reset(player.index)
-    ps = { surface_index = player.surface_index, overlays = {}, cursor_overlays = {}, saved_native_tooltip = saved }
-    players[player.index] = ps
+    ps = nil
   end
   if not ps then
     ps = { surface_index = player.surface_index, overlays = {}, cursor_overlays = {} }
     players[player.index] = ps
   end
+  ps.force_index = player.force_index
   ps.overlays = ps.overlays or {}
   ps.cursor_overlays = ps.cursor_overlays or {}
   return ps
@@ -125,16 +100,17 @@ local function cancel_pending(ps)
 end
 
 local function hide(player, ps)
-  if ps.overlays then
-    for i = #ps.overlays, 1, -1 do
-      if ps.overlays[i].valid then ps.overlays[i].destroy() end
-      ps.overlays[i] = nil
-    end
-  end
+  overlays.clear_selection(ps)
   panel.remove(player)
   cancel_pending(ps)
   ps.active_entity, ps.active_unit, ps.pinned_unit, ps.opened_unit, ps.picking = nil, nil, nil, nil, nil
-  sync_native_tooltip(player, ps)
+end
+
+local function dismiss(player, ps)
+  -- Don't let an open native window or a periodic hover refresh immediately
+  -- recreate a closed panel. Never close the machine's own window here.
+  ps.dismissed_unit = ps.active_unit
+  hide(player, ps)
 end
 
 local function render(player, ps, info, owner)
@@ -149,12 +125,7 @@ local function focus(player, ps, entity, source)
   local info, owner = query_inspector_data(unit)
   if not info then return false end
 
-  if ps.active_unit ~= unit and ps.overlays then
-    for i = #ps.overlays, 1, -1 do
-      if ps.overlays[i].valid then ps.overlays[i].destroy() end
-      ps.overlays[i] = nil
-    end
-  end
+  if ps.active_unit ~= unit then overlays.clear_selection(ps) end
   -- Pin on acquisition, never during refresh: unpinning must work even when
   -- this device still exposes actions and the pointer hasn't moved yet.
   local auto_pin = mode(player) == "hover" and info.actions and #info.actions > 0
@@ -165,7 +136,6 @@ local function focus(player, ps, entity, source)
   ps.dismissed_unit, ps.picking = nil, nil
   cancel_pending(ps)
   render(player, ps, info, owner)
-  sync_native_tooltip(player, ps)
   return true
 end
 
@@ -181,7 +151,7 @@ local function refresh(player, ps)
   hide(player, ps)
 end
 
-local function follow_selection_inner(player, ps)
+local function follow_selection(player, ps)
   if not ps.picking then
     if ps.pinned_unit or ps.opened_unit then return end
     if mode(player) ~= "hover" then
@@ -213,18 +183,28 @@ local function follow_selection_inner(player, ps)
   end
 end
 
-local function follow_selection(player, ps)
-  overlays.sync_cursor(player, ps, bus)
-  follow_selection_inner(player, ps)
-  sync_native_tooltip(player, ps)
+-- Hover belongs to the pointer, even if a different device is pinned or open.
+-- Only the selected machine gets runtime fields. Never touch custom_status,
+-- the native tooltip visibility switch, or any fields owned by another mod.
+local function sync_selection(player, ps)
+  local er = bus.storage.get()
+  local selected = player.selected
+  local setting = mode(player)
+  local target = setting ~= "off" and available(player, selected)
+    and er.entities[selected.unit_number] and selected or nil
+  native.sync(er.ui, player.index, ps, player.game_view_settings.show_entity_tooltip and target or nil, summary_for)
+  if not ps.active_unit then
+    if setting == "native" and target and ps.dismissed_unit ~= target.unit_number then
+      overlays.sync(player, ps, target, bus.modules, INSPECTOR_MODULE_ORDER)
+    else
+      overlays.clear_selection(ps)
+    end
+  end
 end
 
 local function inspect_current(player, ps)
-  overlays.sync_cursor(player, ps, bus)
-  if mode(player) == "off" then
-    restore_native_tooltip(player, ps)
-    return
-  end
+  local setting = mode(player)
+  if setting == "off" or setting == "native" then return end
   if player.opened_gui_type == defines.gui_type.entity then
     local entity = player.opened
     if available(player, entity) and entity.unit_number ~= ps.dismissed_unit
@@ -235,6 +215,11 @@ end
 
 function M.bind(runtime_bus)
   bus = runtime_bus
+  -- The standalone GUI regression binds a second copy as a level script.
+  if script.mod_name == "engineering-revolution" and prototypes.custom_input["er-inspect-entity"] then
+    script.on_event("er-inspect-entity", M.on_custom_input)
+    script.on_event("er-open-passive", M.on_custom_input)
+  end
 end
 
 function M.on_init()
@@ -243,28 +228,32 @@ end
 
 function M.on_configuration_changed()
   local previous = states()
-  bus.storage.get().ui.players = {}
+  local er = bus.storage.get()
+  native.clear(er.ui)
+  er.ui.players = {}
   for index, ps in pairs(previous) do
     local player = game.get_player(index)
-    local pinned = ps.pinned_unit
-    local saved_tt = ps.saved_native_tooltip
-    local rec = pinned and bus.storage.get().entities[pinned]
-    restore_native_tooltip(player, ps)
     overlays.clear(ps)
     if player and player.valid then panel.remove(player) end
     if player and player.valid and player.connected then
       local fresh = state_for(player)
-      fresh.saved_native_tooltip = saved_tt
       if mode(player) ~= "off" then
         fresh.dismissed_unit = ps.dismissed_unit
-        if not (rec and focus(player, fresh, rec.entity, "pick")) then
-          inspect_current(player, fresh)
-        else
-          sync_native_tooltip(player, fresh)
-        end
+        local rec = ps.pinned_unit and er.entities[ps.pinned_unit]
+        if not (rec and focus(player, fresh, rec.entity, "pick")) then inspect_current(player, fresh) end
       end
+      sync_selection(player, fresh)
+      overlays.sync_cursor(player, fresh, bus)
     end
   end
+end
+
+function M.on_player_joined_game(event)
+  local player = game.get_player(event.player_index)
+  if not (player and player.valid) then return end
+  local ps = state_for(player)
+  if not ps.active_unit then inspect_current(player, ps) end
+  sync_selection(player, ps)
 end
 
 function M.on_player_removed(event)
@@ -297,44 +286,33 @@ function M.on_runtime_mod_setting_changed(event)
   local ps = state_for(player)
   if key == "er-inspector-mode" then
     hide(player, ps)
-    if mode(player) == "off" then
-      restore_native_tooltip(player, ps)
-      overlays.clear_cursor(ps)
-    else
-      inspect_current(player, ps)
-    end
+    ps.dismissed_unit = nil
+    inspect_current(player, ps)
   else
-    overlays.sync_cursor(player, ps, bus)
     refresh(player, ps)
   end
+  sync_selection(player, ps)
+  overlays.sync_cursor(player, ps, bus)
 end
 
 function M.on_removed(_entity, unit_number)
   if not unit_number then return end
   for index, ps in pairs(states()) do
-    -- The entity may still be valid until the removal event returns. Only reset
-    -- or resync players who were actually inspecting or pending on `unit_number`.
-    if ps.active_unit == unit_number then
-      reset(index)
-    else
-      local was_pending = (ps.pending_unit == unit_number)
-      if was_pending then
-        ps.pending_unit, ps.pending_tick = nil, nil
-      end
-      if ps.dismissed_unit == unit_number then
-        ps.dismissed_unit = nil
-      end
-      if was_pending then
-        local player = game.get_player(index)
-        if player and player.valid then
-          restore_native_tooltip(player, ps)
-        end
-      end
+    if ps.native_unit == unit_number then
+      native.release(bus.storage.get().ui, index, ps)
+      if not ps.active_unit then overlays.clear_selection(ps) end
     end
+    if ps.active_unit == unit_number then
+      local player = game.get_player(index)
+      if player and player.valid then hide(player, ps) else reset(index) end
+    end
+    if ps.pending_unit == unit_number then ps.pending_unit, ps.pending_tick = nil, nil end
+    if ps.dismissed_unit == unit_number then ps.dismissed_unit = nil end
   end
 end
 
 local function refresh_viewers(unit)
+  native.changed(bus.storage.get().ui, unit, summary_for)
   for index, ps in pairs(states()) do
     if ps.active_unit == unit then
       local player = game.get_player(index)
@@ -353,19 +331,46 @@ function M.on_selected_entity_changed(event)
   local player = game.get_player(event.player_index)
   if not (player and player.valid) then return end
   local ps = state_for(player)
-  if mode(player) == "off" then
-    restore_native_tooltip(player, ps)
+  -- Manual details stay closed without a dismissal latch. On a fresh hover,
+  -- restore normal port and range previews for the previously pinned device.
+  if ps.dismissed_unit and mode(player) == "native" then ps.dismissed_unit = nil end
+  follow_selection(player, ps)
+  sync_selection(player, ps)
+  overlays.sync_cursor(player, ps, bus)
+end
+
+function M.on_custom_input(event)
+  if event.in_gui then return end
+  local player = game.get_player(event.player_index)
+  if not (player and player.valid) or mode(player) == "off" then return end
+  local entity = player.selected
+  if not entity and event.input_name == "er-inspect-entity" then
+    local current = states()[player.index]
+    if current and current.active_unit then dismiss(player, current) end
     return
   end
-  follow_selection(player, ps)
+  if not available(player, entity) then return end
+  if event.input_name == "er-open-passive" then
+    -- Never turn a build, blueprint, wire drag or native window click into a pin.
+    if player.opened or player.cursor_ghost or (player.cursor_stack and player.cursor_stack.valid_for_read)
+        or panel.can_open_gui(entity) then return end
+  end
+  local ps = state_for(player)
+  if ps.pinned_unit == entity.unit_number then
+    dismiss(player, ps)
+  else
+    focus(player, ps, entity, "pick")
+  end
 end
 
 function M.on_gui_opened(event)
   if event.gui_type ~= defines.gui_type.entity then return end
   local player = game.get_player(event.player_index)
-  if not (player and player.valid) or mode(player) == "off" then return end
-  -- Opening an actual inspectable device is deliberate. Inventory, research
-  -- and unrelated mod windows must never steal or release an existing pin.
+  if not (player and player.valid) then return end
+  local setting = mode(player)
+  if setting == "off" or setting == "native" then return end
+  -- Automatic details on opening a window are opt-in. Unrelated windows never
+  -- steal a pin, and the ordinary inventory stays entirely native by default.
   focus(player, state_for(player), event.entity, "open")
 end
 
@@ -382,8 +387,8 @@ function M.on_gui_closed(event)
 end
 
 local function dispatch(player, ps, tags, value)
-  -- Re-check ownership and the live action list. Another player can start a
-  -- trial, switch recipes or remove a machine while a click is in transit.
+  -- Other players can switch recipes or remove a machine before a click
+  -- arrives. Re-check ownership and the available actions on the live target.
   local info, owner = query_inspector_data(ps.active_unit)
   if info and owner == tags.module_name then
     for _, action in ipairs(info.actions or {}) do
@@ -417,10 +422,7 @@ local function handle_control(event, slider)
     return
   end
   if command == "close" then
-    -- Moving to the close button generally clears the native selection. Keep
-    -- the dismissal across nil selections, refreshes and the native GUI close.
-    ps.dismissed_unit = ps.active_unit
-    hide(player, ps)
+    dismiss(player, ps)
   elseif command == "configure" then
     if panel.can_open_gui(ps.active_entity) then
       if player.opened_gui_type == defines.gui_type.entity and player.opened == ps.active_entity then
@@ -450,17 +452,15 @@ end
 function M.focus_inspector(index, unit)
   local player = game.get_player(index)
   if not (player and player.valid) then return false end
-  if not unit then reset(index) return true end
+  local ps = state_for(player)
+  if not unit then
+    ps.dismissed_unit = nil
+    hide(player, ps)
+    return true
+  end
   local rec = bus.storage.get().entities[unit]
-  if not rec or not available(player, rec.entity) or mode(player) == "off" then return false end
-  local prev = states()[index]
-  local saved_tt = prev and prev.saved_native_tooltip
-  reset(index)
-  local fresh = state_for(player)
-  fresh.saved_native_tooltip = saved_tt
-  local ok = focus(player, fresh, rec.entity, "pick") == true
-  sync_native_tooltip(player, fresh)
-  return ok
+  if not player.connected or not rec or not available(player, rec.entity) or mode(player) == "off" then return false end
+  return focus(player, ps, rec.entity, "pick")
 end
 
 function M.get_player_ui_state(index)
@@ -477,8 +477,7 @@ function M.get_player_ui_state(index)
     has_state = ps ~= nil,
     active_unit = ps and ps.active_unit or nil,
     pinned_unit = ps and ps.pinned_unit or nil,
-    saved_native_tooltip = ps and ps.saved_native_tooltip,
-    tooltip_suppressed = ps and ps.tooltip_suppressed == true or false,
+    native_unit = ps and ps.native_unit or nil,
     show_entity_tooltip = show_tt,
     selection_overlay_count = (ps and ps.overlays and #ps.overlays) or 0,
     cursor_overlay_count = (ps and ps.cursor_overlays and #ps.cursor_overlays) or 0
@@ -506,7 +505,9 @@ function M.on_tick(tick)
         if ps.pending_tick and tick >= ps.pending_tick then
           local entity, expected = player.selected, ps.pending_unit
           ps.pending_unit, ps.pending_tick = nil, nil
-          if available(player, entity) and entity.unit_number == expected and mode(player) ~= "off" then
+          local setting = mode(player)
+          if available(player, entity) and entity.unit_number == expected
+            and (setting == "hover" or (ps.picking and setting ~= "off")) then
             focus(player, ps, entity, ps.picking and "pick" or "hover")
           end
         end
@@ -524,19 +525,21 @@ function M.update()
   end
   for _, player in pairs(game.connected_players) do
     local ps = state_for(player)
-    sync_native_tooltip(player, ps)
-    overlays.sync_cursor(player, ps, bus)
+    local setting = mode(player)
     if ps.active_unit then
-      if ps.opened_unit and (player.opened_gui_type ~= defines.gui_type.entity
-          or player.opened ~= ps.active_entity) then
+      if (setting == "native" and not ps.pinned_unit and not ps.picking)
+        or (ps.opened_unit and (player.opened_gui_type ~= defines.gui_type.entity
+          or player.opened ~= ps.active_entity)) then
         ps.opened_unit = nil
         follow_selection(player, ps)
       end
       refresh(player, ps)
-    elseif player.selected or player.opened_gui_type == defines.gui_type.entity then
+    elseif (setting == "hover" and player.selected) or player.opened_gui_type == defines.gui_type.entity then
       -- Covers newly eligible machines, e.g. a furnace receiving its first airflow.
       inspect_current(player, ps)
     end
+    sync_selection(player, ps)
+    overlays.sync_cursor(player, ps, bus)
   end
 end
 

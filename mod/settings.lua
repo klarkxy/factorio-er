@@ -28,8 +28,8 @@ data:extend({
     type = "string-setting",
     name = "er-inspector-mode",
     setting_type = "runtime-per-user",
-    default_value = "hover",
-    allowed_values = { "hover", "open", "off" },
+    default_value = "native",
+    allowed_values = { "native", "open", "hover", "off" },
     order = "c[ui]-0[inspector]"
   },
   {

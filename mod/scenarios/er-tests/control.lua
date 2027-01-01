@@ -79,7 +79,6 @@ end
 
 -- ============================================================================
 local audit = require("__engineering-revolution__/scenarios/er-tests/audit")
-local trial_test = require("__engineering-revolution__/scenarios/er-tests/trial")
 local startup_test = require("__engineering-revolution__/scenarios/er-tests/startup")
 local defense_test = require("__engineering-revolution__/scenarios/er-tests/defense")
 local armor = require("__engineering-revolution__/scenarios/er-tests/armor")
@@ -179,7 +178,7 @@ local function setup_all_rigs(surface)
   cs_ins.insert({ name = "coal", count = 10 })
   state.rigs.cold = { ww = cs_ww, clutch = cs_clutch, comb = cs_comb, asm = cs_asm, ins = cs_ins }
 
-  -- 2C: Industrial Gearbox Rig (replaces retired v0.1.0 er-power-splitter)
+  -- 2C: Industrial Gearbox Rig
   -- Waterwheel (-49.5, -18.5) [60 RPM, 60 N*m] -> South shafts -> Gearbox (-49.5, -14.5) facing NORTH (S=out? Wait: facing NORTH has N=in, S=out!)
   -- Waterwheel South port (-50, -18) -> shaft (-49.5, -16.5) -> shaft (-49.5, -15.5) -> Gearbox (-49.5, -14.5, facing NORTH: N=in, S=out, speed_1_2 -> 120 RPM, 28.8 N*m!)
   -- -> corner shaft (-49.5, -13.5) -> East Assembler (-47.5, -13.5) [15 N*m <= 28.8 N*m -> runs at 120 RPM = 2.0x!]
@@ -314,7 +313,7 @@ local function setup_all_rigs(surface)
   -- Unblown chamber at (10.5, -6.5) + heat pipe + accumulator sink (so temp stays < 995C and both burn actively!)
   local cc_unblown = place(surface, { name = "er-combustion-chamber", position = { 10.5, -6.5 } })
   cc_unblown.insert({ name = "coal", count = 20 })
-  place(surface, { name = "er-heat-pipe", position = { 12.5, -6.5 } })
+  local pipe_unblown = place(surface, { name = "er-heat-pipe", position = { 12.5, -6.5 } })
   local acc_unblown = place(surface, { name = "er-thermal-accumulator", position = { 14.5, -6.5 } })
 
   -- Blown chamber at (10.5, 4.5) + Waterwheel/Blower (via electric fan or waterwheel? Use waterwheel at (10.5, -18.5) or electric-fan! Wait: test blower specifically!)
@@ -323,7 +322,7 @@ local function setup_all_rigs(surface)
   local cc_blower = place(surface, { name = "er-blower", position = { 23.0, -18.0 }, direction = defines.direction.south })
   local cc_blown = place(surface, { name = "er-combustion-chamber", position = { 22.5, -14.5 } })
   cc_blown.insert({ name = "coal", count = 20 })
-  place(surface, { name = "er-heat-pipe", position = { 24.5, -14.5 } })
+  local pipe_blown = place(surface, { name = "er-heat-pipe", position = { 24.5, -14.5 } })
   local acc_blown = place(surface, { name = "er-thermal-accumulator", position = { 26.5, -14.5 } })
 
   -- 3C: Stone Furnace Airflow Boost Pair (Unblown vs Blown)
@@ -338,6 +337,7 @@ local function setup_all_rigs(surface)
   sf_blown.insert({ name = "iron-ore", count = 100 })
 
   state.rigs.thermal_cons = {
+    pipe_unblown = pipe_unblown, pipe_blown = pipe_blown,
     cc_unblown = cc_unblown, acc_unblown = acc_unblown,
     cc_blown = cc_blown, acc_blown = acc_blown, cc_blower = cc_blower,
     sf_unblown = sf_unblown, sf_blown = sf_blown, sf_blower = sf_blower
@@ -615,17 +615,13 @@ local function setup_all_rigs(surface)
     inj = r_inj, cav1 = r_cav1, cav2 = r_cav2, ext1 = r_ext1, tgt1 = r_tgt1
   }
 
-  -- 6D: Ground Endgame — Joint Trial Hub (Failure test first, then Tier 1 completion test!)
-  local eg_hub = place(surface, { name = "er-joint-trial-hub", position = { -10.5, 62.5 } })
-  state.rigs.endgame = { hub = eg_hub }
-
-  -- 6F: Macro-Transport (#32) — Water-Rail Shipping, Intermodal Port<->Train & Free-Flight Aviation
+  -- 6D: Macro-Transport (#32) — Water-Rail Shipping, Intermodal Port<->Train & Free-Flight Aviation
   state.rigs.transport = transport_test.setup(surface, assert_true, tlog)
 
-  -- 6G: Modular Ground Launch Complex (#38) — Assembly Bay + Propellant Umbilical + 24m Launch Control + 9x9 Launch Pad
+  -- 6E: Modular Ground Launch Complex (#38) — Assembly Bay + Propellant Umbilical + 24m Launch Control + 9x9 Launch Pad
   aerospace_victory_test.setup(surface, assert_true)
 
-  -- 6E: GUI Inspector Smoke Test — Spawn one of every remaining ER entity not already placed so we check ALL active entities!
+  -- 6F: GUI Inspector Smoke Test — cover all other placeable ER entities.
   local placed_by_name = {}
   for _, e in ipairs(surface.find_entities({ { -160, -150 }, { 365, 160 } })) do
     if e.valid and e.unit_number and e.name:sub(1, 3) == "er-" then
@@ -655,7 +651,7 @@ local function total_coal_joules(chamber)
   local inv = chamber.get_inventory(defines.inventory.fuel)
   local count = inv and inv.get_item_count("coal") or 0
   local rem = chamber.burner and chamber.burner.remaining_burning_fuel or 0
-  return count * 4e6 + rem
+  return count * prototypes.item.coal.fuel_value + rem + chamber.burner.heat
 end
 
 -- ============================================================================
@@ -921,7 +917,6 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
-  if mode == "trial" then trial_test.tick(tick) return end
   if mode == "optics" then
     if optics_suite.tick_standalone(tick, assert_true, assert_near, tlog) then
       tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
@@ -1169,10 +1164,6 @@ script.on_event(defines.events.on_tick, function(event)
       state.rigs.he.sc_coils[idx] = c
     end
 
-    -- Start Ground Joint-Run FAILURE test (empty hub, duration_override = 6 -> grace = 2s!)
-    local ok_fail_start = remote.call("engineering_revolution", "start_joint_trial", state.rigs.endgame.hub.unit_number, { tier = 1, duration_override = 6 })
-    assert_true(ok_fail_start == true, "Endgame: started failure-diagnostic Joint Trial on empty Hub")
-
     -- GUI Inspector smoke test across ALL placeable ER entities!
     local insp_ok = 0
     local insp_bad = {}
@@ -1268,9 +1259,9 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
-  -- Tick 360 (6s): Check P1 Starve Yield + Refill, Cold-Start Resumed, HE Multi-Target Sharing, Endgame Non-Destructive Failure
+  -- Tick 360 (6s): Check P1 Starve Yield + Refill, Cold-Start Resumed, HE Multi-Target Sharing
   if tick == 360 then
-    tlog("=== TICK 360: P1 Starve Yield, Cold-Start Wake, HE Sharing, Endgame Failure ===")
+    tlog("=== TICK 360: P1 Starve Yield, Cold-Start Wake, HE Sharing ===")
     local p1 = state.rigs.p1
     assert_near(p1.a1.crafting_speed, 60 / 60, 0.02, "P1 Starved Middle: outer asm1 gets 60 RPM (1.0x)")
     assert_near(p1.a3.crafting_speed, 60 / 60, 0.02, "P1 Starved Middle: outer asm3 gets 60 RPM (1.0x)")
@@ -1288,34 +1279,6 @@ script.on_event(defines.events.on_tick, function(event)
     assert_true((not he.tgt2.disabled_by_script) and he.tgt1.crafting_speed < he.speed_single_target * 0.85,
       string.format("HE Multi-Target Sharing: 2-target speed (%.3fx) < 1-target speed (%.3fx)", he.tgt1.crafting_speed, he.speed_single_target))
     assert_true(he.lin_tgt.products_finished >= 1, string.format("HE Linear: crafted steel-plate (count=%d)", he.lin_tgt.products_finished))
-
-    -- Endgame Non-Destructive Failure check
-    local hub = state.rigs.endgame.hub
-    local hub_info = remote.call("engineering_revolution", "get_entity_info", hub.unit_number)
-    assert_true(hub.valid, "Endgame Failure: Joint Trial Hub remains 100% intact (non-destructive)")
-    assert_true(hub_info ~= nil and hub_info.status_level == "error" and hub_info.bottlenecks ~= nil and #hub_info.bottlenecks > 0,
-      "Endgame Failure: recorded structured deficit diagnostics (" .. tostring(hub_info and hub_info.status_text) .. ")")
-
-    -- Now supply full Tier 1 resources + steam + coolant and launch Tier 1 trial (duration_override=3s/phase = 9s total)!
-    local surface = game.surfaces[1]
-    hub.set_recipe("er-joint-trial-tier-1")
-    hub.insert({ name = "iron-plate", count = 400 })
-    hub.insert({ name = "copper-plate", count = 400 })
-    hub.insert({ name = "steel-plate", count = 200 })
-    hub.insert({ name = "iron-gear-wheel", count = 200 })
-    hub.insert({ name = "er-precision-frame", count = 100 })
-    hub.insert({ name = "processing-unit", count = 100 })
-    hub.insert({ name = "er-high-energy-matrix", count = 100 })
-    hub.insert({ name = "er-engineering-data", count = 100 })
-    -- Steam into West fluidbox (-10.5 - 2 = -12.5, 62.5 - 1 = 61.5 -> pipe at -13.5, 61.5)
-    local st_pipe = place(surface, { name = "infinity-pipe", position = { -13.5, 61.5 } })
-    st_pipe.set_infinity_pipe_filter({ name = "steam", percentage = 1.0, temperature = 165, mode = "at-least" })
-    -- Coolant into East fluidbox (-10.5 + 2 = -8.5, 61.5 -> pipe at -7.5, 61.5)
-    local cl_pipe = place(surface, { name = "infinity-pipe", position = { -7.5, 61.5 } })
-    cl_pipe.set_infinity_pipe_filter({ name = "er-thermal-coolant", percentage = 1.0, temperature = 15, mode = "at-least" })
-
-    local ok_win_start = remote.call("engineering_revolution", "start_joint_trial", hub.unit_number, { tier = 1, duration_override = 3 })
-    assert_true(ok_win_start == true, "Endgame: started Tier 1 sustained Joint-Run Trial (3s/phase)")
     return
   end
 
@@ -1334,7 +1297,17 @@ script.on_event(defines.events.on_tick, function(event)
     local fuel_blown = 20 * 4e6 - total_coal_joules(tc.cc_blown)
     assert_true(fuel_blown > fuel_unblown * 1.25,
       string.format("P2 Conservation: blown chamber burned strictly more coal (%.2f MJ vs %.2f MJ)", fuel_blown / 1e6, fuel_unblown / 1e6))
-    assert_true(tc.acc_blown.temperature > tc.acc_unblown.temperature + 5.0,
+    -- A fixed temperature delta masks changes in heat capacity. Account for
+    -- the complete closed loop, including the interposed pipe and burner.
+    local function stored(core, pipe, tank)
+      return (core.temperature - 15) * 24000 + (pipe.temperature - 15) * 1500
+        + (tank.temperature - 15) * 5e6
+    end
+    assert_near(stored(tc.cc_blown, tc.pipe_blown, tc.acc_blown), fuel_blown, 1,
+      "Forced draft conserves heat across core, pipe and tank")
+    assert_near(stored(tc.cc_unblown, tc.pipe_unblown, tc.acc_unblown), fuel_unblown, 1,
+      "Natural draft conserves heat across core, pipe and tank")
+    assert_true(tc.acc_blown.temperature - 15 > (tc.acc_unblown.temperature - 15) * 1.25,
       string.format("P2 Airflow Boost: blown thermal accumulator hotter (%.1fC vs %.1fC)", tc.acc_blown.temperature, tc.acc_unblown.temperature))
 
     -- Stone Furnace Airflow Boost (speed AND coal burn!)
@@ -1438,17 +1411,13 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
-  -- Tick 2160 (36s): Check P2 Autonomous Recovery & Legacy Tier 1 Trial!
+  -- Tick 2160 (36s): Check P2 autonomous recovery and sustained ring production.
   if tick == 2160 then
-    tlog("=== TICK 2160: P2 Autonomous Cold-Start Recovery & Legacy Tier 1 Trial ===")
+    tlog("=== TICK 2160: P2 Autonomous Cold-Start Recovery & Superconducting Ring ===")
     local p2 = state.rigs.p2
     assert_true((not p2.asms[1].disabled_by_script) and p2.asms[1].products_finished > p2.products_at_refill,
       string.format("P2 Autonomous Recovery: coal/water refill autonomously restarted steam loop & assemblers (+%d gears)",
         p2.asms[1].products_finished - p2.products_at_refill))
-
-    local summary = remote.call("engineering_revolution", "get_storage_summary")
-    assert_true((summary.trials_completed or 0) >= 1,
-      string.format("Legacy Tier 1 Trial: Ground Joint-Run Trial completed cleanly (trials_completed=%d)", summary.trials_completed or 0))
 
     -- Check HE Superconducting target actually crafted er-high-energy-matrix
     local he = state.rigs.he

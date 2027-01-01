@@ -45,23 +45,22 @@ script.on_init(function()
 end)
 
 script.on_configuration_changed(function(data)
-  local change = data and data.mod_changes and data.mod_changes["engineering-revolution"]
-  er_storage.migrate({
-    source = "on_configuration_changed",
-    mod_version = (change and change.new_version)
-      or (script.active_mods and script.active_mods["engineering-revolution"])
-      or "0.1.0"
-  })
+  er_storage.ensure()
   campaign.on_configuration_changed(data)
   dispatch("on_configuration_changed", data)
   rescan()
+end)
+
+script.on_event(defines.events.on_player_created, function(event)
+  campaign.restore_crash_debits(event.player_index)
+  dispatch("on_player_created", event)
 end)
 
 for _, method in ipairs({
   "on_selected_entity_changed", "on_gui_opened", "on_gui_closed", "on_gui_click",
   "on_gui_value_changed", "on_gui_text_changed", "on_gui_selection_state_changed",
   "on_gui_checked_state_changed", "on_gui_elem_changed", "on_gui_switch_state_changed",
-  "on_player_created", "on_player_joined_game", "on_player_removed",
+  "on_player_joined_game", "on_player_removed",
   "on_player_changed_surface", "on_player_left_game", "on_runtime_mod_setting_changed",
   "on_script_trigger_effect", "on_forces_merged", "on_player_cursor_stack_changed",
   "on_pre_build", "on_rocket_launched"
@@ -182,17 +181,12 @@ remote.add_interface("engineering_revolution", {
   end,
   get_storage_summary = function()
     local er = er_storage.get()
-    local history = er.migration_history or {}
     local pforce = er.endgame and er.endgame.launches_by_force and er.endgame.launches_by_force.player or nil
     return {
-      version = er.version,
       entity_count = table_size(er.entities),
       mech_networks = table_size(er.mechanical.networks),
-      trials_completed = er.endgame.trials_completed,
       rockets_launched = er.endgame.rockets_launched or 0,
-      ground_victory = (pforce and pforce.victory == true) or false,
-      migration_count = #history,
-      migration_history = history
+      ground_victory = (pforce and pforce.victory == true) or false
     }
   end,
   get_aerospace_state = function(unit_or_force)
@@ -215,12 +209,6 @@ remote.add_interface("engineering_revolution", {
     if modules.optics and modules.optics.on_gui_action then
       modules.optics.on_gui_action(unit_number, action_id)
       return true
-    end
-    return false
-  end,
-  start_joint_trial = function(unit_number, tier)
-    if modules.endgame and modules.endgame.start_trial then
-      return modules.endgame.start_trial(unit_number, tier or 1)
     end
     return false
   end,

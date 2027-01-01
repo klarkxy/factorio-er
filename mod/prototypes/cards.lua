@@ -1,7 +1,5 @@
 -- Factorio: Megastructures — 8 Flat, Tierless Discipline Science Cards & Route Badging (#24)
--- Styles the 8 flat discipline cards (`er-card-*`), badges multi-route card recipes by shared
--- process machine so players can read production routes directly in crafting GUIs, and keeps
--- vanilla/Space-Age/legacy `er-engineering-data` tool prototypes intact (`data.raw` never `= nil`).
+-- Show the discipline and the machine used for each card recipe.
 
 local gfx = require("prototypes.sounds_and_sprites")
 
@@ -29,8 +27,8 @@ for card_id, cspec in pairs(gfx.DISCIPLINE_CARDS) do
   end
 end
 
--- 2. Preserve legacy `er-engineering-data` & optional Space Age / vanilla packs safely (never `= nil`)
-local legacy_cards = {
+-- 2. Apply matching icons to the base and Space Age science packs.
+local pack_tints = {
   ["automation-science-pack"]      = { 1.00, 0.22, 0.17 },
   ["logistic-science-pack"]        = { 0.26, 1.00, 0.34 },
   ["chemical-science-pack"]        = { 0.19, 0.70, 1.00 },
@@ -42,23 +40,15 @@ local legacy_cards = {
   ["agricultural-science-pack"]    = { 0.76, 0.93, 0.18 },
   ["electromagnetic-science-pack"] = { 1.00, 0.33, 0.72 },
   ["cryogenic-science-pack"]       = { 0.39, 0.96, 1.00 },
-  ["promethium-science-pack"]      = { 0.62, 0.18, 0.27 },
-  ["er-engineering-data"]          = { 0.14, 1.00, 0.85 }
+  ["promethium-science-pack"]      = { 0.62, 0.18, 0.27 }
 }
 
-for name, tint in pairs(legacy_cards) do
+for name, tint in pairs(pack_tints) do
   local item = (data.raw.tool and data.raw.tool[name]) or (data.raw.item and data.raw.item[name])
   if item then
     item.icon, item.icon_size = nil, nil
     item.icons = { mould_icon(64, tint) }
     item.pictures = nil
-    if name == "er-engineering-data" then
-      item.localised_name = { "er-card." .. name }
-      item.localised_description = { "er-card.description" }
-      item.color_hint = { text = "E" }
-      item.hidden = true
-      item.hidden_in_factoriopedia = true
-    end
   end
 end
 

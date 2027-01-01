@@ -4,6 +4,7 @@
 
 local gfx = require("prototypes.sounds_and_sprites")
 local works = require("prototypes.works")
+local ratings = require("shared.thermal_ratings")
 
 local FULL_ALLOWED_EFFECTS = { "speed", "consumption", "productivity", "pollution", "quality" }
 
@@ -32,12 +33,12 @@ data:extend({
     collision_box = { { -1.7, -1.7 }, { 1.7, 1.7 } },
     selection_box = { { -2.0, -2.0 }, { 2.0, 2.0 } },
     crafting_categories = { "er-blast-smelting" },
-    crafting_speed = 2.0,
-    energy_usage = "1.2MW",
+    crafting_speed = ratings.blast.speed,
+    energy_usage = ratings.blast.watts .. "W",
     energy_source = {
       type = "heat",
       max_temperature = 1200,
-      specific_heat = "500kJ",
+      specific_heat = ratings.blast.j_per_c .. "J",
       max_transfer = "30MW",
       min_working_temperature = 750,
       default_temperature = 15,

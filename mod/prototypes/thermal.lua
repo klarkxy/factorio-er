@@ -2,7 +2,7 @@
 -- 100% Native C++ HeatBuffer (max_temperature = 1200 °C, zero Lua ambient cooling simulation).
 -- Canonical 5 Temperature Tiers: 90 °C (T1) / 165 °C (T2) / 350 °C (T3) / 750 °C (T4) / 1100 °C (T5).
 -- Entities:
---   1. er-firebox (2x2 starter burner reactor, max_temp = 450 °C, 1.5 MW, porous airflow boost)
+--   1. er-firebox (2x2 starter burner reactor, max_temp = 450 °C, 450 kW, porous airflow boost)
 --   2. er-combustion-chamber (3x3 forced-draft reactor, max_temp = 850 °C, 4.5 MW, porous airflow boost)
 --   3. er-heat-pipe (1x1 industrial copper heat pipe, max_temp = 1200 °C, tuned for series vs parallel routing)
 --   4. er-underground-heat-pipe (1x1 rotatable underground heat pipe, cardinal span <= 4, 8% transfer loss)
@@ -15,6 +15,7 @@
 
 local gfx = require("prototypes.sounds_and_sprites")
 local works = require("prototypes.works")
+local ratings = require("shared.thermal_ratings")
 
 local FULL_EFFECTS = { "speed", "consumption", "productivity", "pollution", "quality" }
 
@@ -100,7 +101,7 @@ local MIDPOINT_3X3_HEAT_CONNECTIONS = {
 }
 
 -- ============================================================================
--- 1. ER Firebox (2x2 starter burner reactor, max_temp = 450 °C, 1.5 MW)
+-- 1. ER Firebox (2x2 starter burner reactor, max_temp = 450 °C, 450 kW)
 -- ============================================================================
 local er_firebox_icons = gfx.icons("er-firebox", "thermal")
 local er_firebox = {
@@ -114,7 +115,7 @@ local er_firebox = {
   dying_explosion = "stone-furnace-explosion",
   collision_box = { { -0.8, -0.8 }, { 0.8, 0.8 } },
   selection_box = { { -1.0, -1.0 }, { 1.0, 1.0 } },
-  consumption = "1.5MW",
+  consumption = ratings.firebox_w .. "W",
   neighbour_bonus = 0,
   scale_energy_usage = true,
   energy_source = {
@@ -126,7 +127,7 @@ local er_firebox = {
   },
   heat_buffer = {
     max_temperature = 450,
-    specific_heat = "200kJ",
+    specific_heat = ratings.firebox_j_per_c .. "J",
     max_transfer = "36MW",
     default_temperature = 15,
     minimum_glow_temperature = 280,
@@ -149,7 +150,7 @@ local er_combustion_chamber = {
   max_health = 450,
   collision_box = { { -1.2, -1.2 }, { 1.2, 1.2 } },
   selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
-  consumption = "4.5MW",
+  consumption = ratings.chamber_w .. "W",
   neighbour_bonus = 0,
   scale_energy_usage = true,
   energy_source = {
@@ -161,7 +162,7 @@ local er_combustion_chamber = {
   },
   heat_buffer = {
     max_temperature = 850,
-    specific_heat = "250kJ",
+    specific_heat = ratings.chamber_j_per_c .. "J",
     max_transfer = "100MW",
     default_temperature = 15,
     minimum_glow_temperature = 350,
@@ -185,7 +186,7 @@ er_heat_pipe.fast_replaceable_group = "heat-pipe"
 er_heat_pipe.next_upgrade = nil
 er_heat_pipe.heat_buffer = {
   max_temperature = 1200,
-  specific_heat = "100kJ",
+  specific_heat = ratings.pipe_j_per_c .. "J",
   max_transfer = "24MW",
   min_temperature_gradient = 2.5,
   default_temperature = 15,
@@ -277,7 +278,7 @@ local er_heat_boiler = {
   energy_source = {
     type = "heat",
     max_temperature = 1200,
-    specific_heat = "100kJ",
+    specific_heat = "20kJ",
     max_transfer = "60MW",
     min_working_temperature = 165,
     default_temperature = 15,
@@ -414,15 +415,15 @@ local er_basic_smelter = {
   collision_box = { { -0.8, -0.8 }, { 0.8, 0.8 } },
   selection_box = { { -1.0, -1.0 }, { 1.0, 1.0 } },
   crafting_categories = { "smelting" },
-  crafting_speed = 1.0,
+  crafting_speed = ratings.basic.speed,
   source_inventory_size = 1,
   result_inventory_size = 1,
   module_slots = 0,
-  energy_usage = "350kW",
+  energy_usage = ratings.basic.watts .. "W",
   energy_source = {
     type = "heat",
     max_temperature = 1200,
-    specific_heat = "150kJ",
+    specific_heat = ratings.basic.j_per_c .. "J",
     max_transfer = "24MW",
     min_working_temperature = 350,
     min_temperature_gradient = 2.0,
@@ -450,15 +451,15 @@ local er_central_smelter = {
   collision_box = { { -1.2, -1.2 }, { 1.2, 1.2 } },
   selection_box = { { -1.5, -1.5 }, { 1.5, 1.5 } },
   crafting_categories = { "smelting", "er-central-smelting" },
-  crafting_speed = 2.0,
+  crafting_speed = ratings.central.speed,
   source_inventory_size = 1,
   result_inventory_size = 1,
   module_slots = 2,
-  energy_usage = "450kW",
+  energy_usage = ratings.central.watts .. "W",
   energy_source = {
     type = "heat",
     max_temperature = 1200,
-    specific_heat = "180kJ",
+    specific_heat = ratings.central.j_per_c .. "J",
     max_transfer = "36MW",
     min_working_temperature = 350,
     min_temperature_gradient = 2.0,

@@ -56,7 +56,7 @@ function M.tick(t, check)
     gear.set_recipe("iron-gear-wheel")
     rod.set_recipe("er-iron-rod")
     assert(gear.insert({ name = "iron-plate", count = 40 }) == 40)
-    assert(rod.insert({ name = "iron-plate", count = 25 }) == 25)
+    assert(rod.insert({ name = "iron-plate", count = 24 }) == 24)
 
     -- `lab_wheel` facing WEST at (-16.5, -4.5) has an EAST shaft output connecting directly to `lab`'s WEST shaft flange at (-13.5, -4.5)
     local lab_wheel = build("er-waterwheel", -16.5, -4.5, W)
@@ -94,9 +94,9 @@ function M.tick(t, check)
   if t <= 4100 then draft.tick(t, check) end
   local r = storage.starter
   opening_deadlock_test.step(t, check, function(msg) log("[ER-STARTUP] " .. msg) end)
-  if t % 15 == 0 and t >= 1500 then
+  if t % 15 == 0 and t >= 1260 then
     deliver_cards(r.gear, r.lab, "er-card-mechanical")
-    if t > 16500 then deliver_cards(r.rod, r.lab, "er-card-thermal") end
+    if t > 10500 then deliver_cards(r.rod, r.lab, "er-card-thermal") end
   end
   if t == 90 then
     check(r.gear.direction == r.wheel.direction and r.rod.direction == r.wheel.direction,
@@ -111,9 +111,9 @@ function M.tick(t, check)
       "Powered empty lab reports its rotating shaft and the missing card")
   elseif t == 420 then
     check(r.gear.products_finished >= 5 and r.rod.products_finished >= 5, "Row delivered gears and iron rods")
-    -- A cold chamber, one pipe and the central smelter need more than 40 coal to reach 350 C.
+    -- A cold chamber also has enough fuel for all thirty plates.
     local cc = assert(s.create_entity({ name = "er-combustion-chamber", position = { 4.5, 6.5 }, force = force, raise_built = true }))
-    assert(cc.insert({ name = "coal", count = 60 }) == 60)
+    assert(cc.insert({ name = "coal", count = 12 }) == 12)
     local hp = assert(s.create_entity({ name = "er-heat-pipe", position = { 6.5, 6.5 }, force = force, raise_built = true }))
     local sm = assert(s.create_entity({ name = "er-central-smelter", position = { 8.5, 6.5 }, force = force, raise_built = true }))
     check(cc.temperature == 15 and hp.temperature == 15 and sm.temperature == 15,
@@ -121,18 +121,18 @@ function M.tick(t, check)
     assert(sm.insert({ name = "iron-ore", count = 30 }) == 30)
     r.sm = sm
   elseif t == 900 then
-    -- 25 plates -> 50 rods. The other 200 plates yield 100 gears in three lots.
+    -- 24 plates make 48 rods. The other 96 plates make 48 gears in two lots.
     transfer(r.gear.get_output_inventory(), r.buffer, "iron-gear-wheel", 20)
-    transfer(r.rod.get_output_inventory(), r.buffer, "er-iron-rod", 50)
+    transfer(r.rod.get_output_inventory(), r.buffer, "er-iron-rod", 48)
     r.gear.set_recipe("er-card-mechanical")
     r.rod.set_recipe("iron-gear-wheel")
     local input = r.gear.get_inventory(defines.inventory.crafter_input)
     transfer(r.buffer, input, "iron-gear-wheel", 20)
-    transfer(r.buffer, input, "er-iron-rod", 50)
-    assert(r.rod.insert({ name = "iron-plate", count = 80 }) == 80)
-  elseif t == 1410 then
+    transfer(r.buffer, input, "er-iron-rod", 48)
+    assert(r.rod.insert({ name = "iron-plate", count = 56 }) == 56)
+  elseif t == 1200 then
     deliver_cards(r.gear, r.idle_lab, "er-card-mechanical")
-  elseif t == 1500 then
+  elseif t == 1260 then
     local inv = defines.inventory.lab_input
     check(r.idle_lab.get_item_count("er-card-mechanical") == 1 and force.research_progress == 0
       and info(r.idle_lab).status_level == "error", "Unpowered lab cannot spend the first workshop card")
@@ -147,10 +147,9 @@ function M.tick(t, check)
       "Both production and consumption appear in the same minute")
     check(remote.call(api, "focus_inspector", 1, r.lab.unit_number),
       "Unified Research Center has a native inspection panel")
-  elseif t == 2700 or t == 4800 then
-    transfer(r.rod.get_output_inventory(), r.gear.get_inventory(defines.inventory.crafter_input), "iron-gear-wheel", 40)
-    if t == 2700 then assert(r.rod.insert({ name = "iron-plate", count = 80 }) == 80) end
-  elseif t == 6500 then
+  elseif t == 2700 then
+    transfer(r.rod.get_output_inventory(), r.gear.get_inventory(defines.inventory.crafter_input), "iron-gear-wheel", 28)
+  elseif t == 5000 then
     check(force.technologies["er-continuous-logistics"].researched and force.recipes["transport-belt"].enabled,
       "Continuous logistics completes on shaft-driven Research Center without electricity")
     check(r.sm.products_finished >= 10 and force.technologies["er-practice-thermal"].researched
@@ -158,20 +157,20 @@ function M.tick(t, check)
       "Smelting 10 iron plates naturally triggered er-practice-thermal and unlocked er-card-thermal")
     check(force.add_research("er-mechanical-transmission"), "Can research er-mechanical-transmission")
     r.rod.set_recipe("er-card-thermal")
-    assert(r.rod.insert({ name = "copper-plate", count = 26 }) == 26)
-    assert(r.rod.insert({ name = "er-heat-pipe", count = 13 }) == 13)
-    assert(r.rod.insert({ name = "coal", count = 13 }) == 13)
-  elseif t == 16500 then
+    assert(r.rod.insert({ name = "copper-plate", count = 36 }) == 36)
+    assert(r.rod.insert({ name = "er-heat-pipe", count = 18 }) == 18)
+    assert(r.rod.insert({ name = "coal", count = 18 }) == 18)
+  elseif t == 10500 then
     check(force.technologies["er-mechanical-transmission"].researched, "Mechanical transmission finishes on M cards")
     check(force.add_research("er-steam-engineering"), "Cross-disciplinary steam engineering accepts M + T cards")
-  elseif t == 42000 then
+  elseif t == 43500 then
     local stats = force.get_item_production_statistics(s)
     local m = { name = "er-card-mechanical", quality = "normal" }
     local h = { name = "er-card-thermal", quality = "normal" }
-    check(stats.get_input_count(m) == 50 and stats.get_output_count(m) == 50
-      and stats.get_input_count(h) == 26 and stats.get_output_count(h) == 25
+    check(stats.get_input_count(m) == 48 and stats.get_output_count(m) == 48
+      and stats.get_input_count(h) == 36 and stats.get_output_count(h) == 35
       and r.lab.get_item_count("er-card-thermal") == 1,
-      "Workshop made 50 mechanical and 26 thermal cards, research used 50 and 25")
+      "Workshop made 48 mechanical and 36 thermal cards, research used 5+8+35 and 35")
     check(force.technologies["er-steam-engineering"].researched
       and force.recipes["er-steam-engine"].enabled and force.recipes["er-heat-boiler"].enabled,
       "Cross-disciplinary M + T cards unlock heat-pipe boiler and shaft steam engine")

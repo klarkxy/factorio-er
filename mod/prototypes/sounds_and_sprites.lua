@@ -25,7 +25,7 @@ M.DOMAIN_COLORS = {
   fluids           = { r = 0.90, g = 0.60, b = 0.30, a = 1.0 }
 }
 
--- Canonical Entity Footprint & Sprite Registry (50 entities)
+-- Footprints for the registered static entity sprites.
 M.ENTITY_SPECS = {
   -- Thermal (6)
   ["er-combustion-chamber"]   = { w = 3, h = 3, domain = "thermal",          directional = false },
@@ -35,22 +35,18 @@ M.ENTITY_SPECS = {
   ["er-thermal-accumulator"]  = { w = 3, h = 3, domain = "thermal",          directional = false },
   ["er-waste-heat-recoverer"] = { w = 2, h = 2, domain = "thermal",          directional = false },
 
-  -- Mechanical (10)
+  -- Mechanical (7)
   ["er-waterwheel"]           = { w = 3, h = 3, domain = "mechanical",       directional = true  },
   ["er-mechanical-assembler"] = { w = 3, h = 3, domain = "mechanical",       directional = true  },
   ["er-mechanical-drill"]     = { w = 3, h = 3, domain = "mechanical",       directional = true  },
   ["er-steam-engine"]         = { w = 3, h = 3, domain = "mechanical",       directional = true  },
   ["er-shaft"]                = { w = 1, h = 1, domain = "mechanical",       directional = true  },
-  ["er-shaft-corner"]         = { w = 1, h = 1, domain = "mechanical",       directional = true  },
-  ["er-shaft-junction"]       = { w = 1, h = 1, domain = "mechanical",       directional = false },
   ["er-clutch"]               = { w = 1, h = 1, domain = "mechanical",       directional = false },
-  ["er-power-splitter"]       = { w = 1, h = 1, domain = "mechanical",       directional = true  },
   ["er-flywheel"]             = { w = 3, h = 3, domain = "mechanical",       directional = true  },
 
-  -- Pneumatic (4)
+  -- Pneumatic (3)
   ["er-blower"]               = { w = 2, h = 2, domain = "pneumatic",        directional = true  },
   ["er-electric-fan"]         = { w = 2, h = 2, domain = "pneumatic",        directional = true  },
-  ["er-air-duct"]             = { w = 1, h = 1, domain = "pneumatic",        directional = true  },
   ["er-cooling-fin"]          = { w = 1, h = 1, domain = "pneumatic",        directional = false },
 
   -- Metallurgy (4)
@@ -99,8 +95,7 @@ M.ENTITY_SPECS = {
   ["er-beam-extractor"]       = { w = 3, h = 3, domain = "highenergy",       directional = true  },
   ["er-particle-target"]      = { w = 3, h = 3, domain = "highenergy",       directional = false },
 
-  -- Endgame & Aerospace Launch Complex (4 — er-joint-trial-hub retired to hidden migration prototype; #38)
-  ["er-joint-trial-hub"]        = { w = 5, h = 5, domain = "endgame",          directional = false },
+  -- Aerospace launch complex (3 static machines, launch pad below)
   ["er-rocket-assembly-bay"]    = { w = 5, h = 5, domain = "endgame",          directional = false },
   ["er-propellant-umbilical"]   = { w = 3, h = 3, domain = "endgame",          directional = true  },
   ["er-launch-control-station"] = { w = 3, h = 3, domain = "endgame",          directional = false },
@@ -137,8 +132,7 @@ M.MECH_V2_SPECS = {
 }
 
 -- PR-1c (#24) Unified Research Center & Shared Process Machines
--- Kept in a separate table using `rot4` so ENTITY_SPECS stays at the 50 canonical v0.1.0 entries
--- validated by tools/build_sprites.py and tools/test_visuals.py before full art redraw (#29).
+-- Workshop machines use rot4 independently of the static sprite registry.
 M.TECH_PROD_SPECS = {
   ["er-crusher-screener"] = { w = 3, h = 3, domain = "mechanical", rot4 = true  },
   ["er-precision-lathe"]  = { w = 3, h = 3, domain = "mechanical", rot4 = true  },

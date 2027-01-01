@@ -1,27 +1,10 @@
 ---------------------------------------------------------------------------------------------------
-Version: 0.1.1
+Version: 0.2.0
 Date: 2027-01-01
-  Major Features:
-    - Add Industrial Fission Reactor (40 MW +100% neighbor bonus, non-destructive SCRAM protection) and Cryogenic Magnetic-Confinement Fusion Reactor (500 °C steam + 320 °C return loop, non-destructive quench protection) (#36).
-    - Add Regulated Bioreactor (25–75 °C warm boost window, pollution scrubbing, wastewater remediation & non-destructive thermal sterilization protection), Catalytic Fine Chemistry high-yield routes, and cooled focused optical lithography (+15% speed) (#37).
-    - Add 6 native Factorio 2.1 Tips & Tricks live interactive simulations, a 4th wide-screen main menu showcase (optical beams, metallurgy, nuclear/fusion & cryogenics), and new in-game handbook pages (#31).
-  Graphics:
-    - Expand Blender 5.2 real-motion industrial art pipeline to 93 workshop models (575 workshop sprites / 1,488 validated PNGs), adding 20 advanced ER megastructure models and 12 unified Blender remodels for active vanilla industrial buildings (chemical plant, oil refinery, centrifuge, heat exchanger, steam turbine, storage tank, solar panel, accumulator, substation, roboport, radar, electric mining drill) plus industrial palette harmonization for remaining vanilla fixtures (#29).
-  Bugfixes:
-    - Prevent feeding back four ore to create five indefinitely. Each recovery batch now consumes four mineral tailings.
-    - Fix empty furnace placement after reloading a Quality game and restore inserter input to launch support buildings.
-    - Restore the native Space Age ending for existing freeplay games. Keep old ground trials separate from rocket milestones.
-    - Fix missing natural-gas recipe icon reference on bio-methane fermentation and align bioreactor/fusion handbook technology links.
   Changes:
-    - Use local launch-control links and show the active station and its backups.
-    - Animate equipment and show the working parts, power connections and heat loads along the ground route.
-    - Reuse steady shaft animations. Charge drives for actual mechanical work and account for flywheel energy.
-    - Try the wind-powered starter factory and the launch range in the sandbox.
----------------------------------------------------------------------------------------------------
-Version: 0.1.0
-Date: 2026-12-30
-  Major Features:
-    - Build a ground-based factory from shaft power to particle acceleration and full-factory commissioning.
-    - Supply labs with tech cards and read production and consumption per minute.
-    - Manage industrial pollution, defend with steam and pulse weapons, and fit personal equipment.
-    - Explore the handbook, optional contracts and interactive sandbox.
+    - Start a new Freeplay map for the redesigned ground route.
+    - Heat the starter smelting line with one coal. Rebuild the two stone hearths by hand even after losing the kit.
+    - Start continuous logistics with five mechanical cards. Spread research across production branches and move quality modules to the end of the ground tree.
+    - Restore the native right-hand details on hover. Open engineering controls with Alt + I. Split the crafting menu into functional rows.
+  Graphics:
+    - Replace repeated research, building and category icons with distinct industrial silhouettes. Restore the mechanical drill coverage preview.

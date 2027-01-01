@@ -62,17 +62,7 @@ local CONTROL_ENTITY_SET = {
 M.CONTROL_ENTITIES = CONTROL_ENTITY_SET
 
 local function get_ce()
-  local er = bus.storage.get()
-  local ce = er.control_elements
-  if not ce then
-    ce = { sensors = {}, gauges = {}, gates = {}, sequencers = {} }
-    er.control_elements = ce
-  end
-  ce.sensors = ce.sensors or {}
-  ce.gauges = ce.gauges or {}
-  ce.gates = ce.gates or {}
-  ce.sequencers = ce.sequencers or {}
-  return ce
+  return bus.storage.get().control_elements
 end
 
 local function round_int(v)
@@ -1153,10 +1143,6 @@ end
 
 function M.bind(runtime_bus)
   bus = runtime_bus
-end
-
-function M.on_init()
-  get_ce()
 end
 
 function M.on_configuration_changed()

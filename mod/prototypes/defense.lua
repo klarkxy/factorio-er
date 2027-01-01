@@ -461,7 +461,7 @@ local heavy_artillery_power = {
 }
 
 -- ============================================================================
--- 6. Custom Ammunition & Crowd-Control Ordnance (Preserved from v0.1.0)
+-- 6. Custom Ammunition & Crowd-Control Ordnance
 -- ============================================================================
 local ammo = table.deepcopy(data.raw.ammo["piercing-rounds-magazine"])
 ammo.name, ammo.order = "er-induction-magazine", "a[basic-clips]-bb[induction]"
@@ -513,7 +513,7 @@ data:extend({
     results = { item(ammo.name, 4) }
   },
   defensive_technology("er-ammunition-rolling", "er-tech-metallurgy", "b",
-    { "er-continuous-metallurgy", "er-early-defense" }, "MAT", 80, 20, "er-roll-piercing-rounds"),
+    { "er-continuous-metallurgy", "military-2" }, "MAT", 80, 20, "er-roll-piercing-rounds"),
   defensive_technology("er-induction-ammunition", ammo.name, "c",
     { "er-superconductivity", "er-early-defense" }, "MAE", 220, 25, ammo.name)
 })

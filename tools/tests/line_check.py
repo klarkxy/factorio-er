@@ -28,10 +28,10 @@ def configure(root, src, preset, scene):
         factorio_version="2.1", author="ER", dependencies=["base", MOD]
     )), encoding="utf-8")
     (probe / "scene.lua").write_text(f'return "{scene}"\n', encoding="utf-8")
-    names = ["base", "quality", "elevated-rails", "space-age", MOD, PROBE]
+    names = ["base", "recycler", "quality", "elevated-rails", "space-age", MOD, PROBE]
     enabled = {"base", MOD, PROBE}
     if preset != "base":
-        enabled.add("quality")
+        enabled.update(("recycler", "quality"))
     if preset == "space":
         enabled.update(["space-age", "elevated-rails"])
     (mods / "mod-list.json").write_text(json.dumps(
@@ -83,7 +83,7 @@ def orbit_checkpoint(exe, work, flags, source, name):
            "--start-server", clone]
     with log.open("wb") as stream:
         p = subprocess.Popen(list(map(str, cmd)), cwd=work, stdout=stream, stderr=subprocess.STDOUT,
-                             stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                             stdin=subprocess.PIPE, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                              env={**os.environ, "SteamAppId": "427520", "SteamGameId": "427520"})
         try:
             deadline = time.monotonic() + 360
@@ -101,6 +101,9 @@ def orbit_checkpoint(exe, work, flags, source, name):
                 except subprocess.TimeoutExpired:
                     p.kill()
                     p.wait()
+            # A closed input stream during startup is an engine error on Linux.
+            # Keep the dedicated writer's pipe open through shutdown.
+            p.stdin.close()
     out = log.read_text(encoding="utf-8", errors="replace")
     if "Error " in out or not ready.is_file() or not zipfile.is_zipfile(target):
         raise SystemExit(f"Missing or invalid checkpoint {target}\n{out[-2200:]}")
@@ -113,20 +116,21 @@ def main():
     parser.add_argument("--factorio", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True, help="Directory for new, unique run folders")
     parser.add_argument("--preset", choices=["base", "quality", "space"], default="base")
-    parser.add_argument("--mode", choices=["freeplay", "orbit", "industrial", "capture", "tour"], default="freeplay")
-    parser.add_argument("--old-mod", type=Path, help="0.1.0 source folder, for upgrade checks")
+    parser.add_argument("--mode", choices=["freeplay", "orbit", "research", "industrial", "capture", "tour"], default="freeplay")
     parser.add_argument("--mod", type=Path, default=ROOT / "mod", help="Local source folder or player zip")
     parser.add_argument("--shot", choices=["ground", "orbit", "lineup"], default="ground")
     parser.add_argument("--movie", action="store_true", help="Save a PNG every two game ticks")
     parser.add_argument("--orbit-endurance", action="store_true",
                         help="Also run twelve automatic launches from ground stock in orbit mode")
     parser.add_argument("--industrial-soak", action="store_true", help="Run an hour at 60 UPS after changing the heat source")
+    parser.add_argument("--industrial-recovery", action="store_true",
+                        help="Set aside any starter shafts and heat pipes and rebuild them from natural deposits")
     args = parser.parse_args()
-    if args.industrial_soak and args.mode != "industrial":
-        parser.error("--industrial-soak requires --mode industrial")
+    if (args.industrial_soak or args.industrial_recovery) and args.mode != "industrial":
+        parser.error("--industrial-soak and --industrial-recovery require --mode industrial")
     if args.orbit_endurance and args.mode != "orbit":
         parser.error("--orbit-endurance requires --mode orbit")
-    if args.mode == "orbit" and args.preset == "space":
+    if args.mode in ("orbit", "research") and args.preset == "space":
         parser.error("Orbit checks cover the base or quality ground victory only.")
     exe = args.factorio.resolve(strict=True)
     args.out.mkdir(parents=True, exist_ok=True)
@@ -146,15 +150,12 @@ def main():
         return save
 
     def check(opts, save, name, ticks):
-        run(exe, work, name, opts + ["--test-save", save, "--test-arg", name, "--test-ticks", ticks])
+        return run(exe, work, name, opts + ["--test-save", save, "--test-arg", name, "--test-ticks", ticks])
 
-    if args.old_mod:
-        old = configure(work / "old", args.old_mod.resolve(strict=True), args.preset, "freeplay")
-        legacy = create(old, "legacy")
-        check(old, legacy, "before", 300)
-        check(flags, legacy, "upgraded", 300)
     save = create(flags, "fresh")
     check(flags, save, "freeplay", 300)
+    if args.mode == "research":
+        check(flags, save, "research", 130000)
     if args.mode == "tour":
         run(exe, work, "sandbox", flags + ["--test-scenario", MOD+"/er-sandbox",
                                           "--test-arg", "tour", "--test-ticks", "12000"])
@@ -169,10 +170,13 @@ def main():
             save = orbit_checkpoint(exe, work, flags, save, mark)
         check(flags, save, "repeat", 40000)
     if args.mode == "industrial":
+        name = "industrial-recovery" if args.industrial_recovery else "industrial"
         if args.industrial_soak:
-            check(flags, save, "industrial-soak", 340000)
-        else:
-            check(flags, save, "industrial", 50000)
+            name += "-soak"
+        out = check(flags, save, name, 340000 if args.industrial_soak else 50000)
+        marker = " SOAK PASS " if args.industrial_soak else " PASS "
+        if not any("[LINE]" in row and marker in row for row in out.splitlines()):
+            raise SystemExit(f"{name} ended without its production summary. See {work / (name + '.log')}")
     if args.mode == "capture":
         check(flags, save, "preflight", ticks+15)
         expected = 12 + ((ticks-60)//2 if args.movie else 0)

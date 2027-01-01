@@ -4,7 +4,7 @@
 --       tail cascade steam boiling, thermal inertia & residual heat, er-underground-heat-pipe (span <= 4, 8% loss),
 --       er-geothermal-well (380 °C T3 output & finite fissure depletion), and er-waste-heat-recoverer (<= 350 °C, <= 35%).
 --   (b) 4-way open airflow attenuation (0.90^(d-1)), low-profile 1.0 pass-through, porous 0.55 attenuation,
---       solid building occlusion (0.0), automatic recovery upon blocker removal, retired er-air-duct non-channeling,
+--       solid building occlusion (0.0), automatic recovery upon blocker removal, straight plume boundaries,
 --       zero temperature carried by airflow, and blower->windwheel <= 0.525 conservation (< 1.0, zero perpetual motion).
 --   (c) Electric grid conversion losses (eta_gen = 0.85, eta_motor = 0.85, round-trip 0.7225 < 1.0; eta_heater = 0.92)
 --       and zero-rebuild upstream local source swapping (firebox -> electric-heater; waterwheel -> electric-motor).
@@ -70,7 +70,7 @@ function M.setup(surface, check, tlog)
   -- --------------------------------------------------------------------------
   -- 1A. Parallel vs Series Heat-Pipe Routing + Cascade Tail Steam Boiler
   -- --------------------------------------------------------------------------
-  -- PARALLEL: 1 er-firebox (450 °C, 1.5 MW) -> 3 short 2-pipe branches -> 3 er-basic-smelters (350 °C)
+  -- PARALLEL: 1 er-firebox (450 °C, 450 kW) -> 3 short 2-pipe branches -> 3 er-basic-smelters (350 °C)
   local fb_par = place(surface, { name = "er-firebox", position = { 92.0, -10.0 } })
   fb_par.insert({ name = "coal", count = 100 })
   fb_par.temperature = 445
@@ -90,7 +90,7 @@ function M.setup(surface, check, tlog)
   local sm_p3 = place(surface, { name = "er-basic-smelter", position = { 92.0, -6.0 } })
   sm_p3.insert({ name = "iron-ore", count = 200 }); sm_p3.temperature = 420
 
-  -- SERIES: 1 er-firebox (450 °C, 1.5 MW) -> 10 pipes -> SM1 -> 10 pipes -> SM2 -> 10 pipes -> SM3 -> 2 pipes -> Tail Boiler (165 °C)
+  -- SERIES: 1 er-firebox (450 °C, 450 kW) -> 10 pipes -> SM1 -> 10 pipes -> SM2 -> 10 pipes -> SM3 -> 2 pipes -> Tail Boiler (165 °C)
   local fb_ser = place(surface, { name = "er-firebox", position = { 92.0, -1.0 } })
   fb_ser.insert({ name = "coal", count = 100 })
   fb_ser.temperature = 445
@@ -219,7 +219,7 @@ function M.setup(surface, check, tlog)
   }
 
   -- --------------------------------------------------------------------------
-  -- 2. 4-Way Open Airflow: Low-Profile 1.0, Porous 0.55, Solid Occlusion 0.0 & Recovery, Retired Duct, Zero Temp
+  -- 2. 4-Way Open Airflow: Low-Profile 1.0, Porous 0.55, Solid Occlusion 0.0 & Recovery, Plume Width, Zero Temp
   -- --------------------------------------------------------------------------
   -- 2A: Open plume with low-profile belt, pipe, shaft, heat-pipe (1.0 pass-through, 0.90^(d-1) decay)
   local fan_open = place(surface, { name = "er-electric-fan", position = { 92.0, 34.0 }, direction = E })
@@ -240,30 +240,23 @@ function M.setup(surface, check, tlog)
   local blk_wall = place(surface, { name = "stone-wall", position = { 94.5, 42.5 } })
   local occ_fin = place(surface, { name = "er-cooling-fin", position = { 96.5, 41.5 } })
 
-  -- 2D & 2E: Zero temperature transfer across hot 840 °C combustion chamber + retired er-air-duct non-channeling
+  -- 2D & 2E: Zero temperature transfer across hot 840 °C combustion chamber and fixed two-tile plume width
   local fan_hot = place(surface, { name = "er-electric-fan", position = { 92.0, 47.0 }, direction = E })
   local hot_cc = place(surface, { name = "er-combustion-chamber", position = { 94.5, 46.5 } })
   hot_cc.temperature = 840.0
   -- Cold isolated heat pipe 1 air-gap tile downstream at (97.5, 46.5) (d=5, inside fan_hot plume!)
   local cold_downstream_hp = place(surface, { name = "er-heat-pipe", position = { 97.5, 46.5 } })
-  -- Retired er-air-duct placed on lower column (97.5, 47.5) facing SOUTH -> must NOT turn air to (97, 48)!
-  local legacy_duct = place(surface, { name = "er-air-duct", position = { 97.5, 47.5 }, direction = S })
-
-  -- Optional live Windmill coupling rig (runs automatically once PR-1a er-windmill prototype is present!)
-  local wind_rig = nil
-  if prototypes.entity["er-windmill"] then
-    local fan_wind = place(surface, { name = "er-electric-fan", position = { 106.0, 38.0 }, direction = E })
-    local wm1 = place(surface, { name = "er-windmill", position = { 109.5, 36.5 } })
-    local wm2 = place(surface, { name = "er-windmill", position = { 109.5, 39.5 } })
-    wind_rig = { fan = fan_wind, wm1 = wm1, wm2 = wm2 }
-  end
+  -- Couple two real windmills to the same fan to verify their shared energy limit.
+  place(surface, { name = "er-electric-fan", position = { 106.0, 38.0 }, direction = E })
+  local wm1 = place(surface, { name = "er-windmill", position = { 109.5, 36.5 } })
+  local wm2 = place(surface, { name = "er-windmill", position = { 109.5, 39.5 } })
 
   r.air = {
     fan_open = fan_open,
     fan_porous = fan_porous, fin_1 = fin_1, fin_2 = fin_2,
     fan_occ = fan_occ, blk_chest = blk_chest, blk_wall = blk_wall, occ_fin = occ_fin,
-    fan_hot = fan_hot, hot_cc = hot_cc, cold_hp = cold_downstream_hp, legacy_duct = legacy_duct,
-    wind_rig = wind_rig
+    fan_hot = fan_hot, hot_cc = hot_cc, cold_hp = cold_downstream_hp,
+    wind_rig = { wm1 = wm1, wm2 = wm2 }
   }
 
   -- --------------------------------------------------------------------------
@@ -296,6 +289,10 @@ function M.setup(surface, check, tlog)
   local sh_p1 = place(surface, { name = "er-heat-pipe", position = { 117.5, 55.5 } })
   local sh_p2 = place(surface, { name = "er-heat-pipe", position = { 118.5, 55.5 } })
   local sh_p3 = place(surface, { name = "er-heat-pipe", position = { 118.5, 56.5 } })
+  -- Finish the branch at the central furnace's west-facing midpoint. The
+  -- previous gap was masked by starting the isolated furnace above 750 °C.
+  place(surface, { name = "er-heat-pipe", position = { 118.5, 57.5 } })
+  place(surface, { name = "er-heat-pipe", position = { 118.5, 58.5 } })
   sh_p1.temperature = 435.0; sh_p2.temperature = 430.0; sh_p3.temperature = 430.0
   local swap_basic = place(surface, { name = "er-basic-smelter", position = { 120.0, 55.0 } })
   swap_basic.insert({ name = "iron-ore", count = 100 }); swap_basic.temperature = 420.0
@@ -329,7 +326,7 @@ function M.step(tick, check, assert_near, tlog)
   local surface = game.surfaces[1]
   local sidx = surface.index
 
-  -- Tick 120: Verify Open Airflow Attenuation, Porous Drag, Solid Occlusion, Retired Duct, Underground Span & Iso Loss
+  -- Tick 120: Verify Open Airflow Attenuation, Porous Drag, Solid Occlusion, Plume Width, Underground Span & Iso Loss
   if tick == 120 then
     tlog("=== PR-1b TICK 120: Open Airflow Attenuation, Occlusion & Underground Heat Loss ===")
     -- 2A: Open plume with low-profile belt, pipe, shaft, heat-pipe (1.0 pass-through)
@@ -368,19 +365,21 @@ function M.step(tick, check, assert_near, tlog)
     r.air.blk_chest.destroy()
     r.air.blk_wall.destroy({ raise_destroy = true })
 
-    -- 2D & 2E: Retired er-air-duct does not turn air South, and hot 840 °C chamber transfers 0.0 °C via airflow!
-    local turned_south = remote.call(API, "get_airflow_at", sidx, 97, 48)
-    assert_near(turned_south, 0.0, 0.001, "PR-1b Retired Duct: er-air-duct never turns or pipes airflow")
+    -- Check both edges of the actual plume. A stopped fan must not pass this test.
+    local lower_lane = remote.call(API, "get_airflow_at", sidx, 97, 47)
+    check(lower_lane > 0.10, "Open airflow: the fan reaches the second lane behind the hot chamber")
+    assert_near(remote.call(API, "get_airflow_at", sidx, 97, 45), 0, 0.001, "Open airflow: no spill north")
+    assert_near(remote.call(API, "get_airflow_at", sidx, 97, 48), 0, 0.001, "Open airflow: no spill south")
     local cold_hp_air = remote.call(API, "get_airflow_at_entity", r.air.cold_hp)
     check(cold_hp_air > 0.10, string.format("PR-1b Zero-Temp Airflow: air passes porous hot chamber to downstream tile (A=%.3f)", cold_hp_air))
     assert_near(r.air.cold_hp.temperature, 15.0, 0.01, "PR-1b Zero-Temp Airflow: 840 °C furnace airflow transfers 0.0 °C downstream")
 
-    -- 2F: Blower -> Windwheel Conservation (live plume raycast against tandem porous receivers + er-windmill when present)
+    -- 2F: Blower -> Windwheel Conservation (live plume raycast against tandem porous receivers and windmills)
     local tandem_gain_w, fan_in_w = remote.call(API, "simulate_wind_coupling", r.air.fan_porous, { r.air.fin_1, r.air.fin_2 })
     check(fan_in_w >= 249000 and tandem_gain_w > 50000 and tandem_gain_w <= fan_in_w * 0.525 + 1.0,
       string.format("PR-1b Blower->Windwheel Conservation: tandem gain %.0f W <= 0.525 * %.0f W (< 1.0, zero perpetual motion)",
         tandem_gain_w, fan_in_w))
-    if r.air.wind_rig then
+    do
       local _, g1 = remote.call(API, "get_wind_coupling_boost", r.air.wind_rig.wm1)
       local _, g2 = remote.call(API, "get_wind_coupling_boost", r.air.wind_rig.wm2)
       check((g1 + g2) > 1000 and (g1 + g2) <= 250000 * 0.525 + 1.0,
@@ -441,8 +440,7 @@ function M.step(tick, check, assert_near, tlog)
     sw.heat_src.destroy({ raise_destroy = true })
     local new_heater = place(surface, { name = "er-electric-heater", position = { 116.0, 56.0 } })
     new_heater.temperature = 840.0
-    sw.p1.temperature = 815.0; sw.p2.temperature = 805.0; sw.p3.temperature = 805.0
-    sw.central.temperature = 790.0
+    -- Only the replacement heat source is hot. The branch must charge through native transfer.
     sw.heat_src = new_heater
 
     -- 3C Pre-Swap Check: Waterwheel drove downstream assembler & blower

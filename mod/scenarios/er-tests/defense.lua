@@ -17,7 +17,7 @@
 --   (f) All 4 native biter archetypes (`er-amphibious-biter`, `er-cliff-skirmisher`,
 --       `er-flying-spitter`, `er-siege-behemoth`) spawn/path natively via C++ collision masks
 --       (zero per-unit Lua pathfinding AI) and zero tech/recipe/card depends on biters.
---   (g) Preserves v0.1.0 radar contact, raid/air-quality clutch interlocks, wet scrubbing & arc pulse checks.
+--   (g) Covers radar contact, raid/air-quality clutch interlocks, wet scrubbing & arc pulse checks.
 
 local M = {}
 
@@ -261,7 +261,7 @@ local function prepare(s, check)
   storage.er_defense_test = r
 
   -- --------------------------------------------------------------------------
-  -- 0. Preserved v0.1.0 Radar / Clutch Interlock / Wet Scrubber / Steam Rig
+  -- 0. Radar / Clutch Interlock / Wet Scrubber / Steam Rig
   --    Placed at NE corner `(302..324, -124..-104)` (>128 tiles from Artillery FCC!)
   -- --------------------------------------------------------------------------
   power_hub(s, 318, -116)

@@ -3,9 +3,8 @@
 --   1. NEVER set `data.raw[type][name] = nil` on any vanilla prototype (`? quality` & `? space-age` index them!).
 --   2. Safely disable & hide superseded MK1/2/3 clone tiers, burner miner/furnaces, vanilla lab, and beacon
 --      (`enabled = false`, `hidden = true`, `hidden_in_factoriopedia = true`, `uses_beacon_effects = false`).
---   3. Reconcile kept optional vanilla/DLC technologies cleanly into the 59-node cross-disciplinary DAG,
---      guaranteeing 100% cycle-free reachability and discipline-matched science card costs across
---      Base, Quality-only, and Space Age!
+--   3. Keep a route to each discipline, active recipe and capability. Reconcile
+--      the final bills in data-updates, when other mods' inputs are known.
 
 local catalog = require("prototypes.tech_catalog")
 
@@ -55,62 +54,57 @@ M.CONSOLIDATED_VANILLA_TECHS = {
   ["automation-science-pack"]      = "er-continuous-logistics",
   ["logistic-science-pack"]        = "er-continuous-logistics",
   ["chemical-science-pack"]        = "er-catalytic-chemistry",
-  ["military-science-pack"]        = "er-early-defense",
+  ["military-science-pack"]        = "military-2",
   ["production-science-pack"]      = "er-continuous-metallurgy",
   ["utility-science-pack"]         = "er-industrial-electronics",
   ["steam-power"]                  = "er-steam-engineering",
+  ["repair-pack"]                  = "er-continuous-logistics",
   ["automation"]                   = "er-continuous-logistics",
   ["automation-2"]                 = "er-precision-machining",
   ["automation-3"]                 = "er-industrial-electronics",
   ["logistics"]                    = "er-continuous-logistics",
   ["logistics-2"]                  = "er-high-speed-belts",
-  ["logistics-3"]                  = "er-high-speed-belts",
   ["steel-processing"]             = "er-alloy-smelting",
   ["advanced-material-processing"] = "er-alloy-smelting",
   ["advanced-material-processing-2"] = "er-continuous-metallurgy",
   ["electronics"]                  = "er-electrification",
   ["fast-inserter"]                = "er-electric-distribution",
-  ["bulk-inserter"]                = "er-electric-distribution",
+  ["bulk-inserter"]                = "er-industrial-electronics",
   ["electric-energy-distribution-1"] = "er-electric-distribution",
-  ["electric-energy-distribution-2"] = "er-electric-distribution",
-  ["electric-energy-accumulators"] = "er-electric-distribution",
+  ["electric-energy-distribution-2"] = "er-industrial-electronics",
+  ["electric-energy-accumulators"] = "er-electrochemistry",
   ["solar-energy"]                 = "er-electric-distribution",
   ["electric-mining-drill"]        = "er-electric-distribution",
-  ["engine"]                       = "er-internal-combustion",
-  ["electric-engine"]              = "er-field-robotics-grid",
+  ["engine"]                       = "er-alloy-smelting",
+  ["electric-engine"]              = "er-industrial-electronics",
   ["fluid-handling"]               = "er-fluid-handling",
   ["concrete"]                     = "er-fluid-handling",
-  ["oil-gathering"]                = "er-steam-engineering",
+  ["oil-gathering"]                = "er-distillation-processing",
+  ["flammables"]                   = "er-distillation-processing",
   ["oil-processing"]               = "er-distillation-processing",
   ["advanced-oil-processing"]      = "er-distillation-processing",
-  ["sulfur-processing"]            = "er-distillation-processing",
+  ["sulfur-processing"]            = "er-practice-chemical",
   ["plastics"]                     = "er-catalytic-chemistry",
   ["lubricant"]                    = "er-catalytic-chemistry",
   ["explosives"]                   = "er-catalytic-chemistry",
   ["cliff-explosives"]             = "er-catalytic-chemistry",
-  ["landfill"]                     = "er-catalytic-chemistry",
+  ["landfill"]                     = "er-mechanical-transmission",
   ["battery"]                      = "er-electrochemistry",
   ["advanced-circuit"]             = "er-industrial-electronics",
   ["processing-unit"]              = "er-industrial-electronics",
   ["circuit-network"]              = "er-oni-automation",
   ["lamp"]                         = "er-oni-automation",
-  ["radar"]                        = "er-sequence-control",
+  ["radar"]                        = "er-electrification",
   ["laser"]                        = "er-industrial-optics",
-  ["night-vision-equipment"]       = "er-industrial-optics",
   ["railway"]                      = "er-railway-transport",
   ["automated-rail-transportation"] = "er-railway-transport",
   ["rail-signals"]                 = "er-railway-transport",
-  ["fluid-wagon"]                  = "er-railway-transport",
   ["stone-wall"]                   = "er-early-defense",
-  ["gate"]                         = "er-early-defense",
   ["gun-turret"]                   = "er-early-defense",
   ["flamethrower"]                 = "er-thermal-fluid-defense",
   ["laser-turret"]                 = "er-prism-beam-defense",
   ["artillery"]                    = "er-modular-artillery",
   ["modules"]                      = "er-industrial-modules",
-  ["speed-module"]                 = "er-industrial-modules",
-  ["productivity-module"]          = "er-industrial-modules",
-  ["efficiency-module"]            = "er-industrial-modules",
   ["effect-transmission"]          = "er-industrial-modules",
   ["robotics"]                     = "er-field-robotics-grid",
   ["construction-robotics"]        = "er-field-robotics-grid",
@@ -122,18 +116,15 @@ M.CONSOLIDATED_VANILLA_TECHS = {
   ["exoskeleton-equipment"]        = "er-field-robotics-grid",
   ["energy-shield-equipment"]      = "er-field-robotics-grid",
   ["power-armor"]                  = "er-exosuit-engineering",
-  ["power-armor-mk2"]              = "er-exosuit-engineering",
   ["battery-mk2-equipment"]        = "er-exosuit-engineering",
   ["personal-roboport-mk2-equipment"] = "er-exosuit-engineering",
   ["energy-shield-mk2-equipment"]  = "er-exosuit-engineering",
-  ["fission-reactor-equipment"]    = "er-exosuit-engineering",
-  ["personal-laser-defense-equipment"] = "er-prism-beam-defense",
   ["low-density-structure"]        = "er-aerospace-structures",
   ["rocket-fuel"]                  = "er-rocket-propulsion",
   ["rocket-silo"]                  = "er-launch-complex",
+  ["uranium-mining"]               = "er-catalytic-chemistry",
   ["uranium-processing"]           = "er-nuclear-fission",
   ["nuclear-power"]                = "er-nuclear-fission",
-  ["kovarex-enrichment-process"]   = "er-nuclear-fission",
   ["nuclear-fuel-reprocessing"]    = "er-nuclear-fission"
 }
 
@@ -164,92 +155,57 @@ local function hide_recipe_and_item(name, hide_item)
   end
 end
 
-local function prereq_reaches(start_name, target_name)
-  if start_name == target_name then return true end
-  local techs = data.raw.technology
-  if not techs then return false end
-  local visited = { [start_name] = true }
-  local queue = { start_name }
-  local head = 1
-  while head <= #queue do
-    local cur = queue[head]
-    head = head + 1
-    local t = techs[cur]
-    local pre = t and t.prerequisites
-    if pre then
-      for i = 1, #pre do
-        local p = pre[i]
-        if p == target_name then return true end
-        if not visited[p] then
-          visited[p] = true
-          queue[#queue + 1] = p
+local function research_inputs(is_sa)
+  local labs = data.raw.lab or {}
+  local center = labs["er-research-center"]
+  if not center then return end
+
+  local replaced, cards, seen = {}, {}, {}
+  for _, name in ipairs(M.VANILLA_BASE_SCIENCE_PACKS) do replaced[name] = true end
+  if is_sa then replaced["space-science-pack"] = nil end
+  for _, pair in ipairs(catalog.expand_cards("MTAFHEOC")) do cards[#cards + 1] = pair[1] end
+
+  -- A mod may have extended the vanilla lab or the research center. Keep its
+  -- own tools, even in a bill with both a new pack and a retired bottle.
+  local inputs = {}
+  local function include(name)
+    if not replaced[name] and not seen[name] then
+      inputs[#inputs + 1] = name
+      seen[name] = true
+    end
+  end
+  for _, name in ipairs(cards) do include(name) end
+  if is_sa then
+    for _, name in ipairs(M.SPACE_AGE_PLANETARY_PACKS) do
+      if (data.raw.tool and data.raw.tool[name]) or (data.raw.item and data.raw.item[name]) then include(name) end
+    end
+  end
+  for _, name in ipairs(center.inputs or {}) do include(name) end
+  for _, name in ipairs(labs.lab and labs.lab.inputs or {}) do include(name) end
+  center.inputs = inputs
+
+  for _, lab in pairs(labs) do
+    if lab ~= center and lab.inputs then
+      local accepts, needs_cards = {}, false
+      for _, name in ipairs(lab.inputs) do
+        accepts[name] = true
+        if replaced[name] then needs_cards = true end
+      end
+      if needs_cards then
+        lab.inputs = table.deepcopy(lab.inputs)
+        for _, card in ipairs(cards) do
+          if not accepts[card] then lab.inputs[#lab.inputs + 1] = card end
         end
       end
     end
   end
-  return false
+  if labs.lab then labs.lab.energy_source = { type = "void" } end
 end
 
-local PRACTICE_CARD_BY_TECH = {
-  ["er-practice-thermal"]    = "er-card-thermal",
-  ["er-practice-material"]   = "er-card-material",
-  ["er-practice-fluid"]      = "er-card-fluid",
-  ["er-practice-chemical"]   = "er-card-chemical",
-  ["er-practice-electrical"] = "er-card-electrical",
-  ["er-practice-optical"]    = "er-card-optical",
-  ["er-practice-control"]    = "er-card-control"
-}
-
--- Compute which `er-card-*` discipline cards are unlocked by `tech_name`'s strict ancestors
-local function ancestor_unlocked_cards(tech_name)
-  local unlocked = { ["er-card-mechanical"] = true }
-  local techs = data.raw.technology
-  local start_t = techs and techs[tech_name]
-  if not (start_t and start_t.prerequisites) then return unlocked end
-  local visited = {}
-  local queue = {}
-  for i = 1, #start_t.prerequisites do
-    local p = start_t.prerequisites[i]
-    if not visited[p] then
-      visited[p] = true
-      queue[#queue + 1] = p
-    end
-  end
-  local head = 1
-  while head <= #queue do
-    local cur = queue[head]
-    head = head + 1
-    local card = PRACTICE_CARD_BY_TECH[cur]
-    if card then unlocked[card] = true end
-    local ct = techs[cur]
-    if ct and ct.prerequisites then
-      for i = 1, #ct.prerequisites do
-        local np = ct.prerequisites[i]
-        if not visited[np] then
-          visited[np] = true
-          queue[#queue + 1] = np
-        end
-      end
-    end
-  end
-  return unlocked
-end
-
-local VANILLA_PACK_DISCIPLINE_PREFS = {
-  ["automation-science-pack"] = { "er-card-mechanical" },
-  ["logistic-science-pack"]   = { "er-card-mechanical", "er-card-thermal" },
-  ["military-science-pack"]   = { "er-card-mechanical", "er-card-material" },
-  ["chemical-science-pack"]   = { "er-card-chemical", "er-card-fluid", "er-card-thermal" },
-  ["production-science-pack"] = { "er-card-material", "er-card-mechanical" },
-  ["utility-science-pack"]    = { "er-card-electrical", "er-card-material" },
-  ["space-science-pack"]      = { "er-card-mechanical", "er-card-material", "er-card-electrical" }
-}
-
-function M.apply()
+local function configure_prototypes()
   local is_sa = mods and mods["space-age"] ~= nil
 
-  -- 1. Enable native `local_effect` on legacy stone/steel furnaces (kept in data.raw for sandbox/tests)
-  --    and disable beacon effects globally (`uses_beacon_effects = false`).
+  -- 1. Support native local effects on base furnaces and disable beacon effects.
   local FURNACE_EFFECTS = { "speed", "consumption", "productivity", "pollution", "quality" }
   for _, fname in ipairs({ "stone-furnace", "steel-furnace" }) do
     local furnace = data.raw.furnace and data.raw.furnace[fname]
@@ -283,47 +239,8 @@ function M.apply()
     end
   end
 
-  -- 2. Configure Unified Research Center & legacy labs (`er-research-center` accepts all 8 `er-card-*`)
-  local eight_cards = {
-    "er-card-mechanical",
-    "er-card-thermal",
-    "er-card-material",
-    "er-card-fluid",
-    "er-card-chemical",
-    "er-card-electrical",
-    "er-card-optical",
-    "er-card-control"
-  }
-  local rc = data.raw.lab and data.raw.lab["er-research-center"]
-  if rc then
-    local inputs = table.deepcopy(eight_cards)
-    if is_sa then
-      for _, sp in ipairs(M.SPACE_AGE_PLANETARY_PACKS) do
-        if (data.raw.tool and data.raw.tool[sp]) or (data.raw.item and data.raw.item[sp]) then
-          inputs[#inputs + 1] = sp
-        end
-      end
-    end
-    rc.inputs = inputs
-  end
-
-  if data.raw.lab then
-    for lab_name, lab in pairs(data.raw.lab) do
-      if lab_name ~= "er-research-center" and type(lab.inputs) == "table" then
-        local seen = {}
-        for i = 1, #lab.inputs do seen[lab.inputs[i]] = true end
-        for _, cid in ipairs(eight_cards) do
-          if not seen[cid] then
-            seen[cid] = true
-            lab.inputs[#lab.inputs + 1] = cid
-          end
-        end
-        if lab_name == "lab" then
-          lab.energy_source = { type = "void" }
-        end
-      end
-    end
-  end
+  -- 2. Preserve compatible lab inputs while replacing vanilla science.
+  research_inputs(is_sa)
 
   -- 3. Safely hide superseded vanilla MK1/2/3 clones, burner starters, lab, and beacon (NEVER `= nil`!)
   local hidden_recipes = {}
@@ -367,7 +284,7 @@ function M.apply()
     hidden_recipes["satellite"] = true
   end
 
-  -- Space Age recipe ingredient swaps so SA entities don't demand hidden `lab` or `boiler`
+  -- Space Age recipe ingredient swaps so SA entities don't demand retired labs, boilers or heat pipes
   if is_sa and data.raw.recipe then
     local biolab_rec = data.raw.recipe["biolab"]
     if biolab_rec and biolab_rec.ingredients then
@@ -379,6 +296,7 @@ function M.apply()
     if htower_rec and htower_rec.ingredients then
       for _, ing in ipairs(htower_rec.ingredients) do
         if ing.name == "boiler" then ing.name = "er-heat-boiler" end
+        if ing.name == "heat-pipe" then ing.name = "er-heat-pipe" end
       end
     end
   end
@@ -412,6 +330,15 @@ function M.apply()
     end
   end
 
+  -- The first splitter distributes ore before the factory has electronics.
+  -- Change only its circuit input, including on the initial recycling pass.
+  local splitter = data.raw.recipe.splitter
+  for _, ingredient in ipairs(splitter and splitter.ingredients or {}) do
+    if ingredient.name == "electronic-circuit" then
+      ingredient.name, ingredient.amount = "iron-gear-wheel", 2
+    end
+  end
+
   -- Make belts, underground belts, and splitters strictly unpowered (`0 W`, no mechanical or electric draw)
   for _, belt_bucket in ipairs({ "transport-belt", "underground-belt", "splitter" }) do
     for _, bproto in pairs(data.raw[belt_bucket] or {}) do
@@ -420,142 +347,43 @@ function M.apply()
     end
   end
 
-  -- 5. Refresh canonical 59-node `er-*` technology recipe unlocks (picks up recipes added after technologies.lua)
-  for _, node in ipairs(catalog.NODES) do
-    local tech = data.raw.technology and data.raw.technology[node.name]
-    if tech then
-      tech.effects = catalog.build_effects(node)
-    end
-  end
-
-  -- 6. Reconcile remaining vanilla & optional DLC (`? quality`, `? elevated-rails`, `? space-age`) technologies
-  local consolidated = table.deepcopy(M.CONSOLIDATED_VANILLA_TECHS)
-  if not is_sa then
-    consolidated["space-science-pack"] = "er-launch-complex"
-  end
-
-  local function resolve_target(p)
-    local cur = p
-    local guard = 0
-    while consolidated[cur] and guard < 8 do
-      cur = consolidated[cur]
-      guard = guard + 1
-    end
-    return cur
-  end
-
-  local techs = data.raw.technology or {}
-
-  -- Pass A: Rewrite prerequisites on all non-consolidated, non-ER-canonical technologies & strip hidden unlocks
-  for tname, tech in pairs(techs) do
-    if not consolidated[tname] and not catalog.BY_NAME[tname] and not tech.hidden then
-      if tech.effects then
-        local kept_eff = {}
-        for i = 1, #tech.effects do
-          local eff = tech.effects[i]
-          if not (eff.type == "unlock-recipe" and hidden_recipes[eff.recipe]) then
-            kept_eff[#kept_eff + 1] = eff
-          end
-        end
-        tech.effects = kept_eff
-      end
-
-      if tech.prerequisites then
-        local new_pre = {}
-        local seen = {}
-        for i = 1, #tech.prerequisites do
-          local target = resolve_target(tech.prerequisites[i])
-          if target ~= tname and techs[target] and not techs[target].hidden and not seen[target] then
-            seen[target] = true
-            new_pre[#new_pre + 1] = target
-          end
-        end
-        tech.prerequisites = new_pre
-      end
-    end
-  end
-
-  -- Pass B: Break any potential cycle introduced by DLC `data-updates.lua` reparentings
-  for tname, tech in pairs(techs) do
-    if not consolidated[tname] and not catalog.BY_NAME[tname] and not tech.hidden and tech.prerequisites then
-      local safe_pre = {}
-      for i = 1, #tech.prerequisites do
-        local p = tech.prerequisites[i]
-        if p ~= tname and not prereq_reaches(p, tname) then
-          safe_pre[#safe_pre + 1] = p
-        end
-      end
-      tech.prerequisites = safe_pre
-    end
-  end
-
-  -- Pass C: Convert remaining vanilla base science bottles on active non-ER technologies into
-  --         ancestor-reachable `er-card-*` discipline cards (preserving SA planetary packs in SA!).
-  local sa_pack_set = {}
-  if is_sa then
-    for _, sp in ipairs(M.SPACE_AGE_PLANETARY_PACKS) do sa_pack_set[sp] = true end
-  end
-
-  for tname, tech in pairs(techs) do
-    if not consolidated[tname] and not catalog.BY_NAME[tname] and not tech.hidden and tech.unit and tech.unit.ingredients then
-      local avail = ancestor_unlocked_cards(tname)
-      local new_ings = {}
-      local seen_card = {}
-      for _, ing in ipairs(tech.unit.ingredients) do
-        local pname = ing[1] or ing.name
-        local pcount = ing[2] or ing.amount or 1
-        if pname and pname:sub(1, 8) == "er-card-" then
-          local chosen = avail[pname] and pname or "er-card-mechanical"
-          if not seen_card[chosen] then
-            seen_card[chosen] = true
-            new_ings[#new_ings + 1] = { chosen, pcount }
-          end
-        elseif is_sa and sa_pack_set[pname] then
-          if not seen_card[pname] then
-            seen_card[pname] = true
-            new_ings[#new_ings + 1] = { pname, pcount }
-          end
-        else
-          local prefs = VANILLA_PACK_DISCIPLINE_PREFS[pname] or { "er-card-mechanical" }
-          local chosen = "er-card-mechanical"
-          for _, cand in ipairs(prefs) do
-            if avail[cand] then
-              chosen = cand
-              break
-            end
-          end
-          if not seen_card[chosen] then
-            seen_card[chosen] = true
-            new_ings[#new_ings + 1] = { chosen, pcount }
-          end
-        end
-      end
-      if #new_ings == 0 then
-        new_ings[1] = { "er-card-mechanical", 1 }
-      end
-      tech.unit.ingredients = new_ings
-    end
-  end
-
-  -- Pass D: Safely hide consolidated vanilla technologies (`hidden = true, enabled = false, prerequisites = {}`)
-  for vname in pairs(consolidated) do
-    local vt = techs[vname]
-    if vt then
-      vt.hidden = true
-      vt.enabled = false
-      vt.essential = false
-      vt.prerequisites = {}
-      vt.research_trigger = nil
-      vt.effects = {}
-      vt.unit = {
-        count = 1,
-        time = 1,
-        ingredients = { { "er-card-mechanical", 1 } }
-      }
-    end
-  end
+  return hidden_recipes
 end
 
-M.apply()
+function M.apply()
+  local retired = configure_prototypes()
+  -- Pick up recipes registered later in data.lua without discarding effects
+  -- supplied by another mod or reviving retired recipes.
+  for _, node in ipairs(catalog.NODES) do
+    local tech = data.raw.technology[node.name]
+    local known = {}
+    for _, effect in ipairs(tech.effects or {}) do
+      if effect.type == "unlock-recipe" then known[effect.recipe] = true end
+    end
+    for _, recipe in ipairs(node.recipes or {}) do
+      local proto = data.raw.recipe[recipe]
+      if proto and not proto.hidden and not known[recipe] then
+        tech.effects = tech.effects or {}
+        known[recipe] = true
+        tech.effects[#tech.effects + 1] = { type = "unlock-recipe", recipe = recipe }
+      end
+    end
+  end
+
+  local is_sa = mods["space-age"] ~= nil
+  local merged = table.deepcopy(M.CONSOLIDATED_VANILLA_TECHS)
+  if is_sa then
+    merged.artillery = nil
+    merged["personal-roboport-mk2-equipment"] = nil
+  else
+    merged["space-science-pack"] = "er-launch-complex"
+  end
+  require("prototypes.tech_progression").apply(merged, retired, is_sa and M.SPACE_AGE_PLANETARY_PACKS or {})
+  require("prototypes.technology_links").apply(merged)
+end
+
+-- Hide superseded production before recycler generates recipes, but retain
+-- native technologies until the explicit apply() from data-updates.lua.
+configure_prototypes()
 
 return M

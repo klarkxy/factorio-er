@@ -4,6 +4,8 @@
 
 local catalog = require("__engineering-revolution__/prototypes/tech_catalog")
 local progression = require("__engineering-revolution__/scenarios/er-tests/progression")
+local tech_progression = require("__engineering-revolution__/scenarios/er-tests/tech_progression_test")
+local tech_links = require("__engineering-revolution__/scenarios/er-tests/technology_links_test")
 
 local M = {}
 
@@ -143,7 +145,7 @@ function M.run_static_audit(assert_true, tlog)
   tlog("=== PR-1c (#24): 8-Card, Shared-Machine, Multi-Route & Cross-Discipline Tech DAG Audit ===")
   local is_sa = script.active_mods["space-age"] ~= nil
 
-  -- 1A. 8 Flat, Tierless Discipline Science Cards + Legacy Migration Safety
+  -- 1A. Eight discipline cards share a single research tier.
   local card_set = {}
   for _, cid in ipairs(EIGHT_CARDS) do
     card_set[cid] = true
@@ -161,10 +163,6 @@ function M.run_static_audit(assert_true, tlog)
     end
   end
   assert_true(#tiered_cards == 0, "Zero tiered/numbered er-card-* prototypes exist (flat 8-card roster only)")
-
-  local legacy_data = prototypes.item["er-engineering-data"]
-  assert_true(legacy_data ~= nil and legacy_data.type == "tool" and legacy_data.hidden == true,
-    "Legacy er-engineering-data preserved safely as hidden tool (zero nil deletion)")
 
   -- 1B. Tick-0 Mechanical Card Hand-Craftability & Multi-Route Shared Process Machines
   local mech_card_rec = prototypes.recipe["er-card-mechanical"]
@@ -336,12 +334,11 @@ function M.run_static_audit(assert_true, tlog)
   assert_true(#bad_cards == 0, "All 59 canonical technologies match exact discipline science card sets (" .. table.concat(bad_cards, ", ") .. ")")
   assert_true(#bad_ancestors == 0, "Every technology unlocks all required discipline cards in its strict ancestors (" .. table.concat(bad_ancestors, ", ") .. ")")
 
-  -- Check that ZERO active non-hidden technologies in non-SA consume legacy vanilla bottles
+  -- Base technologies use discipline cards in the absence of Space Age.
   if not is_sa then
     local bottle_set = {}
     for _, p in ipairs(VANILLA_BASE_PACKS) do bottle_set[p] = true end
     bottle_set["space-science-pack"] = true
-    bottle_set["er-engineering-data"] = true
     local leaked_techs = {}
     for tname, tproto in pairs(prototypes.technology) do
       if not tproto.hidden and tproto.enabled then
@@ -352,7 +349,7 @@ function M.run_static_audit(assert_true, tlog)
         end
       end
     end
-    assert_true(#leaked_techs == 0, "Zero active non-SA technologies consume legacy sequential bottles (" .. table.concat(leaked_techs, ", ") .. ")")
+    assert_true(#leaked_techs == 0, "No non-SA research uses base science packs (" .. table.concat(leaked_techs, ", ") .. ")")
   end
 
   -- Verify [CORE] Rocket-Victory subgraph (`er-launch-complex` + ancestors == 22 nodes)
@@ -379,6 +376,8 @@ function M.run_static_audit(assert_true, tlog)
 
   -- Verify oil-free coal-gasification route ALSO achieves full [CORE] rocket self-sufficiency!
   progression.run_oil_free(assert_true)
+  tech_progression.run(assert_true)
+  tech_links.run(assert_true)
 end
 
 -- ============================================================================
@@ -426,8 +425,8 @@ function M.setup_live_rigs(surface, assert_true)
     name = "er-research-center", position = { 85.5, -12.5 },
     direction = defines.direction.north, force = rf
   }, assert_true)
-  lab_idle.insert({ name = "er-card-mechanical", count = 20 })
-  assert_true(rf.add_research("er-continuous-logistics"), "Fresh force queued er-continuous-logistics (10x M)")
+  lab_idle.insert({ name = "er-card-mechanical", count = 5 })
+  assert_true(rf.add_research("er-continuous-logistics"), "Fresh force queued er-continuous-logistics (5x M)")
   rigs.rf = rf
   rigs.lab_idle = lab_idle
 

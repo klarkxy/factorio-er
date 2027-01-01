@@ -18,9 +18,7 @@ local milestones = {
   { id = "first_rocket_launch",         page = "endgame" }
 }
 
-local known = {
-  first_joint_trial_victory = true
-}
+local known = {}
 for _, entry in ipairs(milestones) do
   known[entry.id] = true
 end

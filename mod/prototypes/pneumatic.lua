@@ -3,8 +3,6 @@
 --   1. er-blower (2x2 mechanical centrifugal blower -> open 4-way 2x6 plume)
 --   2. er-electric-fan (2x2 250 kW electric axial fan -> open 4-way 2x8 plume)
 --   3. er-cooling-fin (1x1 porous heat-pipe radiator, 50 kJ/°C, max_temp = 1200 °C)
--- Retired Prototype (kept hidden in data.raw for save-copy migration safety only):
---   - er-air-duct (piped airflow retired; never craftable and never channels airflow at runtime)
 
 local gfx = require("prototypes.sounds_and_sprites")
 local works = require("prototypes.works")
@@ -150,41 +148,5 @@ data:extend({
     working_sound = gfx.working_sound("pneumatic")
   },
 
-  -- Retired Legacy Prototype: er-air-duct (hidden & inert; airflow is strictly 4-way open-space propagation)
-  {
-    type = "simple-entity-with-owner",
-    name = "er-air-duct",
-    hidden = true,
-    hidden_in_factoriopedia = true,
-    icons = gfx.icons("er-air-duct", "pneumatic"),
-    flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { mining_time = 0.1, result = "iron-plate", count = 1 },
-    max_health = 100,
-    collision_box = { { -0.4, -0.4 }, { 0.4, 0.4 } },
-    selection_box = { { -0.5, -0.5 }, { 0.5, 0.5 } },
-    picture = gfx.entity_sprite_4way("er-air-duct", 1, 1)
-  },
-
   er_cooling_fin
 })
-
--- Standalone fallback items (no-op when prototypes/items.lua loads first)
-for i, id in ipairs({
-  "er-blower",
-  "er-electric-fan",
-  "er-cooling-fin"
-}) do
-  if not data.raw.item[id] then
-    data:extend({
-      {
-        type = "item",
-        name = id,
-        icons = gfx.icons(id, "pneumatic"),
-        subgroup = "er-pneumatic",
-        order = string.format("c%02d[%s]", i, id),
-        place_result = id,
-        stack_size = 50
-      }
-    })
-  end
-end

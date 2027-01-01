@@ -159,11 +159,6 @@ local ENTITY_SPECS = {
     role = "flywheel", kind = "flywheel", ports = THROUGH_3X3_PORTS
   },
 
-  -- Deprecated v0.1.0 conductors (kept for save & sandbox migration safety)
-  ["er-shaft-corner"]   = { role = "conductor", kind = "legacy_conductor", drag_nm = energy.SHAFT_DRAG_NM, ports = ALL_4WAY_1X1_PORTS },
-  ["er-shaft-junction"] = { role = "conductor", kind = "legacy_conductor", drag_nm = energy.SHAFT_DRAG_NM, ports = ALL_4WAY_1X1_PORTS },
-  ["er-power-splitter"] = { role = "conductor", kind = "legacy_conductor", drag_nm = energy.SHAFT_DRAG_NM, ports = ALL_4WAY_1X1_PORTS },
-
   -- Pass-Through Powered Inserters (#21, #23)
   ["er-mechanical-inserter"] = {
     role = "inserter", kind = "inserter", tau = 1.5, ports = THROUGH_1X1_WE_PORTS
@@ -172,7 +167,7 @@ local ENTITY_SPECS = {
     role = "inserter", kind = "inserter", tau = 2.0, ports = THROUGH_1X1_WE_PORTS
   },
 
-  -- Dynamic Generator & Consumers (incl. forward-compatible Wave 1C/2C/3C hooks)
+  -- Generator and shaft-driven loads
   ["er-generator"] = {
     rotor_anim = "er-generator-rotor", rotor_frames = 24,
     role = "generator", kind = "generator", tau_max = 150.0, ports = THROUGH_3X3_PORTS
@@ -1083,18 +1078,11 @@ local function rebuild_networks(tick)
         flywheel_tau = 0,
         flywheel_joules = 0,
         flywheel_capacity_j = 0,
-        -- Backwards-compatible summary fields read by power.lua / UI / tests
+        -- Shared shaft telemetry for the power system, operator displays and tests
         available_rpm = 0,
-        allocated_per_machine = 0,
         active_count = 0,
         ready_count = 0,
         consumer_count = 0,
-        generator_count = 0,
-        flywheel_count = 0,
-        total_gen_demand = 0,
-        total_gen_allocated = 0,
-        flywheel_needs_charge = false,
-        has_downstream_demand = false,
         potential_steam_rpm = 0
       }
 
@@ -1172,8 +1160,6 @@ local function rebuild_networks(tick)
       table.sort(net.turrets)
       table.sort(net.gearboxes)
       net.consumer_count = #net.consumers
-      net.generator_count = #net.generators
-      net.flywheel_count = #net.flywheels
       if #net.nodes > 0 then
         net.surface_index = nodes[net.nodes[1]].entity.surface_index
       end
@@ -1280,7 +1266,6 @@ function M.update(tick, dt_ticks)
       net.root_rpm = 0
       net.speed_alpha = 0
       net.available_rpm = 0
-      net.allocated_per_machine = 0
       net.active_count = 0
       net.ready_count = 0
       for i = 1, #net.subshafts do
@@ -1521,12 +1506,14 @@ function M.update(tick, dt_ticks)
         end
       end
 
-      -- Survey Generators (demand-driven)
-      local total_gen_req_legacy_rpm = 0
+      -- Any electrical demand can wake a metered source. The torque solve
+      -- below still accounts for each generator at its local shaft speed.
+      local generator_demand = false
       for i = 1, #net.generators do
         local gn = nodes[net.generators[i]]
-        if gn and gn.entity.valid then
-          total_gen_req_legacy_rpm = total_gen_req_legacy_rpm + math.max(0, gn.gen_demand_rpm or 0)
+        if gn and gn.entity.valid and (gn.gen_demand_rpm or 0) > 0 then
+          generator_demand = true
+          break
         end
       end
 
@@ -1534,7 +1521,7 @@ function M.update(tick, dt_ticks)
         or (tau_inserters_ref > 1e-4)
         or has_unprimed_inserters
         or (#active_turrets > 0)
-        or (total_gen_req_legacy_rpm > 0)
+        or generator_demand
         or ( sim_dt_sec > 0 and fw_needs_charge )
 
       -- ----------------------------------------------------------------------
@@ -1599,20 +1586,15 @@ function M.update(tick, dt_ticks)
             n.last_tau_out = src_tau
 
           elseif sp.kind == "motor" then
-            if n.ext_tau ~= nil then
-              src_rpm0 = n.ext_rpm0 or sp.rpm0
-              if has_active_work and not ent.disabled_by_control_behavior then
-                -- GUI solves may occur between power samples. Cap the offer
-                -- again so two solves cannot spend the same electric buffer.
-                src_tau = math.min(n.ext_tau,
-                  energy.motor_electric_to_torque_nm(ent.energy / eval_dt_sec, src_rpm0))
-                metered_sources[#metered_sources + 1] = {
-                  node = n, kind = sp.kind, rated_w = KAPPA * src_rpm0 * src_tau
-                }
-              end
-            else
-              local avail_mech_w = math.max(0, n.external_rpm or 0) * energy.WATTS_PER_RPM
-              src_tau = math.min(sp.tau, avail_mech_w / (KAPPA * src_rpm0))
+            src_rpm0 = n.ext_rpm0 or sp.rpm0
+            if n.ext_tau ~= nil and has_active_work and not ent.disabled_by_control_behavior then
+              -- GUI solves may occur between samples. Cap the offer again so
+              -- two solves cannot spend the same electric buffer.
+              src_tau = math.min(n.ext_tau,
+                energy.motor_electric_to_torque_nm(ent.energy / eval_dt_sec, src_rpm0))
+              metered_sources[#metered_sources + 1] = {
+                node = n, kind = sp.kind, rated_w = KAPPA * src_rpm0 * src_tau
+              }
             end
             n.last_rpm_out = (src_tau > 0) and src_rpm0 or 0
             n.last_tau_out = src_tau
@@ -1973,16 +1955,13 @@ function M.update(tick, dt_ticks)
       shaft_motion.update(net, nodes, subshafts, ENTITY_SPECS, root_rpm, tick, motion_phase + nid)
 
       -- Apply allocated mechanical power to Generators (strictly energy-conserving!)
-      local total_gen_alloc_legacy_rpm = 0
       for i = 1, #gen_entries do
         local ge = gen_entries[i]
         local local_rpm = ge.sub.rpm
         local actual_tau = ge.tau_local -- already slowed through ge.sub.rpm
         local absorbed_mech_w = KAPPA * local_rpm * actual_tau
-        local eq_legacy_rpm = absorbed_mech_w / energy.WATTS_PER_RPM
-        ge.node.gen_allocated_rpm = eq_legacy_rpm
+        ge.node.gen_allocated_rpm = absorbed_mech_w / energy.WATTS_PER_RPM
         ge.node.gen_allocated_tau = actual_tau
-        total_gen_alloc_legacy_rpm = total_gen_alloc_legacy_rpm + eq_legacy_rpm
       end
 
       -- Apply C++ fluid-segment refill/clear to Pass-Through Mechanical Inserter rows
@@ -2033,7 +2012,6 @@ function M.update(tick, dt_ticks)
 
       -- Apply rigid sub-shaft speed to Consumers (ZERO `-99.99%` local_effect leak!)
       local active_machines = 0
-      local sum_active_rpm = 0
 
       for i = 1, #net.consumers do
         local u = net.consumers[i]
@@ -2047,7 +2025,6 @@ function M.update(tick, dt_ticks)
           ms.rpm = ms.active and local_rpm or 0
           if ms.active then
             active_machines = active_machines + 1
-            sum_active_rpm = sum_active_rpm + local_rpm
           end
           if sp.kind == "crafter" or sp.kind == "drill" or sp.kind == "lab" then
             apply_consumer_speed(ent, ms, local_rpm, sim_dt_sec)
@@ -2067,13 +2044,8 @@ function M.update(tick, dt_ticks)
       net.flywheel_joules = fw_total_j
       net.flywheel_capacity_j = fw_cap_j
       net.available_rpm = root_rpm
-      net.allocated_per_machine = (active_machines > 0) and (sum_active_rpm / active_machines) or root_rpm
       net.active_count = active_machines
       net.ready_count = ready_count
-      net.total_gen_demand = total_gen_req_legacy_rpm
-      net.total_gen_allocated = total_gen_alloc_legacy_rpm
-      net.flywheel_needs_charge = fw_needs_charge
-      net.has_downstream_demand = (tau_inserters_ref > 1e-4) or has_unprimed_inserters or (#active_turrets > 0)
       net.potential_steam_rpm = pot_steam_w / energy.WATTS_PER_RPM
 
       if milestones and milestones.trigger and active_machines >= 2 then
@@ -2117,23 +2089,11 @@ function M.on_configuration_changed()
       M.on_built(ent)
     end
   end
-  -- Migrate legacy stored_rpm_s flywheels -> Joules & scrub any legacy v0.1.0 -99.99% local_effect
   for _, node in pairs(mech.nodes) do
     local spec = ENTITY_SPECS[node.name]
     if spec then
       node.role = spec.role
       node.kind = spec.kind
-    end
-    if node.name == "er-flywheel" and node.stored_joules == nil then
-      node.stored_joules = math.min(FLYWHEEL_MAX_JOULES, (node.stored_rpm_s or 0) * energy.WATTS_PER_RPM)
-    end
-    local ent = node.entity
-    if ent and ent.valid and spec and (spec.kind == "crafter" or spec.kind == "drill" or spec.kind == "lab") then
-      local fx = ent.local_effect
-      if fx and fx.speed and fx.speed <= -0.99 then
-        ent.local_effect = nil
-        ent.disabled_by_script = true
-      end
     end
   end
   mech.dirty = true
@@ -2156,9 +2116,7 @@ function M.on_built(entity)
     manual_engaged = true,
     last_engaged = true,
     gear_ratio_mode = "torque_2_1",
-    splitter_mode = "50/50",
     stored_joules = 0,
-    external_rpm = 0,
     gen_demand_rpm = 0,
     gen_allocated_rpm = 0,
     gen_allocated_tau = 0,
@@ -2292,7 +2250,7 @@ function M.on_settings_pasted(event)
 end
 
 -- ============================================================================
--- Cross-System Peer APIs (v1 compatible + Master Design Spec §6.3 v2)
+-- Shaft telemetry, torque offers and demand
 -- ============================================================================
 
 function M.get_machine_rpm(unit_number)
@@ -2317,14 +2275,6 @@ function M.get_shaft_state(unit_number)
     ug_partner = node.ug_partner,
     gear_ratio_mode = node.gear_ratio_mode
   }
-end
-
-function M.set_external_rpm_source(unit_number, rpm)
-  local mech = get_mech()
-  local node = mech.nodes[unit_number]
-  if node then
-    node.external_rpm = math.max(0, rpm or 0)
-  end
 end
 
 function M.set_external_source(unit_number, rpm0, tau)

@@ -35,10 +35,6 @@ local function get_he()
 end
 
 local function clear_renders(he)
-  if not he.render_ids then
-    he.render_ids = {}
-    return
-  end
   for i = 1, #he.render_ids do
     local obj = he.render_ids[i]
     if obj and obj.valid then
@@ -82,8 +78,8 @@ local function has_adjacent_cooling_fin(entity)
   local max_y = math.ceil(box.right_bottom.y)
   local near = grid.get_units_in_rect(entity.surface_index, min_x, min_y, max_x, max_y)
   for i = 1, #near do
-    local e = er.entities[near[i]]
-    if e and e.valid and e.name == "er-cooling-fin" then
+    local rec = er.entities[near[i]]
+    if rec and rec.name == "er-cooling-fin" and rec.entity and rec.entity.valid then
       return true
     end
   end
@@ -177,15 +173,12 @@ local function get_recipe_req_mev(entity)
   local recipe = entity.get_recipe()
   if not recipe then return nil, nil end
   local rname = recipe.name or ""
-  if rname == "er-high-energy-matrix" or rname == "er-engineering-data"
-     or rname:find("high-energy", 1, true)
-     or rname:find("matrix", 1, true)
-     or rname:find("engineering-data", 1, true) then
+  if rname:find("high-energy", 1, true) or rname:find("matrix", 1, true) then
     return HIGH_ENERGY_REQ_MEV, rname
   end
   if recipe.products then
     for _, prod in ipairs(recipe.products) do
-      if prod.name == "er-high-energy-matrix" or prod.name == "er-engineering-data" then
+      if prod.name == "er-high-energy-matrix" then
         return HIGH_ENERGY_REQ_MEV, rname
       end
     end
@@ -758,7 +751,8 @@ function M.bind(runtime_bus)
   bus = runtime_bus
 end
 
-function M.on_init()
+function M.on_configuration_changed()
+  -- Beam paths and recipe requirements depend on the active prototypes.
   get_he().dirty = true
 end
 

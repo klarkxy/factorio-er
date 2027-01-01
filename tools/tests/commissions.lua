@@ -197,10 +197,10 @@ local function boundaries(p)
   C.on_configuration_changed{}
   flow(100, 100)
   poll(p)
-  assert(t.job.a == 2 and t.job.b == 3, "Migration lost progress or added stock")
+  assert(t.job.a == 2 and t.job.b == 3, "Configuration change lost progress or added stock")
   fill() fill() fill()
   assert(not t.job and t.records.grid.level == 2)
-  ok("Rush reset, offline pause, configuration migration and two-grade promotion")
+  ok("Rush reset, offline pause, configuration change and two-grade promotion")
 
   click(p, "lower")
   click(p, "lower")
@@ -249,7 +249,7 @@ local function boundaries(p)
   f.research_all_technologies()
   C.on_player_joined_game{ player_index = p.index }
   assert(not find(p.gui.screen.er_comm_window, "er_comm_topic_expo"))
-  milestones.trigger(f, "first_joint_trial_victory")
+  milestones.trigger(f, "first_rocket_launch")
   C.on_player_joined_game{ player_index = p.index }
   assert(find(p.gui.screen.er_comm_window, "er_comm_topic_expo"))
   er.defense = { towers = {} }
