@@ -6,11 +6,10 @@ The [prototype audit](../../mod/scenarios/er-tests/audit.lua) defines the invent
 
 | Class | Count | Scope |
 | --- | ---: | --- |
-| Placeable ER entities | 98 | 76 active industrial, shared-process, nuclear/fusion (`er-fission-reactor`, `er-fusion-reactor`), bio-industry (`er-bioreactor`), 4-building modular aerospace launch complex (`er-rocket-assembly-bay`, `er-propellant-umbilical`, `er-launch-control-station`, `er-launch-pad`), 8-way optics, unconditional byproduct-disposal (`er-solid-incinerator`, `er-flare-stack`, `er-effluent-evaporator`), scrap-shredding (`er-scrap-recycler`), shaft-driven defense (`er-mechanical-turret`) & research buildings (retired `er-air-duct`, `er-shaft-corner`, `er-shaft-junction`, `er-power-splitter`, `er-joint-trial-hub` hidden for migration safety), 10 ONI-style zero-code control and instrumentation entities, 6 macro-transport stations and vehicles, 5 modular defense installations (`er-steam-turret`, `er-prism-tower`, `er-cryo-turret`, `er-fire-control-center`, `er-heavy-artillery`), plus the engineered rock embankment |
-| ER inventory items | 187 | 98 active placement items (+5 hidden retired migration items), 3 modular aerospace & orbital items (`er-rocket-stage`, `er-orbital-payload`, `er-orbital-telemetry`, +1 hidden internal `er-launch-pad-part`), 8 flat discipline science cards (+1 hidden legacy `er-engineering-data`), 10 non-mineral universal intermediates, 5 industrial engineering modules (`er-mod-*`), 11 fixed-recipe optional specialty alloys & materials, 4 solid byproducts (`er-slag`, `er-mineral-tailings`, `er-ash`, `er-bio-waste`), 24 solid raw and composite resource items (including `er-quartz-sand`), 1 terrain excavation capsule, 1 water-rail planner (`er-shipping-lane`), 1 aviation fuel, 2 ammunition items, 4 suits and 14 equipment items |
+| Active buildings | See below | [Prototype audit](../../mod/scenarios/er-tests/audit.lua) counts each placeable item once. |
 | Fluids | 12 | Three melts, coolant, conditioned rocket propellant (`er-conditioned-propellant`), reflux vapor, coal gas (`er-coal-gas`), natural gas, mineral brine, industrial wastewater (`er-wastewater`), acid leach effluent (`er-acid-effluent`), plus hidden virtual `er-mech-drive` |
-| Authored recipes | 325 | Active multi-route industrial, nuclear/fusion, bio-industry, catalytic fine chemistry, aerospace launch complex, modular defense, composite-mineral, byproduct-disposal, closed-loop recycling, specialty-alloy, industrial-module, card, control, terrain, transport & equipment recipes (+ hidden deprecated migration stubs), excluding generated `-recycling` and `-barrel` suffixes |
-| Active ER technologies | 73 | 59 canonical cross-disciplinary DAG nodes in [tech_catalog.lua](../../mod/prototypes/tech_catalog.lua) & [technologies.lua](../../mod/prototypes/technologies.lua) (including `er-oni-automation`, `er-sequence-control`, `er-maritime-shipping` & `er-aviation-logistics`), 3 ordnance nodes in [defense.lua](../../mod/prototypes/defense.lua), 11 field & vehicle gear nodes in [armor.lua](../../mod/prototypes/armor.lua) (+16 hidden zero-edge v0.1.0 migration stubs) |
+| Authored recipes | Per preset | Export active recipes with the [economy tool](../../tools/balance/README.md). |
+| Active ER technologies | 73 | 59 canonical cross-disciplinary DAG nodes in [tech_catalog.lua](../../mod/prototypes/tech_catalog.lua) & [technologies.lua](../../mod/prototypes/technologies.lua) (including `er-oni-automation`, `er-sequence-control`, `er-maritime-shipping` & `er-aviation-logistics`), 3 ordnance nodes in [defense.lua](../../mod/prototypes/defense.lua), 11 field & vehicle gear nodes in [armor.lua](../../mod/prototypes/armor.lua) |
 
 ## Entities
 
@@ -61,9 +60,6 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 | `er-precision-lathe` | 精密车铣床 | 3×3 | `assembling-machine` |
 | `er-research-center` | 综合研究中心 | 3×3 | `lab` |
 | `er-mechanical-turret` | 轴驱机炮塔 | 2×2 | `ammo-turret` |
-| `er-shaft-corner` *(retired / hidden)* | 转角传动轴（已合并隐藏） | 1×1 | `simple-entity-with-owner` |
-| `er-shaft-junction` *(retired / hidden)* | 四通传动轴节（已合并隐藏） | 1×1 | `simple-entity-with-owner` |
-| `er-power-splitter` *(retired / hidden)* | 动力分配器（已退役隐藏） | 1×1 | `simple-entity-with-owner` |
 
 ### Pneumatic
 
@@ -74,7 +70,6 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 | `er-blower` | 机械鼓风机 | 2×2 | `assembling-machine` *(passive, 2 mod slots)* |
 | `er-electric-fan` | 电动鼓风机 | 2×2 | `assembling-machine` *(250 kW, 2 mod slots)* |
 | `er-cooling-fin` | 散热鳍片 | 1×1 | `heat-pipe` |
-| `er-air-duct` *(retired / hidden)* | 旧版导风管（已退役隐藏） | 1×1 | `simple-entity-with-owner` |
 
 ### Metallurgy
 
@@ -189,7 +184,6 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 | `er-propellant-umbilical` | 推进剂加注脐带塔 | 3×3 | `assembling-machine` |
 | `er-launch-control-station` | 发射测控与遥测中心 | 3×3 | `assembling-machine` |
 | `er-launch-pad` | 模块化重型发射台 | 9×9 | `rocket-silo` |
-| `er-joint-trial-hub` *(retired / hidden)* | 地面联合运行科研中心（已退役隐藏） | 5×5 | `assembling-machine` |
 
 ### Defense
 
@@ -261,7 +255,6 @@ All **34 natural resources** on Nauvis are finite and depletable (`infinite = fa
 | `er-mod-catalyst-bed` | 结构化催化床层组件 | `module` |
 | `er-mod-precision-metrology` | 精密在线测控组件 | `module` |
 | `er-card-mechanical` .. `er-card-control` | 八大学科科研卡（M/A/T/F/H/E/O/C） | `tool` |
-| `er-engineering-data` | 工程数据卡（隐藏兼容项） | `tool` |
 | `er-induction-magazine` | 电磁脉冲弹匣 | `ammo` |
 | `er-pulse-rocket` | 电弧脉冲火箭弹 | `ammo` |
 | `er-canal-excavator-charge` | 运河开凿装药 | `capsule` |
@@ -316,7 +309,7 @@ Suits have independent recipes. Personal armors (`armor` + `er-engineering-grid`
 
 ## Science cards
 
-[Cards](../../mod/prototypes/cards.lua) styles the **8 flat, tierless discipline science cards** (`ToolPrototype`, `durability = 1`, `stack_size = 200`, `subgroup = "er-science-cards"`). Each card has `>= 2` multi-route recipes crafted inside shared industrial process machines (`er-mechanical-assembler`, `er-precision-lathe`, `er-crusher-screener`, `er-central-smelter`, `er-blast-furnace`, `er-rolling-mill`, `er-induction-heater`, `er-heat-exchanger`, `chemical-plant`, `er-magnetic-sorter`, `er-optical-processor`), with **zero** single-purpose card-only factories. `er-card-mechanical` is unlocked and hand-craftable at tick 0; the remaining 7 discipline cards unlock via native `research_trigger` engineering-practice milestones (`er-practice-*`). Legacy `er-engineering-data` and vanilla sequential science packs remain safely registered (`hidden = true`) so old saves, `? quality`, and `? space-age` load without prototype deletion errors.
+[Cards](../../mod/prototypes/cards.lua) styles the **8 flat, tierless discipline science cards** (`ToolPrototype`, `durability = 1`, `stack_size = 200`, `subgroup = "er-science-cards"`). Each card has `>= 2` multi-route recipes crafted inside shared industrial process machines (`er-mechanical-assembler`, `er-precision-lathe`, `er-crusher-screener`, `er-central-smelter`, `er-blast-furnace`, `er-rolling-mill`, `er-induction-heater`, `er-heat-exchanger`, `chemical-plant`, `er-magnetic-sorter`, `er-optical-processor`), with **zero** single-purpose card-only factories. `er-card-mechanical` is unlocked and hand-craftable at tick 0; the remaining 7 discipline cards unlock via native `research_trigger` engineering-practice milestones (`er-practice-*`). The vanilla science-pack prototypes remain registered for expansion compatibility.
 
 | Code · Discipline | Prototype ID | Practice Unlock | Shared Production Routes |
 | --- | --- | --- | --- |
@@ -333,19 +326,7 @@ The Unified Research Center (`er-research-center`, `3×3` `lab`) accepts all 8 `
 
 ## Recipes
 
-[Recipe definitions](../../mod/prototypes/recipes.lua) include wood and stone fallbacks for inland startup. Continuous logistics opens belts and through-shaft inserters. Hydraulic engineering opens waterwheels. Forced airflow opens blowers. The two `er-crush-*-ore` recovery recipes accept four mineral tailings and four ordinary ore, returning five ore. The fifth unit requires an external tailings stream. Plain ore can go directly to the furnace.
-
-### Three ways to make engineering data
-
-Each icon carries a machine badge. Times are base recipe seconds, before machine speed and productivity.
-
-| Recipe | Machine | Inputs | Cards / seconds |
-| --- | --- | --- | --- |
-| `er-shaft-endurance-test` | `er-mechanical-assembler` | 1 precision frame, 6 gears, 3 advanced circuits | 1 / 18 |
-| `er-optical-engineering-data` | `er-optical-processor` | 1 precision frame, 3 advanced circuits, 6 copper cables | 1 / 10 |
-| `er-beam-engineering-data` | `er-particle-target` | 1 high-energy matrix, 1 processing unit, 2 advanced circuits | 4 / 8 |
-
-The shaft recipe starts the data supply before particle research. The word `endurance` in its ID refers to card production. Joint trials have three tiers and no endurance mode.
+[Recipe definitions](../../mod/prototypes/recipes.lua) keep a single five-stone recipe for each starter hearth. Continuous logistics opens belts, underground belts, mechanical splitters and through-shaft inserters. Water power opens waterwheels. Mechanical transmission opens canal charges. Forced airflow opens blowers. Ore recovery needs four mineral tailings and four ordinary ore to return five ore. Plain ore can go directly to the furnace.
 
 ### Process recipe lookup
 
@@ -366,13 +347,16 @@ Construction, suits, grid items and ammo use their item IDs. The following group
 | Particle processing | `er-beam-enrich-steel`, `er-beam-enrich-uranium`, `er-beam-high-energy-matrix` |
 | Terrain engineering | `er-rock-embankment`, `er-canal-excavator-charge`, `er-canal-excavator-charge-explosive` |
 | Aerospace launch complex | `er-rocket-stage`, `er-rocket-stage-aluminum` (`2×`), `er-rocket-stage-titanium` (`3×`), `er-condition-propellant`, `er-condition-propellant-cryo` (`2×`), `er-orbital-payload`, `er-decode-orbital-telemetry`, `er-telemetry-hardware-recovery`, plus hidden fixed `er-launch-pad-integration` |
-| Joint trial *(legacy hidden)* | Nine hidden `er-joint-trial-t{tier}-p{phase}` recipes and three combined `er-joint-trial-tier-{tier}` recipes kept solely for v0.1.0 save-copy migration safety. |
 
 ## Research
 
-[tech_catalog.lua](../../mod/prototypes/tech_catalog.lua) and [technologies.lua](../../mod/prototypes/technologies.lua) define the **59-node cycle-free cross-disciplinary technology DAG** (`Rank 1..12`), while [vanilla_overhaul.lua](../../mod/prototypes/vanilla_overhaul.lua) and [data-updates.lua](../../mod/data-updates.lua) reconcile kept vanilla and DLC (`? quality`, `? elevated-rails`, `? space-age`) technologies after DLC `data-updates.lua` runs. Every technology consumes **strictly** the science cards matching its engineering disciplines (`M, T, A, F, H, E, O, C`).
+[tech_catalog.lua](../../mod/prototypes/tech_catalog.lua) and [technologies.lua](../../mod/prototypes/technologies.lua) define the **59-node cycle-free cross-disciplinary technology DAG** (`Rank 1..12`), while [vanilla_overhaul.lua](../../mod/prototypes/vanilla_overhaul.lua) and [data-updates.lua](../../mod/data-updates.lua) reconcile kept vanilla and DLC (`? quality`, `? elevated-rails`, `? space-age`) technologies after DLC `data-updates.lua` runs. Engineering research consumes cards from the relevant disciplines (`M, T, A, F, H, E, O, C`). Expansion research retains its off-world science packs.
 
-### Core Rocket-Victory Subgraph (`[CORE]`, 22 Nodes)
+<a id="ground-route"></a>
+
+### Core Rocket-Victory Subgraph (22 nodes)
+
+See [research progression](PROGRESSION.md) and the [current budget](../BALANCE.en.md). The catalog is authoritative for individual costs. The [native export](../../tools/balance/industry/control.lua) also includes remapped third-party and expansion technologies.
 
 Following direct prerequisites back from `er-launch-complex` yields **exact 22 `[CORE]` technologies** (including 5 native `research_trigger` practice unlocks: `er-practice-thermal`, `er-practice-material`, `er-practice-fluid`, `er-practice-chemical`, `er-practice-electrical`). The `[CORE]` subgraph consumes **zero** `er-card-optical` (`O`) or `er-card-control` (`C`), requires **zero** circuit/ONI control technologies, **zero** deep specialty alloys, and **zero** optional advanced megastructure tracks (`er-continuous-metallurgy`, `er-cryogenic-engineering`, `er-superconductivity`, `er-vacuum-metallurgy`, `er-semiconductor-lithography`, `er-fine-polymer-chemistry`, `er-industrial-biotech`, `er-particle-acceleration`, `er-nuclear-fusion`). Both crude-oil and oil-free coal-gasification (`er-distill-coal-tar` -> `er-coal-gas`) routes satisfy full rocket self-sufficiency in [progression.lua](../../mod/scenarios/er-tests/progression.lua) and [tech_production_test.lua](../../mod/scenarios/er-tests/tech_production_test.lua).
 
@@ -380,7 +364,7 @@ Following direct prerequisites back from `er-launch-complex` yields **exact 22 `
 
 | Technology | Cost or trigger | Direct prerequisites | Unlock or effect |
 | --- | --- | --- | --- |
-| `er-ammunition-rolling` | 80 × 20 s · MAT | `er-continuous-metallurgy`, `er-early-defense` | `er-roll-piercing-rounds` |
+| `er-ammunition-rolling` | 80 × 20 s · MAT | `er-continuous-metallurgy`, `military-2` | `er-roll-piercing-rounds` |
 | `er-induction-ammunition` | 220 × 25 s · MAE | `er-superconductivity`, `er-early-defense` | `er-induction-magazine` |
 | `er-pulse-rocketry` | 320 × 30 s · MAHE | `er-particle-acceleration`, `rocketry`, `er-early-defense` | `er-pulse-rocket` |
 | `er-work-suit` | 60 × 15 s · MT | `er-electrification`, `er-practice-material`, `er-flywheel-storage` | Suit (`6×6`), thermal pack, flywheel cell and servo boots |

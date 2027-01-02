@@ -1,13 +1,6 @@
 -- Factorio: Megastructures — Mechanical Domain Prototypes (Issues #20 & #21)
--- Active entities (16 in PR-1a; remaining 4 shared machines land in #24/#26/#34):
---   Prime Movers: er-hand-crank, er-windmill, er-large-windmill, er-waterwheel,
---                 er-combustion-engine, er-steam-engine, er-high-pressure-turbine
---   Transmission & Inertia: er-shaft (16-mask auto-connecting), er-underground-shaft,
---                           er-gearbox, er-clutch, er-flywheel
---   Pass-Through Logistics & Machines: er-mechanical-inserter, er-long-mechanical-inserter,
---                                      er-mechanical-drill, er-mechanical-assembler
--- Deprecated compatibility entities (hidden from player UI):
---   er-shaft-corner, er-shaft-junction, er-power-splitter
+-- Common drives, shaft equipment, production machines and the research center.
+-- One shaft handles straight runs, turns, branches and intersections.
 
 local gfx = require("prototypes.sounds_and_sprites")
 local works = require("prototypes.works")
@@ -62,9 +55,6 @@ for _, direction in ipairs({ "n", "e", "s", "w" }) do
     rotor_animations[#rotor_animations+1] = works.rotor(id, id .. "-rotor-" .. direction)
   end
 end
-
--- Old saves may briefly retain this name until the first mechanical sample.
-rotor_animations[#rotor_animations + 1] = works.rotor("er-windmill", "er-windmill-rotor")
 
 for _, id in ipairs({"er-combustion-engine", "er-steam-engine", "er-flywheel", "er-generator",
                        "er-electric-motor", "er-blower", "er-electric-fan", "er-hand-crank", "er-large-windmill", "er-high-pressure-turbine"}) do
@@ -445,6 +435,8 @@ data:extend({
     resource_categories = { "basic-solid" },
     mining_speed = 0.5,
     resource_searching_radius = 2.49,
+    -- Let the engine draw the actual coverage for cursor previews and placed drills.
+    radius_visualisation_picture = table.deepcopy(data.raw["mining-drill"]["electric-mining-drill"].radius_visualisation_picture),
     vector_to_place_result = { 0, -1.85 },
     module_slots = 2,
     energy_usage = "1W",
@@ -513,49 +505,6 @@ data:extend({
     icons = gfx.icons("er-combustion-engine", "mechanical"),
     subgroup = "er-mechanical",
     order = "z[er-internal-combustion-cycle]"
-  },
-
-  -- ==========================================================================
-  -- Deprecated Legacy v0.1.0 Entities (hidden; mine back into unified er-shaft)
-  -- ==========================================================================
-  {
-    type = "simple-entity-with-owner",
-    name = "er-shaft-corner",
-    icons = gfx.icons("er-shaft-corner", "mechanical"),
-    flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { mining_time = 0.1, result = "er-shaft" },
-    max_health = 100,
-    hidden = true,
-    hidden_in_factoriopedia = true,
-    collision_box = { { -0.4, -0.4 }, { 0.4, 0.4 } },
-    selection_box = { { -0.5, -0.5 }, { 0.5, 0.5 } },
-    picture = gfx.entity_sprite_4way("er-shaft-corner", 1, 1)
-  },
-  {
-    type = "simple-entity-with-owner",
-    name = "er-shaft-junction",
-    icons = gfx.icons("er-shaft-junction", "mechanical"),
-    flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { mining_time = 0.1, result = "er-shaft" },
-    max_health = 120,
-    hidden = true,
-    hidden_in_factoriopedia = true,
-    collision_box = { { -0.4, -0.4 }, { 0.4, 0.4 } },
-    selection_box = { { -0.5, -0.5 }, { 0.5, 0.5 } },
-    picture = gfx.entity_sprite_4way("er-shaft-junction", 1, 1)
-  },
-  {
-    type = "simple-entity-with-owner",
-    name = "er-power-splitter",
-    icons = gfx.icons("er-power-splitter", "mechanical"),
-    flags = { "placeable-neutral", "placeable-player", "player-creation" },
-    minable = { mining_time = 0.15, result = "er-shaft" },
-    max_health = 150,
-    hidden = true,
-    hidden_in_factoriopedia = true,
-    collision_box = { { -0.4, -0.4 }, { 0.4, 0.4 } },
-    selection_box = { { -0.5, -0.5 }, { 0.5, 0.5 } },
-    picture = gfx.entity_sprite_4way("er-power-splitter", 1, 1)
   },
 
   -- 17. ER Mechanical Crusher & Screener (3x3 shared mineral & material crushing/screening machine, W/E shaft)

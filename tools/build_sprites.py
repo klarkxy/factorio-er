@@ -7,7 +7,7 @@ slices quadrants along dynamic zero-alpha gutters, removes stray disconnected sp
 normalizes/downsamples in premultiplied-alpha space with Lanczos + crisp Factorio unsharp mask,
 generates Factorio ground drop-shadows (<id>-shadow.png),
 generates 4-way directional variants (<id>-n/-e/-s/-w.png + shadows),
-builds all 59 64x64 icons, 11 256x256 technology icons, and the port overlays,
+builds item and technology icons plus the port overlays,
 writes mod/graphics/manifest.json, and runs strict automated RGBA validation on every asset.
 """
 
@@ -27,6 +27,11 @@ from typing import Any
 import numpy as np
 from PIL import Image, ImageFilter
 
+if __package__:
+    from .art import icon_manifest
+else:
+    from art import icon_manifest
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = Path(r"H:\Temp\factorio-er\art-raw")
 GRAPHICS_DIR = REPO_ROOT / "mod" / "graphics"
@@ -39,7 +44,7 @@ PX_PER_TILE = 64
 HR_SCALE = 0.5
 
 # ---------------------------------------------------------------------------
-# Canonical Frozen Asset Registry (50 Entities, 4 Items, 5 Fluids, 11 Techs)
+# Source sheet registry (45 entities, 3 items, 5 fluids, 11 technologies)
 # ---------------------------------------------------------------------------
 
 # (entity_id, domain, tile_w, tile_h, source_file, quadrant_or_full, fill_ratio)
@@ -51,21 +56,17 @@ ENTITIES: list[tuple[str, str, int, int, str, str, float]] = [
     ("er-heat-boiler", "thermal", 3, 2, "sheet_e01_thermal.png", "BL", 0.94),
     ("er-thermal-accumulator", "thermal", 3, 3, "sheet_e01_thermal.png", "BR", 0.93),
     ("er-waste-heat-recoverer", "thermal", 2, 2, "sheet_e02_thermal_pneumatic.png", "TR", 0.93),
-    # Mechanical (10)
+    # Mechanical (7)
     ("er-waterwheel", "mechanical", 3, 3, "sheet_e03_mech_machines.png", "TL", 0.94),
     ("er-mechanical-assembler", "mechanical", 3, 3, "sheet_e03_mech_machines.png", "BL", 0.95),
     ("er-mechanical-drill", "mechanical", 3, 3, "sheet_e03_mech_machines.png", "BR", 0.95),
     ("er-steam-engine", "mechanical", 3, 3, "sheet_e03_mech_machines.png", "TR", 0.95),
     ("er-shaft", "mechanical", 1, 1, "sheet_e04_mech_shafts1.png", "TR", 0.97),
-    ("er-shaft-corner", "mechanical", 1, 1, "sheet_e04_mech_shafts1.png", "BL", 0.97),
-    ("er-shaft-junction", "mechanical", 1, 1, "sheet_e04_mech_shafts1.png", "BR", 0.97),
     ("er-clutch", "mechanical", 1, 1, "sheet_e05_mech_pneu_small.png", "TL", 0.97),
-    ("er-power-splitter", "mechanical", 1, 1, "sheet_e05_mech_pneu_small.png", "TR", 0.97),
     ("er-flywheel", "mechanical", 3, 3, "sheet_e04_mech_shafts1.png", "TL", 0.95),
-    # Pneumatic (4)
+    # Pneumatic (3)
     ("er-blower", "pneumatic", 2, 2, "sheet_e02_thermal_pneumatic.png", "BL", 0.94),
     ("er-electric-fan", "pneumatic", 2, 2, "sheet_e02_thermal_pneumatic.png", "BR", 0.94),
-    ("er-air-duct", "pneumatic", 1, 1, "sheet_e05_mech_pneu_small.png", "BL", 0.97),
     ("er-cooling-fin", "pneumatic", 1, 1, "sheet_e05_mech_pneu_small.png", "BR", 0.93),
     # Metallurgy (4)
     ("er-blast-furnace", "metallurgy", 4, 4, "hero_blast_furnace.png", "FULL", 0.94),
@@ -103,16 +104,13 @@ ENTITIES: list[tuple[str, str, int, int, str, str, float]] = [
     ("er-bending-magnet", "highenergy", 3, 3, "sheet_e12_highenergy2.png", "TR", 0.94),
     ("er-beam-extractor", "highenergy", 3, 3, "sheet_e12_highenergy2.png", "BL", 0.94),
     ("er-particle-target", "highenergy", 3, 3, "sheet_e12_highenergy2.png", "BR", 0.93),
-    # Endgame (1)
-    ("er-joint-trial-hub", "endgame", 5, 5, "hero_joint_trial_hub.png", "FULL", 0.94),
 ]
 
 ITEMS_AND_FLUIDS: list[tuple[str, str, str, str]] = [
-    # Items (4)
+    # Items (3)
     ("er-precision-frame", "item", "sheet_if1_items.png", "TL"),
     ("er-superconducting-wire", "item", "sheet_if1_items.png", "TR"),
     ("er-high-energy-matrix", "item", "sheet_if1_items.png", "BL"),
-    ("er-engineering-data", "item", "sheet_if1_items.png", "BR"),
     # Fluids (5)
     ("er-molten-iron", "fluid", "sheet_if2_fluids1.png", "TL"),
     ("er-molten-copper", "fluid", "sheet_if2_fluids1.png", "TR"),
@@ -287,6 +285,7 @@ def build_static_sprites_manifest() -> dict[str, dict[str, Any]]:
             "height": 64,
             "is_shadow": True,
         }
+    sprites.update(icon_manifest.generated())
     return sprites
 
 
@@ -731,7 +730,7 @@ def build_all() -> dict[str, Any]:
         "technologies": {},
     }
 
-    # 1. Build all 50 Entities + Shadows + Directional Variants + 50 Entity Icons
+    # 1. Entity bodies, shadows, directional variants and inventory icons
     print(f"Building {len(ENTITIES)} canonical entities, shadows, directional variants, and entity icons...")
     for entity_id, domain, tile_w, tile_h, src_file, region, fill_ratio in ENTITIES:
         raw_subj = extract_subject_rgba(src_file, region)
@@ -783,7 +782,7 @@ def build_all() -> dict[str, Any]:
             "height": 64,
         }
 
-    # 2. Build Custom Item (4) & Fluid (5) 64x64 Icons
+    # 2. Item and fluid icons (64x64)
     print(f"Building {len(ITEMS_AND_FLUIDS)} custom item & fluid 64x64 icons...")
     for icon_id, kind, src_file, region in ITEMS_AND_FLUIDS:
         icon_path = ICONS_DIR / f"{icon_id}.png"
@@ -890,14 +889,11 @@ def build_all() -> dict[str, Any]:
 # Edge tiles containing a visible connector or heading mark. Each tuple starts
 # at the north side and walks clockwise around a north-facing machine.
 EDGE_TILES = {
-    "shaft-corner": (1, 1, 0, 0),
-    "power-splitter": (1, 1, 1, 1),
     "clutch": (1, 1, 1, 1),
     "beam-combiner": (1, 1, 1, 1),
     "beam-splitter": (1, 1, 1, 1),
     "blower": (3, 3, 3, 3),
     "electric-fan": (3, 0, 0, 0),
-    "air-duct": (1, 0, 0, 0),
     "rolling-mill": (2, 2, 0, 2),
     "heat-boiler": (2, 2, 2, 1),
     "heat-exchanger": (0, 5, 0, 5),
@@ -949,6 +945,7 @@ def validate_full_bleed_png(
 
 
 def validate_all(manifest: dict[str, Any]) -> int:
+    icon_manifest.verify(manifest["sprites"])
     checked = 0
     validated_paths: set[Path] = set()
     directional = directional_ids()
@@ -1213,6 +1210,8 @@ def main() -> int:
     mode.add_argument("--ports-only", action="store_true", help="Rebuild from tracked sprites and tools/art/bodies (Node 18+, ImageMagick 7).")
     mode.add_argument("--pilot", action="store_true", help="Rebuild deterministic Blender 5.2 3D real-motion pilot sprite sheets.")
     mode.add_argument("--validate-only", action="store_true", help="Only validate existing generated PNGs (including pilot sheets).")
+    mode.add_argument("--refresh-icon-manifest", action="store_true",
+                      help="Regenerate inventory and research registrations after checking all PNGs.")
     args = parser.parse_args()
 
     if args.pilot:
@@ -1220,11 +1219,17 @@ def main() -> int:
         validate_pilot_manifest()
         return 0
 
-    if args.validate_only or args.ports_only:
+    if args.validate_only or args.ports_only or args.refresh_icon_manifest:
         with open(MANIFEST_PATH, "r", encoding="utf-8") as f:
             manifest = json.load(f)
-        if args.validate_only:
+        if args.refresh_icon_manifest:
+            icon_manifest.refresh(manifest["sprites"])
+        if args.validate_only or args.refresh_icon_manifest:
             validate_all(manifest)
+            if args.refresh_icon_manifest:
+                contents = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
+                if contents != MANIFEST_PATH.read_text(encoding="utf-8"):
+                    MANIFEST_PATH.write_text(contents, encoding="utf-8")
             return 0
     else:
         manifest = build_all()

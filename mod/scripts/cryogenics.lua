@@ -33,9 +33,7 @@ local MAX_PASSIVE_DT_SEC = 2.0
 local FLUID_PROP_CACHE = {}
 
 local function get_cryo()
-  local cryo = er_storage.ensure().cryogenics
-  if type(cryo.fusion_reactors) ~= "table" then cryo.fusion_reactors = {} end
-  return cryo
+  return er_storage.get().cryogenics
 end
 
 local function get_fluid_props(name)
@@ -538,12 +536,7 @@ function M.bind(runtime_bus)
   bus = runtime_bus
 end
 
-function M.on_init()
-  er_storage.ensure()
-end
-
 function M.on_configuration_changed()
-  er_storage.ensure()
   FLUID_PROP_CACHE = {}
 end
 
@@ -1158,8 +1151,8 @@ function M.get_inspector_data(unit_number, localised)
     local hot_label = T("cr-reject", "Hot Reject Temp")
     local hot_value = energy.format_temp(hp.hot_temp)
     if localised then
-      -- Both pump recipes put the hot stream last (box 3 or 4). The legacy
-      -- remote value defaults to 200°C even with an empty steam outlet.
+      -- Both pump recipes put the hot stream last (box 3 or 4). Show the
+      -- actual outlet or recipe target even when the remote reading is 200°C.
       local count = e.fluids_count or 0
       local hot = count >= 3 and e.get_fluid(count)
       if hot and hot.amount > 0 then

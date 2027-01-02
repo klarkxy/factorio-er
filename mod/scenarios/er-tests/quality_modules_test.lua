@@ -8,6 +8,12 @@ local M = {}
 
 local API = "engineering_revolution"
 local OX = 275
+local HOPPERS = { "er-quality-hopper-2", "er-quality-hopper", "er-quality-hopper-4" }
+-- Only load the scenario-local copy in base games, where it binds no events.
+local disabled_hoppers
+if not script.active_mods.quality then
+  disabled_hoppers = require("__engineering-revolution__/scripts/quality_hopper")
+end
 
 local N = defines.direction.north
 local E = defines.direction.east
@@ -81,20 +87,22 @@ function M.run_static_audit(assert_true, assert_near, tlog)
   tlog(string.format("=== PR-2d (#27): Industrial Modules, Zero-Beacon & Quality Hopper Audit (quality=%s) ===",
     tostring(has_quality)))
 
-  -- 1A. All 5 industrial modules exist, unlocked by `er-industrial-modules`, with exact effects
-  local mod_tech = prototypes.technology["er-industrial-modules"]
-  local unlocked_set = {}
-  for _, eff in ipairs((mod_tech and mod_tech.effects) or {}) do
-    if eff.type == "unlock-recipe" and eff.recipe then
-      unlocked_set[eff.recipe] = true
-    end
-  end
-
+  -- 1A. The metrology module improves quality only with the optional expansion.
   for _, mname in ipairs(FIVE_MODULES) do
-    local iproto = prototypes.item[mname]
-    local rproto = prototypes.recipe[mname]
-    assert_true(iproto ~= nil and iproto.type == "module" and rproto ~= nil and unlocked_set[mname] == true,
-      string.format("Module %s exists as type='module' and is unlocked by er-industrial-modules", mname))
+    local expected = has_quality and mname == "er-mod-precision-metrology"
+      and "quality-module" or "er-industrial-modules"
+    local owners = {}
+    for name, tech in pairs(prototypes.technology) do
+      if not tech.hidden then
+        for _, effect in ipairs(tech.effects or {}) do
+          if effect.type == "unlock-recipe" and effect.recipe == mname then owners[#owners + 1] = name end
+        end
+      end
+    end
+    local item, recipe = prototypes.item[mname], prototypes.recipe[mname]
+    assert_true(item and item.type == "module" and recipe and not recipe.enabled
+      and #owners == 1 and owners[1] == expected,
+      string.format("Module %s is unlocked only by %s", mname, expected))
   end
 
   local bearing_fx = prototypes.item["er-mod-high-speed-bearing"].module_effects
@@ -114,15 +122,19 @@ function M.run_static_audit(assert_true, assert_near, tlog)
   assert_near(cat_fx.productivity or 0, 0.15, 1e-4, "er-mod-catalyst-bed productivity = +15%")
   assert_near(cat_fx.speed or 0, 0.15, 1e-4, "er-mod-catalyst-bed speed = +15%")
 
+  for _, name in ipairs(HOPPERS) do
+    local proto = prototypes.entity[name]
+    assert_true(proto and proto.type == "container" and proto.hidden and not prototypes.item[name],
+      "Hopper inventory survives configuration changes without exposing a buildable item: " .. name)
+  end
+  assert_true((prototypes.item["er-hopper-cap"] ~= nil) == has_quality,
+    "Only active Quality feeders need the filter sentinel")
+
   local metro_fx = prototypes.item["er-mod-precision-metrology"].module_effects
   if has_quality then
     assert_near(bearing_fx.quality or 0, -0.015, 1e-4, "Quality mode: er-mod-high-speed-bearing quality = -1.5%")
     assert_near(metro_fx.quality or 0, 0.035, 1e-4, "Quality mode: er-mod-precision-metrology quality = +3.5%")
     assert_near(metro_fx.speed or 0, -0.10, 1e-4, "Quality mode: er-mod-precision-metrology speed = -10%")
-    assert_true(prototypes.entity["er-quality-hopper"] ~= nil
-      and prototypes.entity["er-quality-hopper-2"] ~= nil
-      and prototypes.entity["er-quality-hopper-4"] ~= nil,
-      "Quality mode: footprint-matched hidden er-quality-hopper* prototypes exist")
     assert_true(prototypes.recipe["er-bearing"].on_crafted_event ~= nil
       and prototypes.recipe["electronic-circuit"].on_crafted_event ~= nil
       and prototypes.recipe["steel-plate"].on_crafted_event ~= nil,
@@ -135,10 +147,6 @@ function M.run_static_audit(assert_true, assert_near, tlog)
     assert_near(metro_fx.speed or 0, 0.15, 1e-4, "Pure Base mode: er-mod-precision-metrology fallback speed = +15%")
     assert_near(metro_fx.consumption or 0, -0.10, 1e-4, "Pure Base mode: er-mod-precision-metrology fallback consumption = -10%")
     assert_true((metro_fx.quality or 0) == 0, "Pure Base mode: er-mod-precision-metrology has 0 quality effect")
-    assert_true(prototypes.entity["er-quality-hopper"] == nil
-      and prototypes.entity["er-quality-hopper-2"] == nil
-      and prototypes.entity["er-quality-hopper-4"] == nil,
-      "Pure Base mode: ZERO er-quality-hopper* prototypes defined")
     assert_true(remote.call(API, "get_hopper_count") == 0,
       "Pure Base mode: ZERO runtime hoppers spawned")
   end
@@ -160,6 +168,33 @@ function M.run_static_audit(assert_true, assert_near, tlog)
     end
   end
   assert_true(#beacon_leaks == 0, "Zero-Beacon rule: all ER machines have uses_beacon_effects == false")
+end
+
+-- Simulate the callback after Factorio has converted inventory stacks to normal.
+-- The companion storage belongs to this scenario, never to the running mod.
+local function check_disabled_hopper(surface, machine, check)
+  local pos = machine.position
+  check(surface.count_entities_filtered{name = HOPPERS, position = pos, radius = 0.2} == 0,
+    "Base assembly does not spawn a hidden feeder")
+  local hopper = assert(surface.create_entity{
+    name = "er-quality-hopper", position = pos, force = machine.force, raise_built = false
+  })
+  assert(hopper.insert{name = "iron-plate", count = 9} == 9)
+  local records = { [machine.unit_number] = { entity = machine, hopper = hopper } }
+  local state = { quality_hoppers = { by_machine = records, starved = {}, pending_quality = {} } }
+  disabled_hoppers.bind({ storage = { get = function() return state end } })
+  disabled_hoppers.on_configuration_changed()
+  disabled_hoppers.on_configuration_changed()
+  local returned = 0
+  for _, drop in pairs(surface.find_entities_filtered{type = "item-entity", position = pos, radius = 5}) do
+    local stack = drop.stack
+    if stack and stack.valid_for_read and stack.name == "iron-plate" then
+      returned = returned + stack.count
+      drop.destroy()
+    end
+  end
+  check(not hopper.valid and not next(state.quality_hoppers.by_machine) and returned == 9,
+    "Disabling Quality releases exactly nine plates once and removes the feeder")
 end
 
 -- ============================================================================
@@ -211,6 +246,7 @@ function M.setup(surface, assert_true, assert_near, tlog)
   do
     local test_asm = place(surface, { name = "er-mechanical-assembler", position = { -6.5, 4.5 }, direction = N }, assert_true)
     test_asm.set_recipe("er-bearing")
+    if not has_quality then check_disabled_hopper(surface, test_asm, assert_true) end
     local bb_before = test_asm.bounding_box
     local minv = test_asm.get_module_inventory()
     assert_true(minv ~= nil and #minv == 2, "er-mechanical-assembler has 2 module slots")

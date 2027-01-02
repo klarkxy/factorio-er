@@ -1,11 +1,9 @@
--- Factorio: Megastructures — Aerospace Launch Complex & Legacy Joint-Trial Migration Prototypes (#38)
+-- Factorio: Megastructures — Aerospace Launch Complex (#38)
 -- Active Modular Launch Complex Entities (4):
 --   1. er-rocket-assembly-bay     (5x5 assembling-machine, 1.5 MW, 4 module slots, W/E fluid ports)
 --   2. er-propellant-umbilical    (3x3 rotatable assembling-machine, 600 kW, 2 module slots, Wx2 in -> N propellant out)
 --   3. er-launch-control-station  (3x3 assembling-machine, 500 kW + R/G wire telemetry, arms er-launch-pad within 24 tiles)
 --   4. er-launch-pad              (9x9 rocket-silo, modular stages + piped er-conditioned-propellant + payload -> Ground Victory!)
--- Legacy Migration-Safe Prototype (1, hidden):
---   *  er-joint-trial-hub         (5x5 assembling-machine, hidden & retired from victory path; kept for v0.1.0 save safety)
 
 local gfx = require("prototypes.sounds_and_sprites")
 local works = require("prototypes.works")
@@ -211,47 +209,5 @@ data:extend({
 
   -- 4. Modular Heavy Launch Pad (9x9 rocket-silo) + Heavy-Lift Rocket Vehicle
   pad_rocket,
-  launch_pad,
-
-  -- Legacy v0.1.0 Ground Joint-Run Trial Hub (kept hidden for save-copy migration & scenario compatibility)
-  {
-    type = "assembling-machine",
-    name = "er-joint-trial-hub",
-    icons = gfx.icons("er-joint-trial-hub", "endgame"),
-    flags = STANDARD_FLAGS,
-    hidden = true,
-    hidden_in_factoriopedia = true,
-    minable = { mining_time = 0.5, result = "er-joint-trial-hub" },
-    max_health = 1000,
-    collision_box = { { -2.2, -2.2 }, { 2.2, 2.2 } },
-    selection_box = { { -2.5, -2.5 }, { 2.5, 2.5 } },
-    crafting_categories = { "er-joint-trial" },
-    crafting_speed = 1.0,
-    energy_usage = "5MW",
-    energy_source = {
-      type = "electric",
-      usage_priority = "secondary-input",
-      emissions_per_minute = { pollution = 4 }
-    },
-    fluid_boxes = {
-      {
-        production_type = "input",
-        volume = 1000,
-        pipe_connections = {
-          { flow_direction = "input", direction = defines.direction.west, position = { -2, -1 } }
-        }
-      },
-      {
-        production_type = "input",
-        volume = 1000,
-        pipe_connections = {
-          { flow_direction = "input", direction = defines.direction.east, position = { 2, -1 } }
-        }
-      }
-    },
-    allowed_effects = ALLOWED_EFFECTS,
-    effect_receiver = standard_effect_receiver(),
-    graphics_set = gfx.crafting_graphics_set("er-joint-trial-hub", 5, 5),
-    working_sound = gfx.working_sound("endgame")
-  }
+  launch_pad
 })

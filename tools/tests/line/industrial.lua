@@ -7,6 +7,14 @@ local I = defines.inventory
 local TECH, CARD = "er-continuous-logistics", "er-card-mechanical"
 local LOGISTICS = { "transport-belt", "underground-belt", "splitter", "er-mechanical-inserter" }
 local SITE = { { -2, 55 }, { 26, 80 } }
+local START = {
+  ["construction-robot"] = 10, ["repair-pack"] = 10,
+  ["er-windmill"] = 1, ["er-shaft"] = 6, ["er-mechanical-drill"] = 1,
+  ["er-firebox"] = 1, ["er-heat-pipe"] = 2, ["er-basic-smelter"] = 1
+}
+local COLD_BATCH = 13
+local WOOD, REFUEL = 3, 4
+local HOUR = 60 * 60 * 60
 local function pos(x, y) return { x = 8 + x, y = 60 + y } end
 local function report(fmt, ...) log("[LINE] t=" .. game.tick .. " " .. string.format(fmt, ...)) end
 local function normal(name) return { name = name, quality = "normal" } end
@@ -56,7 +64,40 @@ local function verify_logistics(force, enabled)
   for _, name in ipairs(LOGISTICS) do assert(force.recipes[name].enabled == enabled, name) end
 end
 
-local function begin(p)
+-- Count the actual recipe batches, including rod leftovers shared between
+-- cards and replacement shafts. The native character still crafts every item.
+local function plan(force)
+  local tech = force.technologies[TECH]
+  local packs = tech.research_unit_ingredients
+  assert(#packs == 1 and packs[1].name == CARD and packs[1].amount == 1 and tech.research_unit_count == 5,
+    "Continuous logistics must cost exactly five mechanical cards at default research cost")
+  local cards = tech.research_unit_count * packs[1].amount
+  report("continuous logistics: %d units at %.1f seconds each", tech.research_unit_count, tech.research_unit_energy / 60)
+  -- One shaft each for the drill and lab, five more to reach the two arms.
+  local need = { ["er-shaft"] = 1 + 1 + 5 - START["er-shaft"] }
+  local function batches(name, quantity)
+    local recipe = force.recipes[name]
+    local product = recipe.products[1]
+    assert(product.name == name and product.amount > 0, "Unexpected product for " .. name)
+    local n = math.ceil(quantity / product.amount)
+    for _, ingredient in ipairs(recipe.ingredients) do
+      local key = ingredient.name
+      need[key] = (need[key] or 0) + n * ingredient.amount
+    end
+    return n
+  end
+  batches("er-research-center", 1)
+  assert(batches(CARD, cards) == cards, "Expected one mechanical card per hand craft")
+  batches("iron-chest", 1)
+  local belts = batches("transport-belt", 4)
+  batches("er-mechanical-inserter", 2)
+  local shafts = batches("er-shaft", need["er-shaft"])
+  batches("iron-gear-wheel", need["iron-gear-wheel"])
+  batches("er-iron-rod", need["er-iron-rod"])
+  return {cards = cards, iron = need["iron-plate"], copper = need["copper-plate"], shafts = shafts, belts = belts}
+end
+
+local function begin(p, recovery, soak)
   assert(remote.interfaces.freeplay and remote.call("freeplay", "get_init_ran"))
   if p.controller_type == defines.controllers.cutscene then p.exit_cutscene() end
   assert(p.character and p.controller_type == defines.controllers.character and not p.cheat_mode)
@@ -65,8 +106,22 @@ local function begin(p)
   local s, inv = p.surface, p.get_main_inventory()
   assert(s.count_tiles_filtered{area = SITE, collision_mask = "water_tile"} == 0)
   assert(not s.can_place_entity{name = "er-waterwheel", position = pos(4.5, 0.5), force = p.force})
-  assert(count(inv, "construction-robot") == 10 and count(inv, "repair-pack") == 10
-    and inv.get_item_count() == 20, "Unexpected starter materials")
+  local total = 0
+  local shafts, pipes = count(inv, "er-shaft"), count(inv, "er-heat-pipe")
+  report("starter inventory: %d shafts, %d heat pipes", shafts, pipes)
+  if shafts ~= START["er-shaft"] or pipes ~= START["er-heat-pipe"] then
+    local created, ship = remote.call("freeplay", "get_created_items"), remote.call("freeplay", "get_ship_items")
+    report("first player after crash: created %d shafts/%d pipes, ship %d shafts/%d pipes, recovery=%s",
+      created["er-shaft"] or 0, created["er-heat-pipe"] or 0, ship["er-shaft"] or 0, ship["er-heat-pipe"] or 0,
+      tostring(recovery))
+  end
+  -- Check actual post-crash inventory. The native scenario can debit items
+  -- that appear in both created_items and ship_items from the first player.
+  for name, n in pairs(START) do
+    assert(count(inv, name) == n, string.format("Expected %d %s in starter inventory, got %d", n, name, count(inv, name)))
+    total = total + n
+  end
+  assert(inv.get_item_count() == total, "Expected only the starter kit, bots and repair packs")
   assert(p.get_inventory(I.character_armor)[1].name == "er-starter-suit")
   verify_logistics(p.force, false)
   assert(not p.force.technologies["er-practice-thermal"].researched)
@@ -78,8 +133,11 @@ local function begin(p)
     end
   end
   assert(ship and #wrecks > 1, "Expected the freeplay ship and debris")
-  report("freeplay %s, dry worksite, empty material inventory, %d salvage containers", s.name, #wrecks)
-  storage.industry = { phase = "stone", wrecks = wrecks }
+  local bill = plan(p.force)
+  report("freeplay %s, dry worksite (8,60), starter kit, no raw materials, %d salvage containers", s.name, #wrecks)
+  report("target: %d mechanical cards, %d iron plates, %d copper plates including automation", bill.cards, bill.iron, bill.copper)
+  storage.industry = { phase = recovery and "recover" or "wood", wrecks = wrecks, bill = bill,
+    soak = soak, recovery = recovery and { step = 1 } or nil }
 end
 
 -- Native mining_state includes character mining time and resource depletion.
@@ -101,81 +159,166 @@ local function mine(p, st, resource)
   error("No accessible " .. (resource or "trees") .. " near spawn")
 end
 
-local function gather(p, st)
-  local inv = p.get_main_inventory()
-  if st.phase == "stone" and count(inv, "stone") >= 126 then
-    p.mining_state = { mining = false }
-    st.target, st.phase = nil, "wood"
-    report("hand mined %d stone", count(inv, "stone"))
-  elseif st.phase == "wood" and count(inv, "wood") >= 84 then
-    -- Start the eight fallback crafts while chopping fuel.
-    craft(p, "er-windmill-wood-fallback", 2)
-    craft(p, "er-shaft-wood-fallback", 9)
-    craft(p, "er-mechanical-drill-wood-fallback", 1)
-    craft(p, "er-firebox-stone-fallback", 2)
-    craft(p, "er-basic-smelter-stone-fallback", 2)
-    craft(p, "er-heat-pipe-stone-fallback", 2)
-    craft(p, "er-research-center-wood-fallback", 1)
-    craft(p, "er-hand-crank-wood-fallback", 1)
-    craft(p, "wooden-chest", 1)
-    st.phase = "fuel"
-  elseif st.phase == "fuel" and count(inv, "wood") >= 240 then
-    p.mining_state = { mining = false }
-    p.selected = nil
-    st.target, st.phase = nil, "build"
-    report("hand gathered wood for all eight fallbacks and %d wood fuel", count(inv, "wood"))
-    return
+local function gathered(p, st, name, amount)
+  if count(p.get_main_inventory(), name) < amount then
+    if name == "wood" then mine(p, st) else mine(p, st, name) end
+    return false
   end
-  mine(p, st, st.phase == "stone" and "stone" or nil)
+  p.mining_state = {mining = false}
+  p.selected, st.target = nil, nil
+  return true
+end
+
+-- Optional zero-link run. Set aside any starting shafts and pipes, then
+-- hand-mine and rebuild both stacks without ever touching the wreckage.
+local START_MATERIALS = {{"wood", 6}, {"iron-ore", 10}, {"copper-ore", 4}}
+local function recover(p, st)
+  local inv, r = p.get_main_inventory(), st.recovery
+  local task = START_MATERIALS[r.step]
+  if task then
+    if gathered(p, st, task[1], task[2]) then r.step = r.step + 1 end
+  elseif not r.box then
+    if not r.queued then
+      craft(p, "wooden-chest", 1)
+      r.queued = true
+    elseif p.crafting_queue_size == 0 then
+      assert(p.teleport(pos(-1, 4)))
+      r.box = build(p, "wooden-chest", -1.5, 7.5)
+      for _, name in ipairs({"er-shaft", "er-heat-pipe"}) do
+        local n = count(inv, name)
+        if n > 0 then move(inv, chest(r.box), name, n) end
+      end
+      assert(count(inv, "er-shaft") == 0 and count(inv, "er-heat-pipe") == 0)
+      r.sm = build(p, "er-basic-smelter", 2, 7)
+      r.fire = build(p, "er-firebox", 2, 9)
+      move(inv, input(r.sm), "iron-ore", 10)
+      move(inv, r.fire.burner.inventory, "wood", 4)
+      report("recovery: no shafts or pipes; heating hand-mined ore with adjacent starter firebox")
+    end
+  elseif not st.thermal then
+    if not p.force.technologies["er-practice-thermal"].researched then return end
+    assert(count(output(r.sm), "iron-plate") == 10 and p.force.recipes["er-heat-pipe"].enabled)
+    move(output(r.sm), inv, "iron-plate", 10)
+    move(inv, input(r.sm), "copper-ore", 4)
+    st.thermal = true
+    report("thermal practice unlocked on the tenth plate")
+  elseif not r.crafting then
+    if count(output(r.sm), "copper-plate") < 4 then return end
+    move(output(r.sm), inv, "copper-plate", 4)
+    assert(p.can_reach_entity(r.sm) and p.mine_entity(r.sm))
+    assert(p.can_reach_entity(r.fire) and p.mine_entity(r.fire))
+    craft(p, "er-shaft", 3)
+    craft(p, "er-heat-pipe", 2)
+    r.crafting = true
+  elseif p.crafting_queue_size == 0 then
+    -- Quarantine the surplus, so the normal opening must still pay its full bill.
+    move(inv, chest(r.box), "iron-plate", 3)
+    move(inv, chest(r.box), "er-iron-rod", 1)
+    assert(count(inv, "er-shaft") == START["er-shaft"] and count(inv, "er-heat-pipe") == START["er-heat-pipe"])
+    report("recovery: hand crafted all 6 shafts and 2 pipes from 10 iron and 4 copper; surplus stored")
+    st.phase = "wood"
+  end
+end
+
+local function start_drill(p, st)
+  assert(p.teleport(pos(-1, 4)))
+  build(p, "er-windmill", 4.5, 0.5)
+  st.drill_link = build(p, "er-shaft", 2.5, 0.5)
+  st.drill = build(p, "er-mechanical-drill", 0.5, 0.5, D.south)
+  st.box = build(p, "wooden-chest", 0.5, 2.5)
+  assert(chest(st.box).is_empty())
+  st.mining, st.phase = game.tick, "stone"
+  report("starter windmill drives mechanical drill at (8.5,60.5); wooden ore chest empty")
+end
+
+local function gather(p, st)
+  if st.phase == "wood" and gathered(p, st, "wood", 2) then
+    craft(p, "wooden-chest", 1)
+    st.phase = "drill"
+  elseif st.phase == "drill" and p.crafting_queue_size == 0 then
+    start_drill(p, st)
+  elseif st.phase == "stone" and gathered(p, st, "stone", 10) then
+    -- The second hearth is made with the ordinary opening recipes. No metal,
+    -- no salvaged material and no need to unlock heat pipes first.
+    craft(p, "er-firebox", 1)
+    craft(p, "er-basic-smelter", 1)
+    assert(count(p.get_main_inventory(), "stone") == 0)
+    st.phase = "copper"
+  elseif st.phase == "copper" and gathered(p, st, "copper-ore", st.bill.copper) then
+    st.phase = "coal-start"
+  elseif st.phase == "coal-start" and gathered(p, st, "coal", 2) then
+    st.phase = "fuel"
+  elseif st.phase == "fuel" and gathered(p, st, "wood", 2 * WOOD + REFUEL) then
+    st.phase = "build"
+    report("hand mined 10 stone, %d copper ore and 2 coal, gathered wood for firing and restart", st.bill.copper)
+  end
 end
 
 local function assemble(p, st)
   local inv = p.get_main_inventory()
-  assert(count(inv, "er-hand-crank") == 1)
+  assert(count(inv, "er-basic-smelter") == 2 and count(inv, "er-firebox") == 2)
   assert(p.teleport(pos(-1, 4)))
-  build(p, "er-windmill", 4.5, 0.5)
-  build(p, "er-shaft", 2.5, 0.5)
-  st.drill = build(p, "er-mechanical-drill", 0.5, 0.5, D.south)
-  st.box = build(p, "wooden-chest", 0.5, 2.5)
-  assert(chest(st.box).is_empty())
   st.near = build(p, "er-basic-smelter", 2, 7)
   st.fire = build(p, "er-firebox", 2, 9)
   st.far = build(p, "er-basic-smelter", -4, 7)
+  local watts = st.near.prototype.get_max_energy_usage() * 60
+  assert(watts == 90000 and st.near.crafting_speed == 2 and st.far.crafting_speed == 2,
+    "Expected normal-quality 90 kW, speed 2 basic smelters")
+  st.cycle = 60 * p.force.recipes["iron-plate"].energy / st.near.crafting_speed
+  report("basic smelter: %.1f kW, %.1fx, %.1f ticks per plate", watts / 1000, st.near.crafting_speed, st.cycle)
   build(p, "er-heat-pipe", -4.5, 8.5)
   build(p, "er-heat-pipe", -4.5, 9.5)
   st.remote_fire = build(p, "er-firebox", -4, 11)
-  assert(p.teleport(pos(11, 4)))
-  st.lab = build(p, "er-research-center", 10.5, 0.5)
-  st.link = build(p, "er-shaft", 12.5, 0.5)
-  build(p, "er-windmill", 14.5, 0.5)
   assert(p.teleport(pos(-1, 6)))
-  for _, e in ipairs({st.near, st.far, st.fire, st.remote_fire}) do
-    assert(e.temperature == 15 and p.can_reach_entity(e), "Not cold or unreachable: " .. e.name)
-  end
-  for _, fire in ipairs({st.fire, st.remote_fire}) do
-    move(inv, fire.burner.inventory, "wood", 120)
-  end
-  st.started = game.tick
   st.layout = {{key = "near", sm = st.near, fire = st.fire}, {key = "far", sm = st.far, fire = st.remote_fire}}
-  st.phase = "smelt"
-  report("cold start: two 15 C fireboxes, 120 wood each; direct vs two pipes")
+  st.phase = "ore"
+end
+
+local function ignite(p, st)
+  local inv, n = p.get_main_inventory(), st.bill.iron
+  if count(chest(st.box), "iron-ore") < COLD_BATCH * 2 then return end
+  assert(p.can_reach_entity(st.box) and count(inv, "iron-ore") == 0)
+  move(chest(st.box), inv, "iron-ore", COLD_BATCH * 2)
+  report("wind mining: %d iron ore from chest in %d ticks", COLD_BATCH * 2, game.tick - st.mining)
+  -- Feed both cold furnaces before lighting them. Otherwise a fast new
+  -- firebox can finish heating while we are still waiting for the ore.
+  for i, line in ipairs(st.layout) do
+    for _, e in ipairs({line.sm, line.fire}) do
+      assert(e.temperature == 15 and p.can_reach_entity(e), "Not cold or unreachable: " .. e.name)
+    end
+    line.ore = i == 1 and math.floor(n / 2) or math.ceil(n / 2)
+    assert(line.ore >= COLD_BATCH)
+    move(inv, input(line.sm), "iron-ore", COLD_BATCH)
+    move(inv, line.fire.burner.inventory, "coal", 1)
+  end
+  -- Isolate the mine while both furnaces work off the measured batches.
+  assert(p.can_reach_entity(st.drill_link) and p.mine_entity(st.drill_link))
+  st.started, st.phase = game.tick, "smelt"
+  report("cold start: two 15 C fireboxes, one coal each; direct vs two pipes")
 end
 
 local function inspect(e)
   return remote.call("engineering_revolution", "get_entity_info", e.unit_number)
 end
 
+local function check_drill(p, st, elapsed)
+  local n = count(chest(st.box), "iron-ore")
+  if elapsed == 90 then
+    assert(st.drill.disabled_by_script, "Mine still powered without its shaft")
+    st.held_ore = n
+  elseif elapsed == 390 then
+    assert(st.drill.disabled_by_script and st.held_ore == n, "Disconnected drill kept mining")
+    st.drill_link = build(p, "er-shaft", 2.5, 0.5)
+  elseif elapsed > 390 and n > st.held_ore then
+    assert(not st.drill.disabled_by_script)
+    st.drill_resumed = true
+    report("mine stopped for 300 ticks without its shaft; first new ore %d ticks after reconnect", elapsed - 390)
+  end
+end
+
 local function smelt(p, st)
   local inv, t = p.get_main_inventory(), game.tick
-  if not st.ore and count(chest(st.box), "iron-ore") >= 57 then
-    assert(p.can_reach_entity(st.box) and p.can_reach_entity(st.near) and p.can_reach_entity(st.far))
-    move(chest(st.box), inv, "iron-ore", 57)
-    move(inv, input(st.near), "iron-ore", 27)
-    move(inv, input(st.far), "iron-ore", 30)
-    assert(st.near.temperature < 350 and st.far.temperature < 350)
-    st.ore = t
-    report("wind mining: moved 57 iron ore by hand from chest to cold smelters")
-  end
+  if not st.drill_resumed then check_drill(p, st, t - st.started) end
   for _, line in ipairs(st.layout) do
     local sm, burner = line.sm, line.fire.burner
     if not line.hot and sm.temperature >= 350 then
@@ -184,17 +327,14 @@ local function smelt(p, st)
     end
     if not line.first and sm.products_finished > 0 then
       line.first = t
-      assert(st.ore and line.hot)
-      local spent = 120 - count(burner.inventory, "wood")
-      line.used = spent * prototypes.item.wood.fuel_value - burner.remaining_burning_fuel
-      report("%s first plate after %d ticks, %.2f MJ of wood burned", line.key, t - st.started, line.used / 1e6)
-      if sm == st.near then
-        assert(st.far.temperature < 350 and st.far.products_finished == 0)
-        -- Reserve wood for relighting. Let the direct furnace run out on its own.
-        move(st.fire.burner.inventory, inv, "wood", 40)
-      end
-    elseif not line.tenth and sm.products_finished == 10 then
-      line.tenth = t
+      assert(line.hot)
+      line.used = prototypes.item.coal.fuel_value - burner.remaining_burning_fuel
+      report("%s first plate after %d ticks, %.3f MJ of coal burned", line.key, t - st.started, line.used / 1e6)
+    elseif not line.batch and sm.products_finished == COLD_BATCH then
+      assert(count(output(sm), "iron-plate") == COLD_BATCH)
+      line.batch = t
+      report("%s delivered %d plates from one coal at %d ticks, %.3f MJ burned", line.key, COLD_BATCH,
+        t - st.started, (prototypes.item.coal.fuel_value - burner.remaining_burning_fuel) / 1e6)
     end
   end
   local made = st.near.products_finished + st.far.products_finished
@@ -203,25 +343,66 @@ local function smelt(p, st)
     st.thermal = true
     report("thermal practice unlocked on the tenth plate")
   end
-  if made < 45 then return end
-  local a, b = st.layout[1], st.layout[2]
-  assert(a.hot < b.hot and a.first < b.first and a.used < b.used)
-  local near_time, far_time = a.tenth - a.first, b.tenth - b.first
-  assert(math.abs(near_time - far_time) <= 1, "A fully supplied pipe run must sustain the same output")
-  report("two pipes added %d ticks and %.2f MJ to first plate, plates 2-10 took %d vs %d ticks",
-    b.first - a.first, (b.used - a.used) / 1e6, near_time, far_time)
-  assert(st.thermal and made == 45)
-  for _, e in ipairs({st.near, st.far}) do
-    assert(p.can_reach_entity(e))
-    move(output(e), inv, "iron-plate", e.products_finished)
+  if not st.fed then
+    local a, b = st.layout[1], st.layout[2]
+    if not (a.batch and b.batch) then
+      assert(t - st.started < 3600, "One coal must smelt 13 plates from cold, including through two pipes")
+      return
+    end
+    assert(st.drill_resumed, "Drill never resumed after shaft replacement")
+    local rest = st.bill.iron - COLD_BATCH * 2
+    if count(chest(st.box), "iron-ore") < rest then return end
+    assert(a.hot < b.hot and a.first < b.first and a.used < b.used)
+    local near_time, far_time = a.batch - a.first, b.batch - b.first
+    assert(math.abs(near_time - (COLD_BATCH - 1) * st.cycle) <= 1, "Direct heating below rated speed")
+    assert(math.abs(near_time - far_time) <= 1, "A fully supplied pipe run must sustain the same output")
+    report("two pipes added %d ticks and %.3f MJ to first plate, plates 2-%d took %d vs %d ticks",
+      b.first - a.first, (b.used - a.used) / 1e6, COLD_BATCH, near_time, far_time)
+    assert(p.can_reach_entity(st.box))
+    move(chest(st.box), inv, "iron-ore", rest)
+    for _, line in ipairs(st.layout) do
+      move(inv, input(line.sm), "iron-ore", line.ore - COLD_BATCH)
+      move(inv, line.fire.burner.inventory, "wood", WOOD)
+    end
+    st.fed = t
   end
-  assert(count(inv, "iron-plate") == 45)
+  if made < st.bill.iron then return end
+  assert(st.thermal and made == st.bill.iron)
+  for _, line in ipairs(st.layout) do
+    assert(p.can_reach_entity(line.sm) and line.sm.products_finished == line.ore)
+    move(output(line.sm), inv, "iron-plate", line.ore)
+  end
+  assert(count(inv, "iron-plate") == st.bill.iron)
+  move(inv, input(st.far), "copper-ore", st.bill.copper)
+  st.phase = "lab"
+end
+
+local function make_lab(p, st)
+  local inv = p.get_main_inventory()
+  if count(output(st.far), "copper-plate") < st.bill.copper then return end
+  assert(p.can_reach_entity(st.far))
+  move(output(st.far), inv, "copper-plate", st.bill.copper)
   verify_logistics(p.force, false)
-  craft(p, CARD, 10)
-  assert(count(inv, "iron-plate") == 0 and p.force.add_research(TECH))
-  assert(p.teleport(pos(11, 4)))
-  st.science, st.loaded, st.phase = t, 0, "research"
-  report("first 45 smelted plates queued for 10 hand-made mechanical cards")
+  craft(p, "er-research-center", 1)
+  st.phase = "study"
+  report("smelted %d iron and %d copper plates, hand crafting the research center", st.bill.iron, st.bill.copper)
+end
+
+local function study(p, st)
+  local inv, force = p.get_main_inventory(), p.force
+  assert(count(inv, "copper-plate") == 0 and count(inv, CARD) == 0)
+  assert(p.teleport(pos(7, 4)))
+  st.lab = build(p, "er-research-center", 8.5, 0.5)
+  st.link = build(p, "er-shaft", 6.5, 0.5)
+  local before = count(inv, "iron-plate")
+  assert(count(inv, "iron-gear-wheel") == 0 and count(inv, "er-iron-rod") == 0, "Prebuilt card ingredients")
+  craft(p, CARD, st.bill.cards)
+  local paid = before - count(inv, "iron-plate")
+  assert(paid == 13, "Expected five hand-crafted cards to reserve exactly 13 iron plates, got " .. paid)
+  assert(force.add_research(TECH))
+  st.science, st.loaded, st.phase = game.tick, 0, "research"
+  report("queued %d hand-made mechanical cards from %d plates; lab and drill share the original windmill",
+    st.bill.cards, paid)
 end
 
 local function research(p, st)
@@ -245,27 +426,34 @@ local function research(p, st)
   end
   if not st.cut and force.research_progress > 0.1 then
     assert(p.can_reach_entity(st.link) and p.mine_entity(st.link))
-    st.cut = now
+    st.cut, st.cut_ore = now, count(chest(st.box), "iron-ore")
   elseif st.cut and now == st.cut + 90 then
     assert(st.lab.disabled_by_script and inspect(st.lab).status_level == "error")
     st.paused = force.research_progress
   elseif st.cut and now == st.cut + 390 then
     assert(st.paused == force.research_progress and not force.technologies[TECH].researched)
-    st.link = build(p, "er-shaft", 12.5, 0.5)
-    report("shaft cut held research at %.2f%% for 300 ticks; shaft replaced", st.paused * 100)
+    assert(count(chest(st.box), "iron-ore") > st.cut_ore, "The drill branch must keep mining")
+    st.link = build(p, "er-shaft", 6.5, 0.5)
+    st.rejoined = now
+    report("shaft cut held research at %.2f%% for 300 ticks while mining continued; shaft replaced", st.paused * 100)
+  elseif st.rejoined and not st.resumed and force.research_progress > st.paused then
+    assert(not st.lab.disabled_by_script)
+    st.resumed = now
+    report("research resumed after %d ticks", now - st.rejoined)
   end
   if not force.technologies[TECH].researched then return end
-  local stats = force.get_item_production_statistics(p.surface)
-  assert(st.paused and st.loaded == 10 and st.lab.get_item_count(CARD) == 0)
-  assert(stats.get_input_count(normal(CARD)) == 10 and stats.get_output_count(normal(CARD)) == 10)
-  report("completed continuous logistics, ten normal cards made and consumed")
+  local stats, cards = force.get_item_production_statistics(p.surface), st.bill.cards
+  assert(st.resumed and st.loaded == cards and st.lab.get_item_count(CARD) == 0)
+  assert(stats.get_input_count(normal(CARD)) == cards and stats.get_output_count(normal(CARD)) == cards)
+  assert(count(inv, "er-iron-rod") == 1 and count(inv, "iron-gear-wheel") == 0,
+    "Five hand-crafted cards must leave one spare rod and no gears")
+  report("completed continuous logistics, %d normal cards made and consumed", cards)
   verify_logistics(force, true)
-  assert(p.teleport(pos(-1, 6)))
-  assert(st.near.products_finished == 27 and st.far.products_finished == 30)
-  assert(count(output(st.near), "iron-plate") == 0 and p.can_reach_entity(st.far))
-  move(output(st.far), inv, "iron-plate", 12)
-  craft(p, "transport-belt", 2)
+  craft(p, "transport-belt", st.bill.belts)
   craft(p, "er-mechanical-inserter", 2)
+  craft(p, "er-shaft", st.bill.shafts)
+  -- A wooden chest can no longer hold an hour of production at the new speed.
+  craft(p, "iron-chest", 1)
   st.phase = "automate"
 end
 
@@ -275,7 +463,7 @@ local function automate(p, st)
   assert(count(inv, "iron-plate") == 0 and count(inv, "iron-gear-wheel") == 0)
   assert(input(st.near).is_empty() and output(st.near).is_empty())
   assert(p.teleport(pos(-1, 4)))
-  -- Reuse the original drill, furnace and box. No ore or plates are transferred
+  -- Reuse the original drill and furnace. No ore or plates are transferred
   -- after this point. Only the live drill can put ore on this new belt.
   assert(p.can_reach_entity(st.box) and p.mine_entity(st.box))
   build(p, "transport-belt", 0.5, 2.5, D.south)
@@ -284,7 +472,7 @@ local function automate(p, st)
   st.belt = build(p, "transport-belt", 1.5, 4.5, D.east)
   st.loader = build(p, "er-mechanical-inserter", 1.5, 5.5, D.north)
   st.unloader = build(p, "er-mechanical-inserter", 2.5, 5.5, D.south)
-  st.box = build(p, "wooden-chest", 2.5, 4.5)
+  st.box = build(p, "iron-chest", 2.5, 4.5)
   for y = 2.5, 5.5 do build(p, "er-shaft", 4.5, y) end
   build(p, "er-shaft", 3.5, 5.5)
   assert(chest(st.box).is_empty() and st.near.crafting_progress == 0)
@@ -297,7 +485,7 @@ local function automate(p, st)
   end
   st.start_count, st.last_delivery, st.delivered = st.near.products_finished, game.tick, 0
   st.phase = "run"
-  report("automatic: reused miner, box and smelter; all belt, input, output and box slots empty")
+  report("automatic: reused miner and smelter; all belt, input, output and box slots empty")
 end
 
 local function holding(e, name)
@@ -310,6 +498,20 @@ local function verify_wrecks(st)
     assert(wreck.e.valid and wreck.e.health == wreck.hp and serpent.line(chest(wreck.e).get_contents()) == wreck.items,
       "Freeplay wreckage changed")
   end
+end
+
+-- Count both the finished plate waiting in the output and any plate in flight.
+local function verify_production(p, st, delivered)
+  local stats = p.force.get_item_production_statistics(p.surface)
+  local iron = stats.get_input_count(normal("iron-plate"))
+  local copper = stats.get_input_count(normal("copper-plate"))
+  local pending = count(output(st.near), "iron-plate")
+  if holding(st.unloader, "iron-plate") then pending = pending + st.unloader.held_stack.count end
+  local early_iron, early_copper = st.recovery and 10 or 0, st.recovery and 4 or 0
+  assert(copper == st.bill.copper + early_copper)
+  assert(iron + copper == st.near.products_finished + st.far.products_finished + early_iron + early_copper)
+  assert(iron == early_iron + st.bill.iron + delivered + pending, "Plate ledger does not balance")
+  return iron
 end
 
 local function run(p, st)
@@ -354,17 +556,17 @@ local function run(p, st)
     assert(burner.bottlenecks[1]:find("wood", 1, true))
     report("fuel exhausted, %d automatic plates, no delivery for 720 ticks, %s, 0 J", delivered, view.status_text)
     assert(p.can_reach_entity(fire))
-    move(p.get_main_inventory(), fire.burner.inventory, "wood", 40)
+    move(p.get_main_inventory(), fire.burner.inventory, "wood", REFUEL)
     st.refuel, st.at_stop = now, delivered
   elseif st.restarted and delivered >= st.at_stop + 40 then
-    report("sustained %d further automatic deliveries in %d ticks", delivered - st.at_stop - 1, now - st.restarted)
+    local further, duration = delivered - st.at_stop - 1, now - st.restarted
+    assert(further >= 39 and duration <= further * st.cycle / 0.95, "Slow or intermittent output after refueling")
+    report("sustained %d further automatic deliveries in %d ticks", further, duration)
     verify_wrecks(st)
-    local stats = p.force.get_item_production_statistics(p.surface)
-    local plates = stats.get_input_count(normal("iron-plate"))
-    assert(plates == st.near.products_finished + st.far.products_finished and plates == 57 + delivered)
+    local plates = verify_production(p, st, delivered)
     report("PASS %d plates, %d automatic, %d after refuel, wreckage intact, normal quality, no wiring",
       plates, delivered, delivered - st.at_stop)
-    if script.test_arg == "industrial-soak" then
+    if st.soak then
       st.phase = "coal"
     else
       script.finish_test(true)
@@ -372,17 +574,12 @@ local function run(p, st)
   end
 end
 
--- Optional one-hour load test. In the --mode industrial run folder use the
--- same config, mods and fresh.zip with --test-arg industrial-soak --test-ticks 340000.
--- Keep the original miner, belt, arms, smelter and chest throughout the swap.
+-- Optional one-hour load test. Keep the automatic line intact, switching
+-- only from the adjacent wood fire to coal via the two recovered pipes.
 local function reroute(p, st)
+  -- Two stacks cover an hour at 90 kW including the new cold connection.
+  if not gathered(p, st, "coal", 100) then return end
   local inv = p.get_main_inventory()
-  if count(inv, "coal") < 400 then
-    mine(p, st, "coal")
-    return
-  end
-  p.mining_state = {mining = false}
-  p.selected = nil
   assert(p.teleport(pos(-1, 6)))
   assert(st.near.energy == 0 and st.fire.burner.inventory.is_empty())
   assert(st.near.status ~= defines.entity_status.working and inspect(st.near).status_level == "error")
@@ -394,9 +591,12 @@ local function reroute(p, st)
   end
   st.fire = build(p, "er-firebox", 2, 11)
   st.base = count(chest(st.box), "iron-plate")
-  assert(st.base > st.delivered and st.base < 100 and st.fire.temperature == 15)
-  move(inv, st.fire.burner.inventory, "coal", 100)
-  chest(st.box).set_bar(2)
+  assert(st.base > st.delivered and st.fire.temperature == 15)
+  local stack = prototypes.item["iron-plate"].stack_size
+  local slots = math.floor(st.base / stack) + 1
+  st.capacity = slots * stack
+  chest(st.box).set_bar(slots + 1)
+  move(inv, st.fire.burner.inventory, "coal", 50)
   st.swapped, st.phase = game.tick, "soak"
   report("rerouted same furnace through two recovered pipes; switched wood to hand-mined coal at %d plates", st.base)
 end
@@ -407,8 +607,9 @@ local function soak(p, st)
   local fuel, inv = st.fire.burner.inventory, p.get_main_inventory()
   if fuel.is_empty() and count(inv, "coal") > 0 then
     assert(p.can_reach_entity(st.fire))
-    move(inv, fuel, "coal", 100)
-    report("replenished 100 hand-mined coal; %d plates delivered", delivered)
+    local n = math.min(50, count(inv, "coal"))
+    move(inv, fuel, "coal", n)
+    report("replenished %d hand-mined coal; %d plates delivered", n, delivered)
   end
   if not st.first_coal then
     if delivered > st.base then
@@ -419,7 +620,7 @@ local function soak(p, st)
   end
   if not st.blocked then
     if sm.status == defines.entity_status.full_output then
-      assert(delivered == 100 and not output(sm).is_empty())
+      assert(delivered == st.capacity and not output(sm).is_empty())
       st.blocked, st.blocked_count = now, sm.products_finished
       assert(inspect(sm).status_level == "warn")
       report("restricted box saturated at %d plates, furnace stopped with %d plates in output",
@@ -428,38 +629,57 @@ local function soak(p, st)
     return
   end
   if not st.unbarred and now - st.blocked >= 900 then
-    assert(sm.products_finished == st.blocked_count and delivered == 100)
+    assert(sm.products_finished == st.blocked_count and delivered == st.capacity)
     assert(p.can_reach_entity(st.box))
     box.set_bar()
     st.unbarred = now
     report("opened box after 900 ticks with no new production")
-  elseif st.unbarred and not st.cleared and delivered > 100 and sm.products_finished > st.blocked_count then
+  elseif st.unbarred and not st.cleared and delivered > st.capacity and sm.products_finished > st.blocked_count then
     st.cleared = now
     report("automatic unloading and smelting recovered within %d ticks", now - st.unbarred)
   end
-  if now - st.first_coal < 216000 then return end
-  assert(st.cleared and delivered - st.base >= 1050 and sm.status == defines.entity_status.working)
-  local pending = count(output(sm), "iron-plate")
-  if holding(st.unloader, "iron-plate") then pending = pending + st.unloader.held_stack.count end
-  local made = p.force.get_item_production_statistics(p.surface).get_input_count(normal("iron-plate"))
-  assert(made == 57 + delivered + pending and made == sm.products_finished + st.far.products_finished)
+  if st.cleared then
+    if st.sample ~= delivered then st.sample, st.last_delivery = delivered, now end
+    if (now - st.first_coal) % (HOUR / 4) == 0 then
+      report("piped coal: %d ticks, %d additional deliveries", now - st.first_coal, delivered - st.base)
+    end
+    assert(now - st.last_delivery < 720, "Unexpected stall during continuous production")
+  end
+  if now - st.first_coal < HOUR then return end
+  local expected = HOUR / st.cycle
+  assert(st.cleared and delivered - st.base >= 0.95 * expected, "Below 95% of rated one-hour throughput")
+  assert(delivered - st.base <= math.ceil(expected) + 1, "More than one hour of rated output")
+  report("one-hour throughput: %d of %.0f rated plates including blocked output", delivered - st.base, expected)
+  local made = verify_production(p, st, delivered)
   verify_wrecks(st)
-  report("SOAK PASS 216000 ticks on piped coal, delivered %d new plates, %d total in box, %d made",
-    delivered - st.base, delivered, made)
+  report("SOAK PASS %d ticks on piped coal, delivered %d new plates, %d total in box, %d made",
+    now - st.first_coal, delivered - st.base, delivered, made)
   script.finish_test(true)
 end
 
 function M.tick(tick, mode)
-  if (mode ~= "industrial" and mode ~= "industrial-soak") or tick < 15 then return end
+  if tick < 15 then return end
+  local recovery = mode == "industrial-recovery" or mode == "industrial-recovery-soak"
+  local long_run = mode == "industrial-soak" or mode == "industrial-recovery-soak"
+  if not recovery and not long_run and mode ~= "industrial" then return end
   local p = assert(game.get_player(1))
-  if tick == 15 then begin(p) end
+  if tick == 15 then begin(p, recovery, long_run) end
   local st = storage.industry
-  if st.phase == "stone" or st.phase == "wood" or st.phase == "fuel" then
+  if st.phase == "recover" then
+    recover(p, st)
+  elseif st.phase == "wood" or st.phase == "drill" or st.phase == "stone" or st.phase == "copper"
+    or st.phase == "coal-start" or st.phase == "fuel" then
     gather(p, st)
   elseif st.phase == "build" and p.crafting_queue_size == 0 then
     assemble(p, st)
+  elseif st.phase == "ore" then
+    ignite(p, st)
   elseif st.phase == "smelt" then
     smelt(p, st)
+  elseif st.phase == "lab" then
+    make_lab(p, st)
+  elseif st.phase == "study" and p.crafting_queue_size == 0 then
+    study(p, st)
   elseif st.phase == "research" then
     research(p, st)
   elseif st.phase == "automate" and p.crafting_queue_size == 0 then
@@ -471,7 +691,7 @@ function M.tick(tick, mode)
   elseif st.phase == "soak" and tick % 15 == 0 then
     soak(p, st)
   end
-  local limit = mode == "industrial-soak" and 339900 or 49900
+  local limit = st.soak and 339900 or 49900
   if tick >= limit then error("Industrial timeout: " .. st.phase) end
 end
 return M

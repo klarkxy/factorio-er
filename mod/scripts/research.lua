@@ -2,7 +2,7 @@
 -- `er-research-center`, `er-crusher-screener`, and `er-precision-lathe` are driven natively by
 -- `scripts/mechanical.lua`'s rigid-shaft RPM × torque solver (`60 RPM = 1.0x`, `disabled_by_script = true`
 -- with `local_effect = nil` at `0 RPM`). This module reports live shaft RPM and per-minute
--- 8-discipline science card production/consumption on `er-research-center` (and legacy labs).
+-- 8-discipline science card production/consumption for the shaft-driven center and native labs.
 
 local text = require("scripts.util.inspector")
 

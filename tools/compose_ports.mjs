@@ -8,15 +8,12 @@ const shaft = [[1, 0], [3, 0]]
 const cross = [...shaft, [0, 0], [2, 0]]
 const aperture = kind => cross.map(([side]) => [side, 0, kind])
 const ports = {
-  'shaft-corner': [[0, 0], [1, 0]],
   'mechanical-assembler': shaft, 'mechanical-drill': shaft,
   'electric-motor': shaft, generator: shaft, flywheel: shaft,
   'steam-engine': [...shaft, [0, 0, 'steam'], [2, 0, 'steam']],
   'rolling-mill': [...shaft, [0, 0, 'hot']],
   waterwheel: [...shaft, [2, 0], [0, 0, 'shore']],
   clutch: cross,
-  'power-splitter': [...cross, [0, 0, 'priority']],
-  'air-duct': [[0, 0, 'air']],
   blower: [1, 2, 3].flatMap(side => [[side, -.5], [side, .5]]),
   'electric-fan': [],
   'heat-boiler': [[3, -.5, 'water'], [1, .5, 'water'], [0, 0, 'steam'], [2, 0, 'hot']],
@@ -31,7 +28,7 @@ const ports = {
 for (const id of ['blower', 'electric-fan']) ports[id].push([0, -.5, 'air'], [0, .5, 'air'])
 
 const colors = {
-  shaft: '#cc974c', priority: '#99ff60', glass: '#00ceee', laser: '#57fff7',
+  shaft: '#cc974c', glass: '#00ceee', laser: '#57fff7',
   shore: '#61caff', water: '#3faff4', steam: '#e6efff', hot: '#ff773d', cold: '#48c9ff',
   coil: '#a275ec', beam: '#ed96ff', air: '#b5efff'
 }
@@ -49,7 +46,7 @@ function fitting(side, offset, kind, w, h, behind) {
   const arrow = `push graphic-context translate 0,12 rotate ${flow === 'in' ? 180 : 0}
     stroke '#121414' stroke-width 4 fill '${accent}' polygon 0,-10 12,6 0,2 -12,6
     stroke none polygon 0,-10 12,6 0,2 -12,6 pop graphic-context`
-  const mark = ['priority','laser','beam','air','shore'].includes(kind)
+  const mark = ['laser','beam','air','shore'].includes(kind)
   const length = radius/depth
   const bridge = `fill '#231d1b' rectangle -9,6 9,${length}
     fill '#645852' rectangle -7,6 7,${length} fill '#b59b79' rectangle -5,6 -3,${length}
@@ -82,13 +79,11 @@ for (const [id, spec] of Object.entries(specs)) {
     const turn = dir === 'base' ? 0 : 'nesw'.indexOf(dir)
     const file = dir === 'base' ? base : base+'-'+dir
     if (layout) {
-      const args = [body]
-      if (key === 'shaft-corner') args.push('-crop','34x36+14+19','+repage')
       const fittings = behind => layout.map(([side,offset,kind='shaft']) =>
         fitting((side+turn)%4, offset, kind, w, h, behind)).join('\n')
-      const gap = key === 'shaft-corner' ? 23 : Math.min(w,h) === 64 ? 16 : 29
+      const gap = Math.min(w,h) === 64 ? 16 : 29
       png(file+'.png', '-size',w+'x'+h,'xc:none','-draw',fittings(true),
-        '(', ...args, '-trim','+repage','-resize',(w-gap)+'x'+(h-gap), ')',
+        '(', body, '-trim','+repage','-resize',(w-gap)+'x'+(h-gap), ')',
         '-gravity','Center','-composite','-gravity','NorthWest','-draw',fittings(false))
     } else {
       // Planar shaft pieces and mirrors have no upright housing.

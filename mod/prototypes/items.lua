@@ -92,7 +92,7 @@ items[#items + 1] = {
   stack_size = 50
 }
 
--- Domain 2: Mechanical, Shared Process, Research & Shaft Defense (20 active + 3 deprecated legacy migration aliases)
+-- Domain 2: Mechanical, Shared Process, Research & Shaft Defense (20 active)
 add_entity_group("mechanical", "er-mechanical", {
   "er-hand-crank",
   "er-windmill",
@@ -116,39 +116,12 @@ add_entity_group("mechanical", "er-mechanical", {
   "er-mechanical-turret"
 })
 
--- Deprecated v0.1.0 shaft/splitter items (hidden from player UI; kept for save & sandbox compatibility)
-for idx, legacy_id in ipairs({ "er-shaft-corner", "er-shaft-junction", "er-power-splitter" }) do
-  items[#items + 1] = {
-    type = "item",
-    name = legacy_id,
-    icons = gfx.icons(legacy_id, "mechanical"),
-    subgroup = "er-mechanical",
-    order = string.format("z-legacy-%02d[%s]", idx, legacy_id),
-    place_result = legacy_id,
-    stack_size = 50,
-    hidden = true,
-    hidden_in_factoriopedia = true
-  }
-end
-
--- Domain 3: Pneumatic (3 active + 1 retired hidden er-air-duct for migration safety)
+-- Domain 3: Pneumatic (3 active)
 add_entity_group("pneumatic", "er-pneumatic", {
   "er-blower",
   "er-electric-fan",
   "er-cooling-fin"
 })
-
-items[#items + 1] = {
-  type = "item",
-  name = "er-air-duct",
-  hidden = true,
-  hidden_in_factoriopedia = true,
-  icons = gfx.icons("er-air-duct", "pneumatic"),
-  subgroup = "er-pneumatic",
-  order = "99[er-air-duct]",
-  place_result = "er-air-duct",
-  stack_size = 50
-}
 
 -- Domain 4: Power (3)
 add_entity_group("power", "er-power", {
@@ -215,7 +188,7 @@ add_entity_group("highenergy", "er-highenergy", {
   "er-particle-target"
 })
 
--- Domain 11: Aerospace Launch Complex (4 active buildings — #38; legacy er-joint-trial-hub hidden below)
+-- Domain 11: Aerospace Launch Complex (4 active buildings — #38)
 items[#items + 1] = {
   type = "item",
   name = "er-rocket-assembly-bay",
@@ -290,18 +263,6 @@ items[#items + 1] = {
   subgroup = "er-endgame",
   order = "z-internal[er-launch-pad-part]",
   stack_size = 5,
-  hidden = true,
-  hidden_in_factoriopedia = true,
-  auto_recycle = false
-}
-items[#items + 1] = {
-  type = "item",
-  name = "er-joint-trial-hub",
-  icons = gfx.icons("er-joint-trial-hub", "endgame"),
-  subgroup = "er-endgame",
-  order = "z-legacy[er-joint-trial-hub]",
-  place_result = "er-joint-trial-hub",
-  stack_size = 50,
   hidden = true,
   hidden_in_factoriopedia = true,
   auto_recycle = false
@@ -447,21 +408,6 @@ for _, card_id in ipairs(DISCIPLINE_CARD_ORDER) do
     stack_size = 200
   }
 end
-
--- Legacy v0.1.0 `er-engineering-data` kept safely hidden in `data.raw.tool` (NEVER `= nil`!)
-items[#items + 1] = {
-  type = "tool",
-  name = "er-engineering-data",
-  icons = gfx.icons("er-engineering-data", "intermediates"),
-  subgroup = "er-intermediates",
-  order = "z-legacy[er-engineering-data]",
-  durability = 1,
-  durability_description_key = "description.science-pack-remaining-amount-key",
-  durability_description_value = "description.science-pack-remaining-amount-value",
-  stack_size = 50,
-  hidden = true,
-  hidden_in_factoriopedia = true
-}
 
 -- ============================================================================
 -- Natural Solid Mineral Items (24 = 16 New Independent + 8 Composite Deposits)

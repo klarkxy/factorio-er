@@ -67,9 +67,9 @@ if ($PackageOnly) { return }
 [void][IO.Directory]::CreateDirectory($profile)
 [void][IO.Directory]::CreateDirectory($install)
 $active = @('base', $meta.name)
-if ($QualityOnly) { $active += @('quality') }
-if ($SpaceAge) { $active += @('elevated-rails', 'quality', 'space-age') }
-$all = @('base', 'quality', 'elevated-rails', 'space-age', $meta.name)
+if ($QualityOnly) { $active += @('recycler', 'quality') }
+if ($SpaceAge) { $active += @('recycler', 'elevated-rails', 'quality', 'space-age') }
+$all = @('base', 'recycler', 'quality', 'elevated-rails', 'space-age', $meta.name)
 @{ mods=@($all | ForEach-Object { @{name=$_;enabled=($_ -in $active)} }) } |
   ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $mods 'mod-list.json') -Encoding utf8NoBOM
 $cfg = Join-Path $install 'config.ini'

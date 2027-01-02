@@ -9,7 +9,7 @@ Start with the ID in the [prototype index](PROTOTYPES.md). [data.lua](../../mod/
 | Change | Source of truth | Follow-up |
 | --- | --- | --- |
 | Add a building | [Categories](../../mod/prototypes/categories.lua), [items](../../mod/prototypes/items.lua), domain prototype, [graphics registry](../../mod/prototypes/sounds_and_sprites.lua), [recipes](../../mod/prototypes/recipes.lua), [research](../../mod/prototypes/technologies.lua) | Check [tracking](../../mod/scripts/util/registry.lua), translations, [audit lists](../../mod/scenarios/er-tests/audit.lua) and [progression](../../mod/scenarios/er-tests/progression.lua). |
-| Change the opening or victory | [Base overrides](../../mod/prototypes/vanilla_overhaul.lua), [equipment](../../mod/scripts/equipment.lua), [campaign](../../mod/scripts/campaign.lua), [launch](../../mod/scripts/endgame.lua) | Exercise [freeplay](../../tools/tests/line_check.py), the [automatic line](../../tools/tests/line/orbit.lua) and [legacy trials](../../mod/scenarios/er-tests/trial.lua). |
+| Change the opening or victory | [Base overrides](../../mod/prototypes/vanilla_overhaul.lua), [equipment](../../mod/scripts/equipment.lua), [campaign](../../mod/scripts/campaign.lua), [launch](../../mod/scripts/endgame.lua) | Exercise [freeplay](../../tools/tests/line_check.py), the [automatic line](../../tools/tests/line/orbit.lua) and the [paid research route](../../tools/tests/line/research.lua). |
 | Add a persistent operator choice | Domain state, [control tags](../../mod/scripts/util/controls.lua), [event routing](../../mod/scripts/util/registry.lua) | Cover new builds, blueprint overlays, ghosts, clones and settings paste. |
 | Change a reading or action | Domain inspector, [translation helper](../../mod/scripts/util/inspector.lua), [panel](../../mod/scripts/ui/panel.lua) and [overlays](../../mod/scripts/ui/panel_overlays.lua) | Keep remote metric names stable. Check both [Chinese](../../mod/locale/zh-CN/) and [English](../../mod/locale/en/) including the domain-specific CFG files. |
 | Change a demonstration | [Menu registry](../../mod/prototypes/menu_simulations.lua), [menu scenes](../../mod/menu-simulations/), [live Tips & Tricks](../../mod/prototypes/tips_and_tricks.lua), [sandbox](../../mod/scenarios/er-sandbox/control.lua) and [range](../../mod/scripts/defense_lab.lua) | Keep scenario-only supplies, targets and navigation in the scenario; keep bilingual [tip locales](../../mod/locale/en/er-tips.cfg) in sync. |
@@ -38,7 +38,7 @@ The **22 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | 10 | [optics](../../mod/scripts/optics.lua) | 8-way beam paths, focus, processing, `#37` cooled lithography (`+15%` speed when focused + cooled), heat and photovoltaic conversion |
 | 11 | [highenergy](../../mod/scripts/highenergy.lua) | Beamlines, ring detection, extraction and targets |
 | 12 | [control_elements](../../mod/scripts/control_elements.lua) | Physics sensor taps (`signal-R/T/C/A/W/S`), 16-angle analog dial gauges and 8 ONI-style zero-code signal relays/sequencers |
-| 13 | [endgame](../../mod/scripts/endgame.lua) | Launch links, per-force flights and separate legacy [trial accounting](../../mod/scripts/util/trial_supply.lua) |
+| 13 | [endgame](../../mod/scripts/endgame.lua) | Launch links, per-force flights and telemetry |
 | 14 | [terrain](../../mod/scripts/terrain.lua) | Engineered rock embankments, cliff-explosives blasting and canal excavation with safety refunds |
 | 15 | [transport](../../mod/scripts/transport.lua) | Waterway shipping shoreline guards, generic ports and landing-pad airports, free-flight aircraft state machine and unified schedule/interrupt controller |
 | 16 | [milestones](../../mod/scripts/milestones.lua) | First occurrences by force and the handbook |
@@ -46,13 +46,13 @@ The **22 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | 18 | [equipment](../../mod/scripts/equipment.lua) | Freeplay starter suit + personal bot loadout, 1 Hz portable radar survey and conserved field auto-repair/fault alerts across personal armors and mobile vehicles |
 | 19 | [research](../../mod/scripts/research.lua) | Unified `er-research-center` shaft-RPM inspector telemetry & on-demand 8-card laboratory flow statistics |
 | 20 | [motion](../../mod/scripts/motion.lua) | Working indicators driven by sampled machine state |
-| 21 | [gui](../../mod/scripts/gui.lua) | Consolidated 6-block left diagnostic panel, dynamic native right-tooltip suppression, pinning, action dispatch and selection/cursor overlays |
+| 21 | [gui](../../mod/scripts/gui.lua) | Native hover fields, on-demand diagnostics, pinning, actions and local overlays |
 
 [Campaign setup](../../mod/scripts/campaign.lua), the registry, UI helpers and scenario scripts are outside this list. Most field equipment runs directly inside Factorio's native C++ equipment grid (`er-engineering-grid` / `er-vehicle-grid`), while `equipment.lua` executes once per 60 ticks only over active carriers equipped with `er-portable-radar-scanner` or `er-auto-repair-monitor`.
 
 1. **New game.** Create storage, run module `on_init` hooks, run campaign setup, then rescan existing entities.
-2. **Configuration change.** Migrate storage, configure the campaign, run module hooks and rescan. Rebuild launch candidates from entity positions. Recreate retained render objects where necessary. The campaign repairs the Space Age finish flag on upgrade from 0.1.0.
-3. **Freeplay.** The [campaign](../../mod/scripts/campaign.lua) sets weapons, optional salvage and respawn items. The [equipment module](../../mod/scripts/equipment.lua) equips the starting suit. Wood and stone fallback recipes allow inland wind mining and separate heat generation without dismantling the crash site.
+2. **Configuration change.** Initialize missing runtime tables, configure the campaign, run module hooks and rescan. Rebuild launch candidates from entity positions. Recreate retained render objects where necessary.
+3. **Freeplay.** The [campaign](../../mod/scripts/campaign.lua) sets the opening inventory, salvage and respawn items. After the scenario debits the ship contents, its first-player creation hook restores at most the missing six shafts and two heat pipes. The [equipment module](../../mod/scripts/equipment.lua) equips the starting suit. A lost pair of hearths can be rebuilt from ten stone.
 4. **Victory.** Base and Quality freeplay delegate victory to the first successful `er-launch-pad` flight. The player can continue. Space Age keeps the native ending and records the ground milestone. Sandbox and title simulations count flights without showing the victory dialog.
 
 ## Entity lifecycle and blueprints
@@ -69,7 +69,6 @@ The **22 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | --- | --- |
 | `er-clutch` | Boolean `enabled` and `mode` in `manual`, `air`, `alarm` |
 | `er-gearbox` | `ratio` in `torque_2_1`, `speed_1_2` |
-| `er-power-splitter` *(legacy)* | `ratio` in `50/50`, `25/75`, `75/25`, `priority_north` |
 | `er-beam-splitter` | `mode` in `split_50_50`, `refract_45_cw`, `refract_45_ccw` |
 | `er-optical-shutter` | Booleans `open` and `circuit_mode` |
 | `er-distillation-stage` | `bias` in `low`, `balanced`, `high` |
@@ -86,7 +85,7 @@ The **22 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | `er-signal-selector` | `mode` (`control`/`ch_a`/`ch_b`/`priority_a`/`priority_b`), `control_signal` *(uses `1×2` `decider-combinator` so Red Channel A and Green Channel B stay isolated even on identical signal IDs)* |
 | `er-step-sequencer` | `stages` (`2..8`), `stage_ticks`, `require_handshake`, `handshake_signal`, `paused` |
 
-`on_player_setup_blueprint` maps entity indices to a writable blueprint record or stack. A new build or revived ghost restores tags after registration. A clone can read its source. **Overlaying an existing building** runs `on_blueprint_settings_pasted` without a build event. The registry checks the player's force when supplied, skips ghosts until revival, dispatches `on_flipped` when `event.mirrored` is set, refreshes position and ports on a direction change or mirror, and dispatches `on_controls_changed` whenever `entity` remains valid. Ordinary same-force settings paste uses `on_entity_settings_pasted`, then the domain paste and control-change hooks. The tag excludes inventories, fuel, flywheel energy, sensor readings, trial progress, pins and entity references.
+`on_player_setup_blueprint` maps entity indices to a writable blueprint record or stack. A new build or revived ghost restores tags after registration. A clone can read its source. **Overlaying an existing building** runs `on_blueprint_settings_pasted` without a build event. The registry checks the player's force when supplied, skips ghosts until revival, dispatches `on_flipped` when `event.mirrored` is set, refreshes position and ports on a direction change or mirror, and dispatches `on_controls_changed` whenever `entity` remains valid. Ordinary same-force settings paste uses `on_entity_settings_pasted`, then the domain paste and control-change hooks. The tag excludes inventories, fuel, flywheel energy, sensor readings, pins and entity references.
 
 ## Update order
 
@@ -143,19 +142,19 @@ Use `bus.modules` for calls within the mod. A module supplies a record only for 
 
 | Provider | Calls and units |
 | --- | --- |
-| Mechanical | `get_machine_rpm(unit)`, `get_shaft_state(unit)`, `get_network_info(unit)`, `set_external_source(unit, rpm0, tau)`, `set_external_rpm_source(unit, rpm)`, `set_generator_rpm_demand(unit, rpm)`, `set_dynamic_load(unit, tau)`, `get_generator_allocated_rpm(unit)` |
+| Mechanical | `get_machine_rpm(unit)`, `get_shaft_state(unit)`, `get_network_info(unit)`, `set_external_source(unit, rpm0, tau)`, `set_generator_rpm_demand(unit, rpm)`, `set_dynamic_load(unit, tau)`, `get_generator_allocated_rpm(unit)` |
 | Pneumatic | `get_airflow_at(surface_index, tx, ty)` samples a tile. `get_entity_airflow(entity)` / `get_airflow_at_entity(entity)` returns `(strength, blocker)`. `get_wind_coupling_boost(windmill)` returns `(torque_nm, gain_w, air)` bounded by `<= 0.525 * P_in`. |
 | Thermal and defense | `thermal.add_heat_joules(entity, joules, max_temp_override)` returns accepted joules; `thermal.get_temp_tier(temp_c)` classifies `90/165/350/750/1100 °C`. `defense.on_extra_fuel(entity, joules)` meters extra combustion emissions. |
 | Cryogenics | `is_entity_cooled(entity)` returns a boolean and °C. Coils also check active cooling. |
 | Electromagnetism | `get_entity_field(entity)` and `get_entity_superconducting_field(entity)` return tesla. Bending uses the superconducting contribution. |
 | Optics and high energy | `optics.get_received_beam(unit)` returns watts and focus. `highenergy.get_target_beam(unit)` returns MeV, current and ring ID. |
 | Protection (`#35`) | `protection.step(unit, deficit, k_up, k_down, reason_key, recovery_key)` and `protection.step_unit(entity, opts)` advance the deterministic 6-state envelope (`NOMINAL` / `WARNING` / `DERATED` / `TRIPPED` / `RECOVERING` -> auto-resume at `u <= 0.25`); `protection.get_state(unit)` / `protection.get_snapshot(unit)` and `protection.format_inspector_block(unit, localised)` expose cause, recovery condition and ETA. |
-| Endgame | `get_aerospace_state(unit_or_force)` for flight and control records. `start_trial`, `abort_trial` and `on_gui_action` remain available on legacy hubs. |
+| Endgame | Use `get_aerospace_state(unit_or_force)` to check flights and launch control. |
 | Milestones | `trigger(force_or_name, id)` records the first occurrence, `is_unlocked(force_or_name, id)` reads it. `register_guide_page(page)` extends the handbook at load time. |
 
 ### Energy checks
 
-[Conversion constants](../../mod/scripts/util/energy.lua) use 5 kW per RPM (`KAPPA = 100` W/(RPM·N·m)). Generating electricity and driving a motor each retain 85%, yielding 72.25% round trip; `er-electric-heater` converts electricity to heat at 92% (`3.68 MW / 4.00 MW`, `850 °C` max); `er-underground-heat-pipe` transfers across `<= 4` gap tiles at 92% (`8%` loss). The laser and photovoltaic receiver retain 70% and 65%, yielding 45.5% before path losses. Check loops with a finite initial charge and external sources disconnected.
+[Conversion constants](../../mod/scripts/util/energy.lua) use 100 W per RPM per N·m. The generator and motor each retain 85%, yielding 72.25% round trip. The electric heater delivers 3.68 MW from 4 MW, up to 850 °C. Underground heat pipes transfer 92% through a gap of up to four tiles. Laser and photovoltaic conversion retain 70% and 65%, yielding 45.5% before path losses. [Thermal ratings](../../mod/shared/thermal_ratings.lua) feed both native energy sources and the draft and recovery accounting.
 
 Combustion boost consumes fuel. Heat recovery is limited to 35% of consumption and 350 °C. Open airflow carries zero temperature, stops at opaque solid buildings, and couples to windwheels at `<= 52.5%` (`0.75 * 0.70 < 1.0`). The heat pump rejects extracted heat plus electrical work. Block its hot outlet when checking stalls. A recipe change can alter `entity.fluids_count`. Query it before `get_fluid(i)` or `remove_fluid(i, amount)`. For crafting inventories use `defines.inventory.crafter_input` and `crafter_output`.
 
@@ -177,9 +176,9 @@ When `quality` **is** active:
 
 ### Five engineering modules and public-facility connection propagation
 
-[`modules.lua`](../../mod/prototypes/modules.lua) defines five non-consumable industrial module assemblies unlocked by `er-industrial-modules`: `er-mod-high-speed-bearing`, `er-mod-carbide-tooling`, `er-mod-thermal-insulation`, `er-mod-catalyst-bed` and `er-mod-precision-metrology` (`+3.5%` quality / `-10%` speed when `quality` is active; `+15%` speed / `-10%` consumption fallback in pure Base). Vanilla `beacon` remains hidden with `distribution_effectivity = 0` and `uses_beacon_effects = false` across all crafting prototypes.
+[Industrial modules](../../mod/prototypes/modules.lua) include bearings, carbide tools, insulation and catalyst beds. Precision metrology unlocks here only in base (+15% speed, −10% consumption). With Quality it moves to quality-module research (+3.5% quality, −10% speed). Ordinary speed, efficiency and productivity modules keep independent research branches. See [progression](PROGRESSION.md).
 
-Public and upstream engineering facilities read installed modules via [`facility_modules.lua`](../../mod/scripts/util/facility_modules.lua) (`2` native module slots on `er-flywheel`, `er-large-windmill`, `er-blower`, `er-electric-fan`, `er-focusing-lens` and `er-heat-pump`; `2` persistent Left-Inspector proxy slots on `er-generator` and `er-thermal-accumulator`) and propagate gains **strictly along real physical connections** with 1st-Law energy conservation:
+Public and upstream engineering facilities read installed modules via [`facility_modules.lua`](../../mod/scripts/util/facility_modules.lua) (`2` native module slots on `er-flywheel`, `er-large-windmill`, `er-blower`, `er-electric-fan`, `er-focusing-lens` and `er-heat-pump`; `2` persistent on-demand inspector slots on `er-generator` and `er-thermal-accumulator`) and propagate gains **strictly along real physical connections** with 1st-Law energy conservation:
 
 - `er-flywheel`: scales rotational kinetic capacity $E_{\max}$ and charge/discharge torque ceilings $\tau_{\max}$ along its connected shaft network (`95%` charge/discharge efficiency `< 1.0`).
 - `er-large-windmill`: scales aerodynamic torque ceiling along its connected shaft network (`0` effect when shaft disconnected).
@@ -203,30 +202,14 @@ A clutch's manual stop and circuit disable take precedence. Air mode opens at 15
 
 [Endgame](../../mod/scripts/endgame.lua) records the first tick and flight count per force. Launch preparation and liftoff take precedence over shortages for the following vehicle. The station accepts two downlink items per flight if there is room. Payload products use native capsule return. The [inspector](../../mod/scripts/util/launch_inspector.lua) reports the actual working state of the bay and tower.
 
-## Joint trials
-
-The [hub](../../mod/prototypes/endgame.lua) is a 5×5 assembling machine. [Endgame](../../mod/scripts/endgame.lua) owns the timer and results. [Trial supply](../../mod/scripts/util/trial_supply.lua) owns debits, staging and recipe switches. Tiers **1, 2 and 3** multiply item and fluid demand by **1, 2 and 4** respectively. Each tier has the same three phases, each requiring 60 successful seconds at 5 MW. There is no endurance mode.
-
-| Phase | Tier 1 items per second | Fluids per second |
-| --- | --- | --- |
-| 1 · Bulk | 4 iron plates, 4 copper plates, 1 steel plate, 2 gears | None |
-| 2 · Precision and heat | 1 precision frame, 1 processing unit | 30 steam, 20 coolant |
-| 3 · Combined peak | 2 iron plates, 2 copper plates, 1 steel plate, 1 precision frame, 1 processing unit, 1 high-energy matrix, 1 engineering data card | 30 steam, 20 coolant |
-
-1. Start validates the hub, tier and phase recipes. The controller stops native crafting and locks the expected normal-quality recipe. The five-second recipes provide input filters and fluid ports. The meter controls consumption.
-2. Every distinct tick samples electricity including native drain. A power dip, invalid recipe or disabled state invalidates that second. Every 60 samples the meter checks the entire bill, then debits normal-quality items and the matching fluids. A partial debit is refunded. A failed second spends no materials and earns no progress. A successful one updates production statistics.
-3. A success resets the consecutive shortage counter. At default duration, 15 consecutive or 30 cumulative failed seconds within one phase end the attempt. Advancing resets the phase budget. The log keeps up to 30 shortage entries.
-4. Recipe changes stage returned items by quality and preserve fluid amounts and temperature. Abort, failure and completion clear the recipe and restore the previous lock and script-disable flags. Surplus remains at the hub for another run. A same-force player can collect staged items while idle. Dismantling a valid hub releases staged items to the ground.
-5. Tier 1 records completion for the force. It cannot end the game or unlock the first flight. Force merges combine counts and reassign running trials. Old records preserve access to previously earned commissions.
-
 ## Inspector, native tooltip boundary and remote calls
 
-[GUI selection](../../mod/scripts/gui.lua) uses a private player state and the [6-block consolidated left panel](../../mod/scripts/ui/panel.lua): (1) identity header with icon, name, discipline badge, `< 100%` health bar and labeled `[Pin]` / `[Switch]` / `[Configure]` / `[Close]` controls, (2) single unified non-duplicate status & root-cause badge, (3) live physics readings (`EffectReceiver.speed_limits.low = -0.98` eliminates `1e-04 (-99.99%)` across both Factoriopedia and runtime UI), (4) production, recipe, craft progress, fuel, fluid and inventory summary, (5) `er-controls` operator buttons, and (6) actionable next-step troubleshooting hints. `er-inspector-mode` supports `hover`, `open` and `off`. In hover mode a device with actions pins on acquisition. Opening a device or explicitly picking a replacement can change focus. Closing suppresses immediate reopening. The inspector revalidates the current unit, owner and action before invoking `on_gui_action(unit, action_id, player, value)`. [Selection and held-cursor drawings](../../mod/scripts/ui/panel_overlays.lua) respect `er-show-selection-overlays` and `er-overlay-range`, highlighting nearby shaft, heat, open-airflow or sensor targets only while inspecting or holding a matching item/ghost in cursor.
+[GUI selection](../../mod/scripts/gui.lua) uses the native right-hand tooltip by default. [Engineering fields](../../mod/scripts/ui/inspector_tooltip.lua) add at most two relevant readings and an input hint. Fields belong to the entity and can be seen by multiple viewers. Tracking is per viewer, updates reuse owned field IDs and the last viewer releases them. Other mods’ fields and the player's native tooltip preference are preserved.
 
-**Engine boundary (`GameViewSettings.show_entity_tooltip`)**: Factorio `2.1.28` exposes `player.game_view_settings.show_entity_tooltip` as an **all-or-nothing per-player boolean** (individual lines of the native right-hand hover tooltip cannot be hidden selectively). To prevent split left/right clutter (`#004`) without losing vanilla hover information:
-1. In `on_selected_entity_changed`, when `er-inspector-mode ~= "off"` and `player.selected` is a tracked entity handled by the left panel, `gui.lua` saves the player's baseline `show_entity_tooltip` once in `storage.er.ui.players[index].saved_native_tooltip` and sets `player.game_view_settings.show_entity_tooltip = false`.
-2. Because suppression hides the entire native tooltip for that entity, Block 1 (`< 100%` health bar) and Block 4 (active recipe, effective speed, craft progress, `products_finished`, burner fuel, fluid levels and input/output buffers) surface all displaced vanilla fields inside the left panel.
-3. The instant `player.selected` becomes `nil` or moves onto an uninspected vanilla entity (ores, trees, enemies, belts, chests), or on `er-inspector-mode == "off"`, surface change, player leave/removal, entity destruction or `on_configuration_changed`, `gui.lua` immediately restores `saved_native_tooltip` (default `true`).
+The [details panel](../../mod/scripts/ui/panel.lua) retains fault causes, controls and recovery guidance. The default `native` mode opens it with `er-inspect-entity` (Alt + I) or the open action on passive parts. The `open`, `hover` and `off` options remain available.
+
+[Overlays](../../mod/scripts/ui/panel_overlays.lua) follow selection and held items. The personal range toggle and search radius do not affect the actual mining area.
+
 
 The GUI asks `get_inspector_data(unit, true)` for localized text, checking research and defense first. Remote inspection calls `get_inspector_data(unit)` in module order. Preserve the English labels and machine-readable values used by scenarios. A record includes `title`, `domain`, `status_level` (`ok`, `warn` or `error`), `status_text`, `metrics` with label/value pairs and optional `bottlenecks` and `actions`. A title may be a LocalisedString. A domain returns `nil` for unhandled units.
 
@@ -236,7 +219,7 @@ The GUI asks `get_inspector_data(unit, true)` for localized text, checking resea
 | --- | --- |
 | `get_loaded_modules()` | Returns names in dispatch order. |
 | `get_entity_info(unit)` | Returns the first matching inspector record or `nil`. |
-| `get_storage_summary()` | Returns schema, tracked counts, mechanical networks, total completed trials, total rockets launched, the player force’s ground milestone and migration history. |
+| `get_storage_summary()` | Tracked machines, active networks, launches and ground victory. |
 | `get_aerospace_state(unit_or_force)` | Inspect an individual pad or station by unit number, or a launch record by force name. |
 | `focus_inspector(player_index, unit)` | Focuses a tracked unit for a connected player on the same force and surface, subject to inspector mode. Returns a boolean. Pass `nil` to clear the old target. |
 | `open_guide(player_index, page_id)` | Opens the handbook for a valid player. A missing or unknown page resolves to `home`. Returns a boolean. |
@@ -247,7 +230,6 @@ The GUI asks `get_inspector_data(unit, true)` for localized text, checking resea
 | `trace_optics_preview(surface_index, pos, dir, kind)` | Traces projected 8-way beam segments and endangered buildings (`I >= 500 kW`) for a candidate placement. |
 | `set_optics_cursor_state(player_index, pos, dir)` | Updates cursor position/direction for a player's live pre-placement optical danger preview and returns hazard count. |
 | `get_optics_diagnostics()` | Returns optical dirty flag, rebuild count, active segment count, render count, hazard count and watched tile count. |
-| `start_joint_trial(unit, tier_or_opts)` | Defaults to tier 1 and returns success plus a message. A table may specify `tier` and the test override `duration_override` or `phase_duration` in seconds per phase. Invalid tiers and a second start on a running hub are rejected. |
 | `equip_starter_loadout(target)` | Equips `er-starter-suit` (`6×4` grid with `4×` solar panels, pre-charged `20 MJ` battery and `er-starter-roboport`) plus `10` construction robots and `10` repair packs on a player or character when the armor slot is empty. |
 | `get_equipment_carrier_state(target)` | Returns `scanner` (charted radius and surveyed resource totals) and `monitor` (repaired HP and fault count) state for a player or grid-equipped vehicle carrier. |
 | `set_mechanical_control(unit, opts)` | Updates `manual_engaged`, `gear_ratio_mode` (`torque_2_1` / `speed_1_2`) or `crank_until_tick` on tracked mechanical node `unit` and marks topology dirty. |
@@ -268,8 +250,8 @@ The GUI asks `get_inspector_data(unit, true)` for localized text, checking resea
 | `get_control_element_state(unit)` | Returns a plain snapshot of sensor readings, analog gauge variation (`1..16`), gate timing/latch/deadband state or cam sequencer stage (`1..8`). |
 | `set_control_element_config(unit, cfg)` | Applies `er-controls`-compatible configuration fields to a tracked control/instrumentation entity and refreshes its output immediately. |
 | `control_element_action(unit, action_id)` | Invokes a zero-code left-panel operator action on a tracked control/instrumentation entity. |
-| `get_player_ui_state(player_index)` | Returns inspector focus/pin state, `saved_native_tooltip`, `tooltip_suppressed`, live `show_entity_tooltip` and active selection/cursor overlay counts. |
-| `set_player_inspector_mode(player_index, mode)` | Updates `er-inspector-mode` (`hover`, `open` or `off`) for a valid player from inside the owning mod context. |
+| `get_player_ui_state(player_index)` | Diagnostic focus, pinning, native tooltip preference and engineering field ownership for the selected target. |
+| `set_player_inspector_mode(player_index, mode)` | Updates `er-inspector-mode` (`native`, `open`, `hover` or `off`) for a valid player from inside the owning mod context. |
 | `get_protection_state(unit)` | Returns a plain snapshot of `u`, `stability_pct`, `stress_pct`, `state` (`nominal`/`warning`/`derated`/`tripped`/`recovering`), `tripped`, `derate_mult`, `trip_count`, `recovery_pct`, `eta_sec`, `reason_key` and `recovery_key`. |
 | `step_protection_unit(unit, opts)` | Steps the shared deterministic protection state machine on tracked entity `unit` and returns its updated snapshot. |
 | `rescan()` | Re-runs registry entity pruning and surface discovery across all active surfaces. |
@@ -305,10 +287,10 @@ Normal batches allow 60 seconds. Rush allows 30 and restarts from the first batc
 
 [Workshop models](../../mod/prototypes/works.lua) separate fixed frames and moving assemblies. Native crafting, mining, lab and burner animations follow actual operation. The [shaft controller](../../mod/scripts/util/shaft_motion.lua) updates the rotor phase when the shaft speed changes. A new network synchronizes all units on the first sample. At steady speed it checks independent drives and a rotating subset of handles. The engine advances frames between updates.
 
-[Motion](../../mod/scripts/motion.lua) samples Alt-mode lamps, the separate electric fan and antenna, and the 3 powered EEI rotors (`er-particle-injector`, `er-accelerator-cavity`, `er-laser-emitter`). Speed zero retains the previous angle. Legacy glint handles are removed on configuration changes. All **93** Blender 5.2 works models (81 ER + 12 active vanilla industrial remodels) share one lighting/material pipeline. See the [art workflow](../../tools/art/README.md) for build commands.
+[Motion](../../mod/scripts/motion.lua) samples Alt-mode lamps, the separate electric fan and antenna, and the 3 powered EEI rotors (`er-particle-injector`, `er-accelerator-cavity`, `er-laser-emitter`). Speed zero retains the previous angle. All **93** Blender 5.2 works models (81 ER + 12 active vanilla industrial remodels) share one lighting/material pipeline. See the [art workflow](../../tools/art/README.md) for build commands.
 
 ## Scenario boundary
 
 [Sandbox](../../mod/scenarios/er-sandbox/control.lua) uses six industrial demonstrations plus a separate defense range. The first is a wind-powered production line. The sixth launches rockets from a cold pad using two stage bays. [Menu simulations](../../mod/prototypes/menu_simulations.lua) rotate **four** live scenes: wind power, early steam, optical/metallurgy/nuclear-cryo megastructure (`sim_optics_megastructure`), and orbital launch. [Tips & Tricks](../../mod/prototypes/tips_and_tricks.lua) provides **six** minimal runnable live simulations inside Factorio's native Tips UI. Only the title launch starts with 17 parts. The cinematic test fixture has a separate 19-part start. [Full flight checks](../../tools/tests/line/orbit.lua) start with zero parts.
 
-[Current test entry points](README.md#testing) · [Historical verification report](VERIFICATION_REPORT.md)
+[Current test entry points](README.md#testing)

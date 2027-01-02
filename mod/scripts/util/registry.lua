@@ -1,5 +1,5 @@
 -- Index buildings used by engineering systems, including dynamically added er-*
--- prototypes, legacy furnaces/radars/labs, and spatial obstacle notifications for open airflow.
+-- prototypes, native furnaces/radars/labs, and spatial obstacle notifications for open airflow.
 local gfx = require("prototypes.sounds_and_sprites")
 local controls = require("scripts.util.controls")
 local protection = require("scripts.util.protection")
@@ -260,7 +260,8 @@ return function(bus, dispatch)
     end
   end)
 
-  -- Repair legacy saves without changing in-progress machines or their controls.
+  -- Reconcile the registry after initialization, configuration changes or
+  -- an explicit rescan. Keep live records and their operator settings intact.
   return function()
     local er = bus.storage.get()
     for id, rec in pairs(er.entities) do

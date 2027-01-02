@@ -87,7 +87,7 @@ function M.tick(t, check)
     return
   end
   local r = storage.draft_milestone
-  if t == 90 then
+  if t == 60 then
     check(airflow(r.basic) == 0 and r.basic.temperature > 15 and not recorded(r.basic),
       "A burning firebox behind a blocked plume earns no draft record")
     check(airflow(r.chamber) > 0 and r.chamber.temperature == 15 and not recorded(r.chamber),
@@ -95,14 +95,14 @@ function M.tick(t, check)
     r.before = sample(r.basic)
     r.left.destroy{raise_destroy = true}
     r.right.destroy{raise_destroy = true}
-  elseif t == 180 then
-    verify_burn(check, r.basic, r.before, 200000, 1.5e6)
+  elseif t == 90 then
+    verify_burn(check, r.basic, r.before, 2100, 450000)
     check(not recorded(r.chamber), "Draft milestones do not cross forces")
     r.wind.destroy{raise_destroy = true}
     assert(r.chamber.insert{name = "wood", count = 50} == 50)
     r.before = sample(r.chamber)
-  elseif t == 270 then
-    verify_burn(check, r.chamber, r.before, 250000, 4.5e6)
+  elseif t == 240 then
+    verify_burn(check, r.chamber, r.before, 24000, 4.5e6)
     check(airflow(r.basic) == 0 and recorded(r.basic), "Removing the blower drive preserves the record")
   elseif t == 3800 then
     check(r.capped.temperature >= 445 and not recorded(r.capped), "Unassisted heat alone earns no draft record")
@@ -111,6 +111,7 @@ function M.tick(t, check)
     check(airflow(r.capped) > 0 and r.capped.temperature >= 445 and remaining(r.capped) > 0 and not recorded(r.capped),
       "Fuel and airflow at the boost ceiling earn no draft record")
     place(s, r.capped.force, "er-heat-pipe", 15.5, 18.5)
+    place(s, r.capped.force, "er-thermal-accumulator", 17.5, 18.5)
   elseif t == 4100 then
     check(r.capped.temperature < 445 and recorded(r.capped),
       "A new cold heat sink permits a real boost and the first draft record")

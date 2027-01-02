@@ -20,7 +20,6 @@ local unlocks = {
 local source_recipe = {
   ["er-superconducting-wire"] = "er-mag-superconducting-wire",
   ["er-high-energy-matrix"] = "er-beam-high-energy-matrix",
-  ["er-engineering-data"] = "er-shaft-endurance-test"
 }
 
 local function prerequisites(technology)
@@ -55,7 +54,7 @@ local function audit(check)
   local main = prerequisites(prototypes.technology["er-launch-complex"])
   for name, recipes in pairs(unlocks) do
     local tech = prototypes.technology[name]
-    check(tech and not main[name], name .. " is outside the ground trial path")
+    check(tech and not main[name], name .. " is outside the ground launch path")
     if tech then
       local parents, available = prerequisites(tech)
       local function supplied(item)
@@ -351,17 +350,23 @@ local function setup_live_field_trials(check)
   cpd.energy = cpd.max_energy
 
   base_car.insert({ name = "construction-robot", count = 6 })
-  base_car.insert({ name = "repair-pack", count = 3 })
-  local car_trunk = base_car.get_inventory(defines.inventory.car_trunk)
+  -- Separate the durability meter from the working roboport. Otherwise a
+  -- construction bot can take a partially spent pack during the observation.
+  local meter = assert(s.create_entity({name="car", position={-153,17}, force="player", raise_built=true}))
+  meter.destructible = false
+  assert(meter.grid.put({name="er-portable-fusion-core", position={0,0}}))
+  local field = assert(meter.grid.put({name="er-auto-repair-monitor", position={4,0}}))
+  field.energy = field.max_energy
+  meter.insert({ name = "repair-pack", count = 3 })
+  local car_trunk = meter.get_inventory(defines.inventory.car_trunk)
   local first_pack = car_trunk and car_trunk.find_item_stack("repair-pack")
   if first_pack then first_pack.durability = 25 end -- exercises cross-stack partial durability drain (75 > 25)
   base_car.insert({ name = "steel-chest", count = 2 })
 
   -- Ghost chest for vehicle construction bots
   assert(s.create_entity({ name = "entity-ghost", inner_name = "steel-chest", position = { -139.5, 54.5 }, force = "player" }))
-  -- Damaged wall for field auto-repair (placed at distance 25 from base_car: outside 24-tile er-field-roboport build zone,
-  -- Wait: er-auto-repair-monitor radius is 20 tiles, so place damaged_wall at {-143.5, 58.5} and assert monitor.total_repaired_hp > 0!)
-  local damaged_wall = assert(s.create_entity({ name = "stone-wall", position = { -143.5, 58.5 }, force = "player" }))
+  local damaged_wall = assert(s.create_entity({ name = "stone-wall", position = { -153.5, 21.5 }, force = "player" }))
+  damaged_wall.destructible = false
   damaged_wall.health = 100
   -- Stalled ER machine (< 2.0 T magnetic sorter -> status_level == "error") for engineering fault detection
   local fault_sorter = assert(s.create_entity({ name = "er-magnetic-sorter", position = { -149.5, 58.5 }, force = "player", raise_built = true }))
@@ -386,7 +391,7 @@ local function setup_live_field_trials(check)
 
   storage.er_armor_live = {
     base_car = base_car,
-    damaged_wall = damaged_wall,
+    damaged_wall = damaged_wall, meter = meter,
     biter = biter,
     biter_start_hp = biter.health,
     slow_car = slow_car,
@@ -427,13 +432,14 @@ function M.verify_live(check)
   check(car_built ~= nil, "Mobile construction car autonomously built distant steel-chest ghost")
 
   local state_info = remote.call("engineering_revolution", "get_equipment_carrier_state", { unit_number = live.base_car.unit_number })
-  check(live.damaged_wall.valid and live.damaged_wall.health > 250
-    and state_info and state_info.monitor and (state_info.monitor.total_repaired_hp or 0) >= 150,
+  local measured = remote.call("engineering_revolution", "get_equipment_carrier_state", {unit_number=live.meter.unit_number})
+  local healed = (measured and measured.monitor and measured.monitor.total_repaired_hp) or 0
+  check(live.damaged_wall.valid and live.damaged_wall.health == 350 and healed == 250,
     string.format("er-auto-repair-monitor directly repaired damaged wall (hp=%.0f/350, monitor_healed=%.0f)",
-      live.damaged_wall.health, (state_info and state_info.monitor and state_info.monitor.total_repaired_hp) or 0))
-  local trunk = live.base_car.get_inventory(defines.inventory.car_trunk)
+      live.damaged_wall.health, healed))
+  local trunk = live.meter.get_inventory(defines.inventory.car_trunk)
   local pack_stack = trunk and trunk.find_item_stack("repair-pack")
-  check(pack_stack ~= nil and trunk.get_item_count("repair-pack") <= 2,
+  check(pack_stack ~= nil and trunk.get_item_count("repair-pack") == 2 and pack_stack.durability == 200,
     "er-auto-repair-monitor drained durability across partial repair-pack stack boundary (no free HP)")
 
   check(state_info and state_info.scanner and (state_info.scanner.resources["iron-ore"] or 0) >= 3200

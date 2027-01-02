@@ -3,6 +3,8 @@
 -- bind the same handlers to scenario-local storage and pass real GUI elements.
 local base = "__engineering-revolution__.scripts."
 local gui = require(base .. "gui")
+local tooltip = require(base .. "ui.inspector_tooltip")
+local API = "engineering_revolution"
 local guide = require(base .. "milestones")
 local defense = require(base .. "defense")
 local mechanical = require(base .. "mechanical")
@@ -16,7 +18,7 @@ for _, module in pairs(modules) do module.bind(bus) end
 -- Register its topic without starting the animation system in this scenario.
 require(base .. "motion").bind(bus)
 
-local player, clutch, shaft, column, radar, hub
+local player, clutch, shaft, column, radar, bay
 local frame, primary, secondary, drawings, handbook, topic
 local pending, passed = {}, 0
 
@@ -48,6 +50,16 @@ end
 
 local function inspector()
   return player.gui.left.er_inspector_frame
+end
+
+local function mode(value)
+  remote.call(API, "set_player_inspector_mode", player.index, value)
+  check(player.mod_settings["er-inspector-mode"].value == value, "Inspector mode not applied")
+end
+
+local function inspect(entity)
+  check(remote.call(API, "focus_inspector", player.index, entity.unit_number), "Explicit focus failed")
+  check(inspector() and inspector().tags.unit_number == entity.unit_number, "Wrong inspector target")
 end
 
 local function action(id, owner)
@@ -128,9 +140,19 @@ local function native_start()
   shaft = place("er-shaft", 4.5, -3.5, true)
   column = place("er-distillation-stage", -3.5, 2.5, true)
   radar = place("radar", 4.5, 5.5, true)
+  check(player.mod_settings["er-inspector-mode"].value == "native", "New games must default to native details")
+  check(prototypes.custom_input["er-inspect-entity"] and prototypes.custom_input["er-open-passive"],
+    "Missing inspector controls")
   player.selected = clutch
+  local rows = clutch.get_tooltip_fields()
+  check(not inspector() and player.game_view_settings.show_entity_tooltip and #rows > 0 and #rows <= 3,
+    "Ordinary hover must add only compact native fields, even for a controllable clutch")
+  translate(rows[1].name)
+  player.opened = column
+  check(player.opened == column and not inspector(), "Opening a machine created an unsolicited panel")
+  player.opened = nil
+  inspect(clutch)
   frame = inspector()
-  check(frame and frame.tags.unit_number == clutch.unit_number, "Selection did not open inspector")
   primary = action("toggle_clutch", "defense")
   secondary = action("interlock", "defense")
   translate(secondary.action_text.caption)
@@ -169,24 +191,172 @@ local function native_refresh()
   player.opened = nil
   check(not handbook.valid and not player.gui.top.er_guide_button.toggled, "Native close left handbook open")
   player.opened = column
+  check(frame == inspector() and frame.tags.unit_number == clutch.unit_number and primary.valid,
+    "Opening a native window stole an explicit pin")
+  mode("open")
   check(inspector().tags.unit_number == column.unit_number and not primary.valid,
-    "Opening a different entity kept the previous action target")
+    "Opening a different entity in open mode kept the previous action target")
   action("cycle_reflux_bias", "chemistry")
   for _, obj in ipairs(drawings) do check(not obj.valid, "Stale overlay after target change") end
   player.opened = nil
   column.destroy{raise_destroy=true}
   check(not inspector(), "Raised destruction left an inspector")
+  mode("hover")
   player.selected = radar
+  check(player.game_view_settings.show_entity_tooltip, "Optional hover panel suppressed native details")
   action("watch", "defense")
   radar.destroy()
+end
+
+-- Use two viewer records and one real LuaEntity. The test runner supplies
+-- only one LuaPlayer; the ownership/cleanup path does not need a second client.
+local function shared_rows()
+  local ui, first, second = {}, {}, {}
+  local samples, rpm = 0, "10 RPM"
+  local function sample()
+    samples = samples + 1
+    return {domain="mechanical", metrics={{label={"er-drive.shaft-rpm"}, value=rpm}}}
+  end
+  tooltip.sync(ui, 1, first, shaft, sample)
+  local id = shaft.get_tooltip_fields()[1].id
+  tooltip.sync(ui, 2, second, shaft, sample)
+  check(samples == 1 and #shaft.get_tooltip_fields() == 2, "Same-tick viewers duplicated a reading")
+  tooltip.release(ui, 1, first)
+  check(not first.native_unit and second.native_unit == shaft.unit_number and shaft.get_tooltip_field(id),
+    "Leaving cleared the second viewer's readings")
+  rpm = "30 RPM"
+  tooltip.changed(ui, shaft.unit_number, sample)
+  check(shaft.get_tooltip_field(id).value == rpm, "A live change did not update the field in place")
+  shaft.clear_tooltip_field(id)
+  local other = shaft.set_tooltip_field{name="Private row", value="Keep"}
+  tooltip.changed(ui, shaft.unit_number, sample)
+  check(shaft.get_tooltip_field(other).value == "Keep" and #shaft.get_tooltip_fields() == 3,
+    "Updating readings overwrote a reused field ID")
+  local rec_ids = ui.inspector_tooltips[shaft.unit_number].ids
+  local slot1, slot2 = rec_ids[1], rec_ids[2]
+  shaft.clear_tooltip_field(slot1)
+  local other2 = shaft.set_tooltip_field{name="Private row 2", value="Takeover"}
+  shaft.clear_tooltip_field(slot2)
+  tooltip.changed(ui, shaft.unit_number, sample)
+  check(shaft.get_tooltip_field(other).value == "Keep"
+    and shaft.get_tooltip_field(other2).value == "Takeover"
+    and #shaft.get_tooltip_fields() == 4
+    and rec_ids[1] ~= rec_ids[2],
+    "Replacing an earlier field while freeing a later ID aliased or dropped an engineering row")
+  tooltip.release(ui, 2, second)
+  check(not next(ui.inspector_tooltips) and #shaft.get_tooltip_fields() == 2
+    and shaft.get_tooltip_field(other) and shaft.get_tooltip_field(other2),
+    "Last viewer failed to remove exactly the engineering fields")
+  shaft.clear_tooltip_field(other)
+  shaft.clear_tooltip_field(other2)
+end
+
+local function manual_details()
+  local event = {player_index=player.index, input_name="er-open-passive"}
+  select_local(shaft)
+  player.cursor_stack.set_stack{name="er-shaft",count=1}
+  gui.on_custom_input(event)
+  check(not inspector(), "A build click opened the panel")
+  player.clear_cursor()
+  select_local(clutch)
+  gui.on_custom_input(event)
+  check(not inspector(), "The linked input intercepted a native window")
+  select_local(shaft)
+  gui.on_custom_input(event)
+  local ps = store.get().ui.players[player.index]
+  check(inspector() and ps.pinned_unit == shaft.unit_number, "Passive shaft could not be inspected")
+  select_local(clutch)
+  check(inspector().tags.unit_number == shaft.unit_number and ps.native_unit == clutch.unit_number,
+    "Moving to another machine stole a manual pin")
+  event.input_name = "er-inspect-entity"
+  event.in_gui = true
+  gui.on_custom_input(event)
+  check(ps.pinned_unit == shaft.unit_number, "Input over a window changed the pin")
+  event.in_gui = false
+  gui.on_custom_input(event)
+  check(ps.pinned_unit == clutch.unit_number, "Explicit shortcut failed to change target")
+  action("toggle_clutch", "defense")
+
+  -- Rebuild the pinned controls while the pointer is over another machine.
+  -- The player's display preference determines whether that machine gets rows.
+  local visibility = player.game_view_settings.show_entity_tooltip
+  local preference = player.mod_settings["er-inspector-mode"].value
+  select_local(shaft)
+  for _, show in ipairs({false, true}) do
+    local previous = inspector()
+    local previous_button = action("toggle_clutch", "defense")
+    player.game_view_settings.show_entity_tooltip = show
+    gui.on_configuration_changed()
+    ps = store.get().ui.players[player.index]
+    local rebuilt = inspector()
+    check(not previous.valid and not previous_button.valid and rebuilt and rebuilt.valid,
+      "Configuration change did not rebuild the inspector and its controls")
+    check(player.game_view_settings.show_entity_tooltip == show
+        and player.mod_settings["er-inspector-mode"].value == preference,
+      "Configuration change altered personal display settings")
+    check(ps.pinned_unit == clutch.unit_number and ps.active_unit == clutch.unit_number
+        and rebuilt.tags.unit_number == clutch.unit_number and find(rebuilt, "er_inspector_pin").toggled,
+      "Rebuilding the panel lost the pin or followed the pointer")
+    check(ps.native_unit == (show and shaft.unit_number or nil)
+        and (#shaft.get_tooltip_fields() > 0) == show and #clutch.get_tooltip_fields() == 0,
+      "Rebuilt native readings must follow the selection and visibility preference")
+    action("toggle_clutch", "defense")
+  end
+  player.game_view_settings.show_entity_tooltip = visibility
+  select_local(clutch)
+  gui.on_custom_input(event)
+  check(not inspector() and player.game_view_settings.show_entity_tooltip == visibility,
+    "Shortcut failed to dismiss details or changed the tooltip setting")
+  select_local(nil)
+  select_local(clutch)
+  check(not inspector() and #ps.overlays > 0, "Closing details permanently hid port previews")
+  gui.on_custom_input(event)
+  player.opened = bay
+  select_local(nil)
+  gui.on_custom_input(event)
+  check(not inspector() and player.opened == bay, "Shortcut on empty ground disturbed the open native machine")
+  player.opened = nil
+  select_local(clutch)
+  local field_count = #clutch.get_tooltip_fields()
+  gui.on_configuration_changed()
+  check(not inspector() and not store.get().ui.players[player.index].pinned_unit
+      and player.game_view_settings.show_entity_tooltip == visibility
+      and #clutch.get_tooltip_fields() == field_count and field_count > 0,
+    "Configuration change reopened dismissed details or duplicated native readings")
+  select_local(nil)
+  local old_force = shaft.force
+  shaft.force = game.forces.enemy
+  select_local(shaft)
+  gui.on_custom_input(event)
+  check(not inspector() and #shaft.get_tooltip_fields() == 0, "Inspected another force's machine")
+  shaft.force = old_force
+  select_local(nil)
+  mode("off")
+  select_local(shaft)
+  gui.on_custom_input(event)
+  check(not inspector() and #shaft.get_tooltip_fields() == 0, "Off mode accepted a shortcut or injected readings")
+  select_local(nil)
 end
 
 local function local_actions()
   check(not inspector(), "Cross-surface pin survived")
   clutch = place("er-clutch", 2.5, 2.5)
   shaft = place("er-shaft", -2.5, 2.5)
-  hub = place("er-joint-trial-hub", 3.5, -3.5)
+  bay = place("er-rocket-assembly-bay", 3.5, -3.5)
+  local pad = place("er-launch-pad", -9.5, -9.5)
+  local pad_info = endgame.get_inspector_data(pad.unit_number, true)
+  check(pad_info and pad_info.domain == "endgame" and pad_info.status_level == "error",
+    "An isolated launch pad should report missing control")
+  local first_launch = pad_info.metrics[#pad_info.metrics]
+  check(first_launch.label[1] == "er-campaign.victory" and first_launch.value[1] == "gui.no",
+    "Launch pad reported a first launch before takeoff")
+  translate(first_launch.label)
+  translate(first_launch.value)
   mechanical.update(game.tick, 15)
+  shared_rows()
+  manual_details()
+  mode("hover")
+  gui.on_runtime_mod_setting_changed{setting="er-inspector-mode", player_index=player.index}
   select_local(clutch)
   frame = inspector()
   primary = action("toggle_clutch", "defense")
@@ -225,24 +395,21 @@ local function local_switch()
   check(not inspector() and #store.get().ui.players[player.index].overlays == 0,
     "Dismissed device or its overlays reopened")
 
-  -- A pointer over the panel no longer selects the previous machine.
+  -- A queued click from the old clutch panel must not affect either device
+  -- after the player opens the assembly bay.
   select_local(nil)
-  player.opened = hub
-  check(player.opened == hub and inspector(), "Could not open the trial hub")
+  player.opened = bay
   frame = inspector()
-  local start = action("start_trial_1", "endgame")
-  click(start)
-  local abort = action("abort_trial", "endgame")
-  check(not start.valid and frame == inspector(), "Start was reused as Abort or the frame was rebuilt")
-  gui.on_gui_click{player_index=player.index, element=start}
-  check(abort.valid and store.get().endgame.hubs[hub.unit_number].status == "running",
-    "Stale Start click aborted the trial")
-  click(abort)
-  check(not abort.valid and frame == inspector(), "Abort did not restore the trial choices")
-  action("start_trial_1", "endgame")
+  check(player.opened == bay and frame and frame.tags.unit_number == bay.unit_number,
+    "Could not inspect the rocket assembly bay")
+  local node = store.get().mechanical.nodes[clutch.unit_number]
+  local engaged = node.manual_engaged
+  gui.on_gui_click{player_index=player.index, element=primary}
+  check(node.manual_engaged == engaged and frame == inspector() and frame.tags.unit_number == bay.unit_number,
+    "Stale clutch click changed the machine or moved the inspector")
   click(find(frame, "er_inspector_close"))
   gui.update()
-  check(player.opened == hub, "Trial hub closed before dismissal could be checked")
+  check(player.opened == bay, "Closing the inspector closed the assembly bay")
   check(not inspector(), "Open native GUI undid inspector dismissal")
 end
 
@@ -254,7 +421,7 @@ script.on_init(function()
 end)
 script.on_event(defines.events.on_gui_closed, guide.on_gui_closed)
 script.on_event(defines.events.on_gui_opened, function(event)
-  if hub and event.entity == hub then gui.on_gui_opened(event) end
+  if bay and event.entity == bay then gui.on_gui_opened(event) end
 end)
 
 script.on_event(defines.events.on_tick, function(event)
@@ -266,20 +433,25 @@ script.on_event(defines.events.on_tick, function(event)
     log("[ER-GUI] Native refresh, targeting and handbook passed")
   elseif tick == 136 then -- after deferred destruction, before the next update
     check(not inspector(), "Silent destruction left a pinned radar")
-    -- Verify mining-drill hover (panel.lua effective_speed_multiplier must never read crafting_speed on drills!)
+    mode("native")
+    -- Verify both the native tooltip and the detailed drill panel.
     local ore_tile = game.surfaces[1].create_entity{name="iron-ore", position={12.5, 4.5}, amount=5000}
     local drill = game.surfaces[1].create_entity{name="er-mechanical-drill", position={12.5, 4.5}, force="player", raise_built=true}
     check(drill and drill.valid, "Cannot spawn er-mechanical-drill for inspector check")
     player.selected = drill
-    check(inspector() and inspector().tags.unit_number == drill.unit_number, "Cannot inspect er-mechanical-drill")
+    check(not inspector() and #drill.get_tooltip_fields() > 0, "Drill hover did not stay native")
+    inspect(drill)
     drill.destroy{raise_destroy=true}
     if ore_tile and ore_tile.valid then ore_tile.destroy() end
     player.selected = clutch
-    check(inspector() and inspector().tags.unit_number == clutch.unit_number, "Cannot reacquire clutch")
+    inspect(clutch)
     local next_surface = game.create_surface("er-gui-test", {default_enable_all_autoplace_controls=false})
     next_surface.request_to_generate_chunks({0, 0}, 1)
     next_surface.force_generate_chunk_requests()
     check(player.teleport({0, 0}, next_surface), "Cannot change surface")
+  elseif tick == 137 then -- the surface change event runs after the teleporting handler
+    check(not inspector() and #clutch.get_tooltip_fields() == 0 and player.game_view_settings.show_entity_tooltip,
+      "Surface change left a pin, stale fields or a hidden tooltip")
   elseif tick == 140 then
     local_actions()
   elseif tick > 140 and tick < 210 then

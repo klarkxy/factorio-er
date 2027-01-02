@@ -298,7 +298,6 @@ if mods["quality"] then
     ["er-passive-facility-drive"] = true,
     ["er-electric-fan-drive"] = true,
     ["er-optical-focusing"] = true,
-    ["er-joint-trial"] = true,
     ["recycling"] = true
   }
 
@@ -386,3 +385,8 @@ end
 
 -- 4. Unify active vanilla building art style with our Blender 5.2 Cycles industrial aesthetic
 require("prototypes.vanilla_style")
+
+-- Assign rows after every domain has registered its item and recipe prototypes.
+require("prototypes.industry_layout").apply()
+require("prototypes.industry_art").apply()
+require("prototypes.research_art").apply()

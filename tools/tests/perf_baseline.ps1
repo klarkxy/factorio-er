@@ -90,6 +90,7 @@ cat > "`$RUN_DIR/mods/mod-list.json" <<JSON
   "mods": [
     { "name": "base", "enabled": true },
     { "name": "elevated-rails", "enabled": $spaceAgeBool },
+    { "name": "recycler", "enabled": $qualityBool },
     { "name": "quality", "enabled": $qualityBool },
     { "name": "space-age", "enabled": $spaceAgeBool },
     { "name": "engineering-revolution", "enabled": true }

@@ -6,7 +6,7 @@
 --      - er-mod-catalyst-bed        (+15% productivity, +15% speed, +30% consumption)
 --      - er-mod-precision-metrology (+3.5% quality, -10% speed when quality active; +15% speed, -10% consumption in pure Base!)
 -- 2. Passive public-facility cycle categories so 2-slot public engineering facilities expose module slots natively.
--- 3. Conditional hidden `er-quality-hopper*` ContainerPrototypes (active ONLY when `mods["quality"]` is loaded).
+-- 3. Hidden mixed-quality hopper containers, spawned only while Quality is enabled.
 
 local gfx = require("prototypes.sounds_and_sprites")
 
@@ -239,10 +239,11 @@ data:extend({
 })
 
 -- ============================================================================
--- Conditional Mixed-Quality Input Hoppers (ONLY when `mods["quality"]` is loaded!)
--- Pure Base mode loads ZERO hopper prototypes and ZERO runtime hopper hooks.
+-- Factorio removes entities with missing prototypes before configuration
+-- callbacks run. Keep all three containers so disabling Quality can return
+-- their contents. Only Quality games create or feed hoppers.
 -- ============================================================================
-if has_quality then
+do
   local HOPPER_FLAGS = {
     "placeable-off-grid",
     "not-on-map",
@@ -274,18 +275,22 @@ if has_quality then
     }
   end
 
+  if has_quality then
+    data:extend({
+      -- Only the active feeder needs a sentinel for temporarily blocked slots.
+      {
+        type = "item",
+        name = "er-hopper-cap",
+        icon = "__core__/graphics/empty.png",
+        icon_size = 1,
+        hidden = true,
+        hidden_in_factoriopedia = true,
+        stack_size = 1
+      }
+    })
+  end
+
   data:extend({
-    -- Hidden uncraftable sentinel item used to cap unused quality overflow slots
-    -- once a hopper ingredient already holds >= max(2 * amount, 4) items across qualities.
-    {
-      type = "item",
-      name = "er-hopper-cap",
-      icon = "__core__/graphics/empty.png",
-      icon_size = 1,
-      hidden = true,
-      hidden_in_factoriopedia = true,
-      stack_size = 1
-    },
     make_hopper_proto("er-quality-hopper-2", 0.8), -- 2x2 machines (er-basic-smelter)
     make_hopper_proto("er-quality-hopper",   1.2), -- 3x3 machines (er-mechanical-assembler, er-central-smelter, etc.)
     make_hopper_proto("er-quality-hopper-4", 1.7)  -- 4x4 machines (er-blast-furnace)

@@ -24,6 +24,7 @@ def run(args, directory):
     shutil.copytree(MOD, mods / name)
     enabled = {
         "base": True,
+        "recycler": bool(args.dlc or args.quality_only),
         "quality": bool(args.dlc or args.quality_only),
         "elevated-rails": bool(args.dlc),
         "space-age": bool(args.dlc),

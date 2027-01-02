@@ -111,7 +111,11 @@ local function build(mode)
   local twin = mode == "twin"
   assert(remote.interfaces.freeplay and not script.active_mods["space-age"], "Requires base or quality freeplay")
   assert(remote.call("silo_script", "get_no_victory"), "Native base victory must defer to the mod")
-  prepare_tech(game.forces.player)
+  if mode == "research" then
+    assert(game.forces.player.technologies["er-launch-complex"].researched)
+  else
+    prepare_tech(game.forces.player)
+  end
   prepare_site()
   local a = {orders = 0, flights = 0, moved_stages = 0, moved_second = 0, moved_payloads = 0}
   a.target = mode == "endurance" and 12 or 2
@@ -384,9 +388,10 @@ local function check_costs(a)
 end
 
 function M.tick(tick, mode)
-  if tick == 0 then
-    assert(not mode or mode == "assembly" or mode == "twin" or mode == "endurance")
+  if tick == 0 or (mode == "research" and not storage.orbit) then
+    assert(not mode or mode == "assembly" or mode == "twin" or mode == "endurance" or mode == "research")
     storage.orbit = build(mode)
+    storage.orbit.started = tick
   end
   local a = assert(storage.orbit)
   if saving and tick == a.checkpoint.tick + 2 then
@@ -425,7 +430,7 @@ function M.tick(tick, mode)
     end
   end
   if not a.saved_assembly then
-    exercise_supply(a, tick)
+    exercise_supply(a, tick - (a.started or 0))
     if a.restored and a.pad.rocket_parts == 8 and a.pad.crafting_progress > 0.3 then
       assert(a.flights == 0 and a.orders == 0)
       a.saved_assembly = true

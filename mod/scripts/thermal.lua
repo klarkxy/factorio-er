@@ -3,7 +3,7 @@
 --   - 100% native C++ HeatBuffer conduction & storage (NO Lua ambient cooling simulation!).
 --   - 5 Canonical Temperature Tiers: 90 °C (T1) / 165 °C (T2) / 350 °C (T3) / 750 °C (T4) / 1100 °C (T5).
 --   - Handles:
---     1. er-firebox (2x2, 450 °C, 1.5 MW) & er-combustion-chamber (3x3, 850 °C, 4.5 MW) energy-conserving airflow boost
+--     1. er-firebox (2x2, 450 °C, 450 kW) & er-combustion-chamber (3x3, 850 °C, 4.5 MW) energy-conserving airflow boost
 --     2. stone-furnace / steel-furnace airflow boost (speed & fuel consumption proportional)
 --     3. er-basic-smelter (min 350 °C) & er-central-smelter (350 °C base / 750 °C T4 steel & alloys gate)
 --     4. er-underground-heat-pipe (1x1 paired cardinal span <= 4 intervening tiles, exact 8% transfer loss)
@@ -13,6 +13,7 @@
 --     8. Peer APIs: thermal.add_heat_joules(entity, joules, max_temp_cap) & thermal.get_temp_tier(temp_c)
 
 local energy = require("scripts.util.energy")
+local ratings = require("shared.thermal_ratings")
 local inspect = require("scripts.util.inspector")
 local fmods = require("scripts.util.facility_modules")
 local protection = require("scripts.util.protection")
@@ -24,14 +25,14 @@ local bus = nil
 local ACCUM_BASE_SPECIFIC_HEAT = 5.0e6   -- 5.0 MJ / °C native HeatBuffer base capacity
 
 -- Firebox (T3 starter burner core)
-local FIREBOX_BASE_W = 1.5e6             -- 1.5 MW base thermal output
-local FIREBOX_SPECIFIC_HEAT = 200000.0   -- 200 kJ / °C
+local FIREBOX_BASE_W = ratings.firebox_w
+local FIREBOX_SPECIFIC_HEAT = ratings.firebox_j_per_c
 local FIREBOX_MAX_TEMP = 450.0
 local FIREBOX_BOOST_CEIL = 445.0
 
 -- Forced-Draft Combustion Chamber (T4 industrial burner core)
-local CHAMBER_BASE_W = 4.5e6             -- 4.5 MW base thermal output
-local CHAMBER_SPECIFIC_HEAT = 250000.0   -- 250 kJ / °C
+local CHAMBER_BASE_W = ratings.chamber_w
+local CHAMBER_SPECIFIC_HEAT = ratings.chamber_j_per_c
 local CHAMBER_MAX_TEMP = 850.0
 local CHAMBER_BOOST_CEIL = 845.0
 
@@ -68,11 +69,11 @@ local RECOVERER_SCAN_RADIUS = 2
 local HEAT_ROUNDOFF_C = 1e-9
 
 local RECOVERABLE_FURNACE_BASE_W = {
-  ["er-basic-smelter"]    =  350000.0,
-  ["er-central-smelter"]  =  450000.0,
+  ["er-basic-smelter"]    = ratings.basic.watts,
+  ["er-central-smelter"]  = ratings.central.watts,
   ["stone-furnace"]       =   90000.0,
   ["steel-furnace"]       =   90000.0,
-  ["er-blast-furnace"]    = 1200000.0,
+  ["er-blast-furnace"]    = ratings.blast.watts,
   ["er-induction-heater"] =  400000.0
 }
 
@@ -92,19 +93,7 @@ local HIGH_TEMP_750_INPUT_ITEMS = {
 -- ============================================================================
 
 local function get_thermal()
-  local thermal = bus.storage.get().thermal
-  if type(thermal.fireboxes) ~= "table" then thermal.fireboxes = {} end
-  if type(thermal.chambers) ~= "table" then thermal.chambers = {} end
-  if type(thermal.fission_reactors) ~= "table" then thermal.fission_reactors = {} end
-  if type(thermal.ug_pipes) ~= "table" then thermal.ug_pipes = {} end
-  if type(thermal.ug_pairs) ~= "table" then thermal.ug_pairs = {} end
-  if type(thermal.smelters) ~= "table" then thermal.smelters = {} end
-  if type(thermal.accumulators) ~= "table" then thermal.accumulators = {} end
-  if type(thermal.recoverers) ~= "table" then thermal.recoverers = {} end
-  if type(thermal.geo_wells) ~= "table" then thermal.geo_wells = {} end
-  if type(thermal.stone_furnaces) ~= "table" then thermal.stone_furnaces = {} end
-  if thermal.ug_dirty == nil then thermal.ug_dirty = true end
-  return thermal
+  return bus.storage.get().thermal
 end
 
 local function get_entity_airflow(entity)
@@ -418,7 +407,7 @@ function M.update(tick, dt_ticks)
     return
   end
 
-  -- 3A. Firebox (2x2, 450 °C, 1.5 MW) Strictly Energy-Conserving Airflow Boost
+  -- 3A. Firebox (2x2, 450 °C, 450 kW) Strictly Energy-Conserving Airflow Boost
   for unit, rec in pairs(thermal.fireboxes) do
     local ent = rec.entity
     if ent and ent.valid then
@@ -632,9 +621,6 @@ function M.update(tick, dt_ticks)
   end
 
   -- 7. Waste Heat Recoverer (<= 35% of ACTUAL energy consumed by adjacent furnaces during interval, capped <= 350 °C)
-  if type(thermal.furnace_work) ~= "table" then
-    thermal.furnace_work = {}
-  end
   local furnace_work = thermal.furnace_work
   local claimed_furnaces = {}
   local seen_furnaces = {}
@@ -792,10 +778,7 @@ function M.bind(runtime_bus)
 end
 
 function M.on_init()
-  local er = bus.storage.get()
-  local thermal = get_thermal()
-  thermal.ug_dirty = true
-  thermal.tier_remapped_at_schema = tonumber(er and er.version) or 2
+  get_thermal().ug_dirty = true
 end
 
 function M.on_configuration_changed()
@@ -803,9 +786,9 @@ function M.on_configuration_changed()
   local thermal = get_thermal()
   thermal.ug_dirty = true
 
-  -- Prune stale domain handles and register any pre-existing er.entities missing from new v2 tables
+  -- Refresh registration without touching live temperatures or stored energy.
   for _, tbl in ipairs({
-    thermal.fireboxes, thermal.chambers, thermal.smelters, thermal.ug_pipes,
+    thermal.fireboxes, thermal.chambers, thermal.fission_reactors, thermal.smelters, thermal.ug_pipes,
     thermal.geo_wells, thermal.recoverers, thermal.accumulators, thermal.stone_furnaces
   }) do
     for u, rec in pairs(tbl) do
@@ -821,6 +804,7 @@ function M.on_configuration_changed()
       local name = ent.name
       if (name == "er-firebox" and not thermal.fireboxes[u])
         or (name == "er-combustion-chamber" and not thermal.chambers[u])
+        or (name == "er-fission-reactor" and not thermal.fission_reactors[u])
         or ((name == "er-basic-smelter" or name == "er-central-smelter") and not thermal.smelters[u])
         or (name == "er-underground-heat-pipe" and not thermal.ug_pipes[u])
         or (name == "er-geothermal-well" and not thermal.geo_wells[u])
@@ -829,29 +813,7 @@ function M.on_configuration_changed()
         or ((name == "stone-furnace" or name == "steel-furnace") and not thermal.stone_furnaces[u]) then
         M.on_built(ent)
       end
-      if name == "er-central-smelter" and thermal.smelters[u] and not thermal.smelters[u].name then
-        thermal.smelters[u].name = name
-      end
     end
-  end
-
-  -- One-shot legacy v0.1.0 (150 °C smelter band) -> 5-tier T3 (350 °C+) temperature remap
-  -- Runs once even when mod version in info.json stays 0.1.0 across saves without migration scripts.
-  if (thermal.tier_remapped_at_schema or 0) < 2 then
-    local legacy_names = { "er-combustion-chamber", "er-heat-pipe", "er-central-smelter" }
-    for _, surface in pairs(game.surfaces) do
-      local ents = surface.find_entities_filtered({ name = legacy_names })
-      for i = 1, #ents do
-        local e = ents[i]
-        if e and e.valid and e.temperature then
-          local t = e.temperature
-          if t >= 150.0 and t < 455.0 then
-            e.temperature = math.min(455.0, 355.0 + (t - 150.0) * (100.0 / 305.0))
-          end
-        end
-      end
-    end
-    thermal.tier_remapped_at_schema = 2
   end
 end
 
@@ -1254,7 +1216,7 @@ function M.get_inspector_data(unit_number, localised)
       status_level = temp >= 165 and "ok" or "warn",
       metrics = {
         { label = T("temperature", "Temperature"), value = energy.format_temp(temp) },
-        { label = T("heat-capacity", "Heat Capacity"), value = T("pipe-capacity", "100 kJ / °C (24 MW max transfer)") }
+        { label = T("heat-capacity", "Heat Capacity"), value = T("pipe-capacity", "1.5 kJ / °C (24 MW max transfer)") }
       }
     }
 

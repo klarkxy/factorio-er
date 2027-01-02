@@ -45,6 +45,17 @@ local function read_pole_signal(pole, sig_name)
   return 0
 end
 
+local function inspect_protection(p, entity, reason, check)
+  remote.call(API, "focus_inspector", p.index, nil)
+  p.selected = entity
+  local rows = serpent.line(entity.get_tooltip_fields())
+  check(p.game_view_settings.show_entity_tooltip and rows:find("er-protection.reason-" .. reason, 1, true),
+    "Native protection cause on " .. entity.name .. ": " .. reason)
+  -- The detailed lamp, recovery instructions and ETA require an explicit inspection.
+  remote.call(API, "focus_inspector", p.index, entity.unit_number)
+  return p.gui.left.er_inspector_frame
+end
+
 local function find_gui(el, target_name)
   if not (el and el.valid) then return nil end
   if el.name == target_name then return el end
@@ -198,6 +209,9 @@ function M.setup(surface, assert_true, tlog)
 
   -- Mobile vehicle equipped with er-auto-repair-monitor within 20-tile monitor sweep radius
   local mon_car = place(surface, { name = "car", position = { -258.5, 141.5 }, direction = N })
+  -- This is a stationary trip sensor. Random spawns outside the cleared site
+  -- must not destroy it before the 19-second protection sample.
+  mon_car.destructible = false
   assert(mon_car.grid.put({ name = "er-portable-fusion-core", position = { 0, 0 } }))
   local mon_eq = assert(mon_car.grid.put({ name = "er-auto-repair-monitor", position = { 4, 0 } }))
   mon_eq.energy = mon_eq.max_energy
@@ -440,9 +454,7 @@ function M.step(tick, assert_true, tlog)
     local p = game.players[1]
     if p and p.valid then
       local prev_sel = p.selected
-      remote.call(API, "focus_inspector", p.index, nil)
-      p.selected = rigs.rig_a.hp
-      local frame = p.gui.left.er_inspector_frame
+      local frame = inspect_protection(p, rigs.rig_a.hp, "heat-pump-saturated", assert_true)
       local lamp = find_gui(frame, "lamp")
       local caps = table.concat(collect_gui_strings(frame), " | ")
       assert_true(frame ~= nil and lamp ~= nil and lamp.sprite == "utility/status_yellow"
@@ -562,9 +574,7 @@ function M.step(tick, assert_true, tlog)
         { ent = rigs.ind_over,  reason = "induction-overload",  rec = "induction-cool-power" },
         { ent = rigs.hep_tgt,   reason = "hep-target-overload", rec = "hep-target-cool-power" }
       }) do
-        remote.call(API, "focus_inspector", p.index, nil)
-        p.selected = check_spec.ent
-        local frame = p.gui.left.er_inspector_frame
+        local frame = inspect_protection(p, check_spec.ent, check_spec.reason, assert_true)
         local lamp = find_gui(frame, "lamp")
         local caps = table.concat(collect_gui_strings(frame), " | ")
         assert_true(frame ~= nil and lamp ~= nil and lamp.sprite == "utility/status_not_working"
@@ -664,9 +674,7 @@ function M.step(tick, assert_true, tlog)
     local p = game.players[1]
     if p and p.valid then
       local prev_sel = p.selected
-      remote.call(API, "focus_inspector", p.index, nil)
-      p.selected = rigs.rig_a.hp
-      local frame = p.gui.left.er_inspector_frame
+      local frame = inspect_protection(p, rigs.rig_a.hp, "heat-pump-saturated", assert_true)
       local caps = table.concat(collect_gui_strings(frame), " | ")
       assert_true(frame ~= nil and (caps:find("badge-recovering", 1, true) ~= nil or caps:find("Recovering", 1, true) ~= nil),
         "Phase 4A Left Panel: displays live RECOVERING progress % and ~ETA countdown")

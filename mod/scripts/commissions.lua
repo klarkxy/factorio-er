@@ -44,28 +44,15 @@ topic("orbit", "er-superconductivity", "er-bending-magnet", "ring",
 topic("expo", "er-launch-complex", "er-research-center", "relay",
   "er-precision-frame", 12, "er-card-electrical", 8)
 
-local TECH_FALLBACK = {
-  ["er-industrial-ventilation"] = "er-cryogenic-engineering",
-  ["er-reflux-chemistry"]       = "er-distillation-processing",
-  ["er-precision-engineering"]  = "er-precision-machining",
-  ["er-cryogenics"]             = "er-cryogenic-engineering",
-  ["er-electromagnetism"]       = "er-electrochemistry",
-  ["er-ground-joint-trial"]     = "er-launch-complex"
-}
-
 local function studied(force, name)
   local tech = force.technologies[name]
-  if tech and tech.researched then return true end
-  local alt = TECH_FALLBACK[name]
-  local alt_tech = alt and force.technologies[alt]
-  return alt_tech ~= nil and alt_tech.researched
+  return tech ~= nil and tech.researched
 end
 
 local function available(force, row)
   if not row or not studied(force, row.technology) then return false end
   if row.id == "expo" then
     return bus.modules.milestones.is_unlocked(force, "first_rocket_launch")
-      or bus.modules.milestones.is_unlocked(force, "first_joint_trial_victory")
       or (force.rockets_launched or 0) > 0
   elseif row.id == "orbit" then
     return studied(force, "er-particle-acceleration")
@@ -798,7 +785,7 @@ local function setup()
     if not game.forces[name] then
       data.teams[name] = nil
     else
-      -- A migration can reset statistics. Do not credit the old totals.
+      -- Configuration changes can reset statistics. Never credit the prior totals.
       if team.job then team.job.last_tick = nil end
       team.revision = team.revision + 1
     end

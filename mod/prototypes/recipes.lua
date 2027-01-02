@@ -45,57 +45,17 @@ local function item_ing(name, amount)
   return { type = "item", name = name, amount = amount }
 end
 
-local function fallback_recipe_icons(product, domain, badge_item)
-  local layers = gfx.icons(product, domain)
-  layers[#layers + 1] = {
-    icon = "__base__/graphics/icons/" .. (badge_item or "wood") .. ".png",
-    icon_size = 64,
-    scale = 0.26,
-    shift = { -8, 8 }
-  }
-  return layers
-end
-
--- Retired wood/stone fallback recipes kept hidden & disabled for save-migration safety
--- (superseded by the clean Freeplay starter kit in scripts/campaign.lua).
-local function add_fallback_recipe(name, product, energy_required, ingredients, domain, order_idx, badge_item)
-  recipes[#recipes + 1] = {
-    type = "recipe",
-    name = name,
-    categories = { "crafting" },
-    enabled = false,
-    hidden = true,
-    hidden_in_factoriopedia = true,
-    hide_from_player_crafting = true,
-    energy_required = energy_required,
-    allow_decomposition = false,
-    auto_recycle = false,
-    icons = fallback_recipe_icons(product, domain, badge_item),
-    ingredients = ingredients,
-    results = {
-      { type = "item", name = product, amount = 1 }
-    },
-    subgroup = "er-" .. domain,
-    order = string.format("a-bldg-%02db[%s]", order_idx or 1, name)
-  }
-end
 
 -- ============================================================================
 -- 1. Building Recipes for ALL Active ER Entities
 -- ============================================================================
 
 -- Domain 1: Thermal & Starter Heat Smelting
--- Starter inventory gifts 1x firebox + 2x heat-pipe + 1x basic-smelter; smelting 10 iron plates
--- triggers `er-practice-thermal` and unlocks crafting additional thermal smelting equipment.
-add_building_recipe("er-firebox", false, 2.0, {
-  item_ing("stone-brick", 8),
-  item_ing("iron-plate", 4)
+-- Stone-only hearths can restart an empty opening without a second recipe or a
+-- crash-site dependency. Adjacency works before practice unlocks heat pipes.
+add_building_recipe("er-firebox", true, 2.0, {
+  item_ing("stone", 5)
 }, 1, "thermal", 0)
-
-add_fallback_recipe("er-firebox-stone-fallback", "er-firebox", 3.5, {
-  item_ing("stone", 12),
-  item_ing("wood", 4)
-}, "thermal", 0, "stone")
 
 add_building_recipe("er-combustion-chamber", false, 3.0, {
   item_ing("stone-brick", 15),
@@ -108,25 +68,15 @@ add_building_recipe("er-heat-pipe", false, 0.5, {
   item_ing("iron-plate", 1)
 }, 1, "thermal", 2)
 
-add_fallback_recipe("er-heat-pipe-stone-fallback", "er-heat-pipe", 1.5, {
-  item_ing("stone", 4),
-  item_ing("wood", 2)
-}, "thermal", 2, "stone")
-
 add_building_recipe("er-underground-heat-pipe", false, 2.0, {
   item_ing("er-heat-pipe", 4),
   item_ing("stone-brick", 6),
   item_ing("steel-plate", 4)
 }, 2, "thermal", 2)
 
-add_building_recipe("er-basic-smelter", false, 2.5, {
-  item_ing("stone-brick", 10),
-  item_ing("iron-plate", 6)
+add_building_recipe("er-basic-smelter", true, 2.5, {
+  item_ing("stone", 5)
 }, 1, "thermal", 3)
-
-add_fallback_recipe("er-basic-smelter-stone-fallback", "er-basic-smelter", 4.0, {
-  item_ing("stone", 16)
-}, "thermal", 3, "stone")
 
 add_building_recipe("er-central-smelter", false, 3.0, {
   item_ing("stone-brick", 12),
@@ -167,32 +117,17 @@ add_building_recipe("er-solid-incinerator", false, 2.0, {
   item_ing("iron-plate", 4)
 }, 1, "thermal", 8)
 
-add_fallback_recipe("er-solid-incinerator-fallback", "er-solid-incinerator", 3.5, {
-  item_ing("stone", 14),
-  item_ing("coal", 2)
-}, "thermal", 8, "stone")
-
--- Domain 2: Mechanical, Shared Process & Research (19 active entities; er-shaft-corner/junction/splitter retired!)
+-- Domain 2: Mechanical, Shared Process & Research (19 active entities)
 add_building_recipe("er-hand-crank", true, 1.5, {
   item_ing("iron-plate", 3),
   item_ing("iron-gear-wheel", 2)
 }, 1, "mechanical", 1)
 
-add_fallback_recipe("er-hand-crank-wood-fallback", "er-hand-crank", 2.5, {
-  item_ing("wood", 4),
-  item_ing("stone", 4)
-}, "mechanical", 1, "wood")
-
 add_building_recipe("er-windmill", true, 3.0, {
-  item_ing("iron-plate", 8),
-  item_ing("iron-gear-wheel", 4),
+  item_ing("iron-plate", 6),
+  item_ing("iron-gear-wheel", 2),
   item_ing("er-shaft", 2)
 }, 1, "mechanical", 2)
-
-add_fallback_recipe("er-windmill-wood-fallback", "er-windmill", 5.0, {
-  item_ing("wood", 12),
-  item_ing("stone", 10)
-}, "mechanical", 2, "wood")
 
 add_building_recipe("er-large-windmill", false, 8.0, {
   item_ing("er-precision-frame", 6),
@@ -233,11 +168,6 @@ add_building_recipe("er-shaft", true, 0.5, {
   item_ing("er-iron-rod", 1)
 }, 2, "mechanical", 8)
 
-add_fallback_recipe("er-shaft-wood-fallback", "er-shaft", 1.0, {
-  item_ing("wood", 2),
-  item_ing("stone", 1)
-}, "mechanical", 8, "wood")
-
 add_building_recipe("er-underground-shaft", false, 1.0, {
   item_ing("er-shaft", 4),
   item_ing("iron-plate", 6),
@@ -275,19 +205,14 @@ add_building_recipe("er-long-mechanical-inserter", false, 0.5, {
 }, 1, "mechanical", 14)
 
 add_building_recipe("er-mechanical-drill", true, 2.0, {
-  item_ing("iron-plate", 10),
-  item_ing("iron-gear-wheel", 6),
+  item_ing("iron-plate", 6),
+  item_ing("iron-gear-wheel", 4),
   item_ing("er-shaft", 1)
 }, 1, "mechanical", 15)
 
-add_fallback_recipe("er-mechanical-drill-wood-fallback", "er-mechanical-drill", 5.0, {
-  item_ing("wood", 10),
-  item_ing("stone", 15)
-}, "mechanical", 15, "wood")
-
 add_building_recipe("er-mechanical-assembler", true, 2.0, {
-  item_ing("iron-plate", 12),
-  item_ing("iron-gear-wheel", 8),
+  item_ing("iron-plate", 6),
+  item_ing("iron-gear-wheel", 5),
   item_ing("copper-plate", 4)
 }, 1, "mechanical", 16)
 
@@ -306,16 +231,11 @@ add_building_recipe("er-precision-lathe", false, 3.5, {
 }, 1, "mechanical", 18)
 
 add_building_recipe("er-research-center", true, 4.0, {
-  item_ing("iron-plate", 10),
-  item_ing("copper-plate", 4),
-  item_ing("iron-gear-wheel", 4),
+  item_ing("iron-plate", 8),
+  item_ing("copper-plate", 2),
+  item_ing("iron-gear-wheel", 3),
   item_ing("er-shaft", 2)
 }, 1, "mechanical", 19)
-
-add_fallback_recipe("er-research-center-wood-fallback", "er-research-center", 5.0, {
-  item_ing("wood", 14),
-  item_ing("stone", 14)
-}, "mechanical", 19, "wood")
 
 add_building_recipe("er-mechanical-turret", false, 3.0, {
   item_ing("iron-plate", 12),
@@ -336,26 +256,6 @@ add_building_recipe("er-electric-fan", false, 2.0, {
   item_ing("er-small-motor", 1),
   item_ing("electronic-circuit", 2)
 }, 1, "pneumatic", 2)
-
--- Retired piped air duct recipe (hidden & disabled; airflow is strictly 4-way open-space propagation)
-recipes[#recipes + 1] = {
-  type = "recipe",
-  name = "er-air-duct",
-  enabled = false,
-  hidden = true,
-  hidden_in_factoriopedia = true,
-  auto_recycle = false,
-  energy_required = 0.5,
-  ingredients = {
-    item_ing("iron-plate", 2),
-    item_ing("pipe", 1)
-  },
-  results = {
-    { type = "item", name = "er-air-duct", amount = 2 }
-  },
-  subgroup = "er-pneumatic",
-  order = "z-retired[er-air-duct]"
-}
 
 add_building_recipe("er-cooling-fin", false, 1.0, {
   item_ing("copper-plate", 4),
@@ -758,7 +658,7 @@ for _, drec in ipairs({
   }
 end
 
--- Domain 11: Aerospace Launch Complex (4 active buildings — #38) + hidden legacy er-joint-trial-hub
+-- Domain 11: Aerospace Launch Complex (4 active buildings — #38)
 add_building_recipe("er-rocket-assembly-bay", false, 10.0, {
   item_ing("steel-plate", 20),
   item_ing("er-precision-frame", 10),
@@ -791,19 +691,6 @@ add_building_recipe("er-launch-pad", false, 25.0, {
   item_ing("processing-unit", 40),
   item_ing("er-electric-motor", 20)
 }, 1, "endgame", 4)
-recipes[#recipes + 1] = {
-  type = "recipe", name = "er-joint-trial-hub", enabled = false, hidden = true,
-  hidden_in_factoriopedia = true, auto_recycle = false, energy_required = 30.0,
-  ingredients = {
-    item_ing("er-precision-frame", 40),
-    item_ing("er-high-energy-matrix", 20),
-    item_ing("er-superconducting-wire", 40),
-    item_ing("processing-unit", 40),
-    item_ing("concrete", 100)
-  },
-  results = { { type = "item", name = "er-joint-trial-hub", amount = 1 } },
-  subgroup = "er-endgame", order = "z-legacy[er-joint-trial-hub]"
-}
 
 -- ============================================================================
 -- 2. Universal Reusable Intermediates & Multi-Route Alternatives (#24, #26)
@@ -856,7 +743,7 @@ local universal_intermediate_recipes = {
     subgroup = "er-intermediates",
     order = "01[er-iron-rod]-b[lathe]",
     ingredients = { item_ing("steel-plate", 1) },
-    results = { { type = "item", name = "er-iron-rod", amount = 6 } }
+    results = { { type = "item", name = "er-iron-rod", amount = 12 } }
   },
   {
     type = "recipe",
@@ -900,7 +787,7 @@ local universal_intermediate_recipes = {
     subgroup = "er-intermediates",
     order = "02[er-steel-ball]-b[alloy]",
     ingredients = { item_ing("steel-plate", 1) },
-    results = { { type = "item", name = "er-steel-ball", amount = 4 } }
+    results = { { type = "item", name = "er-steel-ball", amount = 6 } }
   },
   {
     type = "recipe",
@@ -1283,12 +1170,12 @@ local science_card_recipes = {
     name = "er-card-mechanical",
     categories = { "crafting", "er-mechanical-crafting" },
     enabled = true,
-    energy_required = 8.0,
+    energy_required = 4.0,
     allow_productivity = true,
     subgroup = "er-science-cards",
     order = "01[mechanical]-a[common]",
     ingredients = {
-      item_ing("iron-gear-wheel", 2),
+      item_ing("iron-gear-wheel", 1),
       item_ing("er-iron-rod", 1)
     },
     results = { { type = "item", name = "er-card-mechanical", amount = 1 } }
@@ -1308,7 +1195,7 @@ local science_card_recipes = {
       item_ing("er-bearing", 2),
       item_ing("er-shaft", 1)
     },
-    results = { { type = "item", name = "er-card-mechanical", amount = 3 } }
+    results = { { type = "item", name = "er-card-mechanical", amount = 4 } }
   },
 
   -- 2. Thermal Card (`T`): Heat-pipe assay + Central Smelter sintering + High-temp Blast Furnace route
@@ -1371,9 +1258,9 @@ local science_card_recipes = {
     subgroup = "er-science-cards",
     order = "03[material]-a[common]",
     ingredients = {
-      item_ing("steel-plate", 1),
-      item_ing("copper-plate", 1),
-      item_ing("stone-brick", 1)
+      item_ing("steel-plate", 2),
+      item_ing("copper-plate", 2),
+      item_ing("stone-brick", 2)
     },
     results = { { type = "item", name = "er-card-material", amount = 2 } }
   },
@@ -1420,9 +1307,9 @@ local science_card_recipes = {
     subgroup = "er-science-cards",
     order = "04[fluid]-a[common]",
     ingredients = {
-      item_ing("pipe", 2),
-      item_ing("iron-gear-wheel", 1),
-      { type = "fluid", name = "steam", amount = 50 }
+      item_ing("pipe", 4),
+      item_ing("iron-gear-wheel", 2),
+      { type = "fluid", name = "steam", amount = 100 }
     },
     results = { { type = "item", name = "er-card-fluid", amount = 2 } }
   },
@@ -1457,7 +1344,7 @@ local science_card_recipes = {
     order = "05[chemical]-a[petroleum]",
     ingredients = {
       item_ing("sulfur", 2),
-      item_ing("er-glass-sheet", 2),
+      item_ing("er-glass-sheet", 4),
       { type = "fluid", name = "petroleum-gas", amount = 40 }
     },
     results = { { type = "item", name = "er-card-chemical", amount = 2 } }
@@ -1475,7 +1362,7 @@ local science_card_recipes = {
     order = "05[chemical]-b[coal-gas]",
     ingredients = {
       item_ing("sulfur", 2),
-      item_ing("er-glass-sheet", 2),
+      item_ing("er-glass-sheet", 4),
       { type = "fluid", name = "er-coal-gas", amount = 40 }
     },
     results = { { type = "item", name = "er-card-chemical", amount = 2 } }
@@ -1510,9 +1397,9 @@ local science_card_recipes = {
     subgroup = "er-science-cards",
     order = "06[electrical]-a[common]",
     ingredients = {
-      item_ing("electronic-circuit", 2),
-      item_ing("er-electromagnetic-coil", 2),
-      item_ing("copper-plate", 1)
+      item_ing("electronic-circuit", 4),
+      item_ing("er-electromagnetic-coil", 4),
+      item_ing("copper-plate", 2)
     },
     results = { { type = "item", name = "er-card-electrical", amount = 2 } }
   },
@@ -1605,21 +1492,6 @@ local science_card_recipes = {
     },
     results = { { type = "item", name = "er-card-control", amount = 5 } }
   }
-}
-
--- Legacy v0.1.0 `er-engineering-data` recipe kept hidden (never `= nil`!)
-recipes[#recipes + 1] = {
-  type = "recipe", name = "er-shaft-endurance-test",
-  categories = { "er-mechanical-crafting" }, enabled = false, hidden = true,
-  hidden_in_factoriopedia = true, auto_recycle = false,
-  subgroup = "er-intermediates", order = "z-legacy[shaft-test]",
-  icons = gfx.icons("er-engineering-data", "intermediates"),
-  energy_required = 18, allow_productivity = true, allow_decomposition = false,
-  ingredients = {
-    item_ing("er-precision-frame", 1), item_ing("iron-gear-wheel", 6),
-    item_ing("advanced-circuit", 3)
-  },
-  results = { { type = "item", name = "er-engineering-data", amount = 1 } }
 }
 
 -- 3. Metallurgy Engineering Process Recipes (Blast Smelting, Casting, Rolling)
@@ -2245,28 +2117,6 @@ local optics_recipes = {
       { type = "item", name = "processing-unit", amount = 3 }
     }
   },
-  {
-    type = "recipe",
-    name = "er-optical-engineering-data",
-    categories = { "er-optical-processing" },
-    enabled = false,
-    hidden = true,
-    hidden_in_factoriopedia = true,
-    auto_recycle = false,
-    energy_required = 10.0,
-    allow_productivity = true,
-    icons = gfx.icons("er-engineering-data", "intermediates"),
-    subgroup = "er-optics",
-    order = "z-legacy[optical-engineering-data]",
-    ingredients = {
-      item_ing("er-precision-frame", 1),
-      item_ing("advanced-circuit", 3),
-      item_ing("copper-cable", 6)
-    },
-    results = {
-      { type = "item", name = "er-engineering-data", amount = 1 }
-    }
-  }
 }
 
 -- ============================================================================
@@ -2412,124 +2262,7 @@ local highenergy_recipes = {
       { type = "item", name = "er-high-energy-matrix", amount = 1 }
     }
   },
-  {
-    type = "recipe",
-    name = "er-beam-engineering-data",
-    categories = { "er-particle-processing" },
-    enabled = false,
-    hidden = true,
-    hidden_in_factoriopedia = true,
-    auto_recycle = false,
-    energy_required = 8.0,
-    allow_productivity = true,
-    icons = gfx.icons("er-engineering-data", "intermediates"),
-    subgroup = "er-highenergy",
-    order = "z-legacy[beam-engineering-data]",
-    ingredients = {
-      item_ing("er-high-energy-matrix", 1),
-      item_ing("processing-unit", 1),
-      item_ing("advanced-circuit", 2)
-    },
-    results = {
-      { type = "item", name = "er-engineering-data", amount = 4 }
-    }
-  }
 }
-
--- ============================================================================
--- 9. Legacy Ground Joint-Run Trial Recipes (kept hidden & non-blocking until #38)
--- ============================================================================
-local function make_joint_trial_phase_recipe(tier, phase, scale)
-  local ings
-  if phase == 1 then
-    ings = {
-      item_ing("iron-plate", 20 * scale),
-      item_ing("copper-plate", 20 * scale),
-      item_ing("steel-plate", 5 * scale),
-      item_ing("iron-gear-wheel", 10 * scale)
-    }
-  elseif phase == 2 then
-    ings = {
-      item_ing("er-precision-frame", 5 * scale),
-      item_ing("processing-unit", 5 * scale),
-      { type = "fluid", name = "steam", amount = 150 * scale },
-      { type = "fluid", name = "er-thermal-coolant", amount = 100 * scale }
-    }
-  else
-    ings = {
-      item_ing("iron-plate", 10 * scale),
-      item_ing("copper-plate", 10 * scale),
-      item_ing("steel-plate", 5 * scale),
-      item_ing("er-precision-frame", 5 * scale),
-      item_ing("processing-unit", 5 * scale),
-      item_ing("er-high-energy-matrix", 5 * scale),
-      item_ing("er-engineering-data", 5 * scale),
-      { type = "fluid", name = "steam", amount = 150 * scale },
-      { type = "fluid", name = "er-thermal-coolant", amount = 100 * scale }
-    }
-  end
-
-  return {
-    type = "recipe",
-    name = string.format("er-joint-trial-t%d-p%d", tier, phase),
-    categories = { "er-joint-trial" },
-    enabled = true,
-    hidden = true,
-    hidden_in_factoriopedia = true,
-    auto_recycle = false,
-    energy_required = 5.0,
-    allow_productivity = false,
-    allow_decomposition = false,
-    hide_from_player_crafting = true,
-    icons = gfx.icons("er-joint-trial-hub", "endgame"),
-    subgroup = "er-endgame",
-    order = string.format("z-trial-t%d-p%d", tier, phase),
-    ingredients = ings,
-    results = {}
-  }
-end
-
-local function make_joint_trial_recipe(tier, scale)
-  return {
-    type = "recipe",
-    name = "er-joint-trial-tier-" .. tostring(tier),
-    categories = { "er-joint-trial" },
-    enabled = true,
-    hidden = true,
-    hidden_in_factoriopedia = true,
-    auto_recycle = false,
-    energy_required = 5.0,
-    allow_productivity = false,
-    allow_decomposition = false,
-    hide_from_player_crafting = true,
-    icons = gfx.icons("er-joint-trial-hub", "endgame"),
-    subgroup = "er-endgame",
-    order = string.format("z-trial-combined-%02d[tier-%d]", tier, tier),
-    ingredients = {
-      item_ing("iron-plate", 20 * scale),
-      item_ing("copper-plate", 20 * scale),
-      item_ing("steel-plate", 5 * scale),
-      item_ing("iron-gear-wheel", 10 * scale),
-      item_ing("er-precision-frame", 5 * scale),
-      item_ing("processing-unit", 5 * scale),
-      item_ing("er-high-energy-matrix", 5 * scale),
-      item_ing("er-engineering-data", 5 * scale),
-      { type = "fluid", name = "steam", amount = 150 * scale },
-      { type = "fluid", name = "er-thermal-coolant", amount = 100 * scale }
-    },
-    results = {}
-  }
-end
-
-local endgame_recipes = {}
-for tier, scale in ipairs({ 1, 2, 4 }) do
-  for phase = 1, 3 do
-    endgame_recipes[#endgame_recipes + 1] = make_joint_trial_phase_recipe(tier, phase, scale)
-  end
-end
-endgame_recipes[#endgame_recipes + 1] = make_joint_trial_recipe(1, 1)
-endgame_recipes[#endgame_recipes + 1] = make_joint_trial_recipe(2, 2)
-endgame_recipes[#endgame_recipes + 1] = make_joint_trial_recipe(3, 4)
 
 -- ============================================================================
 -- 10. PR-2c (#26): Unconditional Byproduct Disposal, Composite Ore Separation,
@@ -2615,7 +2348,7 @@ local function make_liquid_disposal(rname, fluid_name, amount, order_idx, clean_
 end
 
 local disposal_recipes = {
-  -- Solid Incinerator (`enabled = true` at Tick 0 -> Rank 0 <= all solid byproduct producers!)
+  -- Solid disposal is available with continuous logistics.
   make_solid_disposal("er-dispose-slag",      "er-slag",             4, 1),
   make_solid_disposal("er-dispose-tailings",  "er-mineral-tailings", 4, 2),
   make_solid_disposal("er-dispose-ash",       "er-ash",              4, 3),
@@ -4482,7 +4215,6 @@ for _, list in ipairs({
   optics_recipes,
   em_recipes,
   highenergy_recipes,
-  endgame_recipes,
   aerospace_recipes,
   disposal_recipes,
   composite_and_mineral_recipes,

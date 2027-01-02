@@ -1,7 +1,7 @@
 -- Freeplay Opening & Crash-Wreckage Contract:
 --   1. Starting inventory supplies a minimal mechanical-thermal starter kit (1x windmill, 6x shaft,
 --      1x mechanical drill, 1x firebox, 2x heat pipes, 1x basic smelter) so players can start mining
---      and smelting cleanly without wood/stone fallback recipe clutter or early-game deadlock.
+--      and smelting cleanly without dismantling the wreck.
 --      equipment.lua equips er-starter-suit + 4x solar + pre-charged 20 MJ battery + er-starter-roboport
 --      + 10 construction bots + 10 repair packs.
 --   2. Crash-site spaceship & debris wrecks remain strictly passive salvageable containers
@@ -77,7 +77,26 @@ local function configure_freeplay_opening(freeplay)
   end
 end
 
-local function setup(data)
+-- Freeplay gives the starter inventory, then debits ship/debris contents
+-- from the first character. Restore only missing shared stacks, once, after
+-- the scenario has built the crash site. Never grant extras on join/respawn.
+function M.restore_crash_debits(index)
+  local freeplay = remote.interfaces.freeplay
+  if index ~= 1 or not (freeplay and freeplay.get_created_items and freeplay.get_ship_items) then return end
+  local player = game.get_player(index)
+  local character = player and (player.character or player.cutscene_character)
+  local inventory = character and character.get_main_inventory()
+  if not inventory then return end
+  local kit = remote.call("freeplay", "get_created_items")
+  local wreck = remote.call("freeplay", "get_ship_items")
+  for _, name in ipairs({"er-shaft", "er-heat-pipe"}) do
+    local target = math.min(CREATED_ITEMS[name], kit[name] or 0)
+    local missing = math.min(wreck[name] or 0, target - inventory.get_item_count(name))
+    if missing > 0 then inventory.insert{name=name, count=missing} end
+  end
+end
+
+local function setup()
   local freeplay = remote.interfaces.freeplay
   if not freeplay then return end
   configure_freeplay_opening(freeplay)
@@ -88,14 +107,7 @@ local function setup(data)
     end
   end
   if script.active_mods["space-age"] then
-    -- 0.1.0 unconditionally disabled the native freeplay finish script. Repair that
-    -- once on upgrade. Do not claim the ending or reset another mod's choice later.
-    local change = data and data.mod_changes and data.mod_changes[script.mod_name]
-    local finish = remote.interfaces.space_finish_script
-    if change and change.old_version == "0.1.0" and finish and finish.set_no_victory
-      and finish.get_no_victory and remote.call("space_finish_script", "get_no_victory") then
-      remote.call("space_finish_script", "set_no_victory", false)
-    end
+    -- Preserve native Space Age victory conditions.
     return
   end
   local silo = remote.interfaces.silo_script

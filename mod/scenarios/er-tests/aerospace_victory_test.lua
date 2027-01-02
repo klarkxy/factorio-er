@@ -126,16 +126,10 @@ function M.run_static_audit(assert_true, tlog)
       "PR-4e Base/Quality: er-launch-pad launches orbital payloads directly without requiring Space Age platforms")
   end
 
-  -- 1B. Legacy er-joint-trial-hub & monolithic vanilla rocket-silo safely hidden without prototype nil deletion
-  local hub_e = prototypes.entity["er-joint-trial-hub"]
-  local hub_i = prototypes.item["er-joint-trial-hub"]
-  local hub_r = prototypes.recipe["er-joint-trial-hub"]
+  -- 1B. The engine still needs the native silo prototypes for rocket launches.
   local silo_e = prototypes.entity["rocket-silo"]
   local silo_r = prototypes.recipe["rocket-silo"]
   local rpart_r = prototypes.recipe["rocket-part"]
-  assert_true(hub_e ~= nil and hub_i ~= nil and hub_r ~= nil
-    and hub_e.hidden and hub_i.hidden and hub_r.hidden and not hub_r.enabled,
-    "PR-4e Retirement: er-joint-trial-hub hidden from active recipes/Factoriopedia while preserved for v0.1.0 save migration")
   assert_true(silo_e ~= nil and silo_r ~= nil and rpart_r ~= nil
     and silo_r.hidden and not silo_r.enabled and rpart_r.hidden and not rpart_r.enabled,
     "PR-4e Overhaul: monolithic vanilla rocket-silo & rocket-part recipes hidden while keeping prototypes non-nil")
@@ -417,6 +411,10 @@ function M.step(tick, assert_true, tlog)
   end
 
   if tick == 30 then
+    local force = remote.call(API, "get_aerospace_state", "player")
+    assert_true(force.launches == 0 and not force.victory and not force.first_launch_tick
+      and not remote.call(API, "get_storage_summary").ground_victory,
+      "Building the launch complex alone must not award the first launch")
     local astate = remote.call(API, "get_aerospace_state", pad.unit_number)
     local info = remote.call(API, "get_entity_info", pad.unit_number)
     assert_true(astate ~= nil and astate.arm_state == "no_station" and pad.disabled_by_script == true
@@ -577,7 +575,8 @@ function M.step(tick, assert_true, tlog)
     local summary = remote.call(API, "get_storage_summary")
     local ctrl_state = st.ctrl and st.ctrl.valid and remote.call(API, "get_aerospace_state", st.ctrl.unit_number) or nil
 
-    assert_true(fstate ~= nil and fstate.victory == true and summary.ground_victory == true,
+    assert_true(fstate ~= nil and fstate.victory == true and summary.ground_victory == true
+      and fstate.first_launch_tick and fstate.first_launch_tick < tick,
       "PR-4e First-Launch Ground Victory: first rocket launch from er-launch-pad achieved ground victory milestone")
     assert_true(fstate ~= nil and (fstate.launches or 0) >= 2 and (summary.rockets_launched or 0) >= 2,
       string.format("Accelerated launch event test: %d launches with prefilled stages (>= 2)",

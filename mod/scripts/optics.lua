@@ -104,9 +104,6 @@ local ALL_OPTICAL_ENTITIES = {
 -- Low-profile ground lines & non-blocking entity types (beams at table height Z ~ 0.8 m pass cleanly above)
 local LOW_PROFILE_NAMES = {
   ["er-shaft"]                 = true,
-  ["er-shaft-corner"]          = true,
-  ["er-shaft-junction"]        = true,
-  ["er-power-splitter"]        = true,
   ["er-clutch"]                = true,
   ["er-gearbox"]               = true,
   ["er-underground-shaft"]     = true,
@@ -177,24 +174,8 @@ local LOW_PROFILE_TYPES = {
 
 local SPLITTER_MODE_LIST = { "split_50_50", "refract_45_cw", "refract_45_ccw" }
 
-local function ensure_opt_tables(opt)
-  opt.emitters         = opt.emitters or {}
-  opt.heliostats       = opt.heliostats or {}
-  opt.nodes            = opt.nodes or {}
-  opt.shutters         = opt.shutters or {}
-  opt.ug_couplers      = opt.ug_couplers or {}
-  opt.receivers        = opt.receivers or {}
-  opt.watched_tiles    = opt.watched_tiles or {}
-  opt.watched_blockers = opt.watched_blockers or {}
-  opt.watched_gates    = opt.watched_gates or {}
-  opt.hazard_segments  = opt.hazard_segments or {}
-  opt.render_ids       = opt.render_ids or {}
-  opt.preview_players  = opt.preview_players or {}
-  return opt
-end
-
 local function get_opt()
-  return ensure_opt_tables(bus.storage.get().optics)
+  return bus.storage.get().optics
 end
 
 local function clear_render_list(list)
@@ -209,10 +190,6 @@ local function clear_render_list(list)
 end
 
 local function clear_renders(opt)
-  if not opt.render_ids then
-    opt.render_ids = {}
-    return
-  end
   clear_render_list(opt.render_ids)
 end
 

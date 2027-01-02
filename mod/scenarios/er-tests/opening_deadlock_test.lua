@@ -2,16 +2,6 @@
 -- The longer startup scenario runs cold with normal crafting and research speed.
 -- Both use an isolated test surface. See tools/tests/line/industrial.lua for
 -- the freeplay route with native mining time, actual starter inventory and map.
--- PR-3a (Issue #23 / P0 #008 + Live Blender 5.2 Art Pilot Wiring) Verification Suite:
---   1. Crash-wreckage-only opening: passive salvageable containers (0 power/crafting/charging/repair),
---      untouched monument preservation, and 0 pre-built starter buildings in Freeplay created_items.
---   2. Tick-0 `er-starter-suit` personal construction capability: pre-charged 20 MJ battery + solar +
---      starter roboport + 10 wear-free construction bots building real ghosts from fallback hand-crafts.
---   3. Dry-inland (`0` water tiles) + `0` starting metal anti-deadlock proof: all 8 wood/stone fallback
---      recipes hand-crafted via real character `begin_crafting`, producing identical base entities:
---        er-shaft-wood-fallback, er-windmill-wood-fallback, er-mechanical-drill-wood-fallback,
---        er-firebox-stone-fallback, er-heat-pipe-stone-fallback, er-basic-smelter-stone-fallback,
---        er-hand-crank-wood-fallback, er-research-center-wood-fallback.
 --   4. Linked fixtures: wind-powered mining -> manual ore transfer into separated firebox +
 --      basic smelter (both direct-adjacent and heat-pipe-coupled) -> smelted iron/copper -> hand-crafted
 --      `er-card-mechanical` -> shaft-powered `er-research-center` -> `er-continuous-logistics` ->
@@ -37,17 +27,6 @@ local N = defines.direction.north
 local E = defines.direction.east
 local S = defines.direction.south
 local W = defines.direction.west
-
-local FALLBACK_CONTRACTS = {
-  { recipe = "er-shaft-wood-fallback",            product = "er-shaft" },
-  { recipe = "er-windmill-wood-fallback",         product = "er-windmill" },
-  { recipe = "er-mechanical-drill-wood-fallback", product = "er-mechanical-drill" },
-  { recipe = "er-firebox-stone-fallback",         product = "er-firebox" },
-  { recipe = "er-heat-pipe-stone-fallback",       product = "er-heat-pipe" },
-  { recipe = "er-basic-smelter-stone-fallback",   product = "er-basic-smelter" },
-  { recipe = "er-hand-crank-wood-fallback",       product = "er-hand-crank" },
-  { recipe = "er-research-center-wood-fallback",  product = "er-research-center" }
-}
 
 local METAL_ITEMS = {
   "iron-plate", "copper-plate", "steel-plate",
@@ -187,13 +166,12 @@ function M.run_static_audit(assert_true, tlog)
   assert_true(bot_p ~= nil and bot_p.burner_prototype == nil and (bot_p.get_max_health() or 0) >= 100,
     "PR-3a Starter Bots: construction-robot is rechargeable electric with zero fuel wear or lifespan decay")
 
-  -- 4. Legacy wood/stone fallback recipes stay safely hidden & disabled (zero crafting menu clutter)
-  for _, fc in ipairs(FALLBACK_CONTRACTS) do
-    local r = prototypes.recipe[fc.recipe]
-    assert_true(r ~= nil and r.hidden and not r.enabled,
-      string.format("PR-3a Fallback Cleanup %s: retired wood/stone fallback safely hidden for migration", fc.recipe))
+  for _, id in ipairs({"er-basic-smelter", "er-firebox"}) do
+    local r = assert(prototypes.recipe[id])
+    assert_true(r.enabled and not r.hidden and #r.ingredients == 1
+      and r.ingredients[1].name == "stone" and r.ingredients[1].amount == 5,
+      id .. " can be rebuilt by hand from five stone before the first research")
   end
-
   local clone_entities = {}
   for _, bad_clone in ipairs({
     "er-wooden-shaft", "er-wood-shaft", "er-stone-drill", "er-wooden-drill",
@@ -506,7 +484,7 @@ function M.step(tick, assert_true, tlog)
 
     local drill_mrec = drill_iron and remote.call(API, "get_motion_debug", drill_iron.unit_number) or nil
     assert_true(drill_mrec ~= nil and drill_mrec.has_glint_mark == false,
-      "PR-3a Pilot Art Cleanup: er-mechanical-drill has zero legacy static-glint overlay in motion.lua")
+      "PR-3a Pilot Art Cleanup: er-mechanical-drill has no static-glint overlay in motion.lua")
 
     -- Verify Wind-Powered Drills are actively mining without fuel!
     local iron_dbg = remote.call(API, "get_mechanical_debug", drill_iron.unit_number)
@@ -527,7 +505,7 @@ function M.step(tick, assert_true, tlog)
       sm_adj_s.temperature = 335
       sm_pipe.temperature = 335
     end
-    supply_coal(eng, firebox, cold and 100 or 40)
+    supply_coal(eng, firebox, 7)
     assert_true(sm_adj.temperature < 350 and sm_pipe.temperature < 350
       and not rf.technologies["er-practice-thermal"].researched,
       string.format("PR-3a Heat check: direct and piped smelters start at %.1f°C and %.1f°C",
@@ -564,7 +542,6 @@ function M.step(tick, assert_true, tlog)
       string.format("PR-3a Live Heat Conduction: burning firebox heated cold (<350°C) direct & heat-pipe smelters to %.1f°C / %.1f°C",
         st.sm_adj.temperature, st.sm_pipe.temperature))
 
-    if cold then supply_coal(eng, st.firebox, 60) end
     feed_iron(st, cold and 30 or 2)
     local copper = assert(st.chest_cop.get_inventory(defines.inventory.chest).find_item_stack("copper-ore"))
     assert(st.sm_pipe.get_inventory(defines.inventory.crafter_input)[1].transfer_stack(copper, math.min(mined_cop, 20)))
@@ -595,19 +572,19 @@ function M.step(tick, assert_true, tlog)
     end
     assert_true(inv.get_item_count("iron-plate") == fe_cnt and inv.get_item_count("copper-plate") == cu_cnt,
       "PR-3a Manual transfer: all plates from the four output slots reached the character")
-    -- The default suite ends long before 45 plates can be smelted.
-    local extra = 45 - fe_cnt
+    -- The default suite ends long before 25 plates can be smelted.
+    local extra = 25 - fe_cnt
     if cold then
       assert_true(extra <= 0, "Four cold-start smelters supplied all iron for the first ten cards")
     elseif extra > 0 then
       assert(eng.insert({ name = "iron-plate", count = extra }) == extra)
     end
 
-    -- Hand-craft `20x iron-gear-wheel`, `5x er-iron-rod` (-> 10 rods), and `10x er-card-mechanical` via real C++ `begin_crafting`!
-    local g_q = eng.begin_crafting({ count = 20, recipe = "iron-gear-wheel" })
+    -- Hand-craft `10x iron-gear-wheel`, `5x er-iron-rod` (-> 10 rods), and `10x er-card-mechanical` via real C++ `begin_crafting`!
+    local g_q = eng.begin_crafting({ count = 10, recipe = "iron-gear-wheel" })
     local r_q = eng.begin_crafting({ count = 5, recipe = "er-iron-rod" })
-    assert_true(g_q == 20 and r_q == 5,
-      "PR-3a Manual intermediates: queued 20 gears and 5 rod crafts")
+    assert_true(g_q == 10 and r_q == 5,
+      "PR-3a Manual intermediates: queued 10 gears and 5 rod crafts")
     return false
   end
 
@@ -628,7 +605,7 @@ function M.step(tick, assert_true, tlog)
       "PR-3a Bot Zero-Wear Invariant: all 10/10 personal construction robots returned intact to er-starter-suit")
 
     -- Verify shaft-powered Research Center speed before boosting isolated force lab speed
-    assert_true(rf.add_research("er-continuous-logistics"), "PR-3a Research: queued er-continuous-logistics (10x M)")
+    assert_true(rf.add_research("er-continuous-logistics"), "PR-3a Research: queued er-continuous-logistics with the workshop cards")
     local card = "er-card-mechanical"
     for _, lab in ipairs({st.lab1, st.lab2}) do
       local slot = assert(lab.get_inventory(defines.inventory.lab_input).find_empty_stack(card))
@@ -746,7 +723,7 @@ function M.step(tick, assert_true, tlog)
       auto_fb.temperature = 440
       auto_sm.temperature = 330
     end
-    supply_coal(eng, auto_fb, 40)
+    supply_coal(eng, auto_fb, 5)
     assert_true(auto_sm.get_output_inventory().is_empty() and auto_sm.products_finished == 0
       and out_chest.get_inventory(defines.inventory.chest).is_empty(),
       "PR-3a Automatic line starts with empty furnace output and destination chest")
@@ -822,7 +799,7 @@ function M.step(tick, assert_true, tlog)
     assert_true(ins_dbg ~= nil and auto.peak_torque > 0.05,
       string.format("PR-3a Inserter Swing Load: measured peak shaft torque %.3f N*m", auto.peak_torque))
 
-    -- 4. Pilot Waterwheel, Gearbox & Mechanical Assembler live motion + 0 legacy glint check
+    -- 4. Pilot Waterwheel, Gearbox & Mechanical Assembler live motion + no extra glint check
     local ww_dbg = remote.call(API, "get_mechanical_debug", auto.pilot_ww.unit_number)
     local gb_dbg = remote.call(API, "get_mechanical_debug", auto.pilot_gb.unit_number)
     local ww_mrec = remote.call(API, "get_motion_debug", auto.pilot_ww.unit_number)
@@ -830,13 +807,13 @@ function M.step(tick, assert_true, tlog)
     assert_true(ww_dbg ~= nil and ww_dbg.rotor_valid == true
       and ww_dbg.anim_name == "er-waterwheel-rotor-n" and ww_dbg.rotor_frames == 24 and (ww_dbg.anim_speed or 0) > 0.2
       and ww_mrec ~= nil and ww_mrec.has_glint_mark == false,
-      "PR-3a Pilot Waterwheel: 24-frame Blender paddle+splash rotor active with 0 legacy glint overlay")
+      "PR-3a Pilot Waterwheel: 24-frame Blender paddle+splash rotor active with no extra glint overlay")
     assert_true(gb_dbg ~= nil and gb_dbg.rotor_valid == true
       and gb_dbg.anim_name == "er-gearbox-rotor-n" and (gb_dbg.anim_speed or 0) > 0.2,
       "PR-3a Pilot Gearbox: 16-frame Blender 2:1 meshing spur gears active")
     assert_true(not auto.pilot_asm.disabled_by_script and auto.pilot_asm.products_finished >= 1
       and asm_mrec ~= nil and asm_mrec.has_glint_mark == false,
-      "PR-3a Pilot Assembler: native 24-frame Blender 3-gear + forging press ram active with 0 legacy glint overlay")
+      "PR-3a Pilot Assembler: native 24-frame Blender 3-gear + forging press ram active with no extra glint overlay")
 
     -- Trigger heavy shaft torque overload (`45 + 12 N*m` load on `15 N*m` windmill)
     auto.rpm_before_overload = ins_dbg.rpm

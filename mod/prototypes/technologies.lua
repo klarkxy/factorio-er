@@ -1,6 +1,5 @@
 -- Factorio: Megastructures — 8-Card Cross-Disciplinary Technology DAG (#24)
--- Builds all 59 canonical technologies from `prototypes/tech_catalog.lua` plus hidden
--- v0.1.0 save-migration stubs (`hidden = true, enabled = false, prerequisites = {}`).
+-- The catalog defines the playable research nodes and their unlock effects.
 
 local gfx = require("prototypes.sounds_and_sprites")
 local catalog = require("prototypes.tech_catalog")
@@ -41,45 +40,6 @@ for idx, node in ipairs(catalog.NODES) do
   end
 
   techs[#techs + 1] = proto
-end
-
--- Legacy v0.1.0 technology IDs retained as hidden, zero-edge migration stubs (`data.raw` never `= nil`)
-local LEGACY_STUB_TECHS = {
-  "er-pneumatics",
-  "er-thermal-engineering",
-  "er-steam-power",
-  "er-industrial-ventilation",
-  "er-reflux-chemistry",
-  "er-precision-engineering",
-  "er-cryogenics",
-  "er-electromagnetism",
-  "er-cryo-reflux",
-  "er-beam-isotopes",
-  "er-ground-joint-trial",
-  "er-infinite-mechanical-efficiency",
-  "er-infinite-thermal-recovery",
-  "er-infinite-optical-focus",
-  "er-infinite-beam-luminosity",
-  "er-steam-defense"
-}
-
-for idx, legacy_name in ipairs(LEGACY_STUB_TECHS) do
-  techs[#techs + 1] = {
-    type = "technology",
-    name = legacy_name,
-    icons = gfx.tech_icons("er-tech-mechanical", "mechanical"),
-    prerequisites = {},
-    effects = {},
-    hidden = true,
-    enabled = false,
-    essential = false,
-    unit = {
-      count = 1,
-      time = 1,
-      ingredients = { { "er-card-mechanical", 1 } }
-    },
-    order = string.format("z-er-legacy-%02d[%s]", idx, legacy_name)
-  }
 end
 
 data:extend(techs)

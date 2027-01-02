@@ -24,7 +24,6 @@ if ($WorkTag -notmatch '^[A-Za-z0-9._-]+$') {
 
 if (-not $PSBoundParameters.ContainsKey("TestTicks")) {
   if ($TestArg -eq "startup") { $TestTicks = 43600 }
-  if ($TestArg -eq "trial") { $TestTicks = 24000 }
   if ($TestArg -eq "perf_baseline") { $TestTicks = 7200 }
 }
 
@@ -108,6 +107,7 @@ cat > "$MODS_DIR/mod-list.json" <<JSON
   "mods": [
     { "name": "base", "enabled": true },
     { "name": "elevated-rails", "enabled": $SPACE_AGE_BOOL },
+    { "name": "recycler", "enabled": $QUALITY_BOOL },
     { "name": "quality", "enabled": $QUALITY_BOOL },
     { "name": "space-age", "enabled": $SPACE_AGE_BOOL },
     { "name": "engineering-revolution", "enabled": true }

@@ -1,7 +1,7 @@
 -- Engineering Revolution / Factorio: Megastructures — 4-Way Open Airflow Solver
 -- Confirmed Design Contract (Issue #22 / master_design_spec.md §5.2):
 --   - Strictly 4-way cardinal open-space propagation (N/E/S/W).
---   - er-air-duct piped channeling is RETIRED; airflow never travels in pipes and never carries temperature.
+--   - Airflow travels through open space and carries no temperature.
 --   - er-blower: 2 wide x 6 range, A0 = 1.0 * min(2.0, rpm / 60) * m_mod
 --   - er-electric-fan: 2 wide x 8 range (250 kW), A0 = 1.4 * elec_ratio * m_mod
 --   - Distance & Occlusion equation at step d in [1, D_max]:
@@ -106,9 +106,6 @@ local WINDMILL_NAMES = {
 -- Explicit low-profile ER entities (1.0 pass-through)
 local LOW_PROFILE_NAMES = {
   ["er-shaft"] = true,
-  ["er-shaft-corner"] = true,
-  ["er-shaft-junction"] = true,
-  ["er-power-splitter"] = true,
   ["er-underground-shaft"] = true,
   ["er-gearbox"] = true,
   ["er-clutch"] = true,
@@ -126,8 +123,7 @@ local LOW_PROFILE_NAMES = {
 -- Explicit opaque multi-tile ER structures whose prototype type might otherwise look low-profile
 local OPAQUE_NAMES = {
   ["er-thermal-accumulator"] = true, -- 3x3 tall storage cylinder (type="heat-pipe")
-  ["er-rock-embankment"] = true,
-  ["er-air-duct"] = true             -- retired duct never channels air
+  ["er-rock-embankment"] = true
 }
 
 -- Low-profile vanilla/shared prototype types (1.0 pass-through)
@@ -177,7 +173,6 @@ local function get_pneu()
   local pneu = bus.storage.get().pneumatic
   if type(pneu.blowers) ~= "table" then pneu.blowers = {} end
   if type(pneu.fins) ~= "table" then pneu.fins = {} end
-  if type(pneu.ducts) ~= "table" then pneu.ducts = {} end
   if type(pneu.tile_airflow) ~= "table" then pneu.tile_airflow = {} end
   if type(pneu.entity_blockers) ~= "table" then pneu.entity_blockers = {} end
   if type(pneu.wind_coupling) ~= "table" then pneu.wind_coupling = {} end
@@ -599,9 +594,7 @@ function M.on_init()
 end
 
 function M.on_configuration_changed()
-  local pneu = get_pneu()
-  pneu.ducts = {}
-  pneu.dirty = true
+  get_pneu().dirty = true
 end
 
 function M.on_bounds_changed(surface_index, bounds)
@@ -685,9 +678,6 @@ function M.on_removed(entity, unit_number)
   if pneu.blowers[unit_number] then
     pneu.blowers[unit_number] = nil
     pneu.dirty = true
-  end
-  if pneu.ducts[unit_number] then
-    pneu.ducts[unit_number] = nil
   end
   if pneu.fins[unit_number] then
     pneu.fins[unit_number] = nil
@@ -915,21 +905,6 @@ function M.get_inspector_data(unit_number, localised)
         { label = T("heat-rejection", "Heat Rejection"), value = energy.format_watts(diss_w) }
       },
       bottlenecks = hint and { hint } or nil
-    }
-  end
-
-  -- Legacy retired er-air-duct fallback inspector (only if present in an unmigrated save)
-  local er = bus.storage.get()
-  local erec = er.entities[unit_number]
-  if erec and erec.name == "er-air-duct" and erec.entity and erec.entity.valid then
-    return {
-      title = { "entity-name.er-air-duct" },
-      domain = "pneumatic",
-      status_text = T("duct-retired", "Retired (open airflow only)"),
-      status_level = "warn",
-      metrics = {
-        { label = T("airflow", "Local Airflow"), value = "0.00" }
-      }
     }
   end
 

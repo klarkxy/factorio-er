@@ -18,6 +18,11 @@ import unittest
 from pathlib import Path
 from PIL import Image
 
+if __package__:
+    from .art import icon_manifest, industry_pack, research_check
+else:
+    from art import icon_manifest, industry_pack, research_check
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MOD_DIR = REPO_ROOT / "mod"
 GRAPHICS_DIR = MOD_DIR / "graphics"
@@ -72,7 +77,10 @@ class VisualAndPrototypeInvariantsTest(unittest.TestCase):
 
     def test_entity_specs_shadow_tint_and_directional_dimensions(self) -> None:
         """Mirrors tools/test_visuals.lua lines 9-26 against sounds_and_sprites.lua & actual PNGs."""
+        # A retired model must not leave a body that the compositor can silently reuse.
+        bodies = {p.stem for p in (REPO_ROOT / "tools/art/bodies").glob("*.png")}
         self.assertGreaterEqual(len(self.specs), 53, "Expected at least 53 canonical entries in ENTITY_SPECS")
+        self.assertLessEqual(bodies, self.specs.keys())
         self.assertEqual(
             set(self.specs.keys()),
             set(self.manifest["entities"].keys()),
@@ -133,6 +141,52 @@ class VisualAndPrototypeInvariantsTest(unittest.TestCase):
         )
         self.assertEqual(len(unique_casts), 7)
         self.assertIn("er-casting-machine", self.recipes_lua)
+
+    def test_regenerate_inventory_and_research_records(self) -> None:
+        """Declaring a PNG on disk alone must never make it a valid model."""
+        sprites = self.manifest["sprites"]
+        icon_manifest.verify(sprites)
+        rebuilt = dict(sprites)
+        del rebuilt["industry-er-mechanical-drill"]
+        rebuilt["research-er-water-power"] = dict(rebuilt["research-er-water-power"], width=64)
+        with self.assertRaisesRegex(ValueError, "industry-er-mechanical-drill"):
+            icon_manifest.verify(rebuilt)
+        icon_manifest.refresh(rebuilt)
+        self.assertEqual(rebuilt, sprites)
+        serialized = json.dumps(rebuilt)
+        icon_manifest.refresh(rebuilt)
+        self.assertEqual(json.dumps(rebuilt), serialized)
+        # A similarly named sprite outside the icon folders must survive.
+        rebuilt["industry-test"] = {"rel_path": "graphics/entity/industry-test.png"}
+        icon_manifest.refresh(rebuilt)
+        self.assertIn("industry-test", rebuilt)
+
+    def test_industry_icons_at_menu_size(self) -> None:
+        """Every Lua binding has a corresponding model and a distinct GUI image."""
+        names = industry_pack.catalog()
+        bindings = industry_pack.bindings(names)
+        self.assertLessEqual(self.specs.keys(), bindings.keys())
+        self.assertEqual(set(bindings), {p.stem for p in industry_pack.ART.rglob("*.png")})
+        slots = {}
+        for name in names:
+            side = 64 if name.startswith("tab-") else 32
+            with Image.open(industry_pack.ART / (name + ".png")) as image:
+                self.assertEqual((image.mode, image.size), ("RGBA", (side*2, side*2)), name)
+                pixels = image.resize((side, side), Image.Resampling.LANCZOS).tobytes()
+                self.assertNotIn(pixels, slots, f"Duplicate slot art for {name} and {slots.get(pixels)}")
+                slots[pixels] = name
+
+    def test_research_illustrations_and_upgrade_families(self) -> None:
+        """Keep equipment, practical research and explicit level ranges in sync."""
+        paths = research_check.validate()
+        _, mapping = research_check.assignments()
+        self.assertEqual({path.stem for path in paths}, set(mapping.values()))
+        for name, key in mapping.items():
+            if name.startswith("er-"):
+                self.assertEqual(name, key)
+        self.assertNotIn("quality-module-1", mapping)
+        self.assertEqual(mapping["quality-module"], mapping["quality-module-3"])
+        self.assertNotIn("quality-module-4", mapping)
 
     def test_all_static_graphics_references_and_manifest_coverage(self) -> None:
         """Every literal __engineering-revolution__/...png path in mod/ must exist and be manifested."""

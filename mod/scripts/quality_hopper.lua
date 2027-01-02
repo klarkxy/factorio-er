@@ -131,16 +131,7 @@ local function ensure_caches()
 end
 
 local function get_qh()
-  local er = bus.storage.get()
-  local qh = er.quality_hoppers
-  if type(qh) ~= "table" then
-    qh = {}
-    er.quality_hoppers = qh
-  end
-  if type(qh.by_machine) ~= "table" then qh.by_machine = {} end
-  if type(qh.starved) ~= "table" then qh.starved = {} end
-  if type(qh.pending_quality) ~= "table" then qh.pending_quality = {} end
-  return qh
+  return bus.storage.get().quality_hoppers
 end
 
 local function min_quality_name(q_a, q_b)
@@ -787,7 +778,6 @@ end
 function M.on_init()
   if not HAS_QUALITY_MOD then return end
   ensure_caches()
-  get_qh()
 end
 
 local function bounds_center(b)
@@ -822,8 +812,8 @@ local function destroy_and_evacuate_hopper(rec, target_buf, surf_fallback, pos_f
   hopper.destroy()
 end
 
--- Recipe names are stable save identifiers. Their solid ingredients can
--- change independently. Only compare on migration, not on each feeding tick.
+-- A configuration change can alter the ingredients of a recipe without
+-- changing its name. Check here so the feeding loop stays inexpensive.
 local function same_inputs(rec)
   local recipe = rec.entity.get_recipe()
   if not recipe then return rec.recipe_name == nil end
@@ -843,14 +833,12 @@ function M.on_configuration_changed()
   local er = bus.storage.get()
   if not HAS_QUALITY_MOD then
     -- If `quality` mod was disabled on an existing save, evacuate & destroy any lingering hoppers first
-    local old_qh = er.quality_hoppers
-    if type(old_qh) == "table" and type(old_qh.by_machine) == "table" then
-      for _, rec in pairs(old_qh.by_machine) do
-        local ent = rec and rec.entity
-        local surf = (ent and ent.valid and ent.surface) or nil
-        local pos = (ent and ent.valid and ent.position) or nil
-        local force = (ent and ent.valid and ent.force) or nil
-        destroy_and_evacuate_hopper(rec, nil, surf, pos, force)
+    for _, rec in pairs(er.quality_hoppers.by_machine) do
+      local ent = rec.entity
+      if ent and ent.valid then
+        destroy_and_evacuate_hopper(rec, nil, ent.surface, ent.position, ent.force)
+      else
+        destroy_and_evacuate_hopper(rec)
       end
     end
     er.quality_hoppers = { by_machine = {}, starved = {}, pending_quality = {} }

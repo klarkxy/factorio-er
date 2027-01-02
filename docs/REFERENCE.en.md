@@ -2,7 +2,7 @@
 
 [Player guide](PLAYER_GUIDE.en.md) / Troubleshooting · [简体中文](REFERENCE.md)
 
-Hover over a machine and read its status and **Next-Step Troubleshooting** on the left. Expand the symptom below. Directions assume a north-facing machine and figures use default settings unless noted.
+Hover for native status and engineering values. Press **Alt + I** for troubleshooting and controls. Directions below assume a north-facing machine and default settings.
 
 ## First machines and research
 
@@ -18,11 +18,11 @@ At 0 RPM, follow the shaft back to a gap or open clutch. A north-facing turbine 
 <details>
 <summary>Labs have cards but research stalls, or consumption exceeds production</summary>
 
-Select research and connect a side shaft to the Unified Research Center. It runs without grid power. At default cost, belt logistics takes 10 mechanical cards and transmission another 15. Smelt 10 iron plates to unlock thermal cards in a Mechanical Assembler.
+Choose research and connect a shaft to either side of the Unified Research Center. At default cost, belt logistics takes five mechanical cards and transmission another eight. Smelt ten iron plates to unlock the thermal card recipe in a mechanical assembler.
 
 **Made / used** covers your whole team on **this surface over the last minute**. High consumption can draw down stock or use imports. If production is sufficient, check splitters and inserters on the way to this lab.
 
-Practice technologies require production or construction, with no lab order. Legacy engineering data cards cannot replace discipline cards. [Check card unlocks](PLAYER_GUIDE.en.md#research-and-expansion).
+Practice technologies require production or construction, with no lab order. [Check card unlocks](PLAYER_GUIDE.en.md#research-and-expansion).
 
 </details>
 
@@ -31,7 +31,7 @@ Practice technologies require production or construction, with no lab order. Leg
 
 Check the pinned target first. Click **Switch**, then hover over the new machine.
 
-Blueprints and settings pasted between matching machines can carry clutch switches and interlocks, gearbox ratios, reflux bias and radar alerts. Local circuits and pollution can still change behavior. Blueprints leave fuel, flywheel energy and trial progress behind.
+Blueprints and settings pasted between matching machines can carry clutch switches and interlocks, gearbox ratios, reflux bias and radar alerts. Local circuits and pollution can still change behavior. Fuel and flywheel energy stay behind.
 
 </details>
 
@@ -42,7 +42,7 @@ Blueprints and settings pasted between matching machines can carry clutch switch
 
 Compare shaft speed with torque supply and load. A small turbine is rated at 90 RPM and 15 N·m. One active assembler already takes 15 N·m, plus shaft friction. Simultaneous loads slow the whole rigid shaft. Stop feeding one machine and compare speeds.
 
-**Try this at the start.** Connect a research center directly to the left of a small turbine and a north-facing drill to its right through one shaft. Limit the chest to one open slot. While research is running, empty the full chest. In the 0.1.1 base-game test on Factorio 2.1.28 the center fell from **89.52 to 49.73 RPM** as the drill resumed. Shaft length, nearby turbines and other loads change the readings.
+**Try this at the start.** Connect a research center directly to the left of a small turbine and a north-facing drill to its right through one shaft. Limit the chest to one open slot. While research is running, empty the full chest. Watch the center slow down as mining resumes. Shaft length, nearby turbines and other loads change the readings.
 
 Put a clutch at the entrance to a secondary line to protect the main one. To run both, add a drive or use a 2∶1 reduction for more torque at lower speed. Gearing costs power and a flywheel only buffers short peaks. If parallel gear paths lock up, disconnect one and check the overall ratios.
 
@@ -216,7 +216,7 @@ The base game’s orbital payload returns another 10 packages by cargo pod. Chec
 With Quality enabled, mixed hoppers support machines such as mechanical assemblers, heat and alloy smelters, lathes, crushers and stage assembly bays. Standard chemical plants, refineries, fuel slots and launch pads keep their own input rules.
 - The hopper uses lower quality ingredients first. The lowest quality consumed sets the batch baseline. Quality modules can improve the result. Sort outputs as needed because hopper and output space is finite.
 - Check inventory and the ground for returned hopper contents when changing recipes or mining the machine.
-- Install modules in compatible machines. For a shaft generator or thermal storage block, use the inspector to insert or eject compatible modules. Fans, flywheels, lenses and pumps benefit connected equipment.
+- Install modules in compatible machines. Point at a shaft generator or thermal storage block and press **Alt + I** to manage modules. Fan, flywheel, lens and pump benefits follow the actual connections.
 
 </details>
 
@@ -224,12 +224,5 @@ With Quality enabled, mixed hoppers support machines such as mechanical assemble
 <summary>Both quotas are full. Why hasn’t the next batch started?</summary>
 
 Read the outstanding equipment check. Each batch needs a fresh reading from your team on the signing surface. Moving old stock adds no production. Precision bids also cap overproduction, including goods made by other workshops. Use the wrench to reopen [Engineering tenders](PROJECTS.en.md) and check the targets.
-
-</details>
-
-<details>
-<summary>Does the old trial hub still trigger victory?</summary>
-
-No. The trial only records a result. Launch from the [Modular Heavy Launch Pad](PLAYER_GUIDE.en.md#launch-complex). In Space Age, first launch is a milestone on the way to the solar system edge. See [legacy trial supplies](TRIAL.en.md) for older saves or custom challenges with an existing hub.
 
 </details>

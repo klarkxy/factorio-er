@@ -1,6 +1,6 @@
 # 异星工厂：巨构
 
-简体中文 · [English](README.en.md) · Factorio 2.1 · 工作版 0.1.1
+简体中文 · [English](README.en.md) · Factorio 2.1 · 工作版 0.2.0
 
 用一台小型风力机带动矿机，把矿石送进单独供热的炉子。再给同一根轴接上研究中心，看看矿机重启时研究速度怎样变化。要让两边都跑稳，可以加动力、缩短轴线，或把负载分开。
 
@@ -14,12 +14,12 @@
 
 [下载主线源码](https://github.com/klarkxy/factorio-er/archive/refs/heads/main.zip)并解压，或使用已有源码。核对 [info.json](mod/info.json) 中的版本，主线可能与本工作版不同。只复制 `mod` 文件夹到[模组目录](docs/PLAYER_GUIDE.md#安装位置)，改名为 `engineering-revolution`。确认 `mods/engineering-revolution/info.json` 存在，启动游戏并启用「异星工厂：巨构」。
 
-品质、高架铁路和《太空时代》均为可选内容。建议新开地图，试旧档前请先另存副本。Windows 玩家也可[建立独立试玩配置](docs/PLAYER_GUIDE.md#独立试玩配置)。
+品质、高架铁路和《太空时代》均为可选内容。**请用新地图开始。当前开发版不提供旧档迁移。** Windows 玩家也可[建立独立试玩配置](docs/PLAYER_GUIDE.md#独立试玩配置)。
 
 ## 查阅
 
 [玩家手册](docs/PLAYER_GUIDE.md) · [设备排障](docs/REFERENCE.md) · [防务与污染](docs/DEFENSE.md) · [工程装甲](docs/ARMOR.md) · [可选委托](docs/PROJECTS.md)
 
-[旧版联合试车](docs/TRIAL.md)与[0.1.0 工期推算](docs/BALANCE.md)供旧档、自定义挑战和历史对照使用。
+[科研与工业预算](docs/BALANCE.md) · [当前科技路线](docs/dev/PROGRESSION.md)
 
 [反馈问题](https://github.com/klarkxy/factorio-er/issues) · [开发文档](docs/dev/README.md)

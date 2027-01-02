@@ -47,7 +47,7 @@ local FLAME_FLUIDS = { "light-oil", "heavy-oil", "crude-oil" }
 local in_brittle_bonus = false
 
 -- ============================================================================
--- Idempotent State & Circuit Helpers (Migration-Safe Across v1 -> v2)
+-- Idempotent State & Circuit Helpers
 -- ============================================================================
 
 local function ensure_defense_tables(d)

@@ -13,14 +13,14 @@ ALL_ENTITIES = {
   "er-firebox", "er-combustion-chamber", "er-heat-pipe", "er-underground-heat-pipe",
   "er-basic-smelter", "er-central-smelter", "er-heat-boiler", "er-thermal-accumulator",
   "er-waste-heat-recoverer", "er-geothermal-well", "er-solid-incinerator", "er-fission-reactor",
-  -- Mechanical, Shared Process, Unified Research & Shaft Defense (20 active; er-shaft-corner/junction/splitter retired to migration aliases)
+  -- Mechanical, Shared Process, Unified Research & Shaft Defense (20 active)
   "er-hand-crank", "er-windmill", "er-large-windmill",
   "er-waterwheel", "er-combustion-engine", "er-steam-engine", "er-high-pressure-turbine",
   "er-shaft", "er-underground-shaft", "er-gearbox", "er-clutch", "er-flywheel",
   "er-mechanical-inserter", "er-long-mechanical-inserter",
   "er-mechanical-drill", "er-mechanical-assembler",
   "er-crusher-screener", "er-precision-lathe", "er-research-center", "er-mechanical-turret",
-  -- Pneumatic (3 active; er-air-duct retired)
+  -- Pneumatic (3 active)
   "er-blower", "er-electric-fan", "er-cooling-fin",
   -- Power (3)
   "er-generator", "er-electric-motor", "er-electric-heater",
@@ -43,7 +43,7 @@ ALL_ENTITIES = {
   "er-sensor-bridge", "er-analog-gauge", "er-signal-filter", "er-signal-delay",
   "er-signal-timer", "er-pulse-counter", "er-memory-latch", "er-hysteresis-switch",
   "er-signal-selector", "er-step-sequencer",
-  -- Aerospace Launch Complex, modular defense and terrain (10 active; er-joint-trial-hub retired to hidden migration prototype)
+  -- Aerospace Launch Complex, modular defense and terrain (10 active)
   "er-rocket-assembly-bay", "er-propellant-umbilical", "er-launch-control-station", "er-launch-pad",
   "er-steam-turret", "er-prism-tower", "er-cryo-turret",
   "er-fire-control-center", "er-heavy-artillery", "er-rock-embankment",
@@ -53,10 +53,9 @@ ALL_ENTITIES = {
 }
 
 ALL_ITEMS = {
-  -- 8 Flat Discipline Science Cards + hidden legacy tool + aerospace modular hardware (#38)
+  -- 8 Flat Discipline Science Cards + aerospace modular hardware (#38)
   "er-card-mechanical", "er-card-material", "er-card-thermal", "er-card-fluid",
   "er-card-chemical", "er-card-electrical", "er-card-optical", "er-card-control",
-  "er-engineering-data",
   "er-rocket-stage", "er-orbital-payload", "er-orbital-telemetry",
   -- Universal Reusable Intermediates (note: er-quartz-sand is also in the 16 solid resource items below)
   "er-iron-rod", "er-steel-ball", "er-bearing",
@@ -130,29 +129,15 @@ local function audit(assert_true, tlog)
     assert_true(modules[name], "Active module: " .. name)
   end
 
-  -- 95 Active Placeable ER Entities (+ 3 deprecated mechanical migration aliases still loadable)
+  -- 95 Active Placeable ER Entities
   local ent_missing = {}
   for _, name in ipairs(ALL_ENTITIES) do
     if not prototypes.entity[name] then ent_missing[#ent_missing + 1] = name end
   end
   assert_true(#ent_missing == 0, string.format("All %d active ER entities exist (missing=%d)", #ALL_ENTITIES, #ent_missing))
-  for _, legacy_id in ipairs({ "er-shaft-corner", "er-shaft-junction", "er-power-splitter" }) do
-    assert_true(prototypes.entity[legacy_id] ~= nil and prototypes.recipe[legacy_id] == nil,
-      "Legacy " .. legacy_id .. " retired from active recipes while preserving entity migration safety")
-  end
-  local legacy_hub_ent = prototypes.entity["er-joint-trial-hub"]
-  local legacy_hub_rec = prototypes.recipe["er-joint-trial-hub"]
-  assert_true(legacy_hub_ent ~= nil and legacy_hub_ent.hidden
-    and legacy_hub_rec ~= nil and legacy_hub_rec.hidden and not legacy_hub_rec.enabled,
-    "Legacy er-joint-trial-hub retired to hidden migration-safe prototype (superseded by er-launch-pad complex)")
-
-  -- Finite Geothermal Fissure resource & retired piped er-air-duct contract
   local geo_vent = prototypes.entity["er-geothermal-vent"]
   assert_true(geo_vent ~= nil and geo_vent.type == "resource" and not geo_vent.infinite_resource,
     "er-geothermal-vent registered as finite resource")
-  local duct_rec = prototypes.recipe["er-air-duct"]
-  assert_true(duct_rec ~= nil and duct_rec.hidden and not duct_rec.enabled,
-    "Retired er-air-duct recipe is hidden and disabled")
 
   -- All placeable, science card, intermediate, resource, terrain, transport and field equipment items
   local item_missing = {}
@@ -163,10 +148,6 @@ local function audit(assert_true, tlog)
     if not prototypes.item[name] then item_missing[#item_missing + 1] = name end
   end
   assert_true(#item_missing == 0, string.format("All %d active ER items exist (missing=%d)", #ALL_ENTITIES + #ALL_ITEMS, #item_missing))
-
-  local data_item = prototypes.item["er-engineering-data"]
-  assert_true(data_item ~= nil and data_item.type == "tool" and data_item.hidden == true,
-    "er-engineering-data preserved safely as hidden type='tool'")
 
   -- 11 Custom Fluids (10 process/natural/byproduct fluids + hidden er-mech-drive coupling fluid)
   local fluid_missing = {}
@@ -270,17 +251,6 @@ local function audit(assert_true, tlog)
   end
   assert_true(#orphan_recipes == 0, string.format("All %d non-hidden ER recipes have an active source technology or start enabled (orphans=%s)",
     table_size(active_er_recipes), table.concat(orphan_recipes, ",")))
-
-  -- Verify retired er-air-duct is never unlocked by any technology
-  local duct_unlocked = false
-  for _, tproto in pairs(prototypes.technology) do
-    for _, eff in ipairs(tproto.effects or {}) do
-      if eff.type == "unlock-recipe" and eff.recipe == "er-air-duct" then
-        duct_unlocked = true
-      end
-    end
-  end
-  assert_true(not duct_unlocked, "Retired er-air-duct is not unlocked by any technology")
 
   worldgen_test.audit_prototypes(assert_true, tlog)
   progression.run(assert_true)

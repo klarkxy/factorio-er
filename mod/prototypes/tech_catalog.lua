@@ -44,14 +44,14 @@ end
 
 local NODES = {
   -- ==========================================================================
-  -- TIER 0–1: Opening, Parallel Prime Movers & Basic Infrastructure (Rank 1..2)
+  -- Opening, independent prime movers and basic infrastructure
   -- ==========================================================================
   {
     name = "er-continuous-logistics",
     rank = 1, is_core = true,
     icon_art = "er-tech-mechanical", domain = "mechanical",
     prerequisites = {},
-    cards = "M", count = 10, time = 8,
+    cards = "M", count = 5, time = 8,
     recipes = {
       "transport-belt", "underground-belt", "splitter",
       "er-mechanical-inserter", "er-solid-incinerator"
@@ -62,7 +62,7 @@ local NODES = {
     rank = 1, is_core = true,
     icon_art = "er-tech-mechanical", domain = "mechanical",
     prerequisites = {},
-    cards = "M", count = 15, time = 10,
+    cards = "M", count = 8, time = 10,
     recipes = {
       "er-underground-shaft", "er-gearbox", "er-clutch",
       "er-long-mechanical-inserter", "er-canal-excavator-charge", "landfill"
@@ -75,7 +75,7 @@ local NODES = {
     prerequisites = { "er-mechanical-transmission" },
     cards = "M", count = 10, time = 10,
     recipes = {
-      "er-waterwheel", "er-canal-excavator-charge"
+      "er-waterwheel"
     }
   },
   {
@@ -85,8 +85,7 @@ local NODES = {
     prerequisites = {},
     trigger = { type = "craft-item", item = "iron-plate", count = 10 },
     recipes = {
-      "er-firebox", "er-heat-pipe", "er-basic-smelter",
-      "er-card-thermal", "er-card-thermal-sinter"
+      "er-heat-pipe", "er-card-thermal", "er-card-thermal-sinter"
     }
   },
   {
@@ -96,7 +95,7 @@ local NODES = {
     prerequisites = { "er-mechanical-transmission" },
     cards = "M", count = 20, time = 12,
     recipes = {
-      "er-combustion-engine", "engine-unit"
+      "er-combustion-engine"
     }
   },
   {
@@ -114,7 +113,7 @@ local NODES = {
     rank = 2, is_core = true,
     icon_art = "er-tech-mechanical", domain = "mechanical",
     prerequisites = { "er-continuous-logistics" },
-    cards = "M", count = 20, time = 10,
+    cards = "M", count = 25, time = 12,
     recipes = {
       "er-crusher-screener",
       "er-crush-stone-quartz",
@@ -133,7 +132,7 @@ local NODES = {
     rank = 2, is_core = true,
     icon_art = "er-tech-mechanical", domain = "mechanical",
     prerequisites = { "er-mechanical-transmission" },
-    cards = "M", count = 30, time = 12,
+    cards = "M", count = 35, time = 15,
     recipes = {
       "er-precision-lathe",
       "er-lathe-iron-gear",
@@ -147,27 +146,24 @@ local NODES = {
     rank = 2, is_core = false,
     icon_art = "er-tech-mechanical", domain = "mechanical",
     prerequisites = { "er-mechanical-transmission" },
-    cards = "M", count = 15, time = 10,
+    cards = "M", count = 10, time = 10,
     recipes = {
       "er-mechanical-turret",
       "gun-turret",
       "stone-wall",
-      "gate",
-      "piercing-rounds-magazine",
-      "grenade",
       "er-lead-ammo"
     }
   },
 
   -- ==========================================================================
-  -- TIER 2: Thermal, Fluid, Base Materials & Steam (Rank 2..5)
+  -- Heat, steam and steel. Steam does not require steel, and vice versa.
   -- ==========================================================================
   {
     name = "er-forced-airflow",
     rank = 2, is_core = true,
     icon_art = "er-tech-pneumatic", domain = "pneumatic",
     prerequisites = { "er-practice-thermal", "er-continuous-logistics" },
-    cards = "MT", count = 20, time = 12,
+    cards = "MT", count = 30, time = 15,
     recipes = {
       "er-blower", "er-cooling-fin", "er-combustion-chamber"
     }
@@ -177,10 +173,10 @@ local NODES = {
     rank = 3, is_core = true,
     icon_art = "er-tech-thermal", domain = "thermal",
     prerequisites = { "er-forced-airflow", "er-mineral-beneficiation" },
-    cards = "MT", count = 30, time = 15,
+    cards = "MT", count = 75, time = 20,
     recipes = {
       "er-central-smelter",
-      "steel-plate",
+      "steel-plate", "steel-chest",
       "engine-unit",
       "er-glass-sheet",
       "er-precision-frame",
@@ -191,8 +187,7 @@ local NODES = {
       "er-bronze-gear",
       "er-bronze-bearing",
       "er-brass-plate",
-      "er-brass-pipe",
-      "er-brass-magazine"
+      "er-brass-pipe"
     }
   },
   {
@@ -210,10 +205,10 @@ local NODES = {
     rank = 3, is_core = true,
     icon_art = "er-tech-thermal", domain = "thermal",
     prerequisites = { "er-practice-thermal", "er-mechanical-transmission" },
-    cards = "MT", count = 25, time = 15,
+    cards = "MT", count = 35, time = 15,
     recipes = {
-      "offshore-pump", "pipe", "pipe-to-ground",
-      "er-heat-boiler", "er-steam-engine", "pumpjack"
+      "offshore-pump", "pipe-to-ground",
+      "er-heat-boiler", "er-steam-engine"
     }
   },
   {
@@ -230,8 +225,8 @@ local NODES = {
     name = "er-fluid-handling",
     rank = 5, is_core = true,
     icon_art = "er-tech-cryogenics", domain = "cryogenics",
-    prerequisites = { "er-practice-fluid" },
-    cards = "MF", count = 40, time = 15,
+    prerequisites = { "er-practice-fluid", "er-practice-material" },
+    cards = "MAF", count = 150, time = 20,
     recipes = {
       "storage-tank", "pump", "barrel",
       "er-heat-exchanger", "er-counterflow-cool",
@@ -249,8 +244,8 @@ local NODES = {
     name = "er-thermal-recovery",
     rank = 5, is_core = false,
     icon_art = "er-tech-thermal", domain = "thermal",
-    prerequisites = { "er-practice-fluid", "er-forced-airflow" },
-    cards = "MTF", count = 50, time = 20,
+    prerequisites = { "er-practice-fluid", "er-alloy-smelting" },
+    cards = "MTF", count = 100, time = 20,
     recipes = {
       "er-thermal-accumulator",
       "er-waste-heat-recoverer",
@@ -262,18 +257,18 @@ local NODES = {
     name = "er-wind-megastructures",
     rank = 5, is_core = false,
     icon_art = "er-tech-mechanical", domain = "mechanical",
-    prerequisites = { "er-practice-material", "er-practice-fluid", "er-precision-machining" },
-    cards = "MAF", count = 80, time = 20,
+    prerequisites = { "er-practice-material", "er-precision-machining" },
+    cards = "MA", count = 125, time = 20,
     recipes = {
       "er-large-windmill"
     }
   },
   {
     name = "er-continuous-metallurgy",
-    rank = 5, is_core = false,
+    rank = 6, is_core = false,
     icon_art = "er-tech-metallurgy", domain = "metallurgy",
-    prerequisites = { "er-practice-material", "er-forced-airflow" },
-    cards = "MAT", count = 90, time = 20,
+    prerequisites = { "er-practice-material", "er-electrification" },
+    cards = "MAT", count = 200, time = 25,
     recipes = {
       "er-blast-furnace", "er-molten-pool", "er-casting-machine", "er-rolling-mill", "er-scrap-recycler",
       "er-melt-iron-ore", "er-melt-copper-ore", "er-melt-steel",
@@ -290,20 +285,20 @@ local NODES = {
   },
 
   -- ==========================================================================
-  -- TIER 3: Chemistry, Electrification, Control & Optics (Rank 5..9)
+  -- Chemistry, electrification, control and optics
   -- ==========================================================================
   {
     name = "er-distillation-processing",
     rank = 6, is_core = true,
     icon_art = "er-tech-chemistry", domain = "chemistry",
-    prerequisites = { "er-fluid-handling", "er-alloy-smelting" },
-    cards = "MTF", count = 50, time = 20,
+    prerequisites = { "er-fluid-handling", "er-electrification" },
+    cards = "MATF", count = 350, time = 30,
     recipes = {
       "er-distillation-stage", "er-reflux-condenser",
       "er-distill-crude-balanced", "er-distill-crude-light-bias", "er-distill-crude-heavy-bias",
       "er-distill-heavy-cut", "er-distill-light-cut", "er-distill-coal-tar",
       "er-condense-reflux-vapor",
-      "chemical-plant", "oil-refinery",
+      "pumpjack", "chemical-plant", "oil-refinery",
       "basic-oil-processing", "advanced-oil-processing",
       "heavy-oil-cracking", "light-oil-cracking",
       "solid-fuel-from-heavy-oil", "solid-fuel-from-light-oil", "solid-fuel-from-petroleum-gas",
@@ -320,21 +315,20 @@ local NODES = {
     prerequisites = { "er-distillation-processing" },
     trigger = { type = "craft-item", item = "sulfur", count = 5 },
     recipes = {
-      "er-card-chemical", "er-card-chemical-coal-gas"
+      "er-card-chemical", "er-card-chemical-coal-gas", "sulfuric-acid"
     }
   },
   {
     name = "er-catalytic-chemistry",
     rank = 8, is_core = true,
     icon_art = "er-tech-chemistry", domain = "chemistry",
-    prerequisites = { "er-practice-chemical", "er-practice-material" },
-    cards = "ATHF", count = 75, time = 20,
+    prerequisites = { "er-practice-chemical" },
+    cards = "ATHF", count = 600, time = 40,
     recipes = {
-      "er-chemical-reactor",
-      "sulfuric-acid", "plastic-bar", "er-coal-gas-plastic",
+      "plastic-bar", "er-coal-gas-plastic",
       "lubricant", "er-lathe-lubricated-bearing",
-      "explosives", "cliff-explosives", "er-rock-embankment",
-      "er-canal-excavator-charge-explosive", "landfill",
+      "explosives", "grenade", "cliff-explosives", "er-rock-embankment",
+      "er-canal-excavator-charge-explosive",
       "er-leach-rare-earth-bastnasite", "er-catalyst-pellet",
       "er-neutralize-acid-effluent"
     }
@@ -343,8 +337,9 @@ local NODES = {
     name = "er-electrification",
     rank = 5, is_core = true,
     icon_art = "er-tech-power", domain = "power",
-    prerequisites = { "er-steam-engineering", "er-precision-machining" },
-    cards = "MT", count = 45, time = 15,
+    -- A shaft can drive a generator directly. No steam or water is needed.
+    prerequisites = { "er-practice-thermal", "er-precision-machining" },
+    cards = "MT", count = 100, time = 20,
     recipes = {
       "er-electromagnetic-coil", "er-lathe-electromagnetic-coil",
       "er-small-motor",
@@ -367,11 +362,11 @@ local NODES = {
     rank = 7, is_core = true,
     icon_art = "er-tech-power", domain = "power",
     prerequisites = { "er-practice-electrical", "er-practice-material" },
-    cards = "MAE", count = 70, time = 20,
+    cards = "MAE", count = 350, time = 30,
     recipes = {
-      "medium-electric-pole", "big-electric-pole", "substation",
-      "accumulator", "solar-panel", "er-electric-fan",
-      "inserter", "long-handed-inserter", "fast-inserter", "bulk-inserter",
+      "medium-electric-pole", "big-electric-pole",
+      "solar-panel", "er-electric-fan",
+      "inserter", "long-handed-inserter", "fast-inserter",
       "electric-mining-drill"
     }
   },
@@ -379,10 +374,10 @@ local NODES = {
     name = "er-electrochemistry",
     rank = 8, is_core = true,
     icon_art = "er-tech-em", domain = "electromagnetism",
-    prerequisites = { "er-practice-electrical", "er-practice-chemical", "er-practice-material" },
-    cards = "AHE", count = 80, time = 20,
+    prerequisites = { "er-practice-electrical", "er-practice-chemical" },
+    cards = "AFHE", count = 600, time = 40,
     recipes = {
-      "er-electrolyzer", "battery", "er-aluminum-plate",
+      "battery", "accumulator", "er-aluminum-plate",
       "er-bauxite-graphite-aluminum", "er-aluminum-cable",
       "er-magnet-pole", "er-magnetic-sorter",
       "er-mag-sort-iron", "er-mag-sort-copper",
@@ -397,10 +392,10 @@ local NODES = {
     rank = 9, is_core = true,
     icon_art = "er-tech-power", domain = "power",
     prerequisites = { "er-catalytic-chemistry", "er-electric-distribution", "er-electrochemistry" },
-    cards = "AHE", count = 100, time = 25,
+    cards = "MAHE", count = 800, time = 45,
     recipes = {
       "advanced-circuit", "processing-unit", "electric-engine-unit", "er-high-pressure-turbine",
-      "er-gold-processing-unit"
+      "er-gold-processing-unit", "substation", "bulk-inserter"
     }
   },
   {
@@ -417,14 +412,14 @@ local NODES = {
     name = "er-oni-automation",
     rank = 7, is_core = false,
     icon_art = "er-tech-control", domain = "control",
-    prerequisites = { "er-practice-control" },
+    prerequisites = { "er-practice-control", "er-alloy-smelting" },
     cards = "MC", count = 50, time = 15,
     bonus_effects = {
       { type = "nothing", effect_description = { "technology-description.er-oni-automation" } }
     },
     recipes = {
       "small-lamp", "display-panel", "power-switch", "programmable-speaker",
-      "arithmetic-combinator", "decider-combinator", "constant-combinator", "selector-combinator",
+      "arithmetic-combinator", "decider-combinator", "constant-combinator",
       "er-sensor-bridge", "er-analog-gauge",
       "er-signal-filter", "er-signal-delay", "er-signal-timer",
       "er-pulse-counter", "er-memory-latch", "er-hysteresis-switch"
@@ -435,9 +430,9 @@ local NODES = {
     rank = 8, is_core = false,
     icon_art = "er-tech-control", domain = "control",
     prerequisites = { "er-oni-automation", "er-practice-electrical" },
-    cards = "MEC", count = 90, time = 20,
+    cards = "MEC", count = 150, time = 20,
     recipes = {
-      "radar", "er-signal-selector", "er-step-sequencer"
+      "er-signal-selector", "er-step-sequencer"
     }
   },
   {
@@ -445,7 +440,7 @@ local NODES = {
     rank = 5, is_core = false,
     icon_art = "er-tech-optics", domain = "optics",
     prerequisites = { "er-alloy-smelting" },
-    cards = "MT", count = 40, time = 15,
+    cards = "MT", count = 50, time = 15,
     recipes = {
       "er-optical-glass", "er-lathe-optical-glass",
       "er-crystal-optical-glass", "er-crystal-optical-glass-quartz",
@@ -467,45 +462,44 @@ local NODES = {
     rank = 7, is_core = false,
     icon_art = "er-tech-optics", domain = "optics",
     prerequisites = { "er-practice-optical", "er-practice-electrical" },
-    cards = "MEO", count = 110, time = 25,
+    cards = "MEO", count = 200, time = 25,
     recipes = {
       "er-laser-emitter", "er-beam-splitter", "er-beam-combiner",
       "er-focusing-lens", "er-optical-shutter", "er-underground-optics",
-      "er-optical-pv", "er-optical-precision-frame", "night-vision-equipment"
+      "er-optical-pv", "er-optical-precision-frame"
     }
   },
 
   -- ==========================================================================
-  -- TIER 4: Macro-Transport, Engineering Modules, Equipment & Defense (Rank 6..10)
+  -- Alternative freight networks, equipment and defense
   -- ==========================================================================
   {
     name = "er-high-speed-belts",
     rank = 6, is_core = false,
     icon_art = "er-tech-mechanical", domain = "mechanical",
-    prerequisites = { "er-practice-material", "er-precision-machining" },
-    cards = "MA", count = 60, time = 20,
+    prerequisites = { "er-practice-material", "er-electrification" },
+    cards = "MA", count = 125, time = 20,
     recipes = {
-      "fast-transport-belt", "fast-underground-belt", "fast-splitter",
-      "express-transport-belt", "express-underground-belt", "express-splitter"
+      "fast-transport-belt", "fast-underground-belt", "fast-splitter"
     }
   },
   {
     name = "er-railway-transport",
-    rank = 6, is_core = false,
+    rank = 7, is_core = false,
     icon_art = "er-tech-mechanical", domain = "mechanical",
-    prerequisites = { "er-practice-material", "er-practice-fluid" },
-    cards = "MTF", count = 70, time = 20,
+    prerequisites = { "er-practice-material", "er-practice-electrical" },
+    cards = "MAE", count = 150, time = 25,
     recipes = {
-      "engine-unit", "rail", "train-stop", "rail-signal", "rail-chain-signal",
-      "locomotive", "cargo-wagon", "fluid-wagon", "car"
+      "rail", "train-stop", "rail-signal", "rail-chain-signal",
+      "locomotive", "cargo-wagon"
     }
   },
   {
     name = "er-maritime-shipping",
     rank = 7, is_core = false,
     icon_art = "er-tech-mechanical", domain = "mechanical",
-    prerequisites = { "er-railway-transport", "er-fluid-handling" },
-    cards = "MAF", count = 90, time = 20,
+    prerequisites = { "er-electrification", "er-fluid-handling" },
+    cards = "MAF", count = 175, time = 25,
     recipes = {
       "er-port", "er-shipping-lane", "er-cargo-ship", "er-cargo-barge", "er-tanker-barge"
     }
@@ -514,8 +508,8 @@ local NODES = {
     name = "er-aviation-logistics",
     rank = 10, is_core = false,
     icon_art = "er-tech-mechanical", domain = "mechanical",
-    prerequisites = { "er-maritime-shipping", "er-industrial-electronics", "er-catalytic-chemistry", "er-precision-machining" },
-    cards = "MAFH", count = 150, time = 25,
+    prerequisites = { "er-industrial-electronics" },
+    cards = "MAFHE", count = 500, time = 35,
     recipes = {
       "er-airport", "er-cargo-aircraft", "er-aviation-fuel"
     }
@@ -525,45 +519,44 @@ local NODES = {
     rank = 8, is_core = false,
     icon_art = "er-tech-power", domain = "power",
     prerequisites = { "er-practice-material", "er-practice-electrical" },
-    cards = "MAE", count = 100, time = 25,
+    cards = "MAE", count = 225, time = 25,
     recipes = {
-      "speed-module", "productivity-module", "efficiency-module",
       "er-mod-high-speed-bearing", "er-mod-carbide-tooling",
-      "er-mod-thermal-insulation", "er-mod-catalyst-bed", "er-mod-precision-metrology"
+      "er-mod-thermal-insulation", "er-mod-catalyst-bed"
     }
   },
   {
     name = "er-field-robotics-grid",
-    rank = 9, is_core = false,
+    rank = 10, is_core = false,
     icon_art = "er-tech-power", domain = "power",
-    prerequisites = { "er-electric-distribution", "er-electrochemistry", "er-catalytic-chemistry" },
-    cards = "MAE", count = 110, time = 25,
+    prerequisites = { "er-industrial-electronics" },
+    cards = "MAE", count = 250, time = 25,
     recipes = {
-      "engine-unit", "electric-engine-unit", "flying-robot-frame",
+      "flying-robot-frame",
       "roboport", "construction-robot", "logistic-robot",
-      "passive-provider-chest", "storage-chest", "active-provider-chest", "buffer-chest", "requester-chest",
+      "passive-provider-chest", "storage-chest",
       "modular-armor", "solar-panel-equipment", "battery-equipment", "personal-roboport-equipment",
       "exoskeleton-equipment", "energy-shield-equipment"
     }
   },
   {
     name = "er-exosuit-engineering",
-    rank = 10, is_core = false,
+    rank = 11, is_core = false,
     icon_art = "er-tech-highenergy", domain = "highenergy",
-    prerequisites = { "er-field-robotics-grid", "er-industrial-electronics" },
-    cards = "MAHE", count = 250, time = 30,
+    prerequisites = { "er-field-robotics-grid", "er-aerospace-structures" },
+    cards = "MAHE", count = 500, time = 40,
     recipes = {
-      "power-armor", "power-armor-mk2",
-      "battery-mk2-equipment", "personal-roboport-mk2-equipment",
-      "energy-shield-mk2-equipment", "fission-reactor-equipment"
+      "power-armor",
+      "battery-mk2-equipment",
+      "energy-shield-mk2-equipment"
     }
   },
   {
     name = "er-thermal-fluid-defense",
-    rank = 6, is_core = false,
+    rank = 7, is_core = false,
     icon_art = "er-tech-thermal", domain = "thermal",
-    prerequisites = { "er-fluid-handling", "er-early-defense" },
-    cards = "MTF", count = 50, time = 15,
+    prerequisites = { "er-distillation-processing", "er-early-defense" },
+    cards = "MTF", count = 125, time = 20,
     recipes = {
       "er-steam-turret", "flamethrower-turret", "flamethrower", "flamethrower-ammo"
     }
@@ -573,43 +566,43 @@ local NODES = {
     rank = 9, is_core = false,
     icon_art = "er-tech-optics", domain = "optics",
     prerequisites = { "er-industrial-optics", "er-early-defense", "er-electrochemistry" },
-    cards = "MEO", count = 120, time = 25,
+    cards = "MAEO", count = 300, time = 30,
     recipes = {
-      "er-prism-tower", "laser-turret", "personal-laser-defense-equipment"
+      "er-prism-tower", "laser-turret"
     }
   },
   {
     name = "er-modular-artillery",
-    rank = 9, is_core = false,
+    rank = 10, is_core = false,
     icon_art = "er-tech-metallurgy", domain = "metallurgy",
-    prerequisites = { "er-catalytic-chemistry", "er-practice-electrical", "er-early-defense" },
-    cards = "MAHE", count = 180, time = 30,
+    prerequisites = { "er-industrial-electronics", "er-early-defense" },
+    cards = "MAHE", count = 700, time = 40,
     recipes = {
-      "er-fire-control-center", "er-heavy-artillery", "artillery-turret",
-      "artillery-wagon", "artillery-shell", "artillery-targeting-remote"
+      "er-fire-control-center", "er-heavy-artillery", "explosive-cannon-shell",
+      "artillery-shell", "artillery-targeting-remote"
     }
   },
 
   -- ==========================================================================
-  -- TIER 5: Core Aerospace Launch Complex & Base Victory (Rank 9..11, #38)
+  -- Airframe, propellant and electronics converge only at the launch complex.
   --   ZERO `O`/`C` cards, ZERO deep materials, ZERO circuits, ZERO #36/#37!
   -- ==========================================================================
   {
     name = "er-aerospace-structures",
     rank = 9, is_core = true,
     icon_art = "er-tech-metallurgy", domain = "metallurgy",
-    prerequisites = { "er-practice-material", "er-catalytic-chemistry", "er-precision-machining" },
-    cards = "MAH", count = 160, time = 30,
+    prerequisites = { "er-catalytic-chemistry" },
+    cards = "MAH", count = 800, time = 45,
     recipes = {
       "low-density-structure", "er-aluminum-lds", "er-rocket-assembly-bay", "er-rocket-stage"
     }
   },
   {
     name = "er-rocket-propulsion",
-    rank = 10, is_core = true,
+    rank = 9, is_core = true,
     icon_art = "er-tech-chemistry", domain = "chemistry",
-    prerequisites = { "er-aerospace-structures", "er-fluid-handling" },
-    cards = "MTFH", count = 180, time = 30,
+    prerequisites = { "er-catalytic-chemistry" },
+    cards = "MTFH", count = 750, time = 45,
     recipes = {
       "rocket-fuel", "er-catalytic-rocket-fuel", "er-propellant-umbilical", "er-condition-propellant"
     }
@@ -618,8 +611,8 @@ local NODES = {
     name = "er-launch-complex",
     rank = 11, is_core = true,
     icon_art = "er-tech-endgame", domain = "endgame",
-    prerequisites = { "er-rocket-propulsion", "er-industrial-electronics" },
-    cards = "MATFHE", count = 250, time = 30,
+    prerequisites = { "er-aerospace-structures", "er-rocket-propulsion", "er-industrial-electronics" },
+    cards = "MATFHE", count = 850, time = 60,
     recipes = {
       "er-launch-control-station", "er-launch-pad", "er-orbital-payload",
       "er-rocket-stage-aluminum", "er-decode-orbital-telemetry", "er-telemetry-hardware-recovery",
@@ -628,7 +621,7 @@ local NODES = {
   },
 
   -- ==========================================================================
-  -- TIER 5 PARALLEL: Optional Advanced Megastructure Tracks (Rank 8..11, #36/#37)
+  -- Parallel industrial specialties
   --   100% Skippable & Parallel to Aerospace!
   -- ==========================================================================
   {
@@ -636,11 +629,10 @@ local NODES = {
     rank = 8, is_core = false,
     icon_art = "er-tech-cryogenics", domain = "cryogenics",
     prerequisites = { "er-fluid-handling", "er-electric-distribution" },
-    cards = "TFE", count = 180, time = 30,
+    cards = "TFE", count = 400, time = 30,
     recipes = {
       "er-make-thermal-coolant",
       "er-heat-pump", "er-heat-pump-chill", "er-heat-pump-steam",
-      "er-cryo-air-separator",
       "er-cooling-tower", "er-cooling-tower-reject", "er-cooling-tower-condense-steam", "er-wet-scrubbing",
       "er-condense-reflux-cryo", "er-card-fluid-coolant", "er-cryo-turret",
       "er-condition-propellant-cryo"
@@ -650,8 +642,8 @@ local NODES = {
     name = "er-industrial-biotech",
     rank = 8, is_core = false,
     icon_art = "er-tech-chemistry", domain = "chemistry",
-    prerequisites = { "er-practice-chemical", "er-fluid-handling" },
-    cards = "TFH", count = 120, time = 25,
+    prerequisites = { "er-practice-chemical" },
+    cards = "TFH", count = 300, time = 30,
     recipes = {
       "er-bioreactor", "er-bio-algae-biomass", "er-bio-remediate-wastewater",
       "er-bio-methane-fermentation", "er-bio-lubricant-synthesis", "er-compost-bio-waste"
@@ -662,7 +654,7 @@ local NODES = {
     rank = 9, is_core = false,
     icon_art = "er-tech-metallurgy", domain = "metallurgy",
     prerequisites = { "er-continuous-metallurgy", "er-electric-distribution" },
-    cards = "ATE", count = 200, time = 30,
+    cards = "ATE", count = 400, time = 35,
     recipes = {
       "er-induction-heater", "er-induct-steel", "er-card-material-induction",
       "er-titanium-alloy", "er-blast-titanium-alloy",
@@ -679,7 +671,7 @@ local NODES = {
     rank = 9, is_core = false,
     icon_art = "er-tech-chemistry", domain = "chemistry",
     prerequisites = { "er-catalytic-chemistry" },
-    cards = "THF", count = 180, time = 30,
+    cards = "THF", count = 375, time = 30,
     recipes = {
       "er-card-chemical-catalytic", "er-catalytic-plastic-high",
       "er-catalytic-lubricant-high", "er-catalytic-sulfur-high"
@@ -689,11 +681,11 @@ local NODES = {
     name = "er-nuclear-fission",
     rank = 10, is_core = false,
     icon_art = "er-tech-power", domain = "power",
-    prerequisites = { "er-industrial-electronics", "er-fluid-handling" },
-    cards = "ATFE", count = 220, time = 30,
+    prerequisites = { "er-industrial-electronics" },
+    cards = "ATFE", count = 700, time = 45,
     recipes = {
       "centrifuge", "uranium-processing", "uranium-fuel-cell", "er-thorium-fuel-cell",
-      "nuclear-fuel-reprocessing", "kovarex-enrichment-process", "nuclear-fuel",
+      "nuclear-fuel-reprocessing",
       "heat-exchanger", "er-fission-reactor"
     }
   },
@@ -701,8 +693,8 @@ local NODES = {
     name = "er-superconductivity",
     rank = 10, is_core = false,
     icon_art = "er-tech-em", domain = "electromagnetism",
-    prerequisites = { "er-cryogenic-engineering", "er-electrochemistry", "er-industrial-electronics" },
-    cards = "AFE", count = 260, time = 30,
+    prerequisites = { "er-cryogenic-engineering", "er-industrial-electronics" },
+    cards = "AFE", count = 550, time = 40,
     recipes = {
       "er-mag-superconducting-wire", "er-rare-earth-supercond-wire",
       "er-superconducting-coil", "er-cryo-coil-cooling",
@@ -714,7 +706,7 @@ local NODES = {
     rank = 10, is_core = false,
     icon_art = "er-tech-optics", domain = "optics",
     prerequisites = { "er-industrial-optics", "er-industrial-electronics" },
-    cards = "AHEO", count = 220, time = 30,
+    cards = "AHEO", count = 600, time = 45,
     recipes = {
       "er-optical-advanced-circuit", "er-optical-processing-unit",
       "er-card-control-integrated", "er-card-optical-focused",
@@ -726,8 +718,8 @@ local NODES = {
     name = "er-particle-acceleration",
     rank = 11, is_core = false,
     icon_art = "er-tech-highenergy", domain = "highenergy",
-    prerequisites = { "er-industrial-electronics", "er-superconductivity" },
-    cards = "MAFE", count = 320, time = 35,
+    prerequisites = { "er-superconductivity" },
+    cards = "MAFE", count = 850, time = 45,
     recipes = {
       "er-particle-injector", "er-accelerator-cavity", "er-bending-magnet",
       "er-beam-extractor", "er-particle-target",
@@ -739,21 +731,21 @@ local NODES = {
     rank = 11, is_core = false,
     icon_art = "er-tech-highenergy", domain = "highenergy",
     prerequisites = { "er-nuclear-fission", "er-superconductivity" },
-    cards = "ATFE", count = 500, time = 45,
+    cards = "ATFE", count = 1500, time = 60,
     recipes = {
       "er-fusion-reactor", "er-fusion-confinement-cycle"
     }
   },
 
   -- ==========================================================================
-  -- TIER 6: Endgame & Infinite Multi-Discipline SPM Sinks (Rank 12, #38)
+  -- Optional sustained production after launch technology
   -- ==========================================================================
   {
     name = "er-infinite-mechanical-drive",
     rank = 12, is_core = false, is_infinite = true,
     icon_art = "er-tech-mechanical", domain = "mechanical",
     prerequisites = { "er-launch-complex" },
-    cards = "MAF", count_formula = "500*(1.5^(L-1))", time = 60,
+    cards = "MAF", count_formula = "1000*(1.5^(L-1))", time = 60,
     bonus_effects = {
       { type = "mining-drill-productivity-bonus", modifier = 0.10 },
       { type = "change-recipe-productivity", recipe = "er-precision-frame", change = 0.10 },
@@ -765,7 +757,7 @@ local NODES = {
     rank = 12, is_core = false, is_infinite = true,
     icon_art = "er-tech-metallurgy", domain = "metallurgy",
     prerequisites = { "er-launch-complex", "er-continuous-metallurgy" },
-    cards = "MAT", count_formula = "500*(1.5^(L-1))", time = 60,
+    cards = "MAT", count_formula = "1000*(1.5^(L-1))", time = 60,
     bonus_effects = {
       { type = "change-recipe-productivity", recipe = "er-melt-iron-ore", change = 0.10 },
       { type = "change-recipe-productivity", recipe = "er-melt-copper-ore", change = 0.10 },
@@ -778,7 +770,7 @@ local NODES = {
     rank = 12, is_core = false, is_infinite = true,
     icon_art = "er-tech-chemistry", domain = "chemistry",
     prerequisites = { "er-launch-complex", "er-fine-polymer-chemistry" },
-    cards = "TFH", count_formula = "500*(1.5^(L-1))", time = 60,
+    cards = "TFH", count_formula = "1000*(1.5^(L-1))", time = 60,
     bonus_effects = {
       { type = "change-recipe-productivity", recipe = "er-distill-crude-balanced", change = 0.10 },
       { type = "change-recipe-productivity", recipe = "er-distill-coal-tar", change = 0.10 },
@@ -792,7 +784,7 @@ local NODES = {
     rank = 12, is_core = false, is_infinite = true,
     icon_art = "er-tech-optics", domain = "optics",
     prerequisites = { "er-launch-complex", "er-industrial-optics" },
-    cards = "ETO", count_formula = "500*(1.5^(L-1))", time = 60,
+    cards = "ETO", count_formula = "1000*(1.5^(L-1))", time = 60,
     bonus_effects = {
       { type = "ammo-damage", ammo_category = "laser", modifier = 0.10 },
       { type = "change-recipe-productivity", recipe = "er-optical-precision-frame", change = 0.05 },
@@ -804,7 +796,7 @@ local NODES = {
     rank = 12, is_core = false, is_infinite = true,
     icon_art = "er-tech-endgame", domain = "endgame",
     prerequisites = { "er-launch-complex", "er-sequence-control", "er-industrial-optics" },
-    cards = "MATFHEOC", count_formula = "600*(1.6^(L-1))", time = 60,
+    cards = "MATFHEOC", count_formula = "1200*(1.6^(L-1))", time = 60,
     bonus_effects = {
       { type = "laboratory-speed", modifier = 0.10 },
       { type = "laboratory-productivity", modifier = 0.05 }
@@ -815,6 +807,19 @@ local NODES = {
 local BY_NAME = {}
 for i = 1, #NODES do
   BY_NAME[NODES[i].name] = NODES[i]
+end
+
+-- In base this is an efficiency tool. With Quality its +3.5% yield belongs
+-- to the same endgame research as the first native quality module.
+local active_mods = mods or (script and script.active_mods) or {}
+-- In Space Age these two require off-world inputs. Keep the native
+-- metallurgy and electromagnetics gates without gating ground machinery.
+if not active_mods["space-age"] then
+  table.insert(BY_NAME["er-exosuit-engineering"].recipes, "personal-roboport-mk2-equipment")
+  table.insert(BY_NAME["er-modular-artillery"].recipes, "artillery-wagon")
+end
+if not active_mods.quality then
+  table.insert(BY_NAME["er-industrial-modules"].recipes, "er-mod-precision-metrology")
 end
 
 local function build_effects(node)

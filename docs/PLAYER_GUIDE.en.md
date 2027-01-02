@@ -1,4 +1,4 @@
-# Player guide · 0.1.1
+# Player guide · 0.2.0
 
 [Factorio: Megastructures](../README.en.md) · [简体中文](PLAYER_GUIDE.md) · [Troubleshooting](REFERENCE.en.md)
 
@@ -6,11 +6,11 @@ Start a Freeplay map to build from scratch. To experiment with a working line fi
 
 ## First automatic line
 
-You land in an Emergency engineering suit with solar panels, a charged battery and a Starter construction harness. Your inventory includes 10 construction robots and 10 repair packs. The wreck is optional salvage. You start without a drill or a furnace.
+Your kit contains a Small Wind Turbine, six Drive Shafts, a Mechanical Mining Drill, a Starter Firebox, two Industrial Heat Pipes and a Basic Heat Smelter. Your suit has solar panels, a charged battery and a construction harness. You also have ten construction robots and ten repair packs. Salvaging the wreck is optional.
 
-1. **Mine with wind.** Short on metal? Look for recipes marked with wood or stone. One Small Wind Turbine, one Drive Shaft, one Mechanical Mining Drill, one Starter Firebox and one Basic Heat Smelter take **28 wood and 54 stone** together. Include a wooden chest and a wood-and-stone research center for **44 wood and 68 stone in total**. Fuel is extra. Face the drill north over iron ore. Place the north-facing turbine to its left with a one-tile gap. Connect the middle side ports with the shaft and put a chest above the drill.
-2. **Separate fuel and ore.** Place the firebox and smelter edge to edge or connect them with an Industrial Heat Pipe. Feed wood or coal to the firebox. Carry ore to the smelter. At **350 °C in the smelter**, you can make iron plates, copper plates or stone bricks. Smelt 10 iron plates to unlock thermal cards. Salvaged plates do not count.
-3. **Drive research.** Keep smelting. At default cost **the first 10 mechanical cards take 45 iron plates** if you make all 20 gears and 10 metal rods yourself. Handcraft the cards. Connect the Unified Research Center to the turbine’s other side, select **Continuous Belt & Shaft-Driven Logistics** and insert the cards. Research needs an active project and a turning shaft.
+1. **Start on iron.** The mechanical tab groups drives, loads and connections in separate rows. Hold the drill to check coverage and place it facing north on iron ore. Place a north-facing turbine on its left, leaving one tile for a shaft. Put a chest at the north output.
+2. **Light the fire.** Place the firebox against the smelter or connect them with the two pipes. Put one coal into the firebox and iron ore into the furnace. Smelting begins at 350 °C. Smelt ten iron plates to unlock heat pipes and thermal cards. Lost the kit? Mine ten stone by hand, rebuild the firebox and furnace, and place them side by side.
+3. **Research belt logistics.** At default cost, set aside **27 iron plates, two copper plates and two shafts**. Spend 14 iron plates, both copper plates and the shafts on the Unified Research Center. Turn the remaining 13 iron plates into five gears and six rods. Make five mechanical cards, keeping one spare rod. Drive the center from a shaft, select belt logistics and insert the cards.
 4. **Automate handling.** Belts need no power. Line up pass-through inserters facing the same way and drive the row from either end. Feed ore from a belt, clear the plate output and arrange fuel delivery to the firebox.
 
 Try running the drill and research center on one shaft. Limit the ore chest to one open slot. Once it fills and the drill stops, begin research and take the ore out. Compare **shaft speed, torque and research progress**. If both machines slow down, try a shorter shaft, a separate drive or a second turbine. In a straight row keep small turbine centers at least 5 tiles apart to avoid wake loss.
@@ -32,17 +32,18 @@ The Unified Research Center accepts eight discipline cards. Supply only those li
 | Optical O · optional | Make 5 optical glass blanks after optical glassmaking | Glass blanks, steel and copper plates in a beam-driven processor |
 | Control C · optional | Make 10 electronic circuits after electrification | Electronic circuits, bearings and copper cable in an assembler or lathe |
 
-- **First steam branch.** Mechanical transmission costs 15 M cards. Steam research requires that technology and thermal practice, then 25 each of M and T by default. Face the boiler north. Water enters from either side, heat from the south and steam leaves north. The heat inlet needs 165 °C.
+- **First steam branch.** Transmission costs eight M cards. After transmission and thermal practice, spend 35 M and 35 T on steam engineering. A north-facing boiler takes water from either side, heat from the south and sends steam north. Bring its heat inlet to 165 °C.
 - **First steel.** Research crushing and forced draft, then alloy smelting. Connect a Forced-Draft Combustion Chamber to an Industrial Alloy Smelter and feed iron plates. Steel requires 750 °C. A starter firebox tops out at 450 °C. Crush stone on a separate line and smelt the sand into glass.
-- **First long-distance drive.** Steam and precision machining lead to electrification. Drive a generator, run poles to a motor and reconnect the existing workshop shaft. Waterwheels, combustion engines and flywheels are optional.
+- **First long-distance drive.** Thermal practice and precision machining lead to electrification. Connect a shaft to a generator, run poles to a motor and keep a short shaft in the workshop. Wind or steam can drive that same generator.
 
+- **Endgame quality.** With Quality enabled, quality modules require both industrial modules and the launch complex. Normal quality is sufficient for launch. Sorting and higher yields can wait until you want to optimize a working factory.
 - **Optional late-game specialties.** Industrial Fission Reactors (40 MW base, +100% neighbor bonus, non-destructive SCRAM at ≥ 940 °C) and Cryogenic Magnetic-Confinement Fusion Reactors (10 MW + brine + water + ≤ −20 °C coolant → 500 °C steam, non-destructive quench protection) supply high-density energy; Regulated Bioreactors run at 2× speed and +25% yield in the 25–75 °C warm window while scrubbing local pollution (> 80 °C safe sterilization trip); Catalytic Fine Chemistry and cooled focused lithography (+15% speed) feed back into core production. None are required for first launch.
 
 **Recovering ore.** A crusher takes four mineral tailings and four iron or copper ore and returns five ore of the selected kind. Send four back and one to the furnace. Without tailings, send ore straight to smelting. Older layouts with only an ore input can add a tailings feed or bypass this machine.
 
 ## When a machine stops
 
-Hover over it. Read **Live Engineering Readings** and **Next-Step Troubleshooting** on the left. Machines with controls pin automatically. Click **Switch** and hover over another target, including a shaft or heat pipe without a separate window.
+Hover to read the native right-hand status, production and engineering values. Point at a machine and press **Alt + I** to pin details, troubleshooting and controls. Press again to close. You can also click a component that has no configuration window of its own.
 
 | Symptom | What to check first |
 | --- | --- |
@@ -55,7 +56,7 @@ After electrification the wrench opens [Engineering tenders](PROJECTS.en.md). On
 
 ## Launch complex
 
-Research Aerospace Structural Frames & Stage Assembly and Rocket Propellants & Umbilical Conditioning alongside Industrial Electronics. The two paths meet at **Modular Rocket Launch Complex**, which costs 250 each of M, A, T, F, H and E by default. Ordinary materials and normal quality work. You can skip circuit wiring, optics, cryogenics, specialty alloys, nuclear power and particle acceleration.
+After catalytic chemistry, pursue aerospace structures and rocket propulsion in either order. Industrial electronics is the third prerequisite for the Modular Rocket Launch Complex. At default cost the complex requires **850 each of M, A, T, F, H and E**, or 5,100 cards. Normal quality and ordinary materials suffice. Wiring, optics, cryogenics, specialty alloys, nuclear power and particle acceleration remain optional. See the [card and fuel budget](BALANCE.en.md).
 
 | Facility | First launch setup |
 | --- | --- |
@@ -66,7 +67,7 @@ Research Aerospace Structural Frames & Stage Assembly and Rocket Propellants & U
 
 **In the base game or with Quality alone**, load an Orbital Telemetry Payload. The first successful launch wins and you can continue playing. **With Space Age**, deliver cargo to platforms. The launch counts as a ground milestone. The final objective remains reaching the solar system edge.
 
-Keep supplying the pad for repeat launches. Decode each telemetry package for 2 of each of the six core cards. Launch complex research leads to five infinite technologies, some with additional specialty prerequisites. Joint trials have no effect on victory.
+Keep supplying the pad for repeat launches. Decode each telemetry package for 2 of each of the six core cards. Launch complex research leads to five infinite technologies, some with additional specialty prerequisites.
 
 ## Interactive Sandbox
 
@@ -116,11 +117,11 @@ By default only the base game and Factorio: Megastructures are enabled. Append `
 
 | Scope | Settings and defaults |
 | --- | --- |
-| Per player | Engineering inspector defaults to **Hover or open**. Choose **Open only** or **Off**. In Open only mode, the Switch button can select a machine without a window. |
+| Per player | The inspector defaults to the native tooltip with manual details. Alternatives open details on interaction, on hover or interaction, or turn off the inspector. |
 | Per player | Range and path overlays are on. The default overlay radius is 32 tiles, adjustable from 8 to 96. |
 | Map | Mechanical networks update every 15 ticks by default. Values from 1 to 60 are allowed. Lower values respond faster. |
 | Startup | Machine RPM Cap defaults to 0 (uncapped). Replace Main Menu Simulations is on. Disabling it mixes mod scenes with the regular rotation. |
 
 ## Further help
 
-[Troubleshooting](REFERENCE.en.md) · [Defense and pollution](DEFENSE.en.md) · [Armor and equipment](ARMOR.en.md) · [Optional tenders](PROJECTS.en.md) · [Legacy joint trials](TRIAL.en.md) · [Research costs and historical estimates](BALANCE.en.md)
+[Troubleshooting](REFERENCE.en.md) · [Defense and pollution](DEFENSE.en.md) · [Armor and equipment](ARMOR.en.md) · [Optional tenders](PROJECTS.en.md) · [Launch research and industrial costs](BALANCE.en.md)

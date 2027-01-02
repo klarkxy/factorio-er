@@ -11,6 +11,8 @@ local MECH_CURSOR_ITEMS = {
   ["er-combustion-engine"] = true, ["er-steam-engine"] = true, ["er-high-pressure-turbine"] = true,
   ["er-mechanical-inserter"] = true, ["er-long-mechanical-inserter"] = true,
   ["er-mechanical-drill"] = true, ["er-mechanical-assembler"] = true,
+  ["er-research-center"] = true, ["er-crusher-screener"] = true, ["er-precision-lathe"] = true,
+  ["er-scrap-recycler"] = true, ["er-mechanical-turret"] = true,
   ["er-rolling-mill"] = true, ["er-generator"] = true, ["er-electric-motor"] = true
 }
 
@@ -42,15 +44,17 @@ local function trim(objects, keep)
   end
 end
 
+function M.clear_selection(ps)
+  if ps and ps.overlays then trim(ps.overlays, 0) end
+end
+
 function M.clear_cursor(ps)
   if ps and ps.cursor_overlays then trim(ps.cursor_overlays, 0) end
 end
 
 function M.clear(ps)
-  if ps then
-    if ps.overlays then trim(ps.overlays, 0) end
-    if ps.cursor_overlays then trim(ps.cursor_overlays, 0) end
-  end
+  M.clear_selection(ps)
+  M.clear_cursor(ps)
 end
 
 local function in_range(point, origin, radius2)
@@ -186,13 +190,29 @@ function M.sync_cursor(player, ps, bus)
   if not (player and player.valid and ps and bus and bus.storage) then return end
   ps.cursor_overlays = ps.cursor_overlays or {}
   local prefs = player.mod_settings
-  if not (prefs and prefs["er-show-selection-overlays"] and prefs["er-show-selection-overlays"].value) then
+  if prefs["er-inspector-mode"].value == "off" or not prefs["er-show-selection-overlays"].value then
     trim(ps.cursor_overlays, 0)
     return
   end
 
   local held = get_held_entity_name(player)
   if not held then
+    -- Only supplement empty-hand inspection. Placement uses the native radius.
+    local target, stack = player.selected, player.cursor_stack
+    if target and target.valid and target.name == "er-mechanical-drill"
+      and target.force == player.force and target.surface_index == player.surface_index
+      and not player.cursor_ghost and not (stack and stack.valid_for_read) then
+      local area, pos = target.mining_area, target.position
+      local function corner(point)
+        return { entity = target, offset = { point.x - pos.x, point.y - pos.y } }
+      end
+      ps.cursor_overlays[1] = draw(ps.cursor_overlays[1], {
+        type = "rectangle", left_top = corner(area.left_top), right_bottom = corner(area.right_bottom),
+        color = { 0.24, 0.82, 0.87, 0.72 }, width = 1.5, filled = false, draw_on_ground = true
+      }, player, target.surface)
+      trim(ps.cursor_overlays, 1)
+      return
+    end
     trim(ps.cursor_overlays, 0)
     return
   end
@@ -213,7 +233,6 @@ function M.sync_cursor(player, ps, bus)
     and player.selected.position or player.position
   local radius = math.min(24, prefs["er-overlay-range"] and prefs["er-overlay-range"].value or 18)
   local radius2 = radius * radius
-  local f_idx = player.force_index
   local objects = ps.cursor_overlays
   local n = 0
 
@@ -225,76 +244,42 @@ function M.sync_cursor(player, ps, bus)
     end
   end
 
-  if is_mech and er.mechanical and er.mechanical.nodes then
-    for unit, node in pairs(er.mechanical.nodes) do
-      if n >= CURSOR_LIMIT then break end
-      local e = node.entity
-      if e and e.valid and e.surface_index == sidx and e.force_index == f_idx and in_range(e.position, anchor, radius2) then
-        local bb = e.selection_box
-        local col = (node.role == "source") and { r = 0.30, g = 0.95, b = 0.48, a = 0.55 }
-          or ((node.sub_rpm or 0) > 0.05 and { r = 0.95, g = 0.80, b = 0.28, a = 0.48 }
-            or { r = 0.68, g = 0.72, b = 0.76, a = 0.35 })
-        push({
-          type = "rectangle", left_top = bb.left_top, right_bottom = bb.right_bottom,
-          color = col, filled = false, width = 2
-        })
-      end
-    end
-  end
-
-  if is_therm then
-    for _, rec in pairs(er.entities or {}) do
-      if n >= CURSOR_LIMIT then break end
-      local e = rec.entity
-      if e and e.valid and e.surface_index == sidx and e.force_index == f_idx
-        and e.temperature ~= nil and in_range(e.position, anchor, radius2) then
-        local bb = e.selection_box
-        push({
-          type = "rectangle", left_top = bb.left_top, right_bottom = bb.right_bottom,
-          color = heat_tier_color(e.temperature), filled = false, width = 2
-        })
-      end
-    end
-    local therm_mod = bus.modules and bus.modules.thermal
-    if therm_mod and therm_mod.get_selection_overlay and er.thermal and er.thermal.recoverers then
-      for _, rrec in pairs(er.thermal.recoverers) do
-        if n >= CURSOR_LIMIT then break end
-        if rrec.entity and rrec.entity.valid and rrec.entity.surface_index == sidx and in_range(rrec.entity.position, anchor, radius2) then
-          local list = therm_mod.get_selection_overlay(rrec.entity)
-          for _, prim in ipairs(list or {}) do push(prim) end
+  -- Ask the engine for nearby entities once, even if this force has millions of
+  -- registered machines. Restrict the query to the viewer's surface and force.
+  local nearby = surface.find_entities_filtered{ position = anchor, radius = radius, force = player.force }
+  for _, e in ipairs(nearby) do
+    if n >= CURSOR_LIMIT then break end
+    local unit = e.unit_number
+    local rec = unit and er.entities[unit]
+    if rec and in_range(e.position, anchor, radius2) then
+      local color, domain
+      if is_mech then
+        local node = er.mechanical.nodes[unit]
+        if node then
+          color = node.role == "source" and { 0.30, 0.95, 0.48, 0.55 }
+            or ((node.sub_rpm or 0) > 0.05 and { 0.95, 0.80, 0.28, 0.48 }
+              or { 0.68, 0.72, 0.76, 0.35 })
         end
+      elseif is_therm then
+        if e.temperature ~= nil then color = heat_tier_color(e.temperature) end
+        if er.thermal.recoverers[unit] then domain = bus.modules.thermal end
+      elseif is_air and er.pneumatic.blowers[unit] then
+        domain = bus.modules.pneumatic
+      elseif is_ctrl then
+        color = CONTROL_CURSOR_ITEMS[rec.name] and { 0.95, 0.72, 0.30, 0.60 } or { 0.35, 0.86, 0.94, 0.38 }
       end
-    end
-  end
-
-  if is_air and bus.modules and bus.modules.pneumatic and er.pneumatic and er.pneumatic.blowers then
-    local pneu_mod = bus.modules.pneumatic
-    for _, brec in pairs(er.pneumatic.blowers) do
-      if n >= CURSOR_LIMIT then break end
-      local e = brec.entity
-      if e and e.valid and e.surface_index == sidx and e.force_index == f_idx and in_range(e.position, anchor, radius2) then
-        local list = pneu_mod.get_selection_overlay(e)
-        for _, prim in ipairs(list or {}) do push(prim) end
-      end
-    end
-  end
-
-  if is_ctrl then
-    for _, rec in pairs(er.entities or {}) do
-      if n >= CURSOR_LIMIT then break end
-      local e = rec.entity
-      if e and e.valid and e.surface_index == sidx and e.force_index == f_idx and in_range(e.position, anchor, radius2) then
-        local bb = e.selection_box
-        local is_c = CONTROL_CURSOR_ITEMS[rec.name]
+      if color then
+        local box = e.selection_box
         push({
-          type = "rectangle", left_top = bb.left_top, right_bottom = bb.right_bottom,
-          color = is_c and { r = 0.95, g = 0.72, b = 0.30, a = 0.60 } or { r = 0.35, g = 0.86, b = 0.94, a = 0.38 },
-          filled = false, width = is_c and 2.2 or 1.5
+          type = "rectangle", left_top = box.left_top, right_bottom = box.right_bottom,
+          color = color, filled = false, width = 2
         })
       end
+      if domain and domain.get_selection_overlay then
+        for _, prim in ipairs(domain.get_selection_overlay(e) or {}) do push(prim) end
+      end
     end
   end
-
   trim(objects, n)
 end
 

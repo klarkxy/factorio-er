@@ -55,17 +55,7 @@ local PAD_SNAP_RADIUS    = 3.4  -- auto-dock radius onto an er-airport pad
 -- Storage Helpers
 -- ============================================================================
 local function tr_store()
-  local er = bus.storage.get()
-  if type(er.transport) ~= "table" then
-    er.transport = {}
-  end
-  local tr = er.transport
-  tr.ports          = tr.ports or {}
-  tr.ships          = tr.ships or {}
-  tr.airports       = tr.airports or {}
-  tr.aircraft       = tr.aircraft or {}
-  tr.active_flights = tr.active_flights or {}
-  return tr
+  return bus.storage.get().transport
 end
 
 -- ============================================================================
@@ -239,10 +229,6 @@ end
 -- ============================================================================
 local function sync_parked_units(ap)
   local tr = tr_store()
-  ap.parked_units = ap.parked_units or {}
-  if ap.parked_unit and not ap.parked_units[ap.parked_unit] then
-    ap.parked_units[ap.parked_unit] = true
-  end
   local first_id = nil
   for uid in pairs(ap.parked_units) do
     local ac = tr.aircraft[uid]
@@ -882,7 +868,6 @@ local function park_aircraft_at_airport(ac, ap, tick)
     ac.entity.teleport(ap.entity.position)
     ac.entity.speed = 0
     ac.parked_airport = ap.unit_number
-    ap.parked_units = ap.parked_units or {}
     ap.parked_units[ac.unit_number] = true
     ap.parked_unit = ac.unit_number
     ap.reservations = ap.reservations or {}
@@ -1457,10 +1442,6 @@ function M.bind(runtime_bus)
   bus = runtime_bus
 end
 
-function M.on_init()
-  tr_store()
-end
-
 function M.on_configuration_changed()
   local tr = tr_store()
   for uid, p in pairs(tr.ports) do
@@ -1539,7 +1520,7 @@ function M.on_built(entity)
         limit_signal = { type = "virtual", name = "signal-L" },
         priority = 50,
         output_signals = true,
-        parked_unit = nil,
+        parked_units = {},
         reservations = {},
         tower_render = tower_anim
       }
