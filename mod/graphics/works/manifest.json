@@ -355,30 +355,30 @@
   },
   "bucket-wheel-excavator": {
     "activity": {
-      "changed": 7391,
-      "median_step": 3370,
+      "changed": 6834,
+      "median_step": 3156,
       "unique": 24
     },
     "files": {
       "base-e": [
         640,
         640,
-        "ae01cca9d252b60a26e3"
+        "c50886c084b599214314"
       ],
       "base-n": [
         640,
         640,
-        "daa99e01e1232195eeaa"
+        "3e528867a0eda28466a5"
       ],
       "base-s": [
         640,
         640,
-        "b4f24326b7a16c66c658"
+        "97e5fc7530c48d15ef81"
       ],
       "base-w": [
         640,
         640,
-        "3c2db542def7cb064e49"
+        "9be597793d7b74aed352"
       ],
       "icon": [
         64,
@@ -386,14 +386,14 @@
         "51e6679d5033a7323c0c"
       ],
       "motion": [
-        2048,
+        1888,
         990,
-        "4e26c02a4f7e9ec93810"
+        "3ff809373dd7939ff389"
       ],
       "shade": [
-        2080,
+        2064,
         876,
-        "51d71a1436b90df798b5"
+        "d8ed06933c9c47e1e7af"
       ],
       "shadow-e": [
         640,
@@ -418,15 +418,15 @@
     },
     "frames": 24,
     "motion": [
-      256,
+      236,
       330,
-      -2,
+      -12,
       -117
     ],
     "shade": [
-      260,
+      258,
       292,
-      34,
+      33,
       24
     ],
     "size": 640,
@@ -826,40 +826,40 @@
   },
   "deep-crust-borehole": {
     "activity": {
-      "changed": 4997,
-      "median_step": 2055,
+      "changed": 4052,
+      "median_step": 1629,
       "unique": 24
     },
     "files": {
       "base-e": [
         640,
         640,
-        "1855022c015dc3b8d0fe"
+        "87e50f7e384c85d2a532"
       ],
       "base-n": [
         640,
         640,
-        "13c4a0a1efcf8e891e46"
+        "2ecc4ebf450b74323a2d"
       ],
       "base-s": [
         640,
         640,
-        "ad2a54dfaa4ce3ddf7e4"
+        "ce8a92f20a9ec08c69d8"
       ],
       "base-w": [
         640,
         640,
-        "d11d6d39e2563050df91"
+        "799b7bb4810d97180976"
       ],
       "icon": [
         64,
         64,
-        "fc44beee0cade303e4b2"
+        "40f46b0eb744f5eec7f5"
       ],
       "motion": [
-        1984,
+        1712,
         750,
-        "612edbd7cbcced385316"
+        "91b97145669a46007421"
       ],
       "shadow-e": [
         640,
@@ -884,9 +884,9 @@
     },
     "frames": 24,
     "motion": [
-      248,
+      214,
       250,
-      0,
+      3,
       -19
     ],
     "size": 640,
@@ -1376,20 +1376,20 @@
   },
   "forging-press": {
     "activity": {
-      "changed": 10897,
-      "median_step": 4762,
+      "changed": 8976,
+      "median_step": 3666,
       "unique": 24
     },
     "files": {
       "base-e": [
         512,
         512,
-        "ac13affeeab24121b3ed"
+        "f05224a8fba8d18159f1"
       ],
       "base-n": [
         512,
         512,
-        "29c59d91b8cc747a88a6"
+        "74240a35648fce8eeb3d"
       ],
       "icon": [
         64,
@@ -1397,9 +1397,9 @@
         "c0af4d97b2fdd4ce90c5"
       ],
       "motion": [
-        2912,
+        2416,
         858,
-        "548410922749a6f072e3"
+        "b009889e163ac76dbb4d"
       ],
       "shadow-e": [
         512,
@@ -1409,14 +1409,14 @@
       "shadow-n": [
         512,
         512,
-        "ebc96ce3e13770da0316"
+        "6724f3f3dbc809758fa5"
       ]
     },
     "frames": 24,
     "motion": [
-      364,
+      302,
       286,
-      0,
+      3,
       -101
     ],
     "size": 512,

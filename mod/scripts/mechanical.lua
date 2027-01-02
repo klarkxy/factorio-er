@@ -629,6 +629,12 @@ local function check_consumer_ready(entity, kind)
 
   if kind == "megacore" then
     if entity.disabled_by_script then return false, "Protected pause" end
+    local mst = entity.status
+    if mst == S.no_power then return false, "No power" end
+    if (entity.electric_buffer_size or 0) > 0 and (entity.energy or 0) <= 0 then
+      return false, "No power"
+    end
+    if mst == S.low_temperature then return false, "Low temperature" end
     if entity.type == "mining-drill" then
       return check_consumer_ready(entity, "drill")
     elseif entity.type == "assembling-machine" or entity.type == "furnace" then
@@ -1072,9 +1078,9 @@ local function rebuild_networks(tick)
         if n.role == "source" or n.role == "flywheel" then
           local p = n.entity.position
           local key = grid.tile_key(math.floor(p.x), math.floor(p.y))
-          if n.role == "source" then
+          if n.role == "source" and n.kind ~= "megacore_source" then
             source_key = math.min(source_key or key, key)
-          else
+          elseif n.role == "flywheel" then
             wheel_key = math.min(wheel_key or key, key)
           end
         end

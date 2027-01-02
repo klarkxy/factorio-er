@@ -38,6 +38,8 @@ local MIN_SAFE_AIRFLOW    = 0.30
 local RECOVER_AIRFLOW     = 0.40
 local HIGH_LOAD_SCORE     = 0.40
 
+local S = defines.entity_status
+
 local function clamp(v, lo, hi)
   if v < lo then return lo end
   if v > hi then return hi end
@@ -133,7 +135,8 @@ function M.evaluate(rec, tick, _dt_ticks, bus)
   local prev_p = protection.get_state(unit)
   local is_tripped = (prev_p ~= nil and prev_p.tripped == true)
   local recipe = entity.get_recipe()
-  local is_forging = (entity.status == defines.entity_status.working) or entity.is_crafting()
+  local status = entity.status
+  local is_forging = (status == S.working) or entity.is_crafting()
 
   -- Deterministic 180-tick forging stroke cycle (60-tick downstroke impact + 120-tick return)
   local phase_tick = (tick + ((unit * 37) % STROKE_PERIOD_TICKS)) % STROKE_PERIOD_TICKS
@@ -194,12 +197,12 @@ function M.evaluate(rec, tick, _dt_ticks, bus)
   -- 6. Subtle T5 Molten Die Glow (pulses on impact stroke)
   update_die_glow(rec, entity, is_t5 and is_forging and (not is_tripped), is_impact)
 
-  -- 7. Dimensions, Extra Metrics & Actionable Bottlenecks
+  -- 7. Dimensions, Native Status, Localised Metrics & Actionable Bottlenecks
   local dims = {
     {
       id = "t5_temp",
       label_key = "dim-t5-temp",
-      label_fallback = "Die Temperature (T5)",
+      label_fallback = "Die Temperature",
       weight = 0.35,
       norm = d_temp,
       raw_value = temp,
@@ -211,7 +214,7 @@ function M.evaluate(rec, tick, _dt_ticks, bus)
     {
       id = "mech_stroke",
       label_key = "dim-mech-stroke",
-      label_fallback = "Press Shaft Drive",
+      label_fallback = "Press Stroke Shaft Drive",
       weight = 0.40,
       norm = d_mech,
       raw_value = rpm * alpha,
@@ -221,7 +224,7 @@ function M.evaluate(rec, tick, _dt_ticks, bus)
     {
       id = "airflow_descale",
       label_key = "dim-airflow-descale",
-      label_fallback = "Descaling Airflow",
+      label_fallback = "Descaling & Die Cooling Air",
       weight = 0.25,
       norm = d_air,
       raw_value = airflow,
@@ -230,23 +233,72 @@ function M.evaluate(rec, tick, _dt_ticks, bus)
     }
   }
 
-  local stroke_val
+  local tau_s = string.format("%.0f", applied_tau)
+  local base_s = string.format("%.0f", base_tau)
+  local peak_s = string.format("%.0f", peak_tau)
+  local stroke_val, stroke_fallback
   if stroke_phase == "impact" then
-    stroke_val = string.format("IMPACT %.0f N·m (base %.0f / peak %.0f)", applied_tau, base_tau, peak_tau)
+    stroke_val = { "er-megacore.val-forging-impact", tau_s, base_s, peak_s }
+    stroke_fallback = string.format("Impact %s N·m (base %s / peak %s)", tau_s, base_s, peak_s)
   elseif stroke_phase == "return" then
-    stroke_val = string.format("RETURN %.0f N·m (base %.0f / peak %.0f)", applied_tau, base_tau, peak_tau)
+    stroke_val = { "er-megacore.val-forging-return", tau_s, base_s, peak_s }
+    stroke_fallback = string.format("Return %s N·m (base %s / peak %s)", tau_s, base_s, peak_s)
   else
-    stroke_val = string.format("IDLE (base %.0f / peak %.0f N·m)", base_tau, peak_tau)
+    stroke_val = { "er-megacore.val-forging-idle", base_s, peak_s }
+    stroke_fallback = string.format("Idle (base %s / peak %s N·m)", base_s, peak_s)
   end
 
-  local t5_bonus_val = is_t5
-    and string.format("+40%% prod · -%.0f%% torque", (1.0 - torque_scale) * 100.0)
-    or string.format("0%% prod · -%.0f%% torque (need >= 1100 °C)", (1.0 - torque_scale) * 100.0)
+  local red_s = string.format("%.0f", (1.0 - torque_scale) * 100.0)
+  local t5_val, t5_fallback
+  if is_t5 then
+    t5_val = { "er-megacore.val-forging-t5-active", red_s }
+    t5_fallback = string.format("+40%% prod · -%s%% torque", red_s)
+  else
+    t5_val = { "er-megacore.val-forging-t5-warm", red_s }
+    t5_fallback = string.format("0%% prod · -%s%% torque (need >=1100 °C)", red_s)
+  end
 
   local extra_metrics = {
-    { label = { "er-megacore.metric-forging-stroke" }, value = stroke_val },
-    { label = { "er-megacore.metric-forging-t5-prod" }, value = t5_bonus_val }
+    {
+      label = { "er-megacore.metric-forging-stroke" },
+      label_fallback = "Stroke Phase & Torque Demand",
+      value = stroke_val,
+      value_fallback = stroke_fallback
+    },
+    {
+      label = { "er-megacore.metric-forging-t5-prod" },
+      label_fallback = "1100 °C Die Productivity Bonus",
+      value = t5_val,
+      value_fallback = t5_fallback
+    }
   }
+
+  local custom_status_text = nil
+  local custom_status_fallback = nil
+  local status_level = nil
+  if (not is_forging) and (not is_tripped) then
+    if status == S.no_recipe then
+      custom_status_text = { "er-megacore.status-forging-no-recipe" }
+      custom_status_fallback = "Select Forging Recipe"
+      status_level = "warn"
+    elseif status == S.low_temperature or temp < MIN_WORK_TEMP_C then
+      custom_status_text = { "er-megacore.status-forging-cold" }
+      custom_status_fallback = "Below 750 °C Working Temp"
+      status_level = "error"
+    elseif status == S.full_output then
+      custom_status_text = { "er-megacore.status-forging-output-full" }
+      custom_status_fallback = "Output Full"
+      status_level = "error"
+    elseif status == S.fluid_ingredient_shortage or status == S.no_ingredients or status == S.item_ingredient_shortage then
+      custom_status_text = { "er-megacore.status-forging-input-shortage" }
+      custom_status_fallback = "Missing Molten Metal / Solid Feed"
+      status_level = "warn"
+    elseif status == S.disabled_by_control_behavior then
+      custom_status_text = { "er-megacore.status-circuit-off" }
+      custom_status_fallback = "Disabled by Circuit"
+      status_level = "warn"
+    end
+  end
 
   local bottlenecks = {}
   if not is_t5 then
@@ -264,6 +316,9 @@ function M.evaluate(rec, tick, _dt_ticks, bus)
     prod_bonus = prod_bonus,
     prot_opts = prot_opts,
     extra = {
+      custom_status_text = custom_status_text,
+      custom_status_fallback = custom_status_fallback,
+      status_level = status_level,
       extra_metrics = extra_metrics,
       bottlenecks = bottlenecks
     }

@@ -64,6 +64,139 @@ local function destroy_visuals(rec)
   end
 end
 
+local PLAIN_TEXT = {
+  ["er-megacore.dim-mech-torque"] = "Shaft Torque & Speed",
+  ["er-megacore.dim-airflow-dust"] = "Dust Suppression Airflow",
+  ["er-megacore.dim-bearing-lube"] = "Bearing Coolant / Lubricant",
+  ["er-megacore.dim-cryo-cooling"] = "Drilling Coolant Temp",
+  ["er-megacore.dim-optical-spalling"] = "Optical Rock Spalling",
+  ["er-megacore.metric-excavator-load"] = "Rock Seam Torque Load",
+  ["er-megacore.metric-borehole-torque"] = "Drill String Torque Demand",
+  ["er-megacore.metric-borehole-backpressure"] = "Return / Acid Outlet Fill",
+  ["er-megacore.val-rock-normal"] = "Standard Seam (__1__)",
+  ["er-megacore.val-rock-hard"] = "Hard-Rock Surge (__1__)",
+  ["er-megacore.val-lube-lubricant"] = "Lubricant (100% optimal)",
+  ["er-megacore.val-lube-water"] = "Cold Water (65% boost)",
+  ["er-megacore.val-lube-none"] = "Not Connected (0%)",
+  ["er-megacore.hint-excavator-shaft"] = "Connect >=90 RPM high-torque shaft power east-west with a 2:1 gearbox and flywheel to ride through hard-rock torque surges.",
+  ["er-megacore.hint-excavator-airflow"] = "Cover the 7x7 hull with blowers or electric fans to airflow >=1.20 for full speed and dust-clog protection.",
+  ["er-megacore.hint-excavator-lube"] = "Pipe lubricant (100%) or <=30 C water (65%) adjacent to the south hull edge.",
+  ["er-megacore.hint-borehole-shaft"] = "Supply high-torque shaft power to the dual east-west shaft ports, or apply laser spalling to reduce drill torque demand.",
+  ["er-megacore.hint-borehole-cryo"] = "Feed <=-40 C chilled thermal coolant into the west inlet for full cryo synergy and safe laser spalling.",
+  ["er-megacore.hint-borehole-optics"] = "Aim focused lasers or heliostats at the wellhead (4 MW full) to boost speed and lower shaft torque from 280 to 160 N*m.",
+  ["er-megacore.hint-borehole-drain"] = "Clear the east hot-coolant return and north-east acid effluent outlet immediately to prevent a blowout-preventer trip.",
+  ["er-megacore.dim-cryo-margin"] = "Cryogenic Confinement Margin",
+  ["er-megacore.dim-sc-field"] = "Superconducting Magnetic Field",
+  ["er-megacore.dim-aux-heating"] = "Auxiliary Ignition (Optical / Particle)",
+  ["er-megacore.metric-fusion-t5-export"] = "1150 C Blanket Heat Export",
+  ["er-megacore.metric-fusion-steam-mw"] = "Steam Blanket Output",
+  ["er-megacore.hint-fusion-sc-field"] = "Place 1-2 cooled Cryogenic Superconducting Coils nearby (up to 20 T) to multiply fusion gain and unlock 1150 C blanket heat export.",
+  ["er-megacore.hint-fusion-aux-heating"] = "Supply either an 8 MW focused optical beam or a 500 MeV particle beam (fully decoupled) to push output toward 320 MW.",
+  ["er-megacore.hint-fusion-t5-pipes"] = "While running at high field (>=9.6 T), abut Industrial Heat Pipes or Thermal Storage Blocks against the 5x5 hull to export up to 1150 C heat.",
+  ["er-megacore.status-fusion-no-recipe"] = "Select a fusion confinement recipe",
+  ["er-megacore.status-fusion-no-power"] = "Insufficient power (needs 10 MW stable confinement power)",
+  ["er-megacore.status-fusion-output-full"] = "Steam or hot return outlet full",
+  ["er-megacore.status-fusion-fluid-shortage"] = "Missing brine, water, or chilled coolant",
+  ["er-megacore.status-circuit-off"] = "Disabled by circuit signal",
+  ["er-megacore.hint-fusion-select-recipe"] = "Select the Cryogenic Fusion Confinement Cycle recipe to start the reactor.",
+  ["er-megacore.hint-fusion-power"] = "Connect a stable 10 MW electric grid to energize the confinement coils.",
+  ["er-megacore.hint-fusion-drain"] = "Drain the north 500 C steam outlets and east 320 C hot coolant return.",
+  ["er-megacore.hint-fusion-feed"] = "Supply subterranean brine west, water south, and <=-20 C chilled coolant north-west.",
+  ["er-megacore.val-fusion-t5-low-field"] = "0 W (< 9.6 T)",
+  ["er-megacore.val-fusion-t5-no-pipes"] = "0 W (0 pipes)",
+  ["er-megacore.val-fusion-t5-idle"] = "0 W (Standby)",
+  ["er-megacore.val-fusion-t5-active"] = "__1__ (__2__ pipes, <= 1150 C)",
+  ["er-megacore.dim-t5-temp"] = "Die Temperature",
+  ["er-megacore.dim-mech-stroke"] = "Press Stroke Shaft Drive",
+  ["er-megacore.dim-airflow-descale"] = "Descaling & Die Cooling Air",
+  ["er-megacore.metric-forging-stroke"] = "Stroke Phase & Torque Demand",
+  ["er-megacore.metric-forging-t5-prod"] = "1100 C Die Productivity Bonus",
+  ["er-megacore.hint-forging-t5-temp"] = "Raise press temperature to >=1100 C (via fusion blanket heat export or a focused optical absorber) to unlock +40% die productivity and -35% stroke torque.",
+  ["er-megacore.hint-forging-mech-stroke"] = "Couple high-torque shaft drive with a 2:1 Industrial Gearbox and Inertia Flywheel on the east-west ports to absorb periodic heavy forging strokes.",
+  ["er-megacore.hint-forging-airflow"] = "Maintain >=1.00 open airflow from blowers or electric fans to descale forgings and prevent protective die-overheat trips.",
+  ["er-megacore.status-forging-no-recipe"] = "Select an isothermal forging recipe",
+  ["er-megacore.status-forging-cold"] = "Die temperature too low (needs >= 750 C)",
+  ["er-megacore.status-forging-output-full"] = "Product output slot full",
+  ["er-megacore.status-forging-input-shortage"] = "Missing molten metal or forging ingredients",
+  ["er-megacore.val-forging-impact"] = "Impact __1__ N*m (base __2__ / peak __3__)",
+  ["er-megacore.val-forging-return"] = "Return __1__ N*m (base __2__ / peak __3__)",
+  ["er-megacore.val-forging-idle"] = "Idle (base __1__ / peak __2__ N*m)",
+  ["er-megacore.val-forging-t5-active"] = "+40% prod / -__1__% torque",
+  ["er-megacore.val-forging-t5-warm"] = "0% prod / -__1__% torque (needs >= 1100 C)",
+  ["er-megacore.dim-em-field"] = "Superconducting Accelerator Field",
+  ["er-megacore.dim-pulse-power"] = "Pulse Capacitor Charge",
+  ["er-megacore.dim-rail-airflow"] = "Rail Cooling Airflow",
+  ["er-megacore.dim-flywheel-damping"] = "Flywheel Kinetic Recovery",
+  ["er-megacore.dim-catcher-buffer"] = "Catcher Cargo Headroom",
+  ["er-megacore.metric-md-channel"] = "Transponder Channel",
+  ["er-megacore.metric-md-range"] = "Effective Ballistic Range",
+  ["er-megacore.metric-md-salvo"] = "Max Salvo Payload",
+  ["er-megacore.metric-md-inflight"] = "Pods In Flight",
+  ["er-megacore.metric-md-recovery"] = "Flywheel Recovery Power",
+  ["er-megacore.metric-md-catcher-state"] = "Catcher Status",
+  ["er-megacore.md-status-ready"] = "Ch #__1__ Ready - Range __2__ tiles - Salvo __3__ stacks",
+  ["er-megacore.md-status-charging"] = "Charging pulse capacitor (__1__ / __2__ MJ)",
+  ["er-megacore.md-status-cooldown"] = "Rail cooldown (__1__ s left)",
+  ["er-megacore.md-status-paused"] = "Ch #__1__ Manually paused",
+  ["er-megacore.md-status-circuit-hold"] = "Ch #__1__ Held by circuit condition",
+  ["er-megacore.md-status-no-cargo"] = "Ch #__1__ Standby - cargo bay empty",
+  ["er-megacore.md-status-no-catcher"] = "Ch #__1__ No matching catcher found",
+  ["er-megacore.md-status-out-of-range"] = "Target catcher out of range (nearest __1__ / max __2__ tiles)",
+  ["er-megacore.md-status-catcher-full"] = "Ch #__1__ Target catcher full - holding safely",
+  ["er-megacore.md-status-catcher-busy"] = "Ch #__1__ Target catcher resetting - holding safely",
+  ["er-megacore.md-status-catcher-ready"] = "Ch #__1__ Ready - __2__ free slots",
+  ["er-megacore.md-status-catcher-recovering"] = "Recovering flywheel torque (__1__ MW - __2__ s left)",
+  ["er-megacore.md-status-catcher-full-self"] = "Ch #__1__ Cargo bay full - holding intake",
+  ["er-megacore.md-status-catcher-reset"] = "Hydraulic reset (__1__ s left)",
+  ["er-megacore.hint-md-power"] = "Connect the launcher to a 20 MW electric grid for fast pulse capacitor charging.",
+  ["er-megacore.hint-md-no-catcher"] = "Place a Mass Driver Catcher on the same surface and force tuned to channel #__1__.",
+  ["er-megacore.hint-md-out-of-range"] = "Place cooled Cryogenic Superconducting Coils nearby (up to 20 T) to extend range from 350 to 3,200 tiles.",
+  ["er-megacore.hint-md-catcher-full"] = "Unload the target catcher to free enough inventory slots; launches resume automatically.",
+  ["er-megacore.hint-md-airflow"] = "Direct blowers or electric fans onto the launcher (airflow >= 1.00) to cut salvo cooldown to 4 s and prevent rail overheating.",
+  ["er-megacore.hint-md-flywheel"] = "Connect the catcher east-west shaft ports to an Inertia Flywheel shaft network to recover up to 45% of launch energy and halve reset time.",
+  ["er-megacore.btn-md-channel-next"] = "Channel +1 (#__1__ -> #__2__)",
+  ["er-megacore.btn-md-channel-prev"] = "Channel -1 (#__1__ -> #__2__)",
+  ["er-megacore.btn-md-pause"] = "Pause Launch",
+  ["er-megacore.btn-md-resume"] = "Resume Launch"
+}
+
+local function flatten_for_remote(val)
+  local tv = type(val)
+  if tv == "string" then
+    return val
+  elseif tv == "number" or tv == "boolean" then
+    return tostring(val)
+  elseif tv ~= "table" then
+    return ""
+  end
+  local head = val[1]
+  if head == "" then
+    local parts = {}
+    for i = 2, #val do
+      parts[#parts + 1] = flatten_for_remote(val[i])
+    end
+    return table.concat(parts)
+  elseif type(head) == "string" then
+    local args = {}
+    for i = 2, #val do
+      args[#args + 1] = flatten_for_remote(val[i])
+    end
+    local tmpl = PLAIN_TEXT[head]
+    if tmpl then
+      local rendered = tmpl:gsub("__(%d+)__", function(idx)
+        return args[tonumber(idx)] or ""
+      end)
+      return rendered
+    end
+    local clean = head:gsub("^[^%.]+%.", ""):gsub("%-", " ")
+    if #args > 0 then
+      return clean .. " (" .. table.concat(args, ", ") .. ")"
+    end
+    return clean
+  end
+  return ""
+end
+
 local function resolve_dim_label(dim, localised)
   if localised then
     local lk = dim.label_key
@@ -77,7 +210,62 @@ local function resolve_dim_label(dim, localised)
     end
     return dim.label_fallback or tostring(dim.id or "dim")
   end
-  return dim.label_fallback or tostring(dim.id or dim.label_key or "dim")
+  if type(dim.label_fallback) == "string" and dim.label_fallback ~= "" then
+    return dim.label_fallback
+  end
+  local lk = dim.label_key
+  if type(lk) == "table" then
+    return flatten_for_remote(lk)
+  elseif type(lk) == "string" and lk ~= "" then
+    local full_key = lk:find(".", 1, true) and lk or ("er-megacore." .. lk)
+    if PLAIN_TEXT[full_key] then
+      return PLAIN_TEXT[full_key]
+    end
+    return lk:gsub("^[^%.]+%.", ""):gsub("%-", " ")
+  end
+  return tostring(dim.id or "dim")
+end
+
+local function apply_entity_effect(rec, entity, effective_mult, prod_bonus, tripped, skip)
+  if skip or not (entity and entity.valid) or entity.type == "container" then
+    return
+  end
+  if tripped then
+    if rec.has_local_effect or entity.local_effect ~= nil then
+      entity.local_effect = nil
+    end
+    rec.applied_speed = nil
+    rec.applied_prod = nil
+    rec.has_local_effect = false
+    return
+  end
+
+  -- Enforce strict [-0.95, 99.0] clamp (> -0.98) so `-99.99%` / `1e-04` never leaks
+  local speed_bonus = clamp(effective_mult - 1.0, -0.95, 99.0)
+  local prod = clamp(prod_bonus or 0.0, 0.0, 10.0)
+  local near_zero = (math.abs(speed_bonus) <= 0.005) and (math.abs(prod) <= 0.005)
+
+  if near_zero then
+    if rec.has_local_effect or entity.local_effect ~= nil then
+      entity.local_effect = nil
+      rec.has_local_effect = false
+    end
+    rec.applied_speed = 0.0
+    rec.applied_prod = 0.0
+  else
+    local speed_changed = (rec.applied_speed == nil) or (math.abs(speed_bonus - rec.applied_speed) > 0.005)
+    local prod_changed = (rec.applied_prod == nil) or (math.abs(prod - rec.applied_prod) > 0.005)
+    if (not rec.has_local_effect) or speed_changed or prod_changed then
+      local eff = { speed = speed_bonus }
+      if prod > 0.005 then
+        eff.productivity = prod
+      end
+      entity.local_effect = eff
+      rec.applied_speed = speed_bonus
+      rec.applied_prod = prod
+      rec.has_local_effect = true
+    end
+  end
 end
 
 local function sanitize_remote_value(v)
@@ -254,6 +442,7 @@ function M.on_built(entity)
     custom = {},
     visual_ids = {},
     last_tick = (game and game.tick) or 0,
+    last_eval_tick = (game and game.tick) or 0,
     last_extra = nil
   }
 
@@ -268,6 +457,12 @@ function M.on_built(entity)
   if h.on_built then
     h.on_built(rec, entity, bus)
   end
+
+  -- Apply baseline floor multiplier immediately so freshly placed machines never run at 1.0x
+  -- prototype speed during the up to 29 ticks before the first Slot 22 evaluation.
+  local p_init = protection.get_state(unit)
+  local init_tripped = (p_init ~= nil and p_init.tripped == true)
+  apply_entity_effect(rec, entity, floor_m, 0.0, init_tripped, h.skip_local_effect == true)
 end
 
 function M.on_removed(entity, unit_number, surface_index, bounds, event)
@@ -324,9 +519,55 @@ function M.on_forces_merged()
   end
 end
 
+local function migrate_legacy_entities(mc)
+  local er = er_storage.ensure()
+  local legacy_fusion = er.cryogenics and er.cryogenics.fusion_reactors or nil
+  local opt_mod = bus and bus.modules and bus.modules.optics
+  local he_mod = bus and bus.modules and bus.modules.highenergy
+
+  for unit, erec in pairs(er.entities or {}) do
+    local ent = erec and erec.entity
+    if ent and ent.valid and entity_to_handler[ent.name] then
+      local was_new = (mc.units[unit] == nil)
+      if was_new then
+        M.on_built(ent)
+      end
+      local rec = mc.units[unit]
+      if rec and ent.name == "er-fusion-reactor" and legacy_fusion and legacy_fusion[unit] then
+        local old = legacy_fusion[unit]
+        rec.custom = rec.custom or {}
+        if old.was_running == true then
+          rec.custom.was_running = true
+        end
+        if old.cryo_temp ~= nil then
+          rec.custom.cryo_temp = old.cryo_temp
+        end
+        if old.hot_amt ~= nil then
+          rec.custom.hot_amt = old.hot_amt
+        end
+        if old.had_effect and ent.local_effect ~= nil then
+          rec.has_local_effect = true
+        end
+      end
+      -- Backfill cross-domain receiver/target registration so pre-Wave-1 saves immediately
+      -- receive optical laser & particle-beam ignition telemetry.
+      if opt_mod and opt_mod.ensure_receiver then
+        opt_mod.ensure_receiver(ent)
+      end
+      if he_mod and he_mod.ensure_target then
+        he_mod.ensure_target(ent)
+      end
+    end
+  end
+
+  if type(legacy_fusion) == "table" and next(legacy_fusion) ~= nil then
+    er.cryogenics.fusion_reactors = {}
+  end
+  mc.legacy_migrated = true
+end
+
 function M.on_configuration_changed(data)
   local mc = get_mc()
-  local er = er_storage.ensure()
 
   -- Prune stale records
   for unit, rec in pairs(mc.units) do
@@ -342,13 +583,7 @@ function M.on_configuration_changed(data)
     end
   end
 
-  -- Migrate already-placed entities (e.g. pre-Wave-1 er-fusion-reactor) into megacores registry
-  for unit, erec in pairs(er.entities or {}) do
-    local ent = erec and erec.entity
-    if ent and ent.valid and entity_to_handler[ent.name] and not mc.units[unit] then
-      M.on_built(ent)
-    end
-  end
+  migrate_legacy_entities(mc)
 
   for i = 1, #handler_order do
     local h = handlers[handler_order[i]]
@@ -371,6 +606,13 @@ end
 
 function M.update(tick, dt_ticks)
   local mc = get_mc()
+  -- Lazy O(1) migration fallback for same-version overwrite loads where on_configuration_changed did not fire
+  local er = er_storage.get()
+  local cryo_fr = er and er.cryogenics and er.cryogenics.fusion_reactors
+  if (not mc.legacy_migrated) or (type(cryo_fr) == "table" and next(cryo_fr) ~= nil) then
+    migrate_legacy_entities(mc)
+  end
+
   local unit_list = {}
   for unit in pairs(mc.units) do
     unit_list[#unit_list + 1] = unit
@@ -390,7 +632,15 @@ function M.update(tick, dt_ticks)
           rec.surface_index = entity.surface_index
           rec.force_index = entity.force_index
 
-          local r1, r2, r3, r4 = h.evaluate(rec, tick, dt_ticks, bus)
+          local elapsed_ticks
+          if rec.last_eval_tick ~= nil then
+            elapsed_ticks = clamp(tick - rec.last_eval_tick, 0, 300)
+          else
+            elapsed_ticks = clamp(tonumber(dt_ticks) or 30, 0, 300)
+          end
+          rec.last_eval_tick = tick
+
+          local r1, r2, r3, r4 = h.evaluate(rec, tick, elapsed_ticks, bus)
           local dims, prod_bonus, prot_opts, extra = unpack_evaluate_result(r1, r2, r3, r4)
 
           local score, raw_mult = M.evaluate_synergy(h, dims)
@@ -429,43 +679,8 @@ function M.update(tick, dt_ticks)
           rec.last_tick = tick
           rec.last_extra = extra
 
-          if not (extra and extra.skip_local_effect) and entity.type ~= "container" then
-            if tripped then
-              if rec.has_local_effect or entity.local_effect ~= nil then
-                entity.local_effect = nil
-              end
-              rec.applied_speed = nil
-              rec.applied_prod = nil
-              rec.has_local_effect = false
-            else
-              -- Enforce strict [-0.95, 99.0] clamp (> -0.98) so `-99.99%` / `1e-04` never leaks
-              local speed_bonus = clamp(effective_mult - 1.0, -0.95, 99.0)
-              local prod = clamp(prod_bonus, 0.0, 10.0)
-              local near_zero = (math.abs(speed_bonus) <= 0.005) and (math.abs(prod) <= 0.005)
-
-              if near_zero then
-                if rec.has_local_effect or entity.local_effect ~= nil then
-                  entity.local_effect = nil
-                  rec.has_local_effect = false
-                end
-                rec.applied_speed = 0.0
-                rec.applied_prod = 0.0
-              else
-                local speed_changed = (rec.applied_speed == nil) or (math.abs(speed_bonus - rec.applied_speed) > 0.005)
-                local prod_changed = (rec.applied_prod == nil) or (math.abs(prod - rec.applied_prod) > 0.005)
-                if (not rec.has_local_effect) or speed_changed or prod_changed then
-                  local eff = { speed = speed_bonus }
-                  if prod > 0.005 then
-                    eff.productivity = prod
-                  end
-                  entity.local_effect = eff
-                  rec.applied_speed = speed_bonus
-                  rec.applied_prod = prod
-                  rec.has_local_effect = true
-                end
-              end
-            end
-          end
+          apply_entity_effect(rec, entity, effective_mult, prod_bonus, tripped,
+            (extra and extra.skip_local_effect == true) or (h.skip_local_effect == true))
         end
       end
     end
@@ -542,8 +757,8 @@ function M.get_inspector_data(unit_number, localised)
       local dval = d.value_text
       if dval == nil then
         dval = string.format("%.0f%%", clamp(tonumber(d.norm) or 0.0, 0.0, 1.0) * 100.0)
-      elseif (not localised) and type(dval) == "table" then
-        dval = string.format("%.0f%%", clamp(tonumber(d.norm) or 0.0, 0.0, 1.0) * 100.0)
+      elseif not localised then
+        dval = flatten_for_remote(dval)
       end
       metrics[#metrics + 1] = { label = dlabel, value = dval }
     end
@@ -553,24 +768,64 @@ function M.get_inspector_data(unit_number, localised)
     for i = 1, #extra.extra_metrics do
       local em = extra.extra_metrics[i]
       if type(em) == "table" and em.label ~= nil and em.value ~= nil then
-        metrics[#metrics + 1] = { label = em.label, value = em.value }
+        metrics[#metrics + 1] = {
+          label = localised and em.label or (type(em.label_fallback) == "string" and em.label_fallback or flatten_for_remote(em.label)),
+          value = localised and em.value or (type(em.value_fallback) == "string" and em.value_fallback or flatten_for_remote(em.value))
+        }
       end
     end
   end
 
   local status_text, status_level
   if extra and extra.custom_status_text ~= nil then
-    status_text = extra.custom_status_text
+    status_text = localised and extra.custom_status_text or flatten_for_remote(extra.custom_status_text)
     status_level = extra.status_level or "ok"
-  elseif (rec.score or 0.0) >= 0.85 then
-    status_text = T("status-optimal", "Full Synergy (%s×)", mult_str)
-    status_level = "ok"
-  elseif (rec.score or 0.0) >= 0.25 then
-    status_text = T("status-nominal", "Operating (%s×)", mult_str)
-    status_level = "ok"
   else
-    status_text = T("status-floor", "Baseline Floor (%s×)", mult_str)
-    status_level = "warn"
+    -- Respect real Factorio machine status (no_recipe / no_power / low_temperature / shortages / full_output)
+    -- before falling back to synergy-score status so idle or stalled machines never report "Operating".
+    local ent = rec.entity
+    local S = defines.entity_status
+    local st = (ent.type ~= "container") and ent.status or nil
+    if st == S.no_recipe then
+      status_text = localised and { "er-advanced.select-recipe" } or "Select a recipe"
+      status_level = "warn"
+    elseif st == S.no_power then
+      status_text = localised and { "er-advanced.no-power" } or "No power"
+      status_level = "error"
+    elseif st == S.low_power then
+      status_text = localised and { "er-advanced.low-power" } or "Low power"
+      status_level = "warn"
+    elseif st == S.low_temperature then
+      status_text = localised and { "entity-status.low-temperature" } or "Low temperature"
+      status_level = "warn"
+    elseif st == S.full_output or st == S.waiting_for_space_in_destination then
+      status_text = localised and { "er-advanced.output-full" } or "Output full"
+      status_level = "warn"
+    elseif st == S.item_ingredient_shortage or st == S.no_ingredients then
+      status_text = localised and { "er-advanced.item-shortage" } or "Missing ingredients"
+      status_level = "warn"
+    elseif st == S.fluid_ingredient_shortage or st == S.input_fluid_too_hot or st == S.missing_required_fluid then
+      status_text = localised and { "er-advanced.fluid-shortage" } or "Missing input fluid"
+      status_level = "warn"
+    elseif st == S.no_minable_resources then
+      status_text = localised and { "er-drive.no-ore" } or "No minable resources"
+      status_level = "warn"
+    elseif st == S.disabled_by_control_behavior then
+      status_text = localised and { "er-advanced.circuit-off" } or "Disabled by circuit"
+      status_level = "warn"
+    elseif st == S.recipe_not_researched then
+      status_text = localised and { "er-advanced.recipe-locked" } or "Recipe not researched"
+      status_level = "warn"
+    elseif (rec.score or 0.0) >= 0.85 then
+      status_text = T("status-optimal", "Full Synergy (%s×)", mult_str)
+      status_level = "ok"
+    elseif (rec.score or 0.0) >= 0.25 then
+      status_text = T("status-nominal", "Operating (%s×)", mult_str)
+      status_level = "ok"
+    else
+      status_text = T("status-floor", "Baseline Floor (%s×)", mult_str)
+      status_level = "warn"
+    end
   end
 
   local bottlenecks = {}
@@ -578,7 +833,7 @@ function M.get_inspector_data(unit_number, localised)
     for i = 1, #extra.bottlenecks do
       local tip = extra.bottlenecks[i]
       if tip ~= nil and tip ~= "" then
-        bottlenecks[#bottlenecks + 1] = tip
+        bottlenecks[#bottlenecks + 1] = localised and tip or flatten_for_remote(tip)
       end
     end
   end
@@ -590,6 +845,21 @@ function M.get_inspector_data(unit_number, localised)
   local actions = nil
   if h and h.get_actions then
     actions = h.get_actions(rec, localised, bus)
+    if (not localised) and type(actions) == "table" then
+      local plain_actions = {}
+      for i = 1, #actions do
+        local a = actions[i]
+        if type(a) == "table" then
+          plain_actions[#plain_actions + 1] = {
+            id = a.id,
+            caption = flatten_for_remote(a.caption),
+            tooltip = a.tooltip ~= nil and flatten_for_remote(a.tooltip) or nil,
+            enabled = a.enabled
+          }
+        end
+      end
+      actions = plain_actions
+    end
   end
 
   return protection.augment_inspector_data(unit_number, {

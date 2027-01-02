@@ -133,6 +133,32 @@ end
 local overhaul = require("prototypes.vanilla_overhaul")
 overhaul.apply()
 
+-- Extend Space Age `rocket-part-productivity` to the Wave 1 T5 isothermal rocket-stage route (#59)
+if mods["space-age"] and data.raw.technology and data.raw.technology["rocket-part-productivity"]
+  and data.raw.recipe and data.raw.recipe["er-forge-rocket-stage-isothermal"] then
+  local rpp = data.raw.technology["rocket-part-productivity"]
+  local effects = rpp.effects or {}
+  local template = nil
+  local already = false
+  for i = 1, #effects do
+    local eff = effects[i]
+    if eff.type == "change-recipe-productivity" then
+      if eff.recipe == "er-forge-rocket-stage-isothermal" then
+        already = true
+        break
+      elseif (not template) and eff.recipe == "er-rocket-stage" then
+        template = eff
+      end
+    end
+  end
+  if (not already) and template then
+    local bonus = table.deepcopy(template)
+    bonus.recipe = "er-forge-rocket-stage-isothermal"
+    effects[#effects + 1] = bonus
+    rpp.effects = effects
+  end
+end
+
 -- ============================================================================
 -- Issue #27 (PR-2d): Zero-Beacon Enforcement, Discipline Module Categories,
 -- and Conditional Mixed-Quality Hopper Wiring (`mods["quality"]` ONLY)

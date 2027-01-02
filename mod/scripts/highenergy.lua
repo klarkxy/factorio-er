@@ -669,7 +669,10 @@ local function apply_targets(he)
     if not (ent and ent.valid) then
       he.targets[unit] = nil
     elseif EXTERNAL_MANAGED_TARGETS[rec.name] then
-      -- Managed externally by megastructure_cores.lua; keep beam_mev/current/ring_id telemetry only
+      -- Managed externally by megastructure_cores.lua; still cache recipe_name so
+      -- ring current-sharing stays synced without rebuilding beamlines every tick.
+      local r = ent.get_recipe()
+      rec.recipe_name = r and r.name or nil
     else
       local mev = rec.beam_mev or 0
       local current = rec.current or 0
@@ -766,9 +769,46 @@ function M.bind(runtime_bus)
   bus = runtime_bus
 end
 
+function M.ensure_target(entity)
+  if not (entity and entity.valid and entity.unit_number) then return false end
+  if ACCEL_NAMES[entity.name] ~= "target" then return false end
+  local he = get_he()
+  local unit = entity.unit_number
+  if he.targets[unit] then
+    he.targets[unit].entity = entity
+    return false
+  end
+  local r = entity.get_recipe and entity.get_recipe() or nil
+  he.targets[unit] = {
+    entity = entity,
+    name = entity.name,
+    beam_mev = 0,
+    current = 0,
+    ring_id = nil,
+    recipe_name = r and r.name or nil
+  }
+  if not EXTERNAL_MANAGED_TARGETS[entity.name] then
+    entity.disabled_by_script = true
+    entity.custom_status = {
+      diode = defines.entity_status_diode.red,
+      label = { "er-advanced.he-no-beam" }
+    }
+  end
+  he.dirty = true
+  return true
+end
+
 function M.on_configuration_changed()
   -- Beam paths and recipe requirements depend on the active prototypes.
-  get_he().dirty = true
+  local he = get_he()
+  local er = bus and bus.storage and bus.storage.get()
+  for _, erec in pairs((er and er.entities) or {}) do
+    local ent = erec and erec.entity
+    if ent and ent.valid and ACCEL_NAMES[ent.name] == "target" then
+      M.ensure_target(ent)
+    end
+  end
+  he.dirty = true
 end
 
 function M.on_built(entity)
@@ -794,6 +834,8 @@ function M.on_built(entity)
   elseif kind == "extractor" then
     he.extractors[unit] = rec
   elseif kind == "target" then
+    local r = entity.get_recipe and entity.get_recipe() or nil
+    rec.recipe_name = r and r.name or nil
     he.targets[unit] = rec
     if not EXTERNAL_MANAGED_TARGETS[entity.name] then
       entity.disabled_by_script = true

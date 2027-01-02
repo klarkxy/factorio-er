@@ -770,7 +770,12 @@ local NODES = {
     name = "er-megacore-deep-drilling",
     rank = 11, is_core = false,
     icon_art = "er-tech-thermal", domain = "thermal",
-    prerequisites = { "er-cryogenic-engineering", "er-industrial-optics", "er-vacuum-metallurgy" },
+    prerequisites = {
+      "er-cryogenic-engineering",
+      "er-industrial-optics",
+      "er-vacuum-metallurgy",
+      "er-industrial-electronics"
+    },
     cards = "MATFEO", count = 900, time = 45,
     recipes = {
       "er-deep-crust-borehole",
@@ -783,7 +788,12 @@ local NODES = {
     name = "er-megacore-mass-driver",
     rank = 11, is_core = false,
     icon_art = "er-tech-em", domain = "electromagnetism",
-    prerequisites = { "er-superconductivity", "er-aviation-logistics" },
+    prerequisites = {
+      "er-superconductivity",
+      "er-aviation-logistics",
+      "er-vacuum-metallurgy",
+      "er-flywheel-storage"
+    },
     cards = "MAFHE", count = 950, time = 50,
     recipes = {
       "er-mass-driver-launcher",

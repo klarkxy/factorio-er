@@ -116,7 +116,9 @@ def bucket_wheel_excavator(body, motion):
         p.drum(0, 0, .34, .42, .16, BRIGHT, seg=6)
 
     # 2. Exposed main-drive bull flywheel on the slewing deck (East-South)
-    drive_wheel = rigid(motion, (1.34, -.68, 1.48), ROTY)
+    # Child spin assembly inside ROTY mount keeps axle strictly fixed along +X (zero gimbal lock).
+    drive_mount = rigid(motion, (1.34, -.68, 1.48), ROTY)
+    drive_wheel = assembly(drive_mount)
     flywheel(drive_wheel, .58, 6, SAFFRON)
 
     # 3. Counter-rotating exhaust cooling fan atop rear machinery house
@@ -135,7 +137,7 @@ def bucket_wheel_excavator(body, motion):
     def move(f):
         # 4-fold exact symmetry on wheel (16 buckets, 8 spokes, 4 red bands)
         wheel_spin.rotation_euler = (pi / 2, -tau * f / 4, 0)
-        drive_wheel.rotation_euler = (0, pi / 2, tau * f)
+        drive_wheel.rotation_euler.z = tau * f / 3
         top_fan.rotation_euler.z = -tau * f / 3
         for i, fl in enumerate(flights):
             u = (f + i * .25) % 1.0
@@ -235,10 +237,11 @@ def deep_crust_borehole(body, motion):
         p.drum(0, 0, -.42, -.24, .34, TEAL, seg=16)
         p.drum(0, 0, .28, .44, .30, GOLD, seg=12)
 
-    # 4. Twin draw-works hoist drums on South deck corners
+    # 4. Twin draw-works hoist drums on South deck corners (child spin inside ROTY mount)
     drums = []
     for s in SIDES:
-        dr = rigid(motion, (s * 1.48, -1.68, .78), ROTY)
+        dr_mount = rigid(motion, (s * 1.48, -1.68, .78), ROTY)
+        dr = assembly(dr_mount)
         flywheel(dr, .48, 6, SAFFRON if s > 0 else GOLD)
         drums.append(dr)
 
@@ -247,8 +250,8 @@ def deep_crust_borehole(body, motion):
         kelly.rotation_euler.z = -tau * f
         kelly.parent.location.z = .24 + .26 * sin(tau * f)
         traveller.location.z = 2.72 + .36 * sin(tau * f)
-        drums[0].rotation_euler = (0, pi / 2, tau * f)
-        drums[1].rotation_euler = (0, pi / 2, -tau * f)
+        drums[0].rotation_euler.z = tau * f / 3
+        drums[1].rotation_euler.z = -tau * f / 3
     return move
 
 
@@ -317,10 +320,11 @@ def forging_press(body, motion):
             p.drum(s * .68, 0, .44, .58, .25, GOLD, seg=12)
             p.drum(s * .68, 0, 1.20, 1.32, .24, IRON, seg=12)
 
-    # 2. Twin side heavy kinetic crank flywheels on East & West frames
+    # 2. Twin side heavy kinetic crank flywheels on East & West frames (child spin inside ROTY mount)
     wheels = []
     for s in SIDES:
-        w = rigid(motion, (s * 2.16, -.10, 1.82), ROTY)
+        w_mount = rigid(motion, (s * 2.16, -.10, 1.82), ROTY)
+        w = assembly(w_mount)
         flywheel(w, .64, 6, SAFFRON)
         wheels.append(w)
 
@@ -343,8 +347,8 @@ def forging_press(body, motion):
         impact = max(0.0, 1.0 - wave * 1.35)
         sc = .52 + .78 * impact
         flash.scale = (sc, sc, 1.0)
-        wheels[0].rotation_euler = (0, pi / 2, a)
-        wheels[1].rotation_euler = (0, pi / 2, a)
+        wheels[0].rotation_euler.z = a / 3
+        wheels[1].rotation_euler.z = a / 3
         gears[0].rotation_euler.z = a / 2
         gears[1].rotation_euler.z = -a / 2 + pi / 16
     return move

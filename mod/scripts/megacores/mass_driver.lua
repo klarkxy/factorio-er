@@ -6,9 +6,11 @@
 --       * Open airflow cools accelerator rails (A >= 1.0 -> 4 s min salvo vs 25 s baseline) and
 --         prevents `#35` non-destructive rail overheat lockouts (`mass-driver-rail-overheat`).
 --   - `er-mass-driver-catcher` (5x5 container + W/E mechanical flywheel recovery ports):
---       * Channel 1..16 lossless handshake + in-flight slot reservation guarantees 0 lost / 0 duped items.
---       * Flywheel-coupled shaft network recovers <= 45% of shot energy (strictly < 1.0 conservation!)
---         as a smooth 4 s torque pulse via `mechanical.set_external_source` and halves reset time (6 s -> 3 s).
+--       * Channel 1..16 lossless handshake + in-flight slot & reset-window reservation guarantees
+--         0 lost / 0 duped items across save/load, mid-flight removal, and Space Age spoilage.
+--       * Flywheel-coupled shaft network recovers <= 45% of shot energy (strictly Joule-budgeted
+--         across every `er-mechanical-update-interval` in 1..60, zero perpetual motion!) via
+--         `mechanical.set_external_source` and halves reset time (6 s -> 3 s).
 --       * Fallback hydraulic damping works without shafts (6 s reset, never deadlocks).
 
 local protection = require("scripts.util.protection")
@@ -54,6 +56,10 @@ local WIRE_RED   = defines.wire_connector_id.circuit_red
 local WIRE_GREEN = defines.wire_connector_id.circuit_green
 local RED_SIGNAL = { type = "virtual", name = "signal-red" }
 
+-- Ephemeral per-tick frame cache (never persisted in `storage`; eliminates O(L*C*P) scans)
+local frame_cache_tick = -1
+local frame_cache = nil
+
 local function clamp(v, lo, hi)
   if v < lo then return lo end
   if v > hi then return hi end
@@ -65,6 +71,12 @@ local function sanitize_channel(ch)
   if n < MIN_CHANNEL then return MIN_CHANNEL end
   if n > MAX_CHANNEL then return MAX_CHANNEL end
   return n
+end
+
+local function get_mech_interval()
+  local s = settings and settings.global and settings.global["er-mechanical-update-interval"]
+  local v = tonumber(s and s.value) or 15
+  return math.max(1, math.min(60, math.floor(v)))
 end
 
 local function get_mc(bus)
@@ -97,47 +109,33 @@ local function is_circuit_held(entity)
   return total > 0
 end
 
+local function channel_key(surface_index, force_index, channel)
+  return tostring(surface_index) .. ":" .. tostring(force_index) .. ":" .. tostring(channel)
+end
+
 -- ============================================================================
--- Co-Located Power Proxy Lifecycle (1:1 with `er-mass-driver-launcher`)
+-- Co-Located Power Proxy Lifecycle (1:1 Ownership, Relocation-Safe)
 -- ============================================================================
 
-local function ensure_power_proxy(rec, entity)
-  local c = rec.custom
-  local existing = c.power_proxy
-  if existing and existing.valid then
-    local dx = (existing.position.x or 0) - (entity.position.x or 0)
-    local dy = (existing.position.y or 0) - (entity.position.y or 0)
-    if existing.surface_index == entity.surface_index and (dx * dx + dy * dy) <= 0.25 then
-      if existing.force ~= entity.force then
-        existing.force = entity.force
+local function is_proxy_owned_by_other(mc, proxy, self_unit)
+  if not (mc and proxy and proxy.valid) then return false end
+  local punit = proxy.unit_number
+  local launchers = mc.by_name and mc.by_name[LAUNCHER_NAME]
+  if not launchers then return false end
+  for lunit in pairs(launchers) do
+    if lunit ~= self_unit then
+      local lrec = mc.units[lunit]
+      local other_proxy = lrec and lrec.custom and lrec.custom.power_proxy
+      if other_proxy and other_proxy.valid then
+        if punit and other_proxy.unit_number == punit then
+          return true
+        elseif other_proxy == proxy then
+          return true
+        end
       end
-      return existing
-    end
-    existing.destroy()
-    c.power_proxy = nil
-  end
-
-  local surf = entity.surface
-  if not (surf and surf.valid) then return nil end
-  local found = surf.find_entities_filtered{
-    name = POWER_PROXY_NAME,
-    position = entity.position,
-    radius = 0.5
-  }
-  local proxy = found and found[1]
-  if not (proxy and proxy.valid) then
-    proxy = surf.create_entity{
-      name = POWER_PROXY_NAME,
-      position = entity.position,
-      force = entity.force
-    }
-  elseif #found > 1 then
-    for i = 2, #found do
-      if found[i] and found[i].valid then found[i].destroy() end
     end
   end
-  c.power_proxy = proxy
-  return proxy
+  return false
 end
 
 local function destroy_power_proxy(rec)
@@ -149,9 +147,73 @@ local function destroy_power_proxy(rec)
   rec.custom.power_proxy = nil
 end
 
+local function ensure_power_proxy(rec, entity, mc)
+  local c = rec.custom
+  local existing = c.power_proxy
+  if existing and existing.valid then
+    local dx = (existing.position.x or 0) - (entity.position.x or 0)
+    local dy = (existing.position.y or 0) - (entity.position.y or 0)
+    if existing.surface_index == entity.surface_index and (dx * dx + dy * dy) <= 0.25 then
+      if existing.force ~= entity.force then
+        existing.force = entity.force
+      end
+      return existing
+    end
+    -- Launcher moved or teleported: destroy its own previous proxy cleanly
+    existing.destroy()
+    c.power_proxy = nil
+  end
+
+  local surf = entity.surface
+  if not (surf and surf.valid) then return nil end
+
+  -- Only adopt an unowned same-force orphan proxy at this tile (never hijack another launcher's capacitor!)
+  local found = surf.find_entities_filtered{
+    name = POWER_PROXY_NAME,
+    position = entity.position,
+    radius = 0.5
+  }
+  local adopted = nil
+  for i = 1, #found do
+    local cand = found[i]
+    if cand and cand.valid and cand.force == entity.force and not is_proxy_owned_by_other(mc, cand, rec.unit_number) then
+      if not adopted then
+        adopted = cand
+      else
+        cand.destroy()
+      end
+    end
+  end
+
+  if not (adopted and adopted.valid) then
+    adopted = surf.create_entity{
+      name = POWER_PROXY_NAME,
+      position = entity.position,
+      force = entity.force
+    }
+  end
+  c.power_proxy = adopted
+  return adopted
+end
+
 -- ============================================================================
--- Lossless Item Serialization, Slot Counting & Conservation Helpers
+-- Lossless Item Serialization, Spoilage Advancement & Conservation Helpers
 -- ============================================================================
+
+local function get_item_spoil_ticks(proto, quality)
+  if not proto then return 0 end
+  if proto.get_spoil_ticks then
+    local ok, ticks = pcall(proto.get_spoil_ticks, quality)
+    if ok and type(ticks) == "number" and ticks > 0 then
+      return ticks
+    end
+  end
+  local ok_f, flat = pcall(function() return proto.spoil_ticks end)
+  if ok_f and type(flat) == "number" and flat > 0 then
+    return flat
+  end
+  return 0
+end
 
 local function is_bulk_transferable(stack)
   if not (stack and stack.valid and stack.valid_for_read and (stack.count or 0) > 0) then
@@ -163,14 +225,23 @@ local function is_bulk_transferable(stack)
     or stack.is_armor or stack.is_item_with_tags or stack.is_item_with_label then
     return false
   end
+  -- Exclude volatile trigger-spoiling items (e.g. Space Age eggs) so ballistic flight cannot bypass hatching
+  local proto = stack.prototype
+  if proto then
+    local ok_tr, trig = pcall(function() return proto.spoil_to_trigger_result end)
+    if ok_tr and trig ~= nil then
+      return false
+    end
+  end
   return true
 end
 
 local function snapshot_stack(stack)
+  local qname = (stack.quality and stack.quality.name) or "normal"
   local entry = {
     name = stack.name,
     count = stack.count,
-    quality = (stack.quality and stack.quality.name) or "normal"
+    quality = qname
   }
   if stack.health and stack.health < 1.0 then
     entry.health = stack.health
@@ -181,14 +252,68 @@ local function snapshot_stack(stack)
   if stack.is_ammo and stack.ammo then
     entry.ammo = stack.ammo
   end
-  local ok_sp, sp = pcall(function() return stack.spoil_percent end)
-  if ok_sp and type(sp) == "number" and sp > 0 then
-    entry.spoil_percent = sp
+  local spoil_ticks = get_item_spoil_ticks(stack.prototype, stack.quality or qname)
+  if spoil_ticks > 0 then
+    local ok_sp, sp = pcall(function() return stack.spoil_percent end)
+    entry.spoil_ticks = spoil_ticks
+    entry.spoil_percent = (ok_sp and type(sp) == "number" and sp >= 0) and sp or 0.0
   end
   return entry
 end
 
-local function to_simple_stack(entry, count_override)
+-- Advance Space Age spoilage strictly by elapsed flight ticks; transform to spoil_result if expired
+local function advance_entry_spoilage(entry, elapsed_ticks)
+  if not (entry and entry.spoil_ticks and entry.spoil_ticks > 0 and elapsed_ticks > 0) then
+    return entry
+  end
+  local cur_name = entry.name
+  local cur_sp = entry.spoil_percent or 0.0
+  local rem_ticks = elapsed_ticks
+  local cur_st = entry.spoil_ticks
+  local quality = entry.quality or "normal"
+  local hops = 0
+
+  while cur_st and cur_st > 0 and rem_ticks > 0 and hops < 4 do
+    hops = hops + 1
+    local ticks_left = math.max(0.0, (1.0 - cur_sp) * cur_st)
+    if rem_ticks < ticks_left then
+      cur_sp = clamp(cur_sp + (rem_ticks / cur_st), 0.0, 0.999999)
+      rem_ticks = 0
+      break
+    end
+    rem_ticks = rem_ticks - ticks_left
+    local proto = prototypes.item[cur_name]
+    local ok_sr, sr = pcall(function() return proto and proto.spoil_result end)
+    if ok_sr and sr and sr.name and prototypes.item[sr.name] then
+      cur_name = sr.name
+      cur_sp = 0.0
+      cur_st = get_item_spoil_ticks(sr, quality)
+    else
+      -- Spoiled item has no further spoil_result; cap at maximal spoilage
+      cur_sp = 0.999999
+      cur_st = 0
+      break
+    end
+  end
+
+  local out = {
+    name = cur_name,
+    count = entry.count,
+    quality = quality
+  }
+  if cur_name == entry.name then
+    out.health = entry.health
+    out.durability = entry.durability
+    out.ammo = entry.ammo
+  end
+  if cur_st and cur_st > 0 then
+    out.spoil_ticks = cur_st
+    out.spoil_percent = cur_sp
+  end
+  return out
+end
+
+local function to_simple_stack(entry, count_override, include_partial_fields)
   local cnt = count_override or entry.count or 0
   if cnt <= 0 then return nil end
   local spec = {
@@ -197,9 +322,13 @@ local function to_simple_stack(entry, count_override)
     quality = entry.quality or "normal"
   }
   if entry.health ~= nil then spec.health = entry.health end
-  if entry.durability ~= nil then spec.durability = entry.durability end
-  if entry.ammo ~= nil then spec.ammo = entry.ammo end
-  if entry.spoil_percent ~= nil then spec.spoil_percent = entry.spoil_percent end
+  if include_partial_fields ~= false then
+    if entry.durability ~= nil then spec.durability = entry.durability end
+    if entry.ammo ~= nil then spec.ammo = entry.ammo end
+  end
+  if entry.spoil_percent ~= nil and entry.spoil_percent > 0 then
+    spec.spoil_percent = clamp(entry.spoil_percent, 0.0, 0.999999)
+  end
   return spec
 end
 
@@ -222,7 +351,7 @@ local function count_free_chest_slots(inv)
   return free, limit
 end
 
-local function count_reserved_slots(mc, catcher_unit)
+local function count_reserved_slots_direct(mc, catcher_unit)
   local reserved = 0
   for _, pod in pairs(mc.in_flight_pods) do
     if pod.catcher_unit == catcher_unit and pod.stacks then
@@ -264,6 +393,290 @@ local function extract_selected_slots(inv, slot_indices)
 end
 
 -- ============================================================================
+-- Live Mechanical Flywheel Connectivity & Exact Joule-Budgeted Recovery
+-- ============================================================================
+
+local function is_clutch_live_engaged(node)
+  local ent = node.entity
+  if not (ent and ent.valid) then return false end
+  if node.manual_engaged == false or node.interlock_open then return false end
+  if ent.disabled_by_control_behavior or ent.status == defines.entity_status.disabled_by_control_behavior then
+    return false
+  end
+  local cb = ent.get_control_behavior and ent.get_control_behavior()
+  if cb then
+    if cb.circuit_enable_disable and cb.circuit_condition and not cb.circuit_condition.fulfilled then
+      return false
+    end
+    if cb.connect_to_logistic_network and cb.logistic_condition and not cb.logistic_condition.fulfilled then
+      return false
+    end
+  end
+  return true
+end
+
+-- Live local BFS across valid mechanical nodes when `mech.dirty == true` (zero stale-network false positives)
+local function scan_live_flywheel_connection(catcher_unit, mech_data, bus)
+  local nodes = mech_data and mech_data.nodes
+  local cnode = nodes and nodes[catcher_unit]
+  local cent = cnode and cnode.entity
+  if not (cent and cent.valid) then return false, 0 end
+
+  local grid = bus and bus.grid
+  if not (grid and grid.get_units_at_tile and grid.entity_tile_bounds) then
+    return false, 0
+  end
+
+  local sidx = cent.surface_index
+  local fidx = cent.force_index
+  local visited = { [catcher_unit] = true }
+  local queue = {}
+  local qh = 1
+
+  -- Seed strictly from catcher's W (-2, 0) and E (+2, 0) shaft ports (neighbor tiles at dx = -3, +3)
+  local cx = math.floor(cent.position.x)
+  local cy = math.floor(cent.position.y)
+  for _, sx in ipairs({ cx - 3, cx + 3 }) do
+    local cell = grid.get_units_at_tile(sidx, sx, cy)
+    if cell then
+      for u in pairs(cell) do
+        if not visited[u] then
+          local n = nodes[u]
+          if n and n.entity and n.entity.valid and n.entity.force_index == fidx then
+            if n.name ~= "er-clutch" or is_clutch_live_engaged(n) then
+              visited[u] = true
+              queue[#queue + 1] = u
+            end
+          end
+        end
+      end
+    end
+  end
+
+  local found_fw = false
+  local total_cap_j = 0
+  local er_entities = bus.storage.get().entities
+
+  while qh <= #queue do
+    local u = queue[qh]
+    qh = qh + 1
+    local n = nodes[u]
+    local ent = n and n.entity
+    if ent and ent.valid then
+      if n.name == "er-flywheel" then
+        found_fw = true
+        total_cap_j = total_cap_j + (n.max_joules or 10.0e6)
+      end
+
+      -- Underground shaft paired tunnel hop
+      if n.ug_partner and not visited[n.ug_partner] then
+        local pn = nodes[n.ug_partner]
+        if pn and pn.entity and pn.entity.valid and pn.entity.force_index == fidx then
+          visited[n.ug_partner] = true
+          queue[#queue + 1] = n.ug_partner
+        end
+      end
+
+      -- Expand orthogonal perimeter tiles of this mechanical node
+      local erec = er_entities and er_entities[u]
+      local b = erec and erec.bounds
+      local x1, y1, x2, y2
+      if b then
+        x1, y1, x2, y2 = b.x1, b.y1, b.x2, b.y2
+      else
+        x1, y1, x2, y2 = grid.entity_tile_bounds(ent)
+      end
+      local function probe_tile(tx, ty)
+        local cell = grid.get_units_at_tile(sidx, tx, ty)
+        if not cell then return end
+        for nu in pairs(cell) do
+          if not visited[nu] then
+            local nn = nodes[nu]
+            if nn and nn.entity and nn.entity.valid and nn.entity.force_index == fidx then
+              if nn.name ~= "er-clutch" or is_clutch_live_engaged(nn) then
+                visited[nu] = true
+                queue[#queue + 1] = nu
+              end
+            end
+          end
+        end
+      end
+      for tx = x1, x2 do
+        probe_tile(tx, y1 - 1)
+        probe_tile(tx, y2 + 1)
+      end
+      for ty = y1, y2 do
+        probe_tile(x1 - 1, ty)
+        probe_tile(x2 + 1, ty)
+      end
+    end
+  end
+
+  return found_fw, total_cap_j
+end
+
+local function catcher_has_flywheel_network(catcher_unit, bus)
+  local er = bus and bus.storage and bus.storage.get()
+  local mech_data = er and er.mechanical
+  local nodes = mech_data and mech_data.nodes
+  local cnode = nodes and nodes[catcher_unit]
+  if not (cnode and cnode.entity and cnode.entity.valid) then
+    return false, nil, 0
+  end
+
+  local mech = bus and bus.modules and bus.modules.mechanical
+  local net = mech and mech.get_network_info and mech.get_network_info(catcher_unit)
+
+  if mech_data.dirty then
+    local live_fw, live_cap = scan_live_flywheel_connection(catcher_unit, mech_data, bus)
+    return live_fw, net, live_cap
+  end
+
+  if not (net and net.flywheels and #net.flywheels > 0) then
+    return false, net, 0
+  end
+
+  local cap_j = 0
+  local has_valid = false
+  for i = 1, #net.flywheels do
+    local fn = nodes[net.flywheels[i]]
+    if fn and fn.entity and fn.entity.valid then
+      has_valid = true
+      cap_j = cap_j + (fn.max_joules or 10.0e6)
+    end
+  end
+  return has_valid, net, cap_j
+end
+
+local function clear_catcher_pulse(rec, mc, bus)
+  local c = rec and rec.custom
+  if c then
+    c.budget_j = 0
+    c.kinetic_reserve_j = 0
+    c.pulse_power_w = 0
+    c.pulse_tau_nm = 0
+    c.pulse_end_tick = nil
+    c.armed_tick = nil
+  end
+  local mech = bus and bus.modules and bus.modules.mechanical
+  if rec and mech and mech.set_external_source then
+    mech.set_external_source(rec.unit_number, 0, 0)
+  end
+  if rec and mc and mc.active_catcher_pulses then
+    mc.active_catcher_pulses[rec.unit_number] = nil
+  end
+end
+
+-- Exact step-aligned Joule-budgeted pulse scheduler:
+-- Guarantees total mechanical energy injected <= budget_j <= 0.45 * E_shot for ANY
+-- `er-mechanical-update-interval` in 1..60, and aborts immediately if flywheel disconnects!
+local function step_catcher_pulse_on_tick(rec, tick, mc, bus, mech_interval, last_mech_tick)
+  local c = rec.custom
+  local unit = rec.unit_number
+  local ent = rec.entity
+  if not (ent and ent.valid and c) then
+    clear_catcher_pulse(rec, mc, bus)
+    return false
+  end
+
+  local mech = bus and bus.modules and bus.modules.mechanical
+  local budget = c.budget_j or 0
+
+  -- Verify live flywheel connectivity; if disconnected mid-pulse, immediately zero output
+  local has_fw = catcher_has_flywheel_network(unit, bus)
+  if not has_fw then
+    clear_catcher_pulse(rec, mc, bus)
+    return false
+  end
+
+  if tick % mech_interval == 0 then
+    -- Mechanical solver runs immediately after `on_tick` on this exact tick.
+    if budget <= 1.0 then
+      clear_catcher_pulse(rec, mc, bus)
+      return false
+    end
+    local elapsed_ticks
+    if last_mech_tick ~= nil then
+      elapsed_ticks = math.max(0, tick - last_mech_tick)
+    else
+      elapsed_ticks = mech_interval
+    end
+    local sim_dt_sec = elapsed_ticks / 60.0
+    if sim_dt_sec <= 0 then
+      if mech and mech.set_external_source then
+        mech.set_external_source(unit, 0, 0)
+      end
+      return true
+    end
+
+    local nominal_w = math.max(1.0, c.pulse_power_w or (budget / (RECOVERY_PULSE_TICKS / 60.0)))
+    local step_w = math.min(nominal_w, budget / sim_dt_sec)
+    local step_tau = step_w / (KAPPA * RECOVERY_RPM)
+    local spent_j = step_w * sim_dt_sec
+
+    c.budget_j = math.max(0.0, budget - spent_j)
+    c.kinetic_reserve_j = c.budget_j
+    c.pulse_tau_nm = step_tau
+    c.armed_tick = tick
+
+    if mech and mech.set_external_source then
+      mech.set_external_source(unit, RECOVERY_RPM, step_tau)
+    end
+    return true
+  else
+    -- Non-mechanical tick: clear external source once the previous armed tick has passed
+    if c.armed_tick == nil or tick > c.armed_tick then
+      if mech and mech.set_external_source then
+        mech.set_external_source(unit, 0, 0)
+      end
+      c.armed_tick = nil
+      if budget <= 1.0 then
+        clear_catcher_pulse(rec, mc, bus)
+        return false
+      end
+    end
+    return true
+  end
+end
+
+local function start_catcher_recovery(catcher_rec, e_shot_j, tick, mc, bus)
+  local c = catcher_rec.custom
+  local unit = catcher_rec.unit_number
+  local mech = bus and bus.modules and bus.modules.mechanical
+  local has_fw, _, live_cap_j = catcher_has_flywheel_network(unit, bus)
+
+  if has_fw and mech and mech.set_external_source then
+    local e_rec_raw = RECOVERY_EFFICIENCY * math.max(0, e_shot_j or BASE_SHOT_J)
+    local cap_j = math.max(30.0e6, live_cap_j or 10.0e6)
+    local prev_budget = math.max(0.0, c.budget_j or 0.0)
+    local new_budget = math.min(cap_j, prev_budget + e_rec_raw)
+    local added_j = math.max(0.0, new_budget - prev_budget)
+    local pulse_w = new_budget / (RECOVERY_PULSE_TICKS / 60.0)
+
+    c.budget_j = new_budget
+    c.kinetic_reserve_j = new_budget
+    c.pulse_power_w = pulse_w
+    c.pulse_tau_nm = pulse_w / (KAPPA * RECOVERY_RPM)
+    c.pulse_end_tick = tick + RECOVERY_PULSE_TICKS
+    c.last_recovered_j = added_j
+    c.total_recovered_j = (c.total_recovered_j or 0) + added_j
+    c.ready_tick = tick + RESET_FLYWHEEL_TICKS
+
+    -- Keep ext_tau = 0 until step_catcher_pulse_on_tick arms the exact mechanical step
+    -- (if this tick IS a mechanical tick, section 2 of on_tick arms it immediately right after deliver_pod!)
+    mc.active_catcher_pulses = mc.active_catcher_pulses or {}
+    mc.active_catcher_pulses[unit] = true
+    return true
+  end
+
+  -- Fallback: hydraulic damping without flywheels (6 s reset, zero deadlock)
+  clear_catcher_pulse(catcher_rec, mc, bus)
+  c.ready_tick = tick + RESET_HYDRAULIC_TICKS
+  c.last_recovered_j = 0
+  return false
+end
+
+-- ============================================================================
 -- Visual Effects (Zero-Leak TTL Rendering — Normal-Zoom Readable Without Alt-Mode)
 -- ============================================================================
 
@@ -275,7 +688,6 @@ local function draw_launcher_charge_fx(entity, b_sc, power_frac, tripped)
   local pos = entity.position
 
   if tripped then
-    -- Hot glowing accelerator rails so rail-overheat trip is unmistakable on-map
     rendering.draw_line{
       surface = surf,
       from = { pos.x - 0.55, pos.y + 2.4 },
@@ -378,7 +790,6 @@ local function draw_pod_frame(surface, pod, tick)
   local pod_pos = { x = gx, y = gy - arc_h }
   local prev_pos = { x = pgx, y = pgy - parc_h }
 
-  -- Ground shadow
   rendering.draw_circle{
     surface = surface,
     target = { x = gx + arc_h * 0.28, y = gy + 0.15 },
@@ -388,7 +799,6 @@ local function draw_pod_frame(surface, pod, tick)
     draw_on_ground = true,
     time_to_live = 2
   }
-  -- Glowing supersonic ballistic streak & payload capsule
   rendering.draw_line{
     surface = surface,
     from = prev_pos,
@@ -462,235 +872,334 @@ local function draw_catcher_impact_fx(surface, pos, flywheel_recovered)
 end
 
 -- ============================================================================
--- Catcher Search, Handshake & Kinetic Recovery Pulse Helpers
+-- Per-Tick Indexed Frame Cache (O(P + C) Once per Cycle — Zero O(L*C*P) Loops)
 -- ============================================================================
 
-local function catcher_has_flywheel_network(catcher_unit, bus)
-  local mech = bus and bus.modules and bus.modules.mechanical
-  if not (mech and mech.get_network_info) then return false, nil end
-  local net = mech.get_network_info(catcher_unit)
-  if not net then return false, nil end
-  local has_fw = ((net.flywheel_capacity_j or 0) > 0) or (net.flywheels and #net.flywheels > 0)
-  return has_fw == true, net
+local function get_frame_cache(tick, mc, bus)
+  if frame_cache_tick == tick and frame_cache ~= nil then
+    return frame_cache
+  end
+
+  local reserved_by_catcher = {}
+  local inflight_by_launcher = {}
+  local arrivals_by_catcher = {}
+
+  for _, pod in pairs(mc.in_flight_pods) do
+    local cu = pod.catcher_unit
+    if cu then
+      reserved_by_catcher[cu] = (reserved_by_catcher[cu] or 0) + (pod.stacks and #pod.stacks or 0)
+      local list = arrivals_by_catcher[cu]
+      if not list then
+        list = {}
+        arrivals_by_catcher[cu] = list
+      end
+      list[#list + 1] = pod.arrive_tick or tick
+    end
+    local lu = pod.launcher_unit
+    if lu then
+      inflight_by_launcher[lu] = (inflight_by_launcher[lu] or 0) + 1
+    end
+  end
+
+  local catchers_by_key = {}
+  local catcher_meta = {}
+  local catcher_units = mc.by_name and mc.by_name[CATCHER_NAME]
+  if catcher_units then
+    for cunit in pairs(catcher_units) do
+      local crec = mc.units[cunit]
+      local cent = crec and crec.entity
+      if cent and cent.valid then
+        local cch = sanitize_channel(crec.custom and crec.custom.channel)
+        local cinv = cent.get_inventory(defines.inventory.chest)
+        local free_slots, slot_limit = count_free_chest_slots(cinv)
+        local has_fw = catcher_has_flywheel_network(cunit, bus)
+        local reset_ticks = has_fw and RESET_FLYWHEEL_TICKS or RESET_HYDRAULIC_TICKS
+        local meta = {
+          unit = cunit,
+          rec = crec,
+          entity = cent,
+          x = cent.position.x,
+          y = cent.position.y,
+          free_slots = free_slots,
+          slot_limit = slot_limit,
+          ready_tick = (crec.custom and crec.custom.ready_tick) or 0,
+          held = is_circuit_held(cent),
+          has_fw = has_fw,
+          reset_ticks = reset_ticks
+        }
+        catcher_meta[cunit] = meta
+        local key = channel_key(cent.surface_index, cent.force_index, cch)
+        local bucket = catchers_by_key[key]
+        if not bucket then
+          bucket = {}
+          catchers_by_key[key] = bucket
+        end
+        bucket[#bucket + 1] = meta
+      end
+    end
+  end
+
+  frame_cache_tick = tick
+  frame_cache = {
+    reserved_by_catcher = reserved_by_catcher,
+    inflight_by_launcher = inflight_by_launcher,
+    arrivals_by_catcher = arrivals_by_catcher,
+    catchers_by_key = catchers_by_key,
+    catcher_meta = catcher_meta
+  }
+  return frame_cache
 end
 
-local function update_catcher_pulse(rec, tick, mc, bus)
-  local c = rec.custom
-  local mech = bus and bus.modules and bus.modules.mechanical
-  if not (c and c.pulse_end_tick) then
-    if mc and mc.active_catcher_pulses then
-      mc.active_catcher_pulses[rec.unit_number] = nil
+local function is_arrival_window_clear(arrivals, est_arrive, reset_ticks)
+  if not arrivals then return true end
+  for i = 1, #arrivals do
+    if math.abs(est_arrive - arrivals[i]) < reset_ticks then
+      return false
     end
-    return false
-  end
-
-  local ent = rec.entity
-  if not (ent and ent.valid) or tick >= c.pulse_end_tick or (c.pulse_power_w or 0) <= 1.0 then
-    c.kinetic_reserve_j = 0
-    c.pulse_power_w = 0
-    c.pulse_tau_nm = 0
-    c.pulse_end_tick = nil
-    if mech and mech.set_external_source then
-      mech.set_external_source(rec.unit_number, 0, 0)
-    end
-    if mc and mc.active_catcher_pulses then
-      mc.active_catcher_pulses[rec.unit_number] = nil
-    end
-    return false
-  end
-
-  local rem_sec = math.max(0.0, (c.pulse_end_tick - tick) / 60.0)
-  c.kinetic_reserve_j = (c.pulse_power_w or 0) * rem_sec
-  if mech and mech.set_external_source then
-    mech.set_external_source(rec.unit_number, RECOVERY_RPM, c.pulse_tau_nm or 0)
   end
   return true
 end
 
-local function start_catcher_recovery(catcher_rec, e_shot_j, tick, mc, bus)
-  local c = catcher_rec.custom
-  local unit = catcher_rec.unit_number
-  local mech = bus and bus.modules and bus.modules.mechanical
-  local has_fw, net = catcher_has_flywheel_network(unit, bus)
-
-  if has_fw and mech and mech.set_external_source then
-    local e_rec = RECOVERY_EFFICIENCY * math.max(0, e_shot_j or BASE_SHOT_J)
-    local cap_j = math.max(30.0e6, (net and net.flywheel_capacity_j) or 10.0e6)
-    local prev_rem = 0
-    if c.pulse_end_tick and c.pulse_end_tick > tick and (c.pulse_power_w or 0) > 0 then
-      prev_rem = c.pulse_power_w * ((c.pulse_end_tick - tick) / 60.0)
-    end
-    local total_j = math.min(cap_j, prev_rem + e_rec)
-    local pulse_w = total_j / (RECOVERY_PULSE_TICKS / 60.0)
-    local pulse_tau = pulse_w / (KAPPA * RECOVERY_RPM)
-
-    c.kinetic_reserve_j = total_j
-    c.pulse_power_w = pulse_w
-    c.pulse_tau_nm = pulse_tau
-    c.pulse_end_tick = tick + RECOVERY_PULSE_TICKS
-    c.last_recovered_j = e_rec
-    c.total_recovered_j = (c.total_recovered_j or 0) + e_rec
-    c.ready_tick = tick + RESET_FLYWHEEL_TICKS
-
-    mech.set_external_source(unit, RECOVERY_RPM, pulse_tau)
-    mc.active_catcher_pulses = mc.active_catcher_pulses or {}
-    mc.active_catcher_pulses[unit] = true
-    return true
-  end
-
-  -- Fallback: hydraulic damping without shafts (6 s reset, zero deadlock)
-  c.ready_tick = tick + RESET_HYDRAULIC_TICKS
-  c.last_recovered_j = 0
-  if mech and mech.set_external_source then
-    mech.set_external_source(unit, 0, 0)
-  end
-  return false
-end
-
--- Find nearest valid catcher matching surface, force, channel, range, readiness, and free slot count.
--- Returns: (target_rec, dist, reason_code, nearest_any_dist)
-local function find_matching_catcher(launcher_rec, max_range, needed_slots, tick, mc)
+-- Find nearest valid catcher using O(C_channel) indexed lookup + arrival-window booking.
+-- Returns: (target_meta, dist, flight_ticks, reason_code, nearest_any_dist)
+local function find_matching_catcher(launcher_rec, max_range, needed_slots, tick, cache)
   local lent = launcher_rec.entity
-  local sidx = lent.surface_index
-  local fidx = lent.force_index
   local channel = sanitize_channel(launcher_rec.custom.channel)
-  local lpos = lent.position
-
-  local catcher_units = mc.by_name and mc.by_name[CATCHER_NAME]
-  if not catcher_units then
-    return nil, nil, "no_catcher", nil
+  local key = channel_key(lent.surface_index, lent.force_index, channel)
+  local bucket = cache.catchers_by_key[key]
+  if not (bucket and #bucket > 0) then
+    return nil, nil, nil, "no_catcher", nil
   end
 
-  local any_on_channel = false
+  local lx, ly = lent.position.x, lent.position.y
   local any_in_range = false
   local any_has_space = false
   local nearest_any_dist = nil
 
-  local best_rec = nil
+  local best_meta = nil
   local best_dist = math.huge
+  local best_flight = MIN_FLIGHT_TICKS
   local best_unit = math.huge
 
-  for cunit in pairs(catcher_units) do
-    local crec = mc.units[cunit]
-    local cent = crec and crec.entity
-    if cent and cent.valid and cent.surface_index == sidx and cent.force_index == fidx then
-      local cch = sanitize_channel(crec.custom and crec.custom.channel)
-      if cch == channel then
-        any_on_channel = true
-        local dx = cent.position.x - lpos.x
-        local dy = cent.position.y - lpos.y
-        local dist = math.sqrt(dx * dx + dy * dy)
-        if nearest_any_dist == nil or dist < nearest_any_dist then
-          nearest_any_dist = dist
-        end
-        if dist <= max_range and dist >= 1.0 then
-          any_in_range = true
-          local cinv = cent.get_inventory(defines.inventory.chest)
-          local free_slots = count_free_chest_slots(cinv)
-          local reserved = count_reserved_slots(mc, cunit)
-          local avail = free_slots - reserved
-          if avail >= needed_slots then
-            any_has_space = true
-            local ready_tick = (crec.custom and crec.custom.ready_tick) or 0
-            local held = is_circuit_held(cent)
-            if tick >= ready_tick and not held then
-              if dist < best_dist - 1e-6 or (math.abs(dist - best_dist) <= 1e-6 and cunit < best_unit) then
-                best_rec = crec
-                best_dist = dist
-                best_unit = cunit
-              end
-            end
+  for i = 1, #bucket do
+    local meta = bucket[i]
+    local dx = meta.x - lx
+    local dy = meta.y - ly
+    local dist = math.sqrt(dx * dx + dy * dy)
+    if nearest_any_dist == nil or dist < nearest_any_dist then
+      nearest_any_dist = dist
+    end
+    if dist <= max_range and dist >= 1.0 then
+      any_in_range = true
+      local reserved = cache.reserved_by_catcher[meta.unit] or 0
+      local avail = meta.free_slots - reserved
+      if avail >= needed_slots then
+        any_has_space = true
+        local flight_ticks = math.max(MIN_FLIGHT_TICKS, math.floor((dist / FLIGHT_SPEED_TPS) * 60.0 + 0.5))
+        local est_arrive = tick + flight_ticks
+        local arrivals = cache.arrivals_by_catcher[meta.unit]
+        if (not meta.held)
+          and tick >= meta.ready_tick
+          and est_arrive >= meta.ready_tick
+          and is_arrival_window_clear(arrivals, est_arrive, meta.reset_ticks) then
+          if dist < best_dist - 1e-6 or (math.abs(dist - best_dist) <= 1e-6 and meta.unit < best_unit) then
+            best_meta = meta
+            best_dist = dist
+            best_flight = flight_ticks
+            best_unit = meta.unit
           end
         end
       end
     end
   end
 
-  if best_rec then
-    return best_rec, best_dist, "ok", nearest_any_dist
+  if best_meta then
+    return best_meta, best_dist, best_flight, "ok", nearest_any_dist
   end
-  if not any_on_channel then
-    return nil, nil, "no_catcher", nil
-  elseif not any_in_range then
-    return nil, nil, "out_of_range", nearest_any_dist
+  if not any_in_range then
+    return nil, nil, nil, "out_of_range", nearest_any_dist
   elseif not any_has_space then
-    return nil, nil, "catcher_full", nearest_any_dist
+    return nil, nil, nil, "catcher_full", nearest_any_dist
   else
-    return nil, nil, "catcher_busy", nearest_any_dist
+    return nil, nil, nil, "catcher_busy", nearest_any_dist
   end
 end
 
 -- ============================================================================
--- Atomic Pod Delivery with 100% Material Conservation Fallback Chain
+-- Atomic Pod Delivery with 100% Material, Ammo/Durability & Spoilage Conservation
 -- ============================================================================
 
+local function clone_entry_with_count(entry, count, keep_partial)
+  local copy = {
+    name = entry.name,
+    count = count,
+    quality = entry.quality or "normal",
+    health = entry.health,
+    spoil_ticks = entry.spoil_ticks,
+    spoil_percent = entry.spoil_percent
+  }
+  if keep_partial then
+    copy.durability = entry.durability
+    copy.ammo = entry.ammo
+  end
+  return copy
+end
+
+-- Insert entries without ever duplicating partial magazine ammo or tool durability loss on overflow!
 local function insert_entries_into_inventory(inv, entries)
   if not (inv and inv.valid) then
     return entries, 0
   end
   local overflow = {}
   local delivered_total = 0
+
   for i = 1, #entries do
     local entry = entries[i]
     if entry.count > 0 and prototypes.item[entry.name] then
-      local spec = to_simple_stack(entry)
-      local inserted = spec and inv.insert(spec) or 0
-      delivered_total = delivered_total + inserted
-      local rem = entry.count - inserted
-      if rem > 0 then
-        local copy = {}
-        for k, v in pairs(entry) do copy[k] = v end
-        copy.count = rem
-        overflow[#overflow + 1] = copy
+      local has_partial = (entry.ammo ~= nil or entry.durability ~= nil)
+      if has_partial and entry.count > 1 then
+        -- Insert the single partial item first, then the remaining (count - 1) full items separately
+        local p_spec = to_simple_stack(entry, 1, true)
+        local p_ins = p_spec and inv.insert(p_spec) or 0
+        delivered_total = delivered_total + p_ins
+
+        local full_cnt = entry.count - 1
+        local f_spec = to_simple_stack(entry, full_cnt, false)
+        local f_ins = f_spec and inv.insert(f_spec) or 0
+        delivered_total = delivered_total + f_ins
+
+        local rem_full = full_cnt - f_ins
+        if p_ins == 0 then
+          overflow[#overflow + 1] = clone_entry_with_count(entry, 1 + rem_full, true)
+        elseif rem_full > 0 then
+          overflow[#overflow + 1] = clone_entry_with_count(entry, rem_full, false)
+        end
+      else
+        local spec = to_simple_stack(entry, entry.count, true)
+        local inserted = spec and inv.insert(spec) or 0
+        delivered_total = delivered_total + inserted
+        local rem = entry.count - inserted
+        if rem > 0 then
+          -- If >= 1 item was inserted, the partial item was already absorbed; remainder items are full
+          overflow[#overflow + 1] = clone_entry_with_count(entry, rem, inserted == 0)
+        end
       end
     end
   end
+
   return overflow, delivered_total
 end
 
-local function find_nearby_backup_catcher(mc, pod)
+local function spill_entries_losslessly(surface, pos, force, entries)
+  for i = 1, #entries do
+    local entry = entries[i]
+    if entry.count > 0 and prototypes.item[entry.name] then
+      local has_partial = (entry.ammo ~= nil or entry.durability ~= nil)
+      if has_partial and entry.count > 1 then
+        local p_spec = to_simple_stack(entry, 1, true)
+        if p_spec then
+          surface.spill_item_stack{
+            position = pos, stack = p_spec, enable_looted = true, force = force, allow_belts = false
+          }
+        end
+        local f_spec = to_simple_stack(entry, entry.count - 1, false)
+        if f_spec then
+          surface.spill_item_stack{
+            position = pos, stack = f_spec, enable_looted = true, force = force, allow_belts = false
+          }
+        end
+      else
+        local spec = to_simple_stack(entry, entry.count, true)
+        if spec then
+          surface.spill_item_stack{
+            position = pos, stack = spec, enable_looted = true, force = force, allow_belts = false
+          }
+        end
+      end
+    end
+  end
+end
+
+-- Backup catcher search strictly enforces all handshake invariants (force, channel, range, free/reserved slots,
+-- circuit hold, and reset readiness) so backup delivery never steals another pod's slots or bypasses holds!
+local function find_nearby_backup_catcher(mc, pod, tick)
   local catcher_units = mc.by_name and mc.by_name[CATCHER_NAME]
   if not catcher_units then return nil end
   local tx, ty = pod.to_pos.x, pod.to_pos.y
+  local needed_slots = pod.stacks and #pod.stacks or 1
   local best_rec, best_d2, best_u = nil, 256.0, math.huge -- <= 16 tiles
+
   for cunit in pairs(catcher_units) do
     local crec = mc.units[cunit]
     local cent = crec and crec.entity
-    if cent and cent.valid and cent.surface_index == pod.surface_index
+    if cent and cent.valid
+      and cent.surface_index == pod.surface_index
       and cent.force_index == pod.force_index
-      and sanitize_channel(crec.custom and crec.custom.channel) == pod.channel then
+      and sanitize_channel(crec.custom and crec.custom.channel) == pod.channel
+      and not is_circuit_held(cent)
+      and tick >= ((crec.custom and crec.custom.ready_tick) or 0) then
       local dx = cent.position.x - tx
       local dy = cent.position.y - ty
       local d2 = dx * dx + dy * dy
-      if d2 <= best_d2 and (d2 < best_d2 - 1e-6 or cunit < best_u) then
-        best_rec, best_d2, best_u = crec, d2, cunit
+      if d2 <= best_d2 then
+        local cinv = cent.get_inventory(defines.inventory.chest)
+        local free_slots = count_free_chest_slots(cinv)
+        local reserved = count_reserved_slots_direct(mc, cunit)
+        if (free_slots - reserved) >= needed_slots then
+          if d2 < best_d2 - 1e-6 or cunit < best_u then
+            best_rec, best_d2, best_u = crec, d2, cunit
+          end
+        end
       end
     end
   end
   return best_rec
 end
 
+local function is_primary_catcher_still_matched(target_rec, pod)
+  local ent = target_rec and target_rec.entity
+  if not (ent and ent.valid) then return false end
+  if ent.surface_index ~= pod.surface_index then return false end
+  if ent.force_index ~= pod.force_index then return false end
+  if sanitize_channel(target_rec.custom and target_rec.custom.channel) ~= pod.channel then return false end
+  if is_circuit_held(ent) then return false end
+  -- Reject catcher teleported away from ballistic impact point
+  local dx = ent.position.x - pod.to_pos.x
+  local dy = ent.position.y - pod.to_pos.y
+  if (dx * dx + dy * dy) > 4.0 then return false end
+  return true
+end
+
 local function deliver_pod(pod, mc, tick, bus)
   -- Remove from in-flight registry FIRST so a pod can never double-deliver
   mc.in_flight_pods[pod.id] = nil
+  -- Invalidate frame cache if same tick
+  if frame_cache_tick == tick then frame_cache = nil end
 
   local surface = game.surfaces[pod.surface_index]
   if not (surface and surface.valid) then return end
   local force = game.forces[pod.force_index] or game.forces.player
 
-  local remaining = pod.stacks or {}
-  local target_rec = mc.units[pod.catcher_unit]
-  local target_ent = target_rec and target_rec.entity
-  if not (target_ent and target_ent.valid and target_ent.surface_index == pod.surface_index) then
-    target_rec = find_nearby_backup_catcher(mc, pod)
-    target_ent = target_rec and target_rec.entity
+  -- Advance Space Age spoilage strictly by elapsed flight duration
+  local elapsed_ticks = math.max(0, tick - (pod.depart_tick or tick))
+  local raw_stacks = pod.stacks or {}
+  local remaining = {}
+  for i = 1, #raw_stacks do
+    remaining[i] = advance_entry_spoilage(raw_stacks[i], elapsed_ticks)
   end
+
+  -- Validate primary catcher still matches surface, force, channel, position, and circuit state
+  local target_rec = mc.units[pod.catcher_unit]
+  if not is_primary_catcher_still_matched(target_rec, pod) then
+    target_rec = find_nearby_backup_catcher(mc, pod, tick)
+  end
+  local target_ent = target_rec and target_rec.entity
 
   local delivered_to_catcher = 0
   local impact_pos = pod.to_pos
   local recovered_fw = false
 
-  -- 1. Primary delivery into destination catcher
+  -- 1. Primary / validated backup delivery into catcher
   if target_ent and target_ent.valid then
     impact_pos = target_ent.position
     local cinv = target_ent.get_inventory(defines.inventory.chest)
@@ -700,33 +1209,19 @@ local function deliver_pod(pod, mc, tick, bus)
     recovered_fw = start_catcher_recovery(target_rec, pod.e_shot_j, tick, mc, bus)
   end
 
-  -- 2. Lossless fallback A: if catcher was removed or stuffed mid-flight, try returning overflow to launcher
+  -- 2. Lossless fallback A: return overflow to original same-surface, same-force launcher
   if #remaining > 0 then
     local lrec = mc.units[pod.launcher_unit]
     local lent = lrec and lrec.entity
-    if lent and lent.valid and lent.surface_index == pod.surface_index then
+    if lent and lent.valid and lent.surface_index == pod.surface_index and lent.force_index == pod.force_index then
       local linv = lent.get_inventory(defines.inventory.chest)
       remaining = insert_entries_into_inventory(linv, remaining)
     end
   end
 
-  -- 3. Lossless fallback B: spill any still-undeliverable remainder safely on the ground at impact_pos
+  -- 3. Lossless fallback B: spill any still-undeliverable remainder safely on ground at impact_pos
   if #remaining > 0 then
-    for i = 1, #remaining do
-      local entry = remaining[i]
-      if entry.count > 0 and prototypes.item[entry.name] then
-        local spec = to_simple_stack(entry)
-        if spec then
-          surface.spill_item_stack{
-            position = impact_pos,
-            stack = spec,
-            enable_looted = true,
-            force = force,
-            allow_belts = false
-          }
-        end
-      end
-    end
+    spill_entries_losslessly(surface, impact_pos, force, remaining)
   end
 
   draw_catcher_impact_fx(surface, impact_pos, recovered_fw)
@@ -759,7 +1254,7 @@ local function evaluate_launcher(rec, tick, _dt_ticks, bus)
   local channel = sanitize_channel(c.channel)
   c.channel = channel
 
-  local proxy = ensure_power_proxy(rec, entity)
+  local proxy = ensure_power_proxy(rec, entity, mc)
   local cur_j = (proxy and proxy.valid and proxy.energy) or 0
   local cap_j = (proxy and proxy.valid and proxy.electric_buffer_size) or MAX_BUFFER_J
   if cap_j <= 0 then cap_j = MAX_BUFFER_J end
@@ -781,18 +1276,7 @@ local function evaluate_launcher(rec, tick, _dt_ticks, bus)
   -- Salvo interval: 25 s (1500 ticks) at 0 T / 0 airflow -> 4 s (240 ticks) at 20 T / A >= 1.0
   local fire_drive = clamp(0.55 * d_em + 0.45 * d_air, 0.0, 1.0)
   local base_salvo_sec = 25.0 / (1.0 + 5.25 * (fire_drive ^ 0.85))
-  local salvo_ticks = math.max(MIN_SALVO_TICKS, math.min(MAX_SALVO_TICKS, math.floor(base_salvo_sec * 60.0 + 0.5)))
-
-  -- Check existing `#35` protection state for rail overheat
-  local pstate = protection.get_state(rec.unit_number)
-  local tripped = (pstate and pstate.tripped == true) or false
-  local derate_mult = (pstate and pstate.derate_mult) or 1.0
-  local cur_u = (pstate and pstate.u) or 0.0
-
-  if derate_mult < 0.999 and not tripped then
-    -- Gentle derate slowdown before tripping so high-cadence uncooled firing still progresses to trip
-    salvo_ticks = math.floor(salvo_ticks / (0.65 + 0.35 * clamp(derate_mult, 0.5, 1.0)) + 0.5)
-  end
+  local base_salvo_ticks = math.max(MIN_SALVO_TICKS, math.min(MAX_SALVO_TICKS, math.floor(base_salvo_sec * 60.0 + 0.5)))
 
   local inv = entity.get_inventory(defines.inventory.chest)
   local cand_slots = collect_candidate_slots(inv, max_stacks)
@@ -801,8 +1285,60 @@ local function evaluate_launcher(rec, tick, _dt_ticks, bus)
 
   local manual_hold = (c.manual_hold == true)
   local circuit_hold = is_circuit_held(entity)
+
+  -- 1. Step `#35` non-destructive rail overheat protection BEFORE the launch gate!
+  --    Eliminates the 1-cycle extra shot on the exact tick `u` crosses 1.00 AND
+  --    ensures stopping rapid fire (manual/circuit hold or empty cargo) immediately cools down.
+  local recent_shots, pruned_history = prune_and_count_recent_shots(c.shot_ticks, tick)
+  c.shot_ticks = pruned_history
+  local last_shot_tick = (#pruned_history > 0) and pruned_history[#pruned_history] or -999999
+  local prev_pstate = protection.get_state(rec.unit_number)
+  local prev_u = (prev_pstate and prev_pstate.u) or 0.0
+  local prev_tripped = (prev_pstate and prev_pstate.tripped == true) or false
+
+  local firing_stopped = manual_hold or circuit_hold
+    or (pod_stack_count == 0 and (tick - last_shot_tick) > math.max(base_salvo_ticks, 300))
+
+  local deficit = -1.0
+  local reason_arg = nil
+  if (not prev_tripped) and (not firing_stopped) and airflow < OVERHEAT_AIR_LOW then
+    if recent_shots >= OVERHEAT_MIN_SHOTS then
+      deficit = clamp((OVERHEAT_AIR_LOW - airflow) / OVERHEAT_AIR_LOW, 0.55, 1.0)
+      reason_arg = string.format("%d shots/30s · A=%.2f", recent_shots, airflow)
+    elseif prev_u > 0.05 and recent_shots >= 2 and pod_stack_count > 0
+      and (tick - last_shot_tick) <= (base_salvo_ticks + 120) then
+      -- Only prevent derated-cadence oscillation while actively rapid-firing uncooled
+      deficit = clamp(((OVERHEAT_AIR_LOW - airflow) / OVERHEAT_AIR_LOW) * 0.75, 0.50, 1.0)
+      reason_arg = string.format("%d shots/30s · A=%.2f", recent_shots, airflow)
+    end
+  elseif (not prev_tripped) and (not firing_stopped) and airflow < OVERHEAT_AIR_SAFE
+    and recent_shots >= OVERHEAT_MIN_SHOTS then
+    deficit = -0.25
+  else
+    deficit = -1.0
+  end
+
+  -- Step protection immediately (manage_disable = false on containers); return prot_opts = nil to framework
+  local _, derate_mult, pstate = protection.step_unit(entity, {
+    deficit = deficit,
+    k_up = OVERHEAT_K_UP,
+    k_down = OVERHEAT_K_DOWN,
+    reason_key = "mass-driver-rail-overheat",
+    recovery_key = "mass-driver-cool-rails",
+    reason_arg = reason_arg,
+    manage_disable = false
+  })
+  local tripped = (pstate ~= nil and pstate.tripped == true)
+  derate_mult = derate_mult or 1.0
+
+  local salvo_ticks = base_salvo_ticks
+  if derate_mult < 0.999 and not tripped then
+    salvo_ticks = math.floor(salvo_ticks / (0.65 + 0.35 * clamp(derate_mult, 0.5, 1.0)) + 0.5)
+  end
+
   local next_fire = c.next_fire_tick or 0
   local cooldown_rem = math.max(0, next_fire - tick)
+  local cache = get_frame_cache(tick, mc, bus)
 
   local status_key = "md-status-no-cargo"
   local status_args = { tostring(channel) }
@@ -811,6 +1347,7 @@ local function evaluate_launcher(rec, tick, _dt_ticks, bus)
   local linked_catcher_unit = nil
   local nearest_dist = nil
 
+  -- 2. Fast-path O(1) gates BEFORE searching channel catchers!
   if tripped then
     status_level = "error"
   elseif manual_hold then
@@ -825,70 +1362,81 @@ local function evaluate_launcher(rec, tick, _dt_ticks, bus)
     status_key = "md-status-no-cargo"
     status_args = { tostring(channel) }
     status_level = "ok"
+  elseif cooldown_rem > 0 then
+    status_key = "md-status-cooldown"
+    status_args = { string.format("%.1f", cooldown_rem / 60.0) }
+    status_level = "ok"
+  elseif cur_j < e_shot_j then
+    status_key = "md-status-charging"
+    status_args = { string.format("%.1f", cur_j / 1e6), string.format("%.1f", e_shot_j / 1e6) }
+    status_level = "warn"
+    bottlenecks[#bottlenecks + 1] = { "er-megacore.hint-md-power" }
   else
-    -- Handshake check against same-channel catchers
-    local target_rec, dist, reason, any_dist = find_matching_catcher(rec, max_range, pod_stack_count, tick, mc)
+    -- 3. Indexed O(C_channel) handshake check with arrival-window booking
+    local target_meta, dist, flight_ticks, reason, any_dist =
+      find_matching_catcher(rec, max_range, pod_stack_count, tick, cache)
     nearest_dist = any_dist
 
-    if target_rec then
-      linked_catcher_unit = target_rec.unit_number
-      if cooldown_rem > 0 then
-        status_key = "md-status-cooldown"
-        status_args = { string.format("%.1f", cooldown_rem / 60.0) }
-        status_level = "ok"
-      elseif cur_j < e_shot_j then
-        status_key = "md-status-charging"
-        status_args = { string.format("%.1f", cur_j / 1e6), string.format("%.1f", e_shot_j / 1e6) }
-        status_level = "warn"
-        bottlenecks[#bottlenecks + 1] = { "er-megacore.hint-md-power" }
-      else
-        -- Atomic Lossless Launch Transaction!
-        local extracted, total_items = extract_selected_slots(inv, cand_slots)
-        if #extracted > 0 and total_items > 0 then
-          local actual_e_shot = BASE_SHOT_J + PER_STACK_J * #extracted
-          proxy.energy = math.max(0, cur_j - actual_e_shot)
-          cur_j = proxy.energy
-          d_power = clamp(cur_j / cap_j, 0.0, 1.0)
+    if target_meta then
+      linked_catcher_unit = target_meta.unit
+      -- Atomic Lossless Launch Transaction!
+      local extracted, total_items = extract_selected_slots(inv, cand_slots)
+      if #extracted > 0 and total_items > 0 then
+        local actual_e_shot = BASE_SHOT_J + PER_STACK_J * #extracted
+        proxy.energy = math.max(0, cur_j - actual_e_shot)
+        cur_j = proxy.energy
+        d_power = clamp(cur_j / cap_j, 0.0, 1.0)
 
-          local flight_ticks = math.max(MIN_FLIGHT_TICKS, math.floor((dist / FLIGHT_SPEED_TPS) * 60.0 + 0.5))
-          local pod_id = mc.next_pod_id or 1
-          mc.next_pod_id = pod_id + 1
+        local pod_id = mc.next_pod_id or 1
+        mc.next_pod_id = pod_id + 1
 
-          local from_pos = { x = entity.position.x, y = entity.position.y }
-          local to_pos = { x = target_rec.entity.position.x, y = target_rec.entity.position.y }
+        local from_pos = { x = entity.position.x, y = entity.position.y }
+        local to_pos = { x = target_meta.x, y = target_meta.y }
+        local arrive_tick = tick + flight_ticks
 
-          mc.in_flight_pods[pod_id] = {
-            id = pod_id,
-            surface_index = entity.surface_index,
-            force_index = entity.force_index,
-            channel = channel,
-            launcher_unit = rec.unit_number,
-            catcher_unit = target_rec.unit_number,
-            from_pos = from_pos,
-            to_pos = to_pos,
-            depart_tick = tick,
-            arrive_tick = tick + flight_ticks,
-            dist = dist,
-            e_shot_j = actual_e_shot,
-            stacks = extracted,
-            total_items = total_items
-          }
+        mc.in_flight_pods[pod_id] = {
+          id = pod_id,
+          surface_index = entity.surface_index,
+          force_index = entity.force_index,
+          channel = channel,
+          launcher_unit = rec.unit_number,
+          catcher_unit = target_meta.unit,
+          from_pos = from_pos,
+          to_pos = to_pos,
+          depart_tick = tick,
+          arrive_tick = arrive_tick,
+          dist = dist,
+          e_shot_j = actual_e_shot,
+          stacks = extracted,
+          total_items = total_items
+        }
 
-          local history = c.shot_ticks or {}
-          history[#history + 1] = tick
-          c.shot_ticks = history
-          c.next_fire_tick = tick + salvo_ticks
-          c.total_shots = (c.total_shots or 0) + 1
-          c.total_items_sent = (c.total_items_sent or 0) + total_items
-          c.last_shot_j = actual_e_shot
-          c.last_dist = dist
-
-          draw_launch_burst(entity.surface, from_pos, to_pos)
-
-          status_key = "md-status-ready"
-          status_args = { tostring(channel), string.format("%.0f", max_range), tostring(max_stacks) }
-          status_level = "ok"
+        -- Update ephemeral frame cache in O(1) so sibling launchers on the same tick see reservation & booking
+        cache.reserved_by_catcher[target_meta.unit] =
+          (cache.reserved_by_catcher[target_meta.unit] or 0) + #extracted
+        cache.inflight_by_launcher[rec.unit_number] =
+          (cache.inflight_by_launcher[rec.unit_number] or 0) + 1
+        local arr_list = cache.arrivals_by_catcher[target_meta.unit]
+        if not arr_list then
+          arr_list = {}
+          cache.arrivals_by_catcher[target_meta.unit] = arr_list
         end
+        arr_list[#arr_list + 1] = arrive_tick
+
+        pruned_history[#pruned_history + 1] = tick
+        c.shot_ticks = pruned_history
+        recent_shots = #pruned_history
+        c.next_fire_tick = tick + salvo_ticks
+        c.total_shots = (c.total_shots or 0) + 1
+        c.total_items_sent = (c.total_items_sent or 0) + total_items
+        c.last_shot_j = actual_e_shot
+        c.last_dist = dist
+
+        draw_launch_burst(entity.surface, from_pos, to_pos)
+
+        status_key = "md-status-ready"
+        status_args = { tostring(channel), string.format("%.0f", max_range), tostring(max_stacks) }
+        status_level = "ok"
       end
     elseif reason == "no_catcher" then
       status_key = "md-status-no-catcher"
@@ -912,7 +1460,6 @@ local function evaluate_launcher(rec, tick, _dt_ticks, bus)
     end
   end
 
-  -- Advisory hints when running sub-optimally
   if d_air < 0.45 and #bottlenecks < 2 then
     bottlenecks[#bottlenecks + 1] = { "er-megacore.hint-md-airflow" }
   end
@@ -920,9 +1467,8 @@ local function evaluate_launcher(rec, tick, _dt_ticks, bus)
     bottlenecks[#bottlenecks + 1] = { "er-megacore.hint-md-power" }
   end
 
-  -- Evaluate `#35` non-destructive rail overheat protection (manage_disable = false on containers!)
-  local recent_shots, pruned_history = prune_and_count_recent_shots(c.shot_ticks, tick)
-  c.shot_ticks = pruned_history
+  local inflight_from_me = cache.inflight_by_launcher[rec.unit_number] or 0
+
   c.recent_shots_30s = recent_shots
   c.max_range = max_range
   c.max_stacks = max_stacks
@@ -932,32 +1478,8 @@ local function evaluate_launcher(rec, tick, _dt_ticks, bus)
   c.buffer_mj = cur_j / 1e6
   c.linked_catcher_unit = linked_catcher_unit
   c.state_key = status_key
-
-  local deficit = -1.0
-  local reason_arg = nil
-  if airflow < OVERHEAT_AIR_LOW and (recent_shots >= OVERHEAT_MIN_SHOTS or (cur_u > 0.05 and recent_shots >= 2)) then
-    local heat_ratio = clamp((OVERHEAT_AIR_LOW - airflow) / OVERHEAT_AIR_LOW, 0.55, 1.0)
-    local cadence_factor = (recent_shots >= OVERHEAT_MIN_SHOTS) and 1.0 or 0.75
-    deficit = clamp(heat_ratio * cadence_factor, 0.50, 1.0)
-    reason_arg = string.format("%d shots/30s · A=%.2f", recent_shots, airflow)
-  elseif airflow < OVERHEAT_AIR_SAFE and recent_shots >= OVERHEAT_MIN_SHOTS then
-    -- Neutral band between 0.35 and 0.45 while rapid-firing: slow cooling
-    deficit = -0.25
-  else
-    -- Airflow >= 0.45 OR firing stopped: full natural/forced cooldown
-    deficit = -1.0
-  end
-
-  -- Count pods currently in flight from this launcher
-  local inflight_from_me = 0
-  for _, pod in pairs(mc.in_flight_pods) do
-    if pod.launcher_unit == rec.unit_number then
-      inflight_from_me = inflight_from_me + 1
-    end
-  end
   c.in_flight_count = inflight_from_me
 
-  -- Update visual rail charge / heat state and container custom_status
   draw_launcher_charge_fx(entity, b_sc, d_power, tripped)
   if tripped then
     local pct = string.format("%.0f%%", (pstate and pstate.recovery_pct) or 0)
@@ -1021,15 +1543,7 @@ local function evaluate_launcher(rec, tick, _dt_ticks, bus)
   return {
     dims = dims,
     prod_bonus = 0.0,
-    prot_opts = {
-      deficit = deficit,
-      k_up = OVERHEAT_K_UP,
-      k_down = OVERHEAT_K_DOWN,
-      reason_key = "mass-driver-rail-overheat",
-      recovery_key = "mass-driver-cool-rails",
-      reason_arg = reason_arg,
-      manage_disable = false
-    },
+    prot_opts = nil, -- Already stepped above before launch gate!
     extra = {
       skip_local_effect = true,
       custom_status_text = tripped and nil or custom_status_text,
@@ -1047,27 +1561,39 @@ local function evaluate_catcher(rec, tick, _dt_ticks, bus)
   local channel = sanitize_channel(c.channel)
   c.channel = channel
 
-  -- Keep kinetic recovery pulse strictly synchronized & bounded
-  local recovering = update_catcher_pulse(rec, tick, mc, bus)
-  local has_fw, net = catcher_has_flywheel_network(rec.unit_number, bus)
+  local has_fw, net, live_cap_j = catcher_has_flywheel_network(rec.unit_number, bus)
+  if not has_fw and ((c.budget_j or 0) > 0 or c.armed_tick ~= nil) then
+    clear_catcher_pulse(rec, mc, bus)
+  end
+  local recovering = has_fw and ((c.budget_j or 0) > 1.0)
 
-  local inv = entity.get_inventory(defines.inventory.chest)
-  local free_slots, slot_limit = count_free_chest_slots(inv)
-  local reserved = count_reserved_slots(mc, rec.unit_number)
+  -- Reuse O(1) per-tick frame cache for slot & reservation counts
+  local cache = get_frame_cache(tick, mc, bus)
+  local meta = cache.catcher_meta[rec.unit_number]
+  local free_slots, slot_limit
+  if meta then
+    free_slots, slot_limit = meta.free_slots, meta.slot_limit
+  else
+    local inv = entity.get_inventory(defines.inventory.chest)
+    free_slots, slot_limit = count_free_chest_slots(inv)
+  end
+  local reserved = cache.reserved_by_catcher[rec.unit_number] or 0
   local avail_slots = math.max(0, free_slots - reserved)
   local d_buffer = (slot_limit > 0) and clamp(avail_slots / math.max(1, slot_limit), 0.0, 1.0) or 0.0
   local d_fw = has_fw and 1.0 or 0.0
 
   local ready_rem = math.max(0, (c.ready_tick or 0) - tick)
-  local pulse_rem = (recovering and c.pulse_end_tick) and math.max(0, c.pulse_end_tick - tick) or 0
   local pulse_mw = recovering and ((c.pulse_power_w or 0) / 1e6) or 0.0
-  local circuit_hold = is_circuit_held(entity)
+  local pulse_rem_sec = (recovering and (c.pulse_power_w or 0) > 1.0)
+    and ((c.budget_j or 0) / c.pulse_power_w) or 0.0
+  local circuit_hold = meta and meta.held or is_circuit_held(entity)
 
   c.has_flywheel = has_fw
   c.free_slots = free_slots
   c.available_slots = avail_slots
   c.reserved_slots = reserved
   c.reset_sec = has_fw and (RESET_FLYWHEEL_TICKS / 60.0) or (RESET_HYDRAULIC_TICKS / 60.0)
+  c.kinetic_reserve_j = c.budget_j or 0
 
   local status_text, status_level
   local bottlenecks = {}
@@ -1083,7 +1609,7 @@ local function evaluate_catcher(rec, tick, _dt_ticks, bus)
     status_text = {
       "er-megacore.md-status-catcher-recovering",
       string.format("%.2f", pulse_mw),
-      string.format("%.1f", pulse_rem / 60.0)
+      string.format("%.1f", pulse_rem_sec)
     }
     status_level = "ok"
   elseif ready_rem > 0 then
@@ -1114,7 +1640,7 @@ local function evaluate_catcher(rec, tick, _dt_ticks, bus)
   end
 
   local fw_mj = (net and net.flywheel_joules or 0) / 1e6
-  local fw_cap_mj = (net and net.flywheel_capacity_j or 0) / 1e6
+  local fw_cap_mj = (live_cap_j or (net and net.flywheel_capacity_j) or 0) / 1e6
 
   local dims = {
     {
@@ -1146,7 +1672,7 @@ local function evaluate_catcher(rec, tick, _dt_ticks, bus)
     {
       label = { "er-megacore.metric-md-recovery" },
       value = recovering
-        and string.format("%.2f MW · %.1f s (%.1f MJ total)", pulse_mw, pulse_rem / 60.0, (c.total_recovered_j or 0) / 1e6)
+        and string.format("%.2f MW · %.1f s (%.1f MJ total)", pulse_mw, pulse_rem_sec, (c.total_recovered_j or 0) / 1e6)
         or string.format("Standby (%.1f MJ total)", (c.total_recovered_j or 0) / 1e6)
     },
     {
@@ -1180,18 +1706,20 @@ return {
   curve_gamma  = 1.25,
   needs_tick   = true,
 
-  on_built = function(rec, entity, _bus)
+  on_built = function(rec, entity, bus)
     local c = rec.custom
     c.channel = sanitize_channel(c.channel or 1)
+    frame_cache = nil
     if entity.name == LAUNCHER_NAME then
       c.next_fire_tick = c.next_fire_tick or 0
       c.shot_ticks = c.shot_ticks or {}
       c.total_shots = c.total_shots or 0
       c.total_items_sent = c.total_items_sent or 0
       c.manual_hold = (c.manual_hold == true)
-      ensure_power_proxy(rec, entity)
+      ensure_power_proxy(rec, entity, get_mc(bus))
     elseif entity.name == CATCHER_NAME then
       c.ready_tick = c.ready_tick or 0
+      c.budget_j = c.budget_j or 0
       c.kinetic_reserve_j = c.kinetic_reserve_j or 0
       c.total_recovered_j = c.total_recovered_j or 0
       c.total_pods_received = c.total_pods_received or 0
@@ -1199,10 +1727,19 @@ return {
     end
   end,
 
+  on_rotated = function(rec, entity, _prev_dir, bus)
+    -- Handle teleport/relocation immediately so old capacitor is vacated and never stolen by another launcher
+    frame_cache = nil
+    if rec and entity and entity.valid and entity.name == LAUNCHER_NAME then
+      ensure_power_proxy(rec, entity, get_mc(bus))
+    end
+  end,
+
   on_removed = function(rec, unit, surface_index, bounds, _event, bus)
+    frame_cache = nil
     if rec and rec.name == LAUNCHER_NAME then
       destroy_power_proxy(rec)
-      -- Also sweep any orphaned co-located proxy at the launcher's footprint
+      local mc = get_mc(bus)
       local surf = surface_index and game.surfaces[surface_index]
       if surf and surf.valid and bounds then
         local cx = (bounds.x1 + bounds.x2 + 1) * 0.5
@@ -1213,22 +1750,18 @@ return {
           radius = 0.6
         }
         for i = 1, #stray do
-          if stray[i] and stray[i].valid then stray[i].destroy() end
+          if stray[i] and stray[i].valid and not is_proxy_owned_by_other(mc, stray[i], unit) then
+            stray[i].destroy()
+          end
         end
       end
     elseif rec and rec.name == CATCHER_NAME then
-      local mech = bus and bus.modules and bus.modules.mechanical
-      if mech and mech.set_external_source then
-        mech.set_external_source(unit, 0, 0)
-      end
-      local mc = get_mc(bus)
-      if mc and mc.active_catcher_pulses then
-        mc.active_catcher_pulses[unit] = nil
-      end
+      clear_catcher_pulse(rec, get_mc(bus), bus)
     end
   end,
 
   on_controls_changed = function(rec, _entity, _bus)
+    frame_cache = nil
     if rec and rec.custom then
       rec.custom.channel = sanitize_channel(rec.custom.channel)
     end
@@ -1277,40 +1810,32 @@ return {
             deliver_pod(pod, mc, tick, bus)
           end
         end
+        pulses = mc.active_catcher_pulses
+        has_pulses = (pulses ~= nil and next(pulses) ~= nil)
       end
     end
 
-    -- 2. Terminate expired catcher kinetic recovery pulses on exact tick for strict <45% conservation
+    -- 2. Step Joule-budgeted catcher kinetic recovery pulses aligned to exact mechanical update ticks
     if has_pulses then
-      local done = nil
+      local mech_interval = get_mech_interval()
+      local er = bus and bus.storage and bus.storage.get()
+      local last_mech_tick = er and er.mechanical and er.mechanical.last_sim_tick
+      local active_units = {}
       for cunit in pairs(pulses) do
+        active_units[#active_units + 1] = cunit
+      end
+      table.sort(active_units)
+      for i = 1, #active_units do
+        local cunit = active_units[i]
         local crec = mc.units and mc.units[cunit]
         if not (crec and crec.entity and crec.entity.valid) then
-          done = done or {}
-          done[#done + 1] = cunit
-        else
-          local c = crec.custom
-          if not (c and c.pulse_end_tick) or tick >= c.pulse_end_tick then
-            done = done or {}
-            done[#done + 1] = cunit
-          end
-        end
-      end
-      if done then
-        local mech = bus and bus.modules and bus.modules.mechanical
-        for i = 1, #done do
-          local cunit = done[i]
           pulses[cunit] = nil
-          local crec = mc.units and mc.units[cunit]
-          if crec and crec.custom then
-            crec.custom.kinetic_reserve_j = 0
-            crec.custom.pulse_power_w = 0
-            crec.custom.pulse_tau_nm = 0
-            crec.custom.pulse_end_tick = nil
-          end
+          local mech = bus and bus.modules and bus.modules.mechanical
           if mech and mech.set_external_source then
             mech.set_external_source(cunit, 0, 0)
           end
+        else
+          step_catcher_pulse_on_tick(crec, tick, mc, bus, mech_interval, last_mech_tick)
         end
       end
     end
@@ -1346,6 +1871,7 @@ return {
   on_gui_action = function(rec, action_id, _player, value, _bus)
     local c = rec.custom
     local ch = sanitize_channel(c.channel)
+    frame_cache = nil
     if action_id == "channel_next" then
       c.channel = (ch % MAX_CHANNEL) + 1
       return true
@@ -1408,7 +1934,6 @@ return {
           end
         end
       end
-      -- Local range halo around launcher
       primitives[#primitives + 1] = {
         type = "circle",
         target = pos,
@@ -1418,7 +1943,6 @@ return {
         filled = false
       }
     elseif entity.name == CATCHER_NAME then
-      -- Highlight paired same-channel launchers pointing to this catcher
       local launcher_units = mc.by_name and mc.by_name[LAUNCHER_NAME]
       if launcher_units then
         local shown = 0

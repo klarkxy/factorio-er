@@ -161,7 +161,7 @@ end
 function M.setup(surface, assert_true, tlog)
   rigs = { surface = surface }
 
-  clear_rect(surface, OX - 12, OY - 10, OX + 170, OY + 150)
+  clear_rect(surface, OX - 12, OY - 10, OX + 196, OY + 150)
   clear_rect(surface, math.floor(DX) - 16, math.floor(DY) - 16, math.floor(DX) + 18, math.floor(DY) + 38)
   clear_rect(surface, math.floor(EX) - 10, math.floor(EY) - 10, math.floor(EX) + 10, math.floor(EY) + 10)
 
@@ -206,14 +206,24 @@ function M.setup(surface, assert_true, tlog)
   local ex_floor = place(surface, { name = "er-bucket-wheel-excavator", position = { OX + 12.5, OY + 14.5 }, direction = N }, assert_true)
   local ex_floor_chest = place(surface, { name = "steel-chest", position = { OX + 12.5, OY + 10.5 } }, assert_true)
 
-  -- 1B: Full Multi-Physics Synergy (High-torque shaft + 2:1 gearbox + flywheel + dual fans + lubricant)
+  -- 1B: Full Multi-Physics Synergy (High-torque shaft + 2:1 gearbox + flywheel + dual fans + finite lubricant tank)
   seed_ore(OX + 42.5, OY + 14.5)
   local ex_full = place(surface, { name = "er-bucket-wheel-excavator", position = { OX + 42.5, OY + 14.5 }, direction = N }, assert_true)
   local ex_full_chest = place(surface, { name = "steel-chest", position = { OX + 42.5, OY + 10.5 } }, assert_true)
   spawn_high_torque_drive(surface, OX + 38.5, OY + 14.5, assert_true)
-  spawn_inf_pipe(surface, OX + 43.5, OY + 18.5, "lubricant", 25, "supply", assert_true)
+  place(surface, { name = "pipe", position = { OX + 43.5, OY + 18.5 } }, assert_true)
+  -- storage-tank (3x3, N) has ports at NW (-1,-1) and SE (+1,+1); placing at (44.5, 20.5) aligns NW port (43.5, 19.5) with pipe (43.5, 18.5)
+  local ex_lube_tank = place(surface, { name = "storage-tank", position = { OX + 44.5, OY + 20.5 }, direction = N }, assert_true)
+  ex_lube_tank.add_fluid(1, { name = "lubricant", amount = 20000, temperature = 25 })
   local ex_fan1 = place(surface, { name = "er-electric-fan", position = { OX + 47.0, OY + 14.0 }, direction = W }, assert_true)
   local ex_fan2 = place(surface, { name = "er-electric-fan", position = { OX + 47.0, OY + 16.0 }, direction = W }, assert_true)
+
+  -- 1C: Unpowered Excavator Zero-Shaft-Drain Regression (outside substation reach, driven by 15 N*m windmill)
+  seed_ore(OX + 185.5, OY + 14.5)
+  local ex_unpow = place(surface, { name = "er-bucket-wheel-excavator", position = { OX + 185.5, OY + 14.5 }, direction = N }, assert_true)
+  ex_unpow.energy = 0
+  place(surface, { name = "steel-chest", position = { OX + 185.5, OY + 10.5 } }, assert_true)
+  place(surface, { name = "er-windmill", position = { OX + 180.5, OY + 14.5 }, direction = N }, assert_true)
 
   -- ==========================================================================
   -- CORE #2: Deep-Crust Borehole Core (Barren Floor vs Full Synergy + BOP)
@@ -234,7 +244,10 @@ function M.setup(surface, assert_true, tlog)
   spawn_inf_pipe(surface, OX + 38.5, OY + 46.5, "er-thermal-coolant", -50, "supply", assert_true)
   spawn_inf_pipe(surface, OX + 42.5, OY + 50.5, "water", 15, "supply", assert_true)
   spawn_inf_pipe(surface, OX + 46.5, OY + 46.5, "er-thermal-coolant", 260, "void", assert_true)
-  spawn_inf_pipe(surface, OX + 41.5, OY + 42.5, "steam", 350, "void", assert_true)
+  -- Retain up to 50% steam in output pipe so 350 C co-product steam is strictly non-empty while never stalling
+  local bh_full_steam_pipe = place(surface, { name = "pipe", position = { OX + 41.5, OY + 42.5 } }, assert_true)
+  local bh_full_steam_sink = place(surface, { name = "infinity-pipe", position = { OX + 41.5, OY + 41.5 } }, assert_true)
+  bh_full_steam_sink.set_infinity_pipe_filter({ name = "steam", percentage = 0.5, mode = "at-most" })
   local bh_full_acid_drain = spawn_inf_pipe(surface, OX + 43.5, OY + 42.5, "er-acid-effluent", 15, "void", assert_true)
   -- Connect West upper shaft port {-3, -1} cleanly around West coolant pipe
   place(surface, { name = "er-shaft", position = { OX + 38.5, OY + 45.5 } }, assert_true)
@@ -266,8 +279,8 @@ function M.setup(surface, assert_true, tlog)
   spawn_inf_pipe(surface, OX + 36.5, OY + 71.5, "er-thermal-coolant", 15, "supply", assert_true)
   spawn_inf_pipe(surface, OX + 40.5, OY + 71.5, "er-thermal-coolant", -80, "void", assert_true)
   spawn_inf_pipe(surface, OX + 40.5, OY + 73.5, "er-thermal-coolant", 200, "void", assert_true)
-  -- Adjacent T5 heat export pipes (isolated from each other so T5 probe tests >1100 C cleanly)
-  local fu_pipe_cold = place(surface, { name = "er-heat-pipe", position = { OX + 41.5, OY + 80.5 } }, assert_true)
+  -- Adjacent T5 heat export targets: 5 MJ/C thermal storage block (continuous sink for conservation check) + T5 probe pipe
+  local fu_acc = place(surface, { name = "er-thermal-accumulator", position = { OX + 42.5, OY + 79.5 } }, assert_true)
   local fu_pipe_t5 = place(surface, { name = "er-heat-pipe", position = { OX + 35.5, OY + 82.5 } }, assert_true)
   fu_pipe_t5.temperature = 1080.0
 
@@ -378,15 +391,18 @@ function M.setup(surface, assert_true, tlog)
     ex_floor_chest = ex_floor_chest,
     ex_full = ex_full,
     ex_full_chest = ex_full_chest,
+    ex_lube_tank = ex_lube_tank,
+    ex_unpow = ex_unpow,
     ex_fan1 = ex_fan1,
     ex_fan2 = ex_fan2,
     bh_floor = bh_floor,
     bh_floor_steam = bh_floor_steam,
     bh_full = bh_full,
+    bh_full_steam_pipe = bh_full_steam_pipe,
     bh_full_acid_drain = bh_full_acid_drain,
     fu_base = fu_base,
     fu_opt = fu_opt,
-    fu_pipe_cold = fu_pipe_cold,
+    fu_acc = fu_acc,
     fu_pipe_t5 = fu_pipe_t5,
     fu_part = fu_part,
     fp_t4 = fp_t4,
@@ -491,10 +507,15 @@ function M.step(tick, assert_true, tlog)
       string.format("Core #1 Full Synergy: shaft+airflow+lubricant boosts rate (%.2fx vs %.2fx, mined=%d vs %d)",
         s1_fu and s1_fu.effective_mult or -1, s1_fl and s1_fl.effective_mult or -1, ex_fu_mined, ex_fl_mined))
 
+    -- #1 Unpowered excavator must not consume shaft torque or stall sibling prime mover
+    local unpow_dbg = remote.call(API, "get_mechanical_debug", rigs.ex_unpow.unit_number)
+    assert_true(unpow_dbg ~= nil and (unpow_dbg.tau_demand or 999) < 1.0 and (unpow_dbg.rpm or 0) >= 85.0,
+      string.format("Core #1 Unpowered Zero-Drain: unpowered excavator draws 0 shaft torque (tau=%.1f, rpm=%.1f)",
+        unpow_dbg and unpow_dbg.tau_demand or -1, unpow_dbg and unpow_dbg.rpm or -1))
+
     -- #2 Deep-Crust Borehole Core
     local s2_fl = remote.call(API, "get_megacore_state", rigs.bh_floor.unit_number)
     local s2_fu = remote.call(API, "get_megacore_state", rigs.bh_full.unit_number)
-    local bh_steam_f = rigs.bh_floor_steam.get_fluid(1)
     assert_true(s2_fl ~= nil and s2_fu ~= nil and s2_fu.effective_mult >= 1.80
       and s2_fu.effective_mult > s2_fl.effective_mult * 2.0,
       string.format("Core #2 Synergy: dual-shaft+cryo+laser spalling multiplies borehole output (%.2fx vs %.2fx)",
@@ -504,27 +525,56 @@ function M.step(tick, assert_true, tlog)
       string.format("Core #2 Optical Spalling: 4 MW laser cuts drill torque demand (%.0f N·m vs %.0f N·m)",
         s2_fu and s2_fu.custom and s2_fu.custom.target_tau or -1,
         s2_fl and s2_fl.custom and s2_fl.custom.target_tau or -1))
-    assert_true(bh_steam_f == nil or (bh_steam_f.temperature or 0) >= 345.0,
-      "Core #2 Co-Product Steam: borehole steam outlet stays at 350 C when present")
 
-    -- #5 Refactored Tokamak Fusion Reactor (3-Way Decoupling + T5 Heat Export)
+    -- #5 Refactored Tokamak Fusion Reactor (3-Way Decoupling + T5 Heat Export + Total Power Conservation)
     local s5_base = remote.call(API, "get_megacore_state", rigs.fu_base.unit_number)
     local s5_opt  = remote.call(API, "get_megacore_state", rigs.fu_opt.unit_number)
     local s5_part = remote.call(API, "get_megacore_state", rigs.fu_part.unit_number)
     assert_true(s5_base ~= nil and math.abs((s5_base.effective_mult or 0) - 1.0) <= 0.05,
       string.format("Core #5 Baseline Compat: pure -80 C fusion reactor stays at 1.00x (actual=%.2fx)",
         s5_base and s5_base.effective_mult or -1))
-    assert_true(s5_opt ~= nil and s5_opt.effective_mult >= 4.00,
-      string.format("Core #5 Optical Route: 20 T SC + optical ignition scales fusion >=4.0x (actual=%.2fx)",
+    assert_true(s5_opt ~= nil and s5_opt.effective_mult >= 4.00
+      and ((s5_opt.custom and s5_opt.custom.total_raw_mult) or s5_opt.raw_mult or 0) >= 5.40,
+      string.format("Core #5 Optical Route: 20 T SC + optical ignition reaches 5.50x budget (total=%.2fx, steam=%.2fx)",
+        (s5_opt and s5_opt.custom and s5_opt.custom.total_raw_mult) or (s5_opt and s5_opt.raw_mult) or -1,
         s5_opt and s5_opt.effective_mult or -1))
     assert_true(s5_part ~= nil and s5_part.effective_mult >= 4.00
       and (s5_part.custom.opt_irr or 0) < 1.0 and (s5_part.custom.beam_mev or 0) >= 450.0,
       string.format("Core #5 Particle Decoupling: 20 T SC + 500 MeV particle ring achieves >=4.0x with 0 optical (actual=%.2fx, MeV=%.0f)",
         s5_part and s5_part.effective_mult or -1,
         s5_part and s5_part.custom and s5_part.custom.beam_mev or -1))
-    assert_true(rigs.fu_pipe_cold.temperature > 50.0 and rigs.fu_pipe_t5.temperature >= 1100.0,
-      string.format("Core #5 T5 Blanket Export: adjacent heat pipes receive direct T5 heat (cold=%.1f C, t5=%.1f C)",
-        rigs.fu_pipe_cold.temperature, rigs.fu_pipe_t5.temperature))
+    local t5_w = (s5_opt and s5_opt.custom and s5_opt.custom.t5_export_w) or 0.0
+    local st_w = (s5_opt and s5_opt.custom and s5_opt.custom.steam_power_w) or 0.0
+    local tot_w = (s5_opt and s5_opt.custom and s5_opt.custom.total_fusion_w) or 320.1e6
+    assert_true(rigs.fu_acc.temperature > 18.0 and rigs.fu_pipe_t5.temperature >= 1100.0 and t5_w > 1.0e6,
+      string.format("Core #5 T5 Blanket Export: adjacent storage & pipe receive direct T5 heat (acc=%.1f C, t5=%.1f C, export=%.1f MW)",
+        rigs.fu_acc.temperature, rigs.fu_pipe_t5.temperature, t5_w / 1e6))
+    assert_true(st_w + t5_w <= tot_w + 1.0e5 and st_w < tot_w - 0.5e6,
+      string.format("Core #5 Energy Conservation: steam (%.1f MW) + T5 export (%.1f MW) = %.1f MW <= %.1f MW budget",
+        st_w / 1e6, t5_w / 1e6, (st_w + t5_w) / 1e6, tot_w / 1e6))
+
+    -- Non-localised remote get_entity_info must return plain strings (zero raw LocalisedString tables)
+    local raw_tbl_bad = {}
+    for ename, ent in pairs(M.get_inspectable_entities()) do
+      local info = remote.call(API, "get_entity_info", ent.unit_number)
+      if not info or type(info.status_text) ~= "string" then
+        raw_tbl_bad[#raw_tbl_bad + 1] = ename .. ":status"
+      end
+      for _, m in ipairs((info and info.metrics) or {}) do
+        if type(m.label) ~= "string" or type(m.value) ~= "string" then
+          raw_tbl_bad[#raw_tbl_bad + 1] = ename .. ":metric"
+          break
+        end
+      end
+      for _, b in ipairs((info and info.bottlenecks) or {}) do
+        if type(b) ~= "string" then
+          raw_tbl_bad[#raw_tbl_bad + 1] = ename .. ":tip"
+          break
+        end
+      end
+    end
+    assert_true(#raw_tbl_bad == 0,
+      "Remote get_entity_info returns plain English strings for all 6 Wave 1 cores (bad=" .. table.concat(raw_tbl_bad, ",") .. ")")
 
     -- #8 T5 Isothermal Forging Press (T4 vs T5 +40% prod & -35% torque softening)
     local s8_t4 = remote.call(API, "get_megacore_state", rigs.fp_t4.unit_number)
@@ -581,15 +631,31 @@ function M.step(tick, assert_true, tlog)
   end
 
   -- ==========================================================================
-  -- TICK 240: Verify 6 s / 4 s Initial Craft Completion on Core #2 & Core #8 T4
+  -- TICK 240: Verify 6 s / 4 s Initial Craft Completion, 350 C Steam & Same-Tick Force-Sync Guard
   -- ==========================================================================
   if tick == 240 then
     assert_true((rigs.bh_full.products_finished or 0) >= 1,
       string.format("Core #2 Barren Extraction: deep borehole extracts deep ores on barren grass (crafts=%d)",
         rigs.bh_full.products_finished or 0))
+    local bh_steam_f = rigs.bh_full_steam_pipe.get_fluid(1)
+    assert_true(bh_steam_f ~= nil and bh_steam_f.name == "steam" and (bh_steam_f.amount or 0) > 0.01 and (bh_steam_f.temperature or 0) >= 345.0,
+      string.format("Core #2 Co-Product Steam: borehole actually outputs 350 C steam (amt=%.2f, temp=%.1f C)",
+        bh_steam_f and bh_steam_f.amount or 0, bh_steam_f and bh_steam_f.temperature or 0))
     assert_true((rigs.fp_t4.products_finished or 0) >= 1,
       string.format("Core #8 T4 Production: 780 C press completes LDS forging without T5 bonus (crafts=%d)",
         rigs.fp_t4.products_finished or 0))
+
+    -- Same-tick repeated force_sync must not double-consume bearing lubricant
+    if (script.test_arg or "") == "megacores_wave1" and rigs.ex_lube_tank and rigs.ex_lube_tank.valid then
+      remote.call(API, "force_sync")
+      local f1 = rigs.ex_lube_tank.get_fluid(1)
+      local a1 = (f1 and f1.amount) or 0
+      remote.call(API, "force_sync")
+      local f2 = rigs.ex_lube_tank.get_fluid(1)
+      local a2 = (f2 and f2.amount) or 0
+      assert_true(a1 < 19999.0 and math.abs(a2 - a1) < 0.01,
+        string.format("Core #1 Same-Tick Force-Sync Guard: lube drawn then zero extra on same-tick sync (%.2f -> %.2f)", a1, a2))
+    end
     return false
   end
 
@@ -619,17 +685,27 @@ function M.step(tick, assert_true, tlog)
     assert_true(l_rem == 0 and c_got == 400 and (s13_b.custom.in_flight_count or 0) == 0,
       string.format("Core #13 100%% Conservation: 400 iron-plate delivered 1196 tiles losslessly (launcher=%d, catcher=%d)",
         l_rem, c_got))
-    assert_true(rec_j > 0 and rec_j < 0.50 * shot_j and (rigs.md_b_fw_energy_seen or 0) > 10000.0,
-      string.format("Core #13 Conserved Flywheel Recovery: recovered=%.2f MJ < 50%% of %.2f MJ shot (fw_peak=%.2f MJ)",
-        rec_j / 1e6, shot_j / 1e6, (rigs.md_b_fw_energy_seen or 0) / 1e6))
+    assert_true(rec_j > 0 and rec_j <= 0.45 * shot_j + 1.0
+      and (rigs.md_b_fw_energy_seen or 0) > 10000.0
+      and (rigs.md_b_fw_energy_seen or 0) <= 0.46 * shot_j,
+      string.format("Core #13 Conserved Flywheel Recovery: recovered=%.2f MJ & fw_peak=%.2f MJ <= 45%% of %.2f MJ shot",
+        rec_j / 1e6, (rigs.md_b_fw_energy_seen or 0) / 1e6, shot_j / 1e6))
 
     -- Arm Rig 5E: insert 200 copper-plate so pod departs on next Slot 22 (tick 682, arrives ~772)
     rigs.md_e_launcher.insert({ name = "copper-plate", count = 200 })
     return false
   end
 
-  -- Tick 710: Destroy Catcher E while Rig 5E's pod is in mid-flight!
+  -- Tick 710: Confirm pod is actually in mid-flight, THEN destroy Catcher E!
   if tick == 710 then
+    local s13_e = remote.call(API, "get_megacore_state", rigs.md_e_launcher.unit_number)
+    assert_true(s13_e ~= nil and (s13_e.custom.total_shots or 0) >= 1
+      and (s13_e.custom.in_flight_count or 0) >= 1
+      and rigs.md_e_launcher.get_item_count("copper-plate") == 0,
+      string.format("Core #13 Mid-Flight Armed: pod departed before catcher removal (shots=%d, inflight=%d, rem=%d)",
+        s13_e and s13_e.custom and s13_e.custom.total_shots or -1,
+        s13_e and s13_e.custom and s13_e.custom.in_flight_count or -1,
+        rigs.md_e_launcher.get_item_count("copper-plate")))
     if rigs.md_e_catcher and rigs.md_e_catcher.valid then
       rigs.md_e_catcher.destroy({ raise_destroy = true })
       rigs.md_e_catcher = nil
@@ -735,18 +811,18 @@ function M.step(tick, assert_true, tlog)
   end
 
   -- ==========================================================================
-  -- TICK 2360: Verify #13 Launcher D Auto-Recovered to NOMINAL & Resumed Firing
+  -- TICK 2370: Verify #13 Launcher D Auto-Recovered to NOMINAL & Actually Resumed Firing
   -- ==========================================================================
-  if tick == 2360 then
+  if tick == 2370 then
     if (script.test_arg or "") == "megacores_wave1" then
       remote.call(API, "force_sync")
     end
     local p13 = remote.call(API, "get_protection_state", rigs.md_d_launcher.unit_number)
     local s13_d = remote.call(API, "get_megacore_state", rigs.md_d_launcher.unit_number)
-    assert_true(p13 and (not p13.tripped) and p13.state == "nominal",
-      string.format("Core #13 Auto-Recovery: cleared rail-overheat to NOMINAL (u=%.2f, state=%s, shots=%d -> %d)",
-        p13 and p13.u or -1, tostring(p13 and p13.state), rigs.md_d_trip_shots,
-        s13_d and s13_d.custom and s13_d.custom.total_shots or -1))
+    local post_shots = (s13_d and s13_d.custom and s13_d.custom.total_shots) or 0
+    assert_true(p13 and (not p13.tripped) and p13.state == "nominal" and post_shots > rigs.md_d_trip_shots,
+      string.format("Core #13 Auto-Recovery: cleared rail-overheat to NOMINAL & resumed firing (u=%.2f, state=%s, shots=%d -> %d)",
+        p13 and p13.u or -1, tostring(p13 and p13.state), rigs.md_d_trip_shots, post_shots))
     if tlog then
       tlog("Wave 1 Megastructure Cores verification complete")
     end

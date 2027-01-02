@@ -538,11 +538,8 @@ end
 
 function M.on_configuration_changed()
   FLUID_PROP_CACHE = {}
-  -- Wave 1 migration: er-fusion-reactor is now exclusively managed by megastructure_cores/fusion_tokamak.lua
-  local cryo = get_cryo()
-  if type(cryo.fusion_reactors) == "table" then
-    cryo.fusion_reactors = {}
-  end
+  -- Note: legacy cryo.fusion_reactors entries are migrated (preserving was_running)
+  -- and cleared by megastructure_cores.lua so pre-Wave-1 saves keep quench protection.
 end
 
 function M.on_built(entity)

@@ -1451,7 +1451,7 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
-  if tick == 2370 then
+  if tick == 2380 then
     tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
     if state.failed then
       for i, f in ipairs(state.failures) do

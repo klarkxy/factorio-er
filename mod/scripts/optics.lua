@@ -2114,11 +2114,40 @@ function M.on_init()
   opt.dirty = true
 end
 
+function M.ensure_receiver(entity)
+  if not (entity and entity.valid and entity.unit_number and RECEIVERS[entity.name]) then
+    return false
+  end
+  local opt = get_opt()
+  local unit = entity.unit_number
+  if opt.receivers[unit] then
+    opt.receivers[unit].entity = entity
+    return false
+  end
+  opt.receivers[unit] = {
+    entity = entity,
+    name = entity.name,
+    watts = 0,
+    focus = 1.0,
+    irradiance = 0,
+    t_max = 15.0
+  }
+  opt.dirty = true
+  return true
+end
+
 function M.on_configuration_changed()
   local opt = get_opt()
   for _, rec in pairs(opt.heliostats) do sync_8way_visual(rec.entity, rec) end
   for _, rec in pairs(opt.nodes) do sync_8way_visual(rec.entity, rec) end
   for _, rec in pairs(opt.ug_couplers) do sync_8way_visual(rec.entity, rec) end
+  local er = bus and bus.storage and bus.storage.get()
+  for _, erec in pairs((er and er.entities) or {}) do
+    local ent = erec and erec.entity
+    if ent and ent.valid and RECEIVERS[ent.name] then
+      M.ensure_receiver(ent)
+    end
+  end
   opt.dirty = true
 end
 

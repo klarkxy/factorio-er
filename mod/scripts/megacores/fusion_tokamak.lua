@@ -1,16 +1,18 @@
 -- Factorio: Megastructures — Wave 1 Megastructure Core #5: Magnetic-Confinement Tokamak Fusion Reactor
 -- Runtime handler for `er-fusion-reactor` (5x5):
 --   1. Exact backward compatibility with Issue #36 saves & `nuclear_cryo_test.lua`:
---        - Pure -80 °C chilled coolant with zero external coils / beams -> exact 1.00x (58.2 MW).
+--        - Standard -80 °C chilled coolant with zero external coils / beams -> exact 1.00x (58.2 MW);
+--          minimum -20 °C cryo coolant threshold runs at 0.7375x (~42.9 MW) and scales up to 1.00x at -80 °C.
 --        - Cryo loss (< 5 units or > -20 °C), hot return blockage, or electric brownout (< 85%)
 --          triggers deterministic #35 `fusion-quench` / `fusion-restore-cryo` (15 s trip, 12 s auto-resume).
---   2. True multi-physics high-Q synergy up to 5.50x (320.1 MW @ 500 °C steam):
---        M = 0.65 + 0.35 * d_cryo + 4.50 * (0.55 * d_sc + 0.45 * d_aux)^1.25
+--   2. True multi-physics high-Q synergy up to 5.50x (320.1 MW total thermal budget):
+--        M_total = 0.65 + 0.35 * d_cryo + 4.50 * (0.55 * d_sc + 0.45 * d_aux)^1.25
 --        - `cryo_margin`: -20 °C -> 0.25, -50 °C -> 0.65, <= -80 °C -> 1.00
 --        - `sc_field`: true superconducting coils 4..20 T -> 0.0..1.0
 --        - `aux_heating`: max(optical irradiance / 8 MW, particle beam (MeV - 100) / 400 for >= 150 MeV)
---   3. Energy-conserving direct T5 blanket heat export (up to 40 MW * d_sc at <= 1150 °C)
---      into orthogonally adjacent `er-heat-pipe` / `er-thermal-accumulator` when d_sc >= 0.35 (>= 9.6 T).
+--   3. Strictly energy-conserving direct T5 blanket heat export (up to 40 MW * d_sc at <= 1150 °C)
+--      into orthogonally adjacent `er-heat-pipe` / `er-thermal-accumulator` when d_sc >= 0.35 (>= 9.6 T):
+--        steam_power_w + t5_export_w == total_fusion_w (exported T5 heat is deducted from steam rate!).
 
 local energy = require("scripts.util.energy")
 local protection = require("scripts.util.protection")
@@ -30,14 +32,17 @@ local PART_MIN_MEV         = 150.0   -- minimum particle beam energy for ignitio
 local PART_BASE_MEV        = 100.0
 local PART_SPAN_MEV        = 400.0   -- 500 MeV -> 1.0
 local T5_MIN_SC_NORM       = 0.35    -- >= 9.6 T superconducting field activates blanket heat export
-local T5_MAX_EXPORT_WATTS  = 40.0e6  -- up to 40 MW allocated from high-Q blanket into adjacent heat pipes
+local T5_MAX_EXPORT_WATTS  = 40.0e6  -- up to 40 MW diverted from high-Q blanket into adjacent heat pipes
 local T5_TEMP_CAP_C        = 1150.0  -- T5 ceiling (safely above 1100 °C T5 threshold, below 1200 °C pipe cap)
 local MAX_HEAT_DT_SEC      = 2.0
+local PIPE_CACHE_TTL_TICKS = 60      -- refresh 20-tile perimeter pipe cache at most once per second while exporting
 
 local HEAT_EXPORT_TARGETS = {
   ["er-heat-pipe"] = true,
   ["er-thermal-accumulator"] = true
 }
+
+local S = defines.entity_status
 
 local function clamp(v, lo, hi)
   if v < lo then return lo end
@@ -97,48 +102,72 @@ local function update_glow(rec, entity, active, raw_mult, d_sc, d_aux)
   end
 end
 
--- Find orthogonally touching er-heat-pipe / er-thermal-accumulator entities around the 5x5 reactor footprint.
-local function find_adjacent_heat_pipes(entity, bus)
+-- Scan only the 20 orthogonal perimeter tiles around the 5x5 reactor footprint (zero interior/corner scan).
+local function scan_perimeter_heat_pipes(entity, bus)
   local grid = bus and bus.grid
   local er = bus and bus.storage and bus.storage.get()
-  if not (grid and er and er.entities) then
+  if not (grid and grid.get_units_at_tile and er and er.entities) then
     return {}
   end
 
-  local unit = entity.unit_number
+  local sidx = entity.surface_index
+  local self_unit = entity.unit_number
   local x1, y1, x2, y2 = grid.entity_tile_bounds(entity)
-  local candidates = grid.get_units_in_rect(entity.surface_index, x1 - 1, y1 - 1, x2 + 1, y2 + 1)
+  local seen = {}
   local pipes = {}
 
-  for i = 1, #candidates do
-    local nu = candidates[i]
-    if nu ~= unit then
-      local erec = er.entities[nu]
-      local ent = erec and erec.entity
-      if ent and ent.valid and HEAT_EXPORT_TARGETS[erec.name] then
-        local b = erec.bounds
-        local bx1, by1, bx2, by2
-        if b then
-          bx1, by1, bx2, by2 = b.x1, b.y1, b.x2, b.y2
-        else
-          bx1, by1, bx2, by2 = grid.entity_tile_bounds(ent)
-        end
-        -- Strictly orthogonal adjacency (exclude diagonal-only corner touches)
-        local overlap_x = (bx1 <= x2) and (bx2 >= x1)
-        local overlap_y = (by1 <= y2) and (by2 >= y1)
-        local touch_x = (bx2 == x1 - 1) or (bx1 == x2 + 1)
-        local touch_y = (by2 == y1 - 1) or (by1 == y2 + 1)
-        if (overlap_x and touch_y) or (overlap_y and touch_x) then
+  local function collect_tile(tx, ty)
+    local cell = grid.get_units_at_tile(sidx, tx, ty)
+    if not cell then return end
+    for nu in pairs(cell) do
+      if nu ~= self_unit and not seen[nu] then
+        seen[nu] = true
+        local erec = er.entities[nu]
+        local ent = erec and erec.entity
+        if ent and ent.valid and HEAT_EXPORT_TARGETS[erec.name] then
           pipes[#pipes + 1] = ent
         end
       end
     end
   end
 
+  for tx = x1, x2 do
+    collect_tile(tx, y1 - 1)
+    collect_tile(tx, y2 + 1)
+  end
+  for ty = y1, y2 do
+    collect_tile(x1 - 1, ty)
+    collect_tile(x2 + 1, ty)
+  end
+
   return pipes
 end
 
-local function export_t5_blanket_heat(entity, pipes, budget_j, bus)
+local function get_cached_adjacent_pipes(rec, entity, tick, bus)
+  local custom = rec.custom
+  local cached = custom.cached_pipes
+  local scan_tick = custom.pipe_scan_tick
+  local need_scan = (cached == nil) or (scan_tick == nil) or ((tick - scan_tick) >= PIPE_CACHE_TTL_TICKS)
+
+  if not need_scan then
+    for i = 1, #cached do
+      local p = cached[i]
+      if not (p and p.valid) then
+        need_scan = true
+        break
+      end
+    end
+  end
+
+  if need_scan then
+    cached = scan_perimeter_heat_pipes(entity, bus)
+    custom.cached_pipes = cached
+    custom.pipe_scan_tick = tick
+  end
+  return cached
+end
+
+local function export_t5_blanket_heat(pipes, budget_j, bus)
   local thermal = bus and bus.modules and bus.modules.thermal
   if not (thermal and thermal.add_heat_joules) or budget_j <= 0 or #pipes == 0 then
     return 0.0
@@ -173,25 +202,47 @@ local function export_t5_blanket_heat(entity, pipes, budget_j, bus)
   return total_added
 end
 
-function M.on_built(rec, entity, _bus)
+function M.on_built(rec, entity, bus)
   local c = rec.custom
-  c.was_running = false
-  c.cryo_temp = 15.0
-  c.hot_amt = 0.0
+  local er = bus and bus.storage and bus.storage.get()
+  local old_cryo = er and er.cryogenics and er.cryogenics.fusion_reactors
+    and er.cryogenics.fusion_reactors[entity.unit_number]
+  local had_prior_run = (old_cryo ~= nil and old_cryo.was_running == true)
+    or (entity.get_recipe() ~= nil and ((entity.products_finished or 0) > 0 or (entity.crafting_progress or 0) > 0))
+
+  c.was_running = had_prior_run
+  c.cryo_temp = (old_cryo and old_cryo.cryo_temp) or 15.0
+  c.hot_amt = (old_cryo and old_cryo.hot_amt) or 0.0
   c.sc_tesla = 0.0
   c.opt_watts = 0.0
   c.opt_irr = 0.0
   c.beam_mev = 0.0
   c.beam_current = 0.0
   c.aux_route = "none"
+  c.total_raw_mult = M.floor_mult
+  c.steam_raw_mult = M.floor_mult
+  c.total_fusion_w = 0.0
+  c.steam_power_w = 0.0
   c.t5_export_w = 0.0
   c.t5_pipe_count = 0
+  c.cached_pipes = nil
+  c.pipe_scan_tick = nil
   c.last_heat_tick = (game and game.tick) or nil
   c.glow_light = nil
 end
 
+function M.on_rotated(rec, _entity, _prev_dir, _bus)
+  if rec and rec.custom then
+    rec.custom.cached_pipes = nil
+    rec.custom.pipe_scan_tick = nil
+  end
+end
+
 function M.on_removed(rec, _unit, _surface_index, _bounds, _event, _bus)
   clear_glow(rec)
+  if rec and rec.custom then
+    rec.custom.cached_pipes = nil
+  end
 end
 
 function M.evaluate(rec, tick, dt_ticks, bus)
@@ -261,17 +312,19 @@ function M.evaluate(rec, tick, dt_ticks, bus)
   end
 
   -- 4. Exact Anchor Synergy Formula (MEGASTRUCTURE_CORES.md §3.4):
-  --      Pure -80 °C baseline (d_cryo=1, d_sc=0, d_aux=0) -> exact 1.00x (58.2 MW)
-  --      Full 20 T SC + 8 MW optical or 500 MeV particle + -80 °C -> exact 5.50x (320.1 MW)
+  --      Standard -80 °C baseline (d_cryo=1, d_sc=0, d_aux=0) -> exact 1.00x (58.2 MW)
+  --      Minimum  -20 °C baseline (d_cryo=0.25) -> 0.7375x (42.9 MW)
+  --      Full 20 T SC + 8 MW optical or 500 MeV particle + -80 °C -> exact 5.50x (320.1 MW total)
   local aux_combo = clamp(0.55 * d_sc + 0.45 * d_aux, 0.0, 1.0)
-  local raw_mult = 0.65 + 0.35 * d_cryo + 4.50 * (aux_combo ^ 1.25)
-  local score = clamp((raw_mult - M.floor_mult) / (M.max_mult - M.floor_mult), 0.0, 1.0)
+  local total_raw_mult = 0.65 + 0.35 * d_cryo + 4.50 * (aux_combo ^ 1.25)
+  local score = clamp((total_raw_mult - M.floor_mult) / (M.max_mult - M.floor_mult), 0.0, 1.0)
 
   -- 5. Deterministic Issue #35 Confinement Protection (`fusion-quench` / `fusion-restore-cryo`)
   --    Preserves exact nuclear_cryo_test trip/recovery contract while scaling hot-buffer
   --    threshold safely for high-Q 5.50x throughput.
   local recipe = entity.get_recipe()
-  local is_working = (entity.status == defines.entity_status.working) or entity.is_crafting()
+  local status = entity.status
+  local is_working = (status == S.working) or entity.is_crafting()
   if is_working then
     custom.was_running = true
   elseif not recipe then
@@ -282,8 +335,8 @@ function M.evaluate(rec, tick, dt_ticks, bus)
   local engaged = custom.was_running or (prev_p ~= nil and ((prev_p.u or 0.0) > 0.001 or prev_p.tripped))
   local buf = entity.electric_buffer_size or 0.0
   local eratio = (buf > 0.0) and clamp((entity.energy or 0.0) / buf, 0.0, 1.0) or 1.0
-  local hot_thresh = math.max(36.0, 22.0 * math.max(1.0, raw_mult))
-  local hot_blocked = (entity.status == defines.entity_status.full_output and hot_amt >= 19.5) or (hot_amt >= hot_thresh)
+  local hot_thresh = math.max(36.0, 22.0 * math.max(1.0, total_raw_mult))
+  local hot_blocked = (status == S.full_output and hot_amt >= 19.5) or (hot_amt >= hot_thresh)
 
   local deficit = -1.0
   local reason_arg = nil
@@ -312,7 +365,7 @@ function M.evaluate(rec, tick, dt_ticks, bus)
     manage_disable = true
   }
 
-  -- 6. Direct T5 Blanket Heat Export (<= 1150 °C, up to 40 MW * d_sc) when high-field confinement active
+  -- 6. Strictly Conserved T5 Blanket Heat Export (<= 1150 °C, deducted from steam power budget!)
   local elapsed_ticks
   if custom.last_heat_tick ~= nil then
     elapsed_ticks = math.max(0, tick - custom.last_heat_tick)
@@ -326,23 +379,49 @@ function M.evaluate(rec, tick, dt_ticks, bus)
   local derate_est = (prev_p and prev_p.derate_mult) or 1.0
   local active_plasma = is_working and (not is_tripped) and cryo_ok
 
-  local adj_pipes = find_adjacent_heat_pipes(entity, bus)
-  custom.t5_pipe_count = #adj_pipes
-
-  if dt_sec > 0.0 then
-    if active_plasma and d_sc >= T5_MIN_SC_NORM and #adj_pipes > 0 then
-      local budget_w = T5_MAX_EXPORT_WATTS * d_sc * derate_est
-      local added_j = export_t5_blanket_heat(entity, adj_pipes, budget_w * dt_sec, bus)
-      custom.t5_export_w = added_j / dt_sec
-    else
-      custom.t5_export_w = 0.0
+  local pipe_count = 0
+  if active_plasma and d_sc >= T5_MIN_SC_NORM then
+    local adj_pipes = get_cached_adjacent_pipes(rec, entity, tick, bus)
+    pipe_count = #adj_pipes
+    if dt_sec > 0.0 then
+      if pipe_count > 0 then
+        local max_divert_w = math.max(0.0, (total_raw_mult - M.floor_mult) * BASE_STEAM_WATTS * derate_est)
+        local budget_w = math.min(T5_MAX_EXPORT_WATTS * d_sc * derate_est, max_divert_w)
+        local added_j = export_t5_blanket_heat(adj_pipes, budget_w * dt_sec, bus)
+        custom.t5_export_w = added_j / dt_sec
+      else
+        custom.t5_export_w = 0.0
+      end
+    end
+  else
+    custom.t5_export_w = 0.0
+    if custom.cached_pipes ~= nil then
+      pipe_count = #custom.cached_pipes
     end
   end
+  custom.t5_pipe_count = pipe_count
+
+  -- Energy conservation: deduct actual exported T5 blanket heat from steam crafting multiplier
+  -- so (steam_power_w + t5_export_w) == (BASE_STEAM_WATTS * total_raw_mult * derate_est) <= 320.1 MW!
+  local exported_w = custom.t5_export_w or 0.0
+  local steam_raw_mult = total_raw_mult
+  if active_plasma and exported_w > 0.0 and derate_est > 0.01 then
+    local diverted_mult = (exported_w / derate_est) / BASE_STEAM_WATTS
+    steam_raw_mult = math.max(M.floor_mult, total_raw_mult - diverted_mult)
+  end
+
+  local total_fusion_w = active_plasma and (BASE_STEAM_WATTS * total_raw_mult * derate_est) or 0.0
+  local est_steam_w = active_plasma and (BASE_STEAM_WATTS * steam_raw_mult * derate_est) or 0.0
+
+  custom.total_raw_mult = total_raw_mult
+  custom.steam_raw_mult = steam_raw_mult
+  custom.total_fusion_w = total_fusion_w
+  custom.steam_power_w = est_steam_w
 
   -- 7. Lightweight Plasma Confinement Glow (scales with Q-gain, extinguishes on quench/idle)
-  update_glow(rec, entity, active_plasma, raw_mult, d_sc, d_aux)
+  update_glow(rec, entity, active_plasma, total_raw_mult, d_sc, d_aux)
 
-  -- 8. Telemetry Dimensions, Metrics & Actionable Hints
+  -- 8. Telemetry Dimensions, Native Status, Localised Metrics & Actionable Hints
   local aux_text
   if d_opt > 0.05 and d_part > 0.05 then
     aux_text = string.format("%s + %.0f MeV", energy.format_watts(opt_irr), beam_mev)
@@ -358,7 +437,7 @@ function M.evaluate(rec, tick, dt_ticks, bus)
     {
       id = "cryo_margin",
       label_key = "dim-cryo-margin",
-      label_fallback = "Cryogenic Margin",
+      label_fallback = "Cryogenic Confinement Margin",
       weight = 0.25,
       norm = d_cryo,
       raw_value = cryo_temp,
@@ -368,7 +447,7 @@ function M.evaluate(rec, tick, dt_ticks, bus)
     {
       id = "sc_field",
       label_key = "dim-sc-field",
-      label_fallback = "Superconducting Field",
+      label_fallback = "Superconducting Magnetic Field",
       weight = 0.4125,
       norm = d_sc,
       raw_value = sc_tesla,
@@ -378,7 +457,7 @@ function M.evaluate(rec, tick, dt_ticks, bus)
     {
       id = "aux_heating",
       label_key = "dim-aux-heating",
-      label_fallback = "Auxiliary Ignition Beam",
+      label_fallback = "Auxiliary Ignition (Optical / Particle)",
       weight = 0.3375,
       norm = d_aux,
       raw_value = (d_part > d_opt) and beam_mev or opt_irr,
@@ -387,28 +466,78 @@ function M.evaluate(rec, tick, dt_ticks, bus)
     }
   }
 
-  local est_steam_w = is_tripped and 0.0 or (BASE_STEAM_WATTS * raw_mult * derate_est)
-  local t5_text
-  if d_sc < T5_MIN_SC_NORM then
-    t5_text = string.format("0 W (< 9.6 T)")
-  elseif #adj_pipes == 0 then
-    t5_text = string.format("0 W (0 pipes)")
+  local t5_val, t5_fallback
+  if not active_plasma then
+    t5_val = { "er-megacore.val-fusion-t5-idle" }
+    t5_fallback = "0 W (Standby)"
+  elseif d_sc < T5_MIN_SC_NORM then
+    t5_val = { "er-megacore.val-fusion-t5-low-field" }
+    t5_fallback = "0 W (< 9.6 T)"
+  elseif pipe_count == 0 then
+    t5_val = { "er-megacore.val-fusion-t5-no-pipes" }
+    t5_fallback = "0 W (0 pipes)"
   else
-    t5_text = string.format("%s (%d pipes <= 1150 °C)", energy.format_watts(custom.t5_export_w or 0.0), #adj_pipes)
+    local w_str = energy.format_watts(exported_w)
+    t5_val = { "er-megacore.val-fusion-t5-active", w_str, tostring(pipe_count) }
+    t5_fallback = string.format("%s (%d pipes, <=1150 °C)", w_str, pipe_count)
   end
 
   local extra_metrics = {
-    { label = { "er-megacore.metric-fusion-steam-mw" }, value = energy.format_watts(est_steam_w) },
-    { label = { "er-megacore.metric-fusion-t5-export" }, value = t5_text }
+    {
+      label = { "er-megacore.metric-fusion-steam-mw" },
+      label_fallback = "Steam Blanket Output",
+      value = energy.format_watts(est_steam_w),
+      value_fallback = energy.format_watts(est_steam_w)
+    },
+    {
+      label = { "er-megacore.metric-fusion-t5-export" },
+      label_fallback = "1150 °C Blanket Heat Export",
+      value = t5_val,
+      value_fallback = t5_fallback
+    }
   }
 
+  local custom_status_text = nil
+  local custom_status_fallback = nil
+  local status_level = nil
   local bottlenecks = {}
-  if d_sc < T5_MIN_SC_NORM then
-    bottlenecks[#bottlenecks + 1] = { "er-megacore.hint-fusion-sc-field" }
-  elseif d_aux < 0.50 then
-    bottlenecks[#bottlenecks + 1] = { "er-megacore.hint-fusion-aux-heating" }
-  elseif #adj_pipes == 0 then
-    bottlenecks[#bottlenecks + 1] = { "er-megacore.hint-fusion-t5-pipes" }
+
+  if (not is_working) and (not is_tripped) then
+    if status == S.no_recipe then
+      custom_status_text = { "er-megacore.status-fusion-no-recipe" }
+      custom_status_fallback = "Select fusion confinement recipe"
+      status_level = "warn"
+      bottlenecks[#bottlenecks + 1] = { "er-megacore.hint-fusion-select-recipe" }
+    elseif status == S.no_power or status == S.low_power then
+      custom_status_text = { "er-megacore.status-fusion-no-power" }
+      custom_status_fallback = "Low / No Confinement Power (10 MW)"
+      status_level = "error"
+      bottlenecks[#bottlenecks + 1] = { "er-megacore.hint-fusion-power" }
+    elseif status == S.full_output then
+      custom_status_text = { "er-megacore.status-fusion-output-full" }
+      custom_status_fallback = "Output Blocked (Steam / Hot Coolant)"
+      status_level = "error"
+      bottlenecks[#bottlenecks + 1] = { "er-megacore.hint-fusion-drain" }
+    elseif status == S.fluid_ingredient_shortage or status == S.no_ingredients or status == S.input_fluid_too_hot then
+      custom_status_text = { "er-megacore.status-fusion-fluid-shortage" }
+      custom_status_fallback = "Missing Brine / Water / Cryo Coolant"
+      status_level = "error"
+      bottlenecks[#bottlenecks + 1] = { "er-megacore.hint-fusion-feed" }
+    elseif status == S.disabled_by_control_behavior then
+      custom_status_text = { "er-megacore.status-circuit-off" }
+      custom_status_fallback = "Disabled by Circuit"
+      status_level = "warn"
+    end
+  end
+
+  if #bottlenecks == 0 then
+    if d_sc < T5_MIN_SC_NORM then
+      bottlenecks[#bottlenecks + 1] = { "er-megacore.hint-fusion-sc-field" }
+    elseif d_aux < 0.50 then
+      bottlenecks[#bottlenecks + 1] = { "er-megacore.hint-fusion-aux-heating" }
+    elseif pipe_count == 0 then
+      bottlenecks[#bottlenecks + 1] = { "er-megacore.hint-fusion-t5-pipes" }
+    end
   end
 
   return {
@@ -416,8 +545,11 @@ function M.evaluate(rec, tick, dt_ticks, bus)
     prod_bonus = 0.0,
     prot_opts = prot_opts,
     extra = {
-      override_raw_mult = raw_mult,
+      override_raw_mult = steam_raw_mult,
       override_score = score,
+      custom_status_text = custom_status_text,
+      custom_status_fallback = custom_status_fallback,
+      status_level = status_level,
       extra_metrics = extra_metrics,
       bottlenecks = bottlenecks
     }

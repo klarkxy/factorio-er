@@ -25,6 +25,22 @@ local DUST_TRIP_SCORE_MIN = 0.45
 local DUST_LOW_AIRFLOW = 0.35
 local DUST_RECOVER_AIRFLOW = 0.50
 
+-- Only draw bearing lubricant/water from dedicated fluid conduits/storage tanks
+-- (never siphon process fluids out of adjacent crafting/thermal machines).
+local FLUID_SUPPLY_TYPES = {
+  ["pipe"] = true,
+  ["pipe-to-ground"] = true,
+  ["storage-tank"] = true,
+  ["pump"] = true,
+  ["infinity-pipe"] = true
+}
+
+local EXCLUDED_TANK_NAMES = {
+  ["er-steam-engine"] = true,
+  ["er-high-pressure-turbine"] = true,
+  ["er-molten-pool"] = true
+}
+
 local S = defines.entity_status
 
 local function clamp(v, lo, hi)
@@ -68,9 +84,10 @@ local function take_box_fluid(ent, idx, amount, use_segment)
   return 0.0
 end
 
--- Sample bearing lubricant (preferred, 6/s -> 1.0) or cool water (<= 30 C, 20/s -> 0.65)
+-- Sample bearing lubricant (preferred, 6/s -> up to 1.0) or cool water (<= 30 C, 20/s -> up to 0.65)
 -- from adjacent South-edge {-1..1, +4} fluid pipes/tanks (rotated by entity.direction),
 -- plus the drill's own input_fluid_box if it holds lubricant or cool water (never touches sulfuric acid!).
+-- Scales continuously with actual consumed/available ratio so partial flow cannot grant 100% credit.
 local function sample_and_consume_bearing_fluid(entity, dt_sec, consume, bus)
   local grid = bus and bus.grid
   local surface = entity.surface
@@ -81,8 +98,9 @@ local function sample_and_consume_bearing_fluid(entity, dt_sec, consume, bus)
   local unit = entity.unit_number
   local pos = entity.position
   local dir = grid and grid.snap_cardinal(entity.direction) or entity.direction
-  local need_lube = LUBRICANT_RATE_PER_SEC * dt_sec
-  local need_water = WATER_RATE_PER_SEC * dt_sec
+  local eff_dt = consume and math.max(0.0, dt_sec or 0.0) or 0.5
+  local need_lube = LUBRICANT_RATE_PER_SEC * eff_dt
+  local need_water = WATER_RATE_PER_SEC * eff_dt
 
   local candidates = {}
   local seen_units = {}
@@ -100,6 +118,7 @@ local function sample_and_consume_bearing_fluid(entity, dt_sec, consume, bus)
   end
 
   -- 1. Scan the 3 rotated tiles immediately south of the 7x7 hull: local {-1..1, +4}
+  --    Strictly restrict to fluid transport/storage entities so adjacent machines are never siphoned.
   local rx1, ry1 = -1.45, 3.55
   local rx2, ry2 =  1.45, 4.45
   if grid and grid.rotate_offset then
@@ -114,7 +133,9 @@ local function sample_and_consume_bearing_fluid(entity, dt_sec, consume, bus)
   })
   for i = 1, #found do
     local nb = found[i]
-    if nb and nb.valid and nb.unit_number ~= unit then
+    if nb and nb.valid and nb.unit_number ~= unit
+      and FLUID_SUPPLY_TYPES[nb.type]
+      and not EXCLUDED_TANK_NAMES[nb.name] then
       add_candidate(nb)
     end
   end
@@ -132,12 +153,11 @@ local function sample_and_consume_bearing_fluid(entity, dt_sec, consume, bus)
       local f, use_seg = read_box_fluid(cand, idx)
       if f then
         local amt = f.amount or 0.0
-        if f.name == "lubricant" and amt >= (consume and (need_lube * 0.25) or 0.1) then
+        if f.name == "lubricant" and amt > 0.01 then
           if (not best_lube) or amt > best_lube.amount then
             best_lube = { entity = cand, idx = idx, use_seg = use_seg, amount = amt, temp = f.temperature or 15.0 }
           end
-        elseif f.name == "water" and (f.temperature or 15.0) <= WATER_MAX_TEMP_C
-          and amt >= (consume and (need_water * 0.25) or 0.1) then
+        elseif f.name == "water" and (f.temperature or 15.0) <= WATER_MAX_TEMP_C and amt > 0.01 then
           if (not best_water) or amt > best_water.amount then
             best_water = { entity = cand, idx = idx, use_seg = use_seg, amount = amt, temp = f.temperature or 15.0 }
           end
@@ -146,29 +166,66 @@ local function sample_and_consume_bearing_fluid(entity, dt_sec, consume, bus)
     end
   end
 
-  if best_lube then
-    if consume then
+  local lube_pot = (best_lube and need_lube > 1e-6)
+    and clamp(best_lube.amount / need_lube, 0.0, 1.0) * 1.0 or 0.0
+  local water_pot = (best_water and need_water > 1e-6)
+    and clamp(best_water.amount / need_water, 0.0, 1.0) * 0.65 or 0.0
+
+  if best_lube and lube_pot >= water_pot and lube_pot > 0.0 then
+    if consume and need_lube > 1e-6 then
       local taken = take_box_fluid(best_lube.entity, best_lube.idx, need_lube, best_lube.use_seg)
-      if taken >= need_lube * 0.25 then
-        return 1.0, "lubricant", taken / math.max(0.05, dt_sec)
+      local ratio = clamp(taken / need_lube, 0.0, 1.0)
+      if ratio > 0.001 then
+        return 1.0 * ratio, "lubricant", taken / math.max(1.0 / 60.0, eff_dt)
       end
     else
-      return 1.0, "lubricant", LUBRICANT_RATE_PER_SEC
+      return lube_pot, "lubricant", LUBRICANT_RATE_PER_SEC * lube_pot
     end
   end
 
-  if best_water then
-    if consume then
+  if best_water and water_pot > 0.0 then
+    if consume and need_water > 1e-6 then
       local taken = take_box_fluid(best_water.entity, best_water.idx, need_water, best_water.use_seg)
-      if taken >= need_water * 0.25 then
-        return 0.65, "water", taken / math.max(0.05, dt_sec)
+      local ratio = clamp(taken / need_water, 0.0, 1.0)
+      if ratio > 0.001 then
+        return 0.65 * ratio, "water", taken / math.max(1.0 / 60.0, eff_dt)
       end
     else
-      return 0.65, "water", WATER_RATE_PER_SEC
+      return water_pot, "water", WATER_RATE_PER_SEC * (water_pot / 0.65)
     end
   end
 
   return 0.0, "none", 0.0
+end
+
+-- True when the excavator's shaft network still has an active or standby prime mover
+-- (e.g. a dedicated steam/combustion/motor source that idled only because tripping paused this sole load).
+local function has_potential_shaft_drive(unit, bus)
+  local mechanical = bus and bus.modules and bus.modules.mechanical
+  if not (mechanical and mechanical.get_network_info) then return false end
+  local net = mechanical.get_network_info(unit)
+  if not net or net.gear_conflict then return false end
+  if (net.root_rpm or 0) > 0.5 or (net.tau_avail or 0) > 0.5 or (net.potential_steam_rpm or 0) > 0.5 then
+    return true
+  end
+  local sources = net.sources
+  if type(sources) == "table" and #sources > 0 then
+    local mech = bus.storage and bus.storage.get().mechanical
+    local mech_nodes = mech and mech.nodes
+    if mech_nodes then
+      for i = 1, #sources do
+        local sn = mech_nodes[sources[i]]
+        if sn and (
+          (sn.potential_tau or 0) > 0.5
+          or (sn.last_tau_out or 0) > 0.5
+          or (sn.kind == "motor" and sn.entity and sn.entity.valid and (sn.entity.energy or 0) > 1000.0)
+        ) then
+          return true
+        end
+      end
+    end
+  end
+  return false
 end
 
 return {
@@ -178,17 +235,20 @@ return {
   curve_gamma  = 1.25,
 
   on_built = function(rec, _entity, _bus)
-    rec.custom.built_tick = (game and game.tick) or 0
+    local now = (game and game.tick) or 0
+    rec.custom.built_tick = now
+    rec.custom.last_lube_tick = now
     rec.custom.hard_rock = false
     rec.custom.target_tau = BASE_TAU_NM
     rec.custom.lube_mode = "none"
+    rec.custom.last_d_lube = nil
+    rec.custom.trip_d_mech = 0.0
     rec.custom.was_mining = false
   end,
 
   evaluate = function(rec, tick, dt_ticks, bus)
     local entity = rec.entity
     local unit = rec.unit_number
-    local dt_sec = math.max(0.05, (dt_ticks or 30) / 60.0)
     local custom = rec.custom
 
     local built_tick = custom.built_tick or 0
@@ -227,11 +287,45 @@ return {
       airflow = math.max(0.0, pneu.get_entity_airflow(entity) or 0.0)
     end
 
-    -- Sample & consume adjacent bearing coolant / lubricant
-    local d_lube, lube_mode, lube_rate = sample_and_consume_bearing_fluid(entity, dt_sec, is_mining, bus)
+    -- Sample & consume adjacent bearing coolant / lubricant using true elapsed ticks
+    -- so repeated same-tick force_sync() calls never double-drain fluid.
+    local elapsed_ticks
+    if custom.last_lube_tick ~= nil then
+      elapsed_ticks = math.max(0, tick - custom.last_lube_tick)
+    else
+      elapsed_ticks = math.max(0, dt_ticks or 0)
+    end
+
+    local d_lube, lube_mode, lube_rate
+    if is_mining then
+      if elapsed_ticks > 0 then
+        local consume_dt_sec = math.min(2.0, elapsed_ticks / 60.0)
+        d_lube, lube_mode, lube_rate = sample_and_consume_bearing_fluid(entity, consume_dt_sec, true, bus)
+        custom.last_lube_tick = tick
+        custom.last_d_lube = d_lube
+        custom.lube_mode = lube_mode
+        custom.lube_rate = lube_rate
+      elseif custom.last_d_lube ~= nil then
+        d_lube = custom.last_d_lube
+        lube_mode = custom.lube_mode or "none"
+        lube_rate = custom.lube_rate or 0.0
+      else
+        d_lube, lube_mode, lube_rate = sample_and_consume_bearing_fluid(entity, 0.5, false, bus)
+        custom.last_lube_tick = tick
+        custom.last_d_lube = d_lube
+      end
+    else
+      d_lube, lube_mode, lube_rate = sample_and_consume_bearing_fluid(entity, 0.5, false, bus)
+      custom.last_lube_tick = tick
+      custom.last_d_lube = d_lube
+    end
 
     local d_mech = clamp((rpm / TARGET_RPM) * alpha, 0.0, 1.0)
     local d_air  = clamp(airflow / TARGET_AIRFLOW, 0.0, 1.0)
+
+    if not is_tripped then
+      custom.trip_d_mech = d_mech
+    end
 
     local score = clamp(0.45 * d_mech + 0.30 * d_air + 0.25 * d_lube, 0.0, 1.0)
 
@@ -246,8 +340,15 @@ return {
     -- #35 Deterministic Dust-Clog Protection (0 HP loss, auto-recovery)
     local deficit = -1.0
     if is_tripped then
-      -- Remain latched until dust-suppression airflow >= 0.50 OR load stepped back below 0.45
-      if score >= DUST_TRIP_SCORE_MIN - 1e-6 and airflow < DUST_RECOVER_AIRFLOW then
+      -- If a dedicated prime mover (e.g. steam/combustion/motor without flywheel) idled only because
+      -- tripping unloaded it, retain pre-trip shaft drive credit so the core does not oscillate back on
+      -- without restoring airflow >= 0.50 or actually disconnecting/powering down the shaft drive.
+      local effective_d_mech = d_mech
+      if has_potential_shaft_drive(unit, bus) then
+        effective_d_mech = math.max(d_mech, custom.trip_d_mech or 0.0)
+      end
+      local trip_hold_score = clamp(0.45 * effective_d_mech + 0.30 * d_air + 0.25 * d_lube, 0.0, 1.0)
+      if trip_hold_score >= DUST_TRIP_SCORE_MIN - 1e-6 and airflow < DUST_RECOVER_AIRFLOW then
         deficit = 0.25
       else
         deficit = -1.0

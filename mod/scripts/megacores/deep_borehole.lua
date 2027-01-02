@@ -131,7 +131,9 @@ end
 
 -- Compute effective fill ratio in [0, 1] accounting for BOTH physical fluidbox capacity
 -- and Factorio 2.1's native 2x-batch assembler output stall ceiling.
-local function compute_outlet_fill(entity, box_idx, batch_amt, is_full_output)
+-- Does NOT artificially bump half-full boxes on generic full_output (which may be caused
+-- by backed-up steam or solid ore/slag outputs rather than coolant/acid backpressure).
+local function compute_outlet_fill(entity, box_idx, batch_amt)
   local fc = entity.fluids_count or 0
   if fc < box_idx then return 0.0, 0.0 end
   local f = entity.get_fluid(box_idx)
@@ -139,9 +141,6 @@ local function compute_outlet_fill(entity, box_idx, batch_amt, is_full_output)
   local cap = entity.get_fluid_capacity(box_idx) or 400.0
   local stall_cap = math.min(cap, math.max(batch_amt * 2.0, 40.0))
   local fill = math.max(amt / math.max(1.0, cap), amt / math.max(1.0, stall_cap))
-  if is_full_output and amt >= batch_amt * 0.95 then
-    fill = math.max(fill, 0.95)
-  end
   return clamp(fill, 0.0, 1.0), amt
 end
 
@@ -215,9 +214,8 @@ return {
 
     -- 4. Inspect hot coolant return (box 3) & mandatory acid slurry outlet (box 5) backpressure
     local hot_batch, acid_batch = get_recipe_output_batches(recipe)
-    local is_full_out = (st == S.full_output)
-    local hot_fill, hot_amt   = compute_outlet_fill(entity, 3, hot_batch, is_full_out)
-    local acid_fill, acid_amt = compute_outlet_fill(entity, 5, acid_batch, is_full_out)
+    local hot_fill, hot_amt   = compute_outlet_fill(entity, 3, hot_batch)
+    local acid_fill, acid_amt = compute_outlet_fill(entity, 5, acid_batch)
     local max_fill = math.max(hot_fill, acid_fill)
 
     local laser_overheat = (irradiance_w >= LASER_OVERHEAT_IRRADIANCE_W)
@@ -241,7 +239,7 @@ return {
     sync_wellhead_glow(rec, entity, irradiance_w, d_opt, is_tripped)
 
     -- 5. #35 Deterministic Blowout-Preventer Protection (0 HP loss, auto-recovery)
-    local engaged = is_working or custom.was_running or is_full_out
+    local engaged = is_working or custom.was_running
       or (max_fill >= BACKPRESSURE_TRIP_FILL) or laser_overheat
       or (prev_p and ((prev_p.u or 0) > 0.001 or is_tripped))
     local deficit = -1.0

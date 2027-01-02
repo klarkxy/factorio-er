@@ -135,7 +135,7 @@ return {
   --   prot_opts  = { deficit, k_up, k_down, reason_key, recovery_key, reason_arg, manage_disable } | nil
   --   extra      = { skip_local_effect = bool, custom_status_text = ..., bottlenecks = { ... } }
   evaluate     = function(rec, tick, dt_ticks, bus) end,
-  -- 可选：每 tick 钩子（仅当处理器声明 needs_tick = true 且存在活跃异步状态如弹道在途时调用）
+  -- 可选：每 tick 钩子（框架每 tick 调用声明 needs_tick = true 的处理器；处理器无活跃异步状态如在途弹舱/回收脉冲时须 O(1) 早退）
   on_tick      = function(tick, mc, bus) end,
   -- 可选：左侧面板操作按钮、点击回调与选中叠加层
   get_actions  = function(rec, localised, bus) return nil end,
@@ -153,7 +153,7 @@ return {
    - `2 thermal → 3 metallurgy → 6 chemistry → 9 cryogenics → 12 electromagnetism → 15 control_elements → 18 optics → 21 highenergy`；
    - **`22 megastructure_cores`** ← 此时全 7 个物理域已完成本轮结算，核心读取到的 RPM/扭矩、温度、气流、深冷、超导磁场、激光辐照与粒子束 MeV **全部为同周期新鲜值**；
    - `23 endgame → 25 motion → 27 transport → 29 control_elements` ← 仅 7 tick 后 `er-sensor-bridge` 即把更新后的 `#35` 应力 `signal-S` 推给电路网络！
-3. `on_tick(tick)`：`megastructure_cores.on_tick(tick)` 在 `next(mc.in_flight_pods) == nil` 时 O(1) 立即返回，稳态零额外 tick 开销。
+3. `on_tick(tick)`：`megastructure_cores.on_tick(tick)` 调用所有 `needs_tick = true` 处理器；各处理器在无活跃在途弹舱与无活跃飞轮回收脉冲时 O(1) 立即返回，稳态零额外 tick 开销。
 4. 远程测试接口（`control.lua` `remote.add_interface("engineering_revolution", ...)`）：
    - 新增 `get_megacore_state(unit_number)`：返回纯数据快照 `{ name, score, floor_mult, max_mult, raw_mult, effective_mult, dims, custom, protection = protection.get_snapshot(unit_number) }`；
    - `force_sync()` 自动沿 `processes` 顺序同步执行 `megastructure_cores.update(tick, 30)` 一次。
@@ -166,7 +166,7 @@ return {
 - **`pneumatic.lua`**：将 `er-bucket-wheel-excavator`、`er-forging-press`、`er-mass-driver-launcher` 加入 `POROUS_NAMES`（`tau_occ = 0.55`），使开放鼓风/风扇羽流自然穿透并读取真实气流强度；排除隐藏实体 `er-mass-driver-power`。
 - **`optics.lua`**：将 `er-deep-crust-borehole` 与 `er-fusion-reactor` 加入 `RECEIVERS` 并标记 `EXTERNAL_MANAGED_RECEIVERS`——光学追迹器照常渲染光束终止并累计 `watts / focus / irradiance` 供 `get_received_beam(unit)` 读取，但**不覆写其 `local_effect` 且不将其视为光学毁伤障碍**；排除 `er-mass-driver-power`。
 - **`highenergy.lua`**：将 `er-fusion-reactor` 加入 `ACCEL_NAMES` 作为 `"target"` 并标记 `EXTERNAL_MANAGED_TARGETS`——500 MeV 粒子环引出束流自然命中聚变堆并通过 `get_target_beam(unit)` 暴露 `(mev, current, ring_id)`，不干扰聚变堆自身配方与 `local_effect`。
-- **`cryogenics.lua`**：移除 `cryogenics.lua` 中对 `er-fusion-reactor` 的旧版 5 管开关循环与 `get_inspector_data` 分支（保留 `cryo.fusion_reactors` 容错清理以平滑迁移旧存档），将 `er-fusion-reactor` 完整交由 `megacores/fusion_tokamak.lua` 统一接管。
+- **`cryogenics.lua`**：移除 `cryogenics.lua` 中对 `er-fusion-reactor` 的旧版 5 管开关循环、保护与 `get_inspector_data` 分支（保留旧档 `was_running` 迁移与 `cryo.fusion_reactors` 容错清理），将 `er-fusion-reactor` 及其 `fusion-quench` 保护完整交由 `megacores/fusion_tokamak.lua` 统一接管。
 - **`protection.lua`**：新增 `M.register_messages(reasons, recoveries)` 或直接注册 Wave 1 原因/恢复键：
   - `excavator-dust-clog` / `excavator-restore-air-lube`
   - `borehole-blowout-preventer` / `borehole-clear-return-cool`
@@ -194,12 +194,12 @@ return {
 | #13 | `er-mass-driver-launcher` & `er-mass-driver-catcher` | 电磁质量弹射炮 / Electromagnetic Mass Driver (发射塔 & 接收井) | `container` (+隐藏 `EEI`) & `container` | `5×7` & `5×5` | `er-megacore-mass-driver` (Rank 11, `MAFHE`) | 射程 `350→3200` 格 · 载荷 `4→24` 组 · 间隔 `25s→4s` | `mass-driver-rail-overheat` |
 
 > **科技树 DAG 与 `[CORE]` 守恒验证**：
-> - 4 个新增科技全部位于 Rank 10–11，且 `is_core = false`，绝不被 `er-launch-complex` 依赖（22 节点 `[CORE]` 零改动）；
-> - 每个新增科技消耗的卡片代码均严格存在于其 `prerequisites` 祖先中：
+> - 4 个新增科技全部位于 Rank 10–11，且 `is_core = false`（科技目录总计 63 节点），绝不被 `er-launch-complex` 依赖（22 节点 `[CORE]` 零改动）；
+> - 每个新增科技消耗的卡片代码及建造原料均严格存在于其 `prerequisites` 祖先中：
 >   - `er-megacore-excavation`（`MATF`）前置 `{ "er-industrial-electronics", "er-continuous-metallurgy" }` → 祖先含 `M,A,T,F,H,E`；
->   - `er-megacore-deep-drilling`（`MATFEO`）前置 `{ "er-cryogenic-engineering", "er-industrial-optics", "er-vacuum-metallurgy" }` → 祖先含 `M,A,T,F,E,O`；
+>   - `er-megacore-deep-drilling`（`MATFEO`）前置 `{ "er-cryogenic-engineering", "er-industrial-optics", "er-vacuum-metallurgy", "er-industrial-electronics" }` → 祖先含 `M,A,T,F,E,O` 及 `processing-unit`；
 >   - `er-megacore-isothermal-forging`（`MATEO`）前置 `{ "er-vacuum-metallurgy", "er-industrial-optics" }` → 祖先含 `M,A,T,E,O`；
->   - `er-megacore-mass-driver`（`MAFHE`）前置 `{ "er-superconductivity", "er-aviation-logistics" }` → 祖先含 `M,A,T,F,H,E`。
+>   - `er-megacore-mass-driver`（`MAFHE`）前置 `{ "er-superconductivity", "er-aviation-logistics", "er-vacuum-metallurgy", "er-flywheel-storage" }` → 祖先含 `M,A,T,F,H,E` 及 `er-titanium-alloy`/`er-flywheel`。
 > - 副产物处置 Rank 约束：`#2` 产出 `er-slag`（处置 Rank 1）与 `er-acid-effluent`（处置 Rank 5），科技 Rank 11 ≥ 5，100% 满足 `audit.lua` 硬不变量。
 
 ---
@@ -212,7 +212,7 @@ return {
   - `mining_speed = 20.0`（`0.15×` 兜底 = `3.0/s` ≈ 6 台基础矿机；`2.50×` 满载 = `50.0/s` ≈ 50–60 台矿机）；
   - `vector_to_place_result = {0, -3.85}`（北向主卸料溜槽，天然支持直卸钢箱/多机械臂缓冲/货车车厢）；
   - `energy_source = { type = "electric", usage_priority = "secondary-input", emissions_per_minute = { pollution = 36 } }`，`energy_usage = "2.5MW"`；
-  - `input_fluid_box`（南口 `{0, 3}`，可选接入 `water` 或 `lubricant` 冷却润滑；支持需要流体的矿脉如铀矿，也可在常规矿脉上额外采样流体盒作为轴承润滑冷媒！注意：为避免影响 Factorio 原生 `mining-drill` 对硫酸采铀的流体过滤，使用 `input_fluid_box` 且在运行时对常规矿脉无流体需求时通过南侧相邻管道/储罐或本体流体盒探测水/润滑油——更清晰方案：**本体声明 `input_fluid_box` 供常规采矿液，同时 `bucket_wheel.lua` 扫描紧邻南缘 `{-1..1, +4}` 的管道/储罐内的 `lubricant` 或 `water`（消耗 10/s 或 20/s），确保采铀（硫酸）与润滑冷却互不冲突！**）；
+  - `input_fluid_box`（南口 `{0, 3}`，可选接入 `water` 或 `lubricant` 冷却润滑；支持需要流体的矿脉如铀矿，也可在常规矿脉上额外采样流体盒作为轴承润滑冷媒！注意：为避免影响 Factorio 原生 `mining-drill` 对硫酸采铀的流体过滤，使用 `input_fluid_box` 且在运行时对常规矿脉无流体需求时通过南侧相邻管道/储罐或本体流体盒探测水/润滑油——更清晰方案：**本体声明 `input_fluid_box` 供常规采矿液，同时 `bucket_wheel.lua` 扫描紧邻南缘 `{-1..1, +4}` 的管道/储罐内的 `lubricant` 或 `water`（消耗 6/s 或 20/s），确保采铀（硫酸）与润滑冷却互不冲突！**）；
   - `module_slots = 4`，`allowed_module_categories` 含 `er-mod-cat-bearing`、`er-mod-cat-tooling`。
 - **机械与物理接口（北向基准）**：
   - **主轴（刚性贯通）**：西 `{-3, 0}` & 东 `{3, 0}`（`mechanical.lua`: `role = "consumer", kind = "megacore"`, 基础 `tau = 160 N·m`；每 360 tick（6 s）进入 120 tick（2 s）硬岩层扭矩冲击 `tau = 260 N·m`，通过 `set_dynamic_load` 写入，倒逼玩家配置 `er-gearbox` 2:1 + `er-flywheel` 吸收负载尖峰！）；
@@ -252,8 +252,8 @@ return {
   - `cryo_cooling`（权重 `0.30`）：载冷剂入温 `T_in` 映射：`+15°C → 0.25`，`0°C → 0.65`，`<= -40°C → 1.0`；
   - `optical_spalling`（权重 `0.30`）：`clamp(irradiance_w / 4.0e6, 0, 1)`（无激光时为 `0`，依然可运转）。
 - **`#35` 保护触发与恢复**：
-  - 触发：运行时回流热载冷剂盒或酸性泥浆盒填充 `>= 90%`（憋压），或开启强激光破岩（`irradiance_w >= 1.5e6`）但载冷剂入温 `> 5°C`（井口热失控），`k_up = 1/15`，`reason_key = "borehole-blowout-preventer"`；
-  - 恢复：疏通 `er-acid-effluent` / 热载冷剂出口（`< 70%`）与 `er-slag` 排渣，或恢复低温载冷剂，`k_down = 0.75/12` 自动解封重启。
+  - 触发：运行时回流热载冷剂盒或酸性泥浆盒相对有效憋停上限（`min(fluidbox_cap, max(2 × batch, 40))`）填充 `>= 90%`（憋压），或开启强激光破岩（`irradiance_w >= 1.5e6`）但载冷剂入温 `> 5°C`（井口热失控），`k_up = 1/15`，`reason_key = "borehole-blowout-preventer"`；
+  - 恢复：疏通 `er-acid-effluent` / 热载冷剂出口（相对有效上限 `< 70%`）与 `er-slag` 排渣，或恢复低温载冷剂，`k_down = 0.75/12` 自动解封重启。
 - **建造配方**（`er-megacore-deep-drilling`，900× `MATFEO`）：`er-titanium-alloy (120)` + `er-tungsten-carbide (80)` + `er-precision-frame (150)` + `er-optical-glass (40)` + `processing-unit (80)`。
 - **动态视觉规格**：7×7 高耸四脚钢构深井钻塔，中心巨型转盘与螺旋钻杆高速旋转下探（24 帧），侧壁铜冷管与防喷器结构分明；激光入射时由运行时轻量光晕标示破岩井口。
 
@@ -287,7 +287,7 @@ return {
   - `crafting_categories = { "er-isothermal-forging" }`，`crafting_speed = 1.0`，`energy_usage = "12MW"`；
   - `energy_source = { type = "heat", max_temperature = 1200, specific_heat = "6MJ", max_transfer = "60MW", min_working_temperature = 750, default_temperature = 15, minimum_glow_temperature = 500, connections = { {-1,-2,N}, {1,-2,N}, {-1,2,S}, {1,2,S} } }`；
   - `fluid_boxes`（2 个熔融金属输入口，支持双液直锻）：
-    1. Input #1（西偏北 `{-2, -1}` & 东偏北 `{2, -1}` `input-output` 贯通熔融干线）：`er-molten-steel` / `er-molten-iron`
+    1. Input #1（西偏北 `{-2, -1}` & 东偏北 `{2, -1}` `input-output` 贯通熔融干线）：`er-molten-steel`
     2. Input #2（西偏南 `{-2, 1}` & 东偏南 `{2, 1}` `input-output` 贯通副液线）：`er-molten-copper`
   - `module_slots = 4`，`allowed_module_categories` 含 `er-mod-cat-bearing`、`er-mod-cat-tooling`、`er-mod-cat-thermal`、`er-mod-cat-metrology`。
 - **机械冲击轴与开放气流**：
@@ -360,9 +360,9 @@ return {
   - `pack_works.py` 将动画帧以 **8 列**拼表并强校验 `max(im.size) <= 4096`、`unique == frames`、`activity["changed"] >= 15`、`median_step >= 3`（保证 32 px/tile 正常缩放无 Alt-Mode 清晰可读！）；
   - 对于 `5×5`（`span = 8`, `512×512`）、`7×7`（`span = 10`, `640×640`）和 `5×7`（`span = 10`, `640×640`）巨构模型：**裁剪后的 `motion` 动画层宽度必须 `<= 512 px`**（`512 × 8 = 4096 px`），即大型固定基座放入 `body`（`Static`），核心运动机构（斗轮悬臂、钻杆转盘、重锤压头、加速环/缓冲机构）集中在 `motion` 层且水平包络 `<= 512 px`！
 - **模型注册（`tools/art/blender/works_models.py`）**：
-  - `"bucket-wheel-excavator"`: `Model("megacores", "bucket_wheel_excavator", width=7, variants=4, ports=((1,0,"shaft"),(3,0,"shaft"),(2,0,"water")), frames=24, moving_shadow=True)`
-  - `"deep-crust-borehole"`: `Model("megacores", "deep_crust_borehole", width=7, variants=1, ports=((3,-1,"shaft"),(3,1,"shaft"),(1,-1,"shaft"),(1,1,"shaft"),(3,0,"water"),(2,0,"water"),(1,0,"out"),(0,-1,"out"),(0,1,"out")), frames=24)`
-  - `"forging-press"`: `Model("megacores", "forging_press", width=5, variants=1, ports=((3,0,"shaft"),(1,0,"shaft"),(0,-1,"heat"),(0,1,"heat"),(2,-1,"heat"),(2,1,"heat"),(3,-1,"in"),(1,-1,"in"),(3,1,"in"),(1,1,"in")), frames=24)`
+  - `"bucket-wheel-excavator"`: `Model("megacores", "bucket_wheel_excavator", width=7, variants=4, ports=((1,0,"shaft"),(3,0,"shaft"),(2,0,"water"),(0,0,"chute")), frames=24, moving_shadow=True)`
+  - `"deep-crust-borehole"`: `Model("megacores", "deep_crust_borehole", width=7, variants=4, ports=((3,-1,"shaft"),(3,1,"shaft"),(1,-1,"shaft"),(1,1,"shaft"),(3,0,"water"),(2,0,"water"),(1,0,"out"),(0,-1,"out"),(0,1,"out")), frames=24)`
+  - `"forging-press"`: `Model("megacores", "forging_press", width=5, variants=2, ports=((3,0,"shaft"),(1,0,"shaft"),(0,-1,"heat"),(0,1,"heat"),(2,-1,"heat"),(2,1,"heat"),(3,-1,"in"),(1,-1,"in"),(3,1,"in"),(1,1,"in")), frames=24)`
   - `"mass-driver-launcher"`: `Model("megacores", "mass_driver_launcher", width=5, height=7, variants=1, frames=0)`（`container` 静态底座 + 脉冲蓄能/齐射由 `rendering` 动态光环与弹道驱动）
   - `"mass-driver-catcher"`: `Model("megacores", "mass_driver_catcher", width=5, variants=1, ports=((3,0,"shaft"),(1,0,"shaft")), frames=0)`（`container` 静态接收井 + 落锁缓冲蒸汽与飞轮旋转由 `rendering` 动态特效驱动）
   - 注：`fusion-reactor` 已在 `works_advanced.py` / `works_models.py` 存在，Wave 1 直接复用其 5×5 模型。
@@ -376,18 +376,19 @@ return {
 
 #### 阶段 B：64×64 物品图标（`mod/graphics/industry-art/`）
 - 在 `tools/art/industry_megacores.py` 编写 5 个 `@icon("<entity-id>")` 模型，并在 `tools/art/industry_render.py` 顶部导入 `import industry_megacores`；
-- 渲染并打包安装，然后在 `mod/prototypes/industry_art.lua` 的 `buildings` 表绑定 5 个实体类型：
+- 渲染并打包安装（全量 `--install` 需完整 raw 目录；增量新增时先单独渲染新增目标并对单张调用 `industry_pack` 处理后写入 `mod/graphics/industry-art/` 再跑 `--check`），然后在 `mod/prototypes/industry_art.lua` 的 `buildings` 表绑定 5 个实体类型：
   ```powershell
   & $BLENDER -b --factory-startup --python-exit-code 1 -P tools/art/industry_render.py -- --out H:\Temp\factorio-er\mega-icons-raw --targets er-bucket-wheel-excavator,er-deep-crust-borehole,er-forging-press,er-mass-driver-launcher,er-mass-driver-catcher
-  python -B tools/art/industry_pack.py --raw H:\Temp\factorio-er\mega-icons-raw --install
+  # 全量打包（需完整 raw 目录）：python -B tools/art/industry_pack.py --raw H:\Temp\factorio-er\mega-icons-raw --install
+  python -B tools/art/industry_pack.py --check
   ```
 
 #### 阶段 C：256×256 科技插画（`mod/graphics/research-art/`）与清单刷新
 - 在 `tools/art/research_megacores.py` 编写 4 个 `@subject("<tech-id>")` 模型（`er-megacore-excavation`、`er-megacore-deep-drilling`、`er-megacore-isothermal-forging`、`er-megacore-mass-driver`），并在 `tools/art/research_render.py` 顶部导入 `import research_megacores`；
-- 渲染、打包并刷新图标清单与全量一致性门禁：
+- 渲染、打包（全量 `--pack` 需完整 raw 目录；增量新增时对单张调用 `research_check.prepare()` 写入 `mod/graphics/research-art/`）并刷新图标清单与全量一致性门禁：
   ```powershell
   & $BLENDER -b --factory-startup --python-exit-code 1 -P tools/art/research_render.py -- --out H:\Temp\factorio-er\mega-tech-raw --targets er-megacore-excavation,er-megacore-deep-drilling,er-megacore-isothermal-forging,er-megacore-mass-driver
-  python -B tools/art/research_check.py --pack H:\Temp\factorio-er\mega-tech-raw
+  # 全量打包（需完整 raw 目录）：python -B tools/art/research_check.py --pack H:\Temp\factorio-er\mega-tech-raw
   python -B tools/build_sprites.py --refresh-icon-manifest
   python -B tools/art/industry_pack.py --check
   python -B tools/art/research_check.py
