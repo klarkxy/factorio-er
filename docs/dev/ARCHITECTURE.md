@@ -142,7 +142,7 @@ Use `bus.modules` for calls within the mod. A module supplies a record only for 
 
 | Provider | Calls and units |
 | --- | --- |
-| Mechanical | `get_machine_rpm(unit)`, `get_shaft_state(unit)`, `get_network_info(unit)`, `set_external_source(unit, rpm0, tau)`, `set_external_rpm_source(unit, rpm)`, `set_generator_rpm_demand(unit, rpm)`, `set_dynamic_load(unit, tau)`, `get_generator_allocated_rpm(unit)` |
+| Mechanical | `get_machine_rpm(unit)`, `get_shaft_state(unit)`, `get_network_info(unit)`, `set_external_source(unit, rpm0, tau)`, `set_generator_rpm_demand(unit, rpm)`, `set_dynamic_load(unit, tau)`, `get_generator_allocated_rpm(unit)` |
 | Pneumatic | `get_airflow_at(surface_index, tx, ty)` samples a tile. `get_entity_airflow(entity)` / `get_airflow_at_entity(entity)` returns `(strength, blocker)`. `get_wind_coupling_boost(windmill)` returns `(torque_nm, gain_w, air)` bounded by `<= 0.525 * P_in`. |
 | Thermal and defense | `thermal.add_heat_joules(entity, joules, max_temp_override)` returns accepted joules; `thermal.get_temp_tier(temp_c)` classifies `90/165/350/750/1100 °C`. `defense.on_extra_fuel(entity, joules)` meters extra combustion emissions. |
 | Cryogenics | `is_entity_cooled(entity)` returns a boolean and °C. Coils also check active cooling. |
@@ -251,7 +251,7 @@ The GUI asks `get_inspector_data(unit, true)` for localized text, checking resea
 | `set_control_element_config(unit, cfg)` | Applies `er-controls`-compatible configuration fields to a tracked control/instrumentation entity and refreshes its output immediately. |
 | `control_element_action(unit, action_id)` | Invokes a zero-code left-panel operator action on a tracked control/instrumentation entity. |
 | `get_player_ui_state(player_index)` | Diagnostic focus, pinning, native tooltip preference and engineering field ownership for the selected target. |
-| `set_player_inspector_mode(player_index, mode)` | Updates `er-inspector-mode` (`hover`, `open` or `off`) for a valid player from inside the owning mod context. |
+| `set_player_inspector_mode(player_index, mode)` | Updates `er-inspector-mode` (`native`, `open`, `hover` or `off`) for a valid player from inside the owning mod context. |
 | `get_protection_state(unit)` | Returns a plain snapshot of `u`, `stability_pct`, `stress_pct`, `state` (`nominal`/`warning`/`derated`/`tripped`/`recovering`), `tripped`, `derate_mult`, `trip_count`, `recovery_pct`, `eta_sec`, `reason_key` and `recovery_key`. |
 | `step_protection_unit(unit, opts)` | Steps the shared deterministic protection state machine on tracked entity `unit` and returns its updated snapshot. |
 | `rescan()` | Re-runs registry entity pruning and surface discovery across all active surfaces. |

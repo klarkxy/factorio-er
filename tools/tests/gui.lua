@@ -232,10 +232,23 @@ local function shared_rows()
   tooltip.changed(ui, shaft.unit_number, sample)
   check(shaft.get_tooltip_field(other).value == "Keep" and #shaft.get_tooltip_fields() == 3,
     "Updating readings overwrote a reused field ID")
+  local rec_ids = ui.inspector_tooltips[shaft.unit_number].ids
+  local slot1, slot2 = rec_ids[1], rec_ids[2]
+  shaft.clear_tooltip_field(slot1)
+  local other2 = shaft.set_tooltip_field{name="Private row 2", value="Takeover"}
+  shaft.clear_tooltip_field(slot2)
+  tooltip.changed(ui, shaft.unit_number, sample)
+  check(shaft.get_tooltip_field(other).value == "Keep"
+    and shaft.get_tooltip_field(other2).value == "Takeover"
+    and #shaft.get_tooltip_fields() == 4
+    and rec_ids[1] ~= rec_ids[2],
+    "Replacing an earlier field while freeing a later ID aliased or dropped an engineering row")
   tooltip.release(ui, 2, second)
-  check(not next(ui.inspector_tooltips) and #shaft.get_tooltip_fields() == 1 and shaft.get_tooltip_field(other),
+  check(not next(ui.inspector_tooltips) and #shaft.get_tooltip_fields() == 2
+    and shaft.get_tooltip_field(other) and shaft.get_tooltip_field(other2),
     "Last viewer failed to remove exactly the engineering fields")
   shaft.clear_tooltip_field(other)
+  shaft.clear_tooltip_field(other2)
 end
 
 local function manual_details()

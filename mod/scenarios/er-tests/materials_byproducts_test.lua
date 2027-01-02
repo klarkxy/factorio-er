@@ -92,9 +92,21 @@ function M.run_static_audit(assert_true, tlog)
   -- 1A. Verify 4 disposal/reclamation buildings (incinerator unlocks at Rank 1 <= all byproduct producers)
   local inc = prototypes.entity["er-solid-incinerator"]
   local inc_rec = prototypes.recipe["er-solid-incinerator"]
+  local inc_build_count = 0
+  for _, rproto in pairs(prototypes.recipe) do
+    if not rproto.hidden then
+      for _, prod in ipairs(rproto.products or {}) do
+        if prod.type == "item" and prod.name == "er-solid-incinerator" then
+          inc_build_count = inc_build_count + 1
+          break
+        end
+      end
+    end
+  end
   assert_true(inc ~= nil and inc.type == "assembling-machine" and inc.burner_prototype ~= nil
-    and inc_rec ~= nil and not inc_rec.hidden,
-    "PR-2c: er-solid-incinerator (2x2 burner) registered with one visible construction recipe")
+    and inc_rec ~= nil and not inc_rec.hidden and inc_build_count == 1,
+    string.format("PR-2c: er-solid-incinerator (2x2 burner) registered with one visible construction recipe (found %d)",
+      inc_build_count))
 
   local flare = prototypes.entity["er-flare-stack"]
   local evap = prototypes.entity["er-effluent-evaporator"]

@@ -232,10 +232,14 @@ function M.apply(merged, retired, planetary_packs)
     require_parent(techs, "artillery", "er-modular-artillery")
     require_parent(techs, "personal-roboport-mk2-equipment", "er-exosuit-engineering")
   end
-  local military = techs["military-2"].effects
-  military[#military + 1] = { type = "unlock-recipe", recipe = "er-brass-magazine" }
-  if mods.quality then
-    local effects = techs["quality-module"].effects
+  if techs["military-2"] then
+    local military = techs["military-2"].effects or {}
+    techs["military-2"].effects = military
+    military[#military + 1] = { type = "unlock-recipe", recipe = "er-brass-magazine" }
+  end
+  if mods.quality and techs["quality-module"] then
+    local effects = techs["quality-module"].effects or {}
+    techs["quality-module"].effects = effects
     effects[#effects + 1] = { type = "unlock-recipe", recipe = "er-mod-precision-metrology" }
   end
 

@@ -121,8 +121,27 @@ local function publish(record, rows)
     if owned(entity, ids[i]) then entity.clear_tooltip_field(ids[i]) end
     ids[i] = nil
   end
+  -- Snapshot owned slots before allocating any new IDs. If another mod replaced
+  -- an earlier slot and deleted a later one, allocating a fresh ID for row 1
+  -- can reuse the freed later ID; checking ownership lazily would mistake it
+  -- for our old row and alias both slots to the same ID.
+  local existing, used = {}, {}
+  for i = 1, #rows do
+    local id = ids[i]
+    if id and not used[id] then
+      local field = owned(entity, id)
+      if field then
+        existing[i] = field
+        used[id] = true
+      else
+        ids[i] = nil
+      end
+    else
+      ids[i] = nil
+    end
+  end
   for i, row in ipairs(rows) do
-    local old = owned(entity, ids[i])
+    local old = existing[i]
     if not old or old.order ~= row.order or not same_text(old.name, row.name) or not same_text(old.value, row.value) then
       row.id = old and old.id
       ids[i] = entity.set_tooltip_field(row)

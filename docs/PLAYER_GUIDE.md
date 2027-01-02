@@ -122,4 +122,4 @@ $dest = Read-Host '新试玩目录的完整路径'
 
 ## 继续查阅
 
-[设备排障](REFERENCE.md) · [防务与污染](DEFENSE.md) · [工程装甲](ARMOR.md) · [可选委托](PROJECTS.md) · [科研用量与历史推算](BALANCE.md)
+[设备排障](REFERENCE.md) · [防务与污染](DEFENSE.md) · [工程装甲](ARMOR.md) · [可选委托](PROJECTS.md) · [首发科研与工业成本](BALANCE.md)

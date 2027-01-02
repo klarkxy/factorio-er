@@ -9,8 +9,10 @@ manifests. --check compares the installed set to the models and Lua bindings.
 """
 import argparse
 import json
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
@@ -257,8 +259,6 @@ def main():
     output = ART if args.install or args.check else args.preview / "packed"
     if args.preview:
         args.preview.mkdir(parents=True, exist_ok=True)
-    if args.raw:
-        output.mkdir(parents=True, exist_ok=True)
     if args.check and not partial:
         disk = {path.stem for path in ART.glob("*.png")}
         if disk != set(names):
@@ -267,22 +267,37 @@ def main():
         for path in args.dump or ():
             verify_dump(path, ids)
     images, entries = {}, icon_manifest.entries("industry", names)
-    for name in names:
-        size = entries["industry-"+name]["width"]
-        path = output / (name+".png")
-        if args.raw:
-            pack(args.raw / path.name, path, size)
-        validate_png(path, size, size)
-        with Image.open(path) as image:
-            images[name] = image.copy()
+    if args.raw:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=output.parent, prefix=".industry-pack-") as stage_dir:
+            stage = Path(stage_dir)
+            for name in names:
+                size = entries["industry-"+name]["width"]
+                path = stage / (name+".png")
+                pack(args.raw / path.name, path, size)
+                validate_png(path, size, size)
+                with Image.open(path) as image:
+                    images[name] = image.copy()
+            if len({im.tobytes() for im in images.values()}) != len(names):
+                raise ValueError("Identical raster used for multiple industry icons")
+            output.mkdir(parents=True, exist_ok=True)
+            for name in names:
+                os.replace(stage / (name+".png"), output / (name+".png"))
+    else:
+        for name in names:
+            size = entries["industry-"+name]["width"]
+            path = output / (name+".png")
+            validate_png(path, size, size)
+            with Image.open(path) as image:
+                images[name] = image.copy()
+            if args.verify_raw:
+                expected = prepare(args.verify_raw / path.name, size)
+                if images[name].tobytes() != expected.tobytes():
+                    raise ValueError(f"Installed pixels differ from the source render: {name}")
         if args.verify_raw:
-            expected = prepare(args.verify_raw / path.name, size)
-            if images[name].tobytes() != expected.tobytes():
-                raise ValueError(f"Installed pixels differ from the source render: {name}")
-    if args.verify_raw:
-        print(f"[industry] {len(names)} pixel matches from {args.verify_raw}")
-    if len({im.tobytes() for im in images.values()}) != len(names):
-        raise ValueError("Identical raster used for multiple industry icons")
+            print(f"[industry] {len(names)} pixel matches from {args.verify_raw}")
+        if len({im.tobytes() for im in images.values()}) != len(names):
+            raise ValueError("Identical raster used for multiple industry icons")
     groups = {n: images[n] for n in TABS if n in images}
     groups.update({n: i for n, i in images.items() if n.startswith("tab-")})
     items = {n: i for n, i in images.items() if n not in groups}

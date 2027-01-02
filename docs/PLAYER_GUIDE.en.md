@@ -124,4 +124,4 @@ By default only the base game and Factorio: Megastructures are enabled. Append `
 
 ## Further help
 
-[Troubleshooting](REFERENCE.en.md) · [Defense and pollution](DEFENSE.en.md) · [Armor and equipment](ARMOR.en.md) · [Optional tenders](PROJECTS.en.md) · [en.md) · [Research costs and historical estimates](BALANCE.en.md)
+[Troubleshooting](REFERENCE.en.md) · [Defense and pollution](DEFENSE.en.md) · [Armor and equipment](ARMOR.en.md) · [Optional tenders](PROJECTS.en.md) · [Launch research and industrial costs](BALANCE.en.md)
