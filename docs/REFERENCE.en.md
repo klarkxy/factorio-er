@@ -189,7 +189,7 @@ Stuck at 100 MeV? Check the **superconducting field** at every bend. Each corner
 
 </details>
 
-## Launch complex and tenders
+## Launch complex and commissions
 
 <details>
 <summary>Stages are arriving at the launch pad, so why is integration held or paused?</summary>
@@ -223,6 +223,6 @@ With Quality enabled, mixed hoppers support machines such as mechanical assemble
 <details>
 <summary>Both quotas are full. Why hasn’t the next batch started?</summary>
 
-Read the outstanding equipment check. Each batch needs a fresh reading from your team on the signing surface. Moving old stock adds no production. Precision bids also cap overproduction, including goods made by other workshops. Use the wrench to reopen [Engineering tenders](PROJECTS.en.md) and check the targets.
+Read the outstanding equipment check. Each batch needs a fresh reading from your team on the signing surface. Moving old stock adds no production. Precision commissions also cap overproduction, including goods made by other workshops. Use the wrench to reopen [Engineering Commissions](PROJECTS.en.md) and check the targets.
 
 </details>

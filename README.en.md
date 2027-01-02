@@ -18,7 +18,7 @@ Quality, Elevated Rails and Space Age are optional. **Start a new map. This buil
 
 ## Guides
 
-[Player guide](docs/PLAYER_GUIDE.en.md) · [Troubleshooting](docs/REFERENCE.en.md) · [Defense and pollution](docs/DEFENSE.en.md) · [Engineering armor](docs/ARMOR.en.md) · [Optional tenders](docs/PROJECTS.en.md)
+[Player guide](docs/PLAYER_GUIDE.en.md) · [Troubleshooting](docs/REFERENCE.en.md) · [Defense and pollution](docs/DEFENSE.en.md) · [Engineering armor](docs/ARMOR.en.md) · [Optional commissions](docs/PROJECTS.en.md)
 
 [Research and industrial costs](docs/BALANCE.en.md) · [Research progression](docs/dev/PROGRESSION.md)
 

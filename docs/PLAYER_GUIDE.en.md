@@ -52,7 +52,7 @@ Hover to read the native right-hand status, production and engineering values. P
 | Cards present, research idle | Verify every required card and the shaft speed. Statistics from the last minute cover your team on this surface across all qualities |
 | Protective trip | Restore power, cooling or reflux as indicated and watch the recovery reading. Keep heat and byproduct outlets working |
 
-After electrification the wrench opens [Engineering tenders](PROJECTS.en.md). One contract can run per team. Closing the panel leaves its clock running. You keep the goods and can skip tenders entirely.
+After electrification the wrench opens [Engineering Commissions](PROJECTS.en.md). One commission can run per team. Closing the panel leaves its clock running. You keep the goods and can skip commissions entirely.
 
 ## Launch complex
 
@@ -76,7 +76,7 @@ Go to **Singleplayer → New game → Mod scenarios** and select **Factorio: Meg
 Exit vehicles and remote view, then pick a stop in the **Workshop guide** at the top left. Select the same stop again to return.
 
 - **Wind-powered opening.** Follow the shaft from the turbine to the drill. Trace fuel to the firebox and ore to the smelter. Compare the readings at the source and the machine.
-- **Stop 6 · Launch complex.** Follow stages out of the assembly bay and propellant out of the tower. Watch launch control authorize the pad, then compare the launch count before and after liftoff. Stay for the next rocket. If assembly stalls, check [control, stage and propellant supply](REFERENCE.en.md#launch-complex-and-tenders).
+- **Stop 6 · Launch complex.** Follow stages out of the assembly bay and propellant out of the tower. Watch launch control authorize the pad, then compare the launch count before and after liftoff. Stay for the next rocket. If assembly stalls, check [control, stage and propellant supply](REFERENCE.en.md#launch-complex-and-commissions).
 - **Other workshops.** Open and close the clutch at the shaft demonstration. In the defense area, add exhaust to test scrubbing. Targets appear only on request.
 
 ## Installation paths
@@ -124,4 +124,4 @@ By default only the base game and Factorio: Megastructures are enabled. Append `
 
 ## Further help
 
-[Troubleshooting](REFERENCE.en.md) · [Defense and pollution](DEFENSE.en.md) · [Armor and equipment](ARMOR.en.md) · [Optional tenders](PROJECTS.en.md) · [Launch research and industrial costs](BALANCE.en.md)
+[Troubleshooting](REFERENCE.en.md) · [Defense and pollution](DEFENSE.en.md) · [Armor and equipment](ARMOR.en.md) · [Optional commissions](PROJECTS.en.md) · [Launch research and industrial costs](BALANCE.en.md)

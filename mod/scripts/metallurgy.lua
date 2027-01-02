@@ -420,9 +420,9 @@ function M.get_inspector_data(unit_number, localised)
       local fuel_empty = (not fuel_inv or fuel_inv.is_empty()) and (not e.burner or (e.burner.remaining_burning_fuel or 0) <= 0)
       if fuel_empty then
         level = "warn"
-        hint = "Insert chemical fuel (coal, wood, peat, or solid fuel) to incinerate solid byproducts."
+        hint = T("incinerator-fuel", "Insert wood, coal, peat, or solid fuel to incinerate solid byproducts.")
       elseif st == S.no_recipe then
-        hint = "Select a solid byproduct disposal recipe (slag, tailings, ash, bio-waste, or excess ore/stone)."
+        hint = T("incinerator-recipe", "Select a solid disposal recipe (slag, tailings, ash, bio-waste, or surplus ore).")
       end
       return {
         title = { "entity-name.er-solid-incinerator" },
@@ -432,16 +432,16 @@ function M.get_inspector_data(unit_number, localised)
         metrics = {
           { label = T("recipe", "Recipe"), value = rlabel },
           { label = T("speed", "Speed"), value = speed },
-          { label = "Disposed Batches", value = tostring(e.products_finished or 0) }
+          { label = T("disposed-batches", "Disposed batches"), value = tostring(e.products_finished or 0) }
         },
         bottlenecks = hint and { hint } or {}
       }
     elseif e.name == "er-flare-stack" then
       local f, cap = read_first_fluid(e, 1, e.fluids_count)
       if st == S.no_recipe then
-        hint = "Select a gas flare or steam vent recipe to bleed excess gas pressure."
+        hint = T("flare-recipe", "Select a gas flare or steam vent recipe so upstream gas lines never back up.")
       elseif st == S.fluid_ingredient_shortage then
-        hint = "Connect gas header to either pass-through flare port."
+        hint = T("flare-feed", "Connect a gas line to either pass-through port on the flare stack.")
       end
       return {
         title = { "entity-name.er-flare-stack" },
@@ -451,7 +451,7 @@ function M.get_inspector_data(unit_number, localised)
         metrics = {
           { label = T("recipe", "Recipe"), value = rlabel },
           { label = T("fluid", "Fluid"), value = f and molten_level(f, cap, T, localised) or T("empty", "Empty") },
-          { label = "Flared Batches", value = tostring(e.products_finished or 0) }
+          { label = T("flared-batches", "Flared batches"), value = tostring(e.products_finished or 0) }
         },
         bottlenecks = hint and { hint } or {}
       }
@@ -460,10 +460,10 @@ function M.get_inspector_data(unit_number, localised)
       local f, cap = read_first_fluid(e, 1, e.fluids_count)
       if temp < 90.0 then
         level = "error"
-        label = "Low Temperature (< 90°C)"
-        hint = "Connect N/S heat port to >= 90°C T1 waste heat (Firebox, Waste Heat Recoverer, or Heat Pipe)."
+        label = T("evap-cold", "Below 90 °C")
+        hint = T("evap-heat", "Connect the N/S heat port to a ≥ 90 °C heat source (Firebox, Waste-Heat Recoverer, or heat pipe).")
       elseif st == S.no_recipe then
-        hint = "Select an effluent evaporation recipe (wastewater, acid effluent, brine, or surplus oil cut)."
+        hint = T("evap-recipe", "Select an evaporation recipe (wastewater, acid effluent, brine, or surplus oil fractions).")
       end
       return {
         title = { "entity-name.er-effluent-evaporator" },
@@ -471,7 +471,7 @@ function M.get_inspector_data(unit_number, localised)
         status_text = label,
         status_level = level,
         metrics = {
-          { label = T("temperature", "Temperature"), value = T("min-temperature", "%s (min %s)", energy.format_temp(temp), "90°C") },
+          { label = T("temperature", "Temperature"), value = T("min-temperature", "%s (min %s)", energy.format_temp(temp), "90 °C") },
           { label = T("recipe", "Recipe"), value = rlabel },
           { label = T("fluid", "Fluid"), value = f and molten_level(f, cap, T, localised) or T("empty", "Empty") }
         },
