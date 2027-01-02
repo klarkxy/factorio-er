@@ -38,23 +38,33 @@ data:extend({
         return s.create_entity{ name = name, position = {x, y}, direction = dir or defines.direction.north, force = "player", raise_built = true }
       end
       put("er-windmill", -5.5, 0.5)
-      for x = -3.5, 1.5 do put("er-shaft", x, 0.5) end
+      for x = -3.5, 1.5 do
+        if x ~= -0.5 then put("er-shaft", x, 0.5) end
+      end
       local clutch = put("er-clutch", -0.5, 0.5)
       local asm = put("er-mechanical-assembler", 3.5, 0.5)
       asm.set_recipe("iron-gear-wheel")
       local src = put("infinity-chest", 3.5, -2.5)
       src.set_infinity_container_filter(1, { name = "iron-plate", count = 20, mode = "at-least" })
+      put("er-shaft", 1.5, -0.5)
       put("er-shaft", 1.5, -1.5); put("er-shaft", 2.5, -1.5)
       put("er-mechanical-inserter", 3.5, -1.5, defines.direction.north)
+      put("er-shaft", 1.5, 1.5)
       put("er-shaft", 1.5, 2.5); put("er-shaft", 2.5, 2.5)
       put("er-mechanical-inserter", 3.5, 2.5, defines.direction.north)
       local dst = put("infinity-chest", 3.5, 3.5)
       dst.set_infinity_container_filter(1, { name = "iron-gear-wheel", count = 0, mode = "at-most" })
       storage._tip_clutch = clutch
+      storage._tip_engaged = true
       game.simulation.camera_position = { 0, 0.5 }
       game.simulation.camera_zoom = 1.15
       game.simulation.camera_alt_info = true
-    ]], 120)
+    ]], 120, [[
+      if game.tick % 240 == 0 and storage._tip_clutch and storage._tip_clutch.valid then
+        storage._tip_engaged = not storage._tip_engaged
+        remote.call("engineering_revolution", "set_mechanical_control", storage._tip_clutch.unit_number, { manual_engaged = storage._tip_engaged })
+      end
+    ]])
   },
 
   -- 2. Thermal Temperature Tiers & Open Airflow Boost
@@ -188,19 +198,22 @@ data:extend({
       local function put(name, x, y, dir)
         return s.create_entity{ name = name, position = {x, y}, direction = dir or defines.direction.north, force = "player", raise_built = true }
       end
-      local eei = put("electric-energy-interface", -8.5, -4.5)
-      eei.electric_buffer_size, eei.power_production, eei.power_usage, eei.energy = 1e9, 5e7/60, 0, 1e9
-      put("substation", -3.5, -4.5)
+      local eei = put("electric-energy-interface", -1.0, 4.0)
+      eei.electric_buffer_size, eei.power_production, eei.power_usage, eei.energy = 2e6, 0, 2e6/60, 2e6
+      put("substation", 2.0, 4.0)
       local rx = put("er-fission-reactor", -3.5, 0.5)
       rx.temperature = 650
       rx.insert{ name = "uranium-fuel-cell", count = 4 }
       for x = -0.5, 0.5 do put("er-heat-pipe", x, 0.5).temperature = 630 end
-      put("heat-exchanger", 2.0, 0.5, defines.direction.east)
-      local w = put("infinity-pipe", 2.5, -1.5)
+      local hx = put("heat-exchanger", 2.0, 0.5, defines.direction.east)
+      hx.temperature = 620
+      local w = put("infinity-pipe", 1.5, -1.5)
       w.set_infinity_pipe_filter{ name = "water", mode = "at-least", percentage = 1, temperature = 15 }
-      put("steam-turbine", 5.5, 0.5, defines.direction.east)
-      game.simulation.camera_position = { 0.5, 0.5 }
-      game.simulation.camera_zoom = 1.0
+      put("er-high-pressure-turbine", 5.5, 0.5, defines.direction.east)
+      put("er-shaft", 5.5, 2.5)
+      put("er-generator", 5.5, 4.5, defines.direction.east)
+      game.simulation.camera_position = { 0.5, 1.5 }
+      game.simulation.camera_zoom = 0.95
       game.simulation.camera_alt_info = true
     ]], 120)
   },
