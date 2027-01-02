@@ -353,6 +353,85 @@
     "size": 320,
     "variants": 4
   },
+  "bucket-wheel-excavator": {
+    "activity": {
+      "changed": 6834,
+      "median_step": 3156,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        640,
+        640,
+        "c50886c084b599214314"
+      ],
+      "base-n": [
+        640,
+        640,
+        "3e528867a0eda28466a5"
+      ],
+      "base-s": [
+        640,
+        640,
+        "97e5fc7530c48d15ef81"
+      ],
+      "base-w": [
+        640,
+        640,
+        "9be597793d7b74aed352"
+      ],
+      "icon": [
+        64,
+        64,
+        "51e6679d5033a7323c0c"
+      ],
+      "motion": [
+        1888,
+        990,
+        "3ff809373dd7939ff389"
+      ],
+      "shade": [
+        2064,
+        876,
+        "d8ed06933c9c47e1e7af"
+      ],
+      "shadow-e": [
+        640,
+        640,
+        "19e63d8442107b8f00ce"
+      ],
+      "shadow-n": [
+        640,
+        640,
+        "ddf84a10718fa715026d"
+      ],
+      "shadow-s": [
+        640,
+        640,
+        "fa111501968def71a14e"
+      ],
+      "shadow-w": [
+        640,
+        640,
+        "36800278973fc876134d"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      236,
+      330,
+      -12,
+      -117
+    ],
+    "shade": [
+      258,
+      292,
+      33,
+      24
+    ],
+    "size": 640,
+    "variants": 4
+  },
   "casting-machine": {
     "activity": {
       "changed": 2385,
@@ -743,6 +822,74 @@
       -25
     ],
     "size": 384,
+    "variants": 4
+  },
+  "deep-crust-borehole": {
+    "activity": {
+      "changed": 4052,
+      "median_step": 1629,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        640,
+        640,
+        "87e50f7e384c85d2a532"
+      ],
+      "base-n": [
+        640,
+        640,
+        "2ecc4ebf450b74323a2d"
+      ],
+      "base-s": [
+        640,
+        640,
+        "ce8a92f20a9ec08c69d8"
+      ],
+      "base-w": [
+        640,
+        640,
+        "799b7bb4810d97180976"
+      ],
+      "icon": [
+        64,
+        64,
+        "40f46b0eb744f5eec7f5"
+      ],
+      "motion": [
+        1712,
+        750,
+        "91b97145669a46007421"
+      ],
+      "shadow-e": [
+        640,
+        640,
+        "5f0aaa0f2726ff11a703"
+      ],
+      "shadow-n": [
+        640,
+        640,
+        "788232d394e3b87fafaa"
+      ],
+      "shadow-s": [
+        640,
+        640,
+        "451e36b49ea43aecd1e7"
+      ],
+      "shadow-w": [
+        640,
+        640,
+        "adf4c19b323143daeb58"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      214,
+      250,
+      3,
+      -19
+    ],
+    "size": 640,
     "variants": 4
   },
   "distillation-stage": {
@@ -1225,6 +1372,54 @@
       -24
     ],
     "size": 384,
+    "variants": 2
+  },
+  "forging-press": {
+    "activity": {
+      "changed": 8976,
+      "median_step": 3666,
+      "unique": 24
+    },
+    "files": {
+      "base-e": [
+        512,
+        512,
+        "f05224a8fba8d18159f1"
+      ],
+      "base-n": [
+        512,
+        512,
+        "74240a35648fce8eeb3d"
+      ],
+      "icon": [
+        64,
+        64,
+        "c0af4d97b2fdd4ce90c5"
+      ],
+      "motion": [
+        2416,
+        858,
+        "b009889e163ac76dbb4d"
+      ],
+      "shadow-e": [
+        512,
+        512,
+        "e6516d7593ea8ee40904"
+      ],
+      "shadow-n": [
+        512,
+        512,
+        "6724f3f3dbc809758fa5"
+      ]
+    },
+    "frames": 24,
+    "motion": [
+      302,
+      286,
+      3,
+      -101
+    ],
+    "size": 512,
     "variants": 2
   },
   "fusion-reactor": {
@@ -1984,6 +2179,50 @@
       -24
     ],
     "size": 384,
+    "variants": 1
+  },
+  "mass-driver-catcher": {
+    "files": {
+      "base-n": [
+        512,
+        512,
+        "bb7454ce1e918c3c4980"
+      ],
+      "icon": [
+        64,
+        64,
+        "66c48430c5621e123ab3"
+      ],
+      "shadow-n": [
+        512,
+        512,
+        "2b519192327b680fd7a7"
+      ]
+    },
+    "frames": 0,
+    "size": 512,
+    "variants": 1
+  },
+  "mass-driver-launcher": {
+    "files": {
+      "base-n": [
+        640,
+        640,
+        "6f700e2f58b74ea8cabe"
+      ],
+      "icon": [
+        64,
+        64,
+        "605eb6ed819fff456e2f"
+      ],
+      "shadow-n": [
+        640,
+        640,
+        "bb50c5b0d7e64445469d"
+      ]
+    },
+    "frames": 0,
+    "size": 640,
     "variants": 1
   },
   "mechanical-assembler": {

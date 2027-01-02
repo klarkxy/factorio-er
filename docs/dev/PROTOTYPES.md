@@ -9,7 +9,7 @@ The [prototype audit](../../mod/scenarios/er-tests/audit.lua) defines the invent
 | Active buildings | See below | [Prototype audit](../../mod/scenarios/er-tests/audit.lua) counts each placeable item once. |
 | Fluids | 12 | Three melts, coolant, conditioned rocket propellant (`er-conditioned-propellant`), reflux vapor, coal gas (`er-coal-gas`), natural gas, mineral brine, industrial wastewater (`er-wastewater`), acid leach effluent (`er-acid-effluent`), plus hidden virtual `er-mech-drive` |
 | Authored recipes | Per preset | Export active recipes with the [economy tool](../../tools/balance/README.md). |
-| Active ER technologies | 73 | 59 canonical cross-disciplinary DAG nodes in [tech_catalog.lua](../../mod/prototypes/tech_catalog.lua) & [technologies.lua](../../mod/prototypes/technologies.lua) (including `er-oni-automation`, `er-sequence-control`, `er-maritime-shipping` & `er-aviation-logistics`), 3 ordnance nodes in [defense.lua](../../mod/prototypes/defense.lua), 11 field & vehicle gear nodes in [armor.lua](../../mod/prototypes/armor.lua) |
+| Active ER technologies | 77 | 63 canonical cross-disciplinary DAG nodes in [tech_catalog.lua](../../mod/prototypes/tech_catalog.lua) & [technologies.lua](../../mod/prototypes/technologies.lua) (including `er-oni-automation`, `er-sequence-control`, `er-maritime-shipping`, `er-aviation-logistics` & 4 optional Wave 1 megastructure core nodes), 3 ordnance nodes in [defense.lua](../../mod/prototypes/defense.lua), 11 field & vehicle gear nodes in [armor.lua](../../mod/prototypes/armor.lua) |
 
 ## Entities
 
@@ -114,7 +114,7 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 | `er-heat-pump` | 工业热泵 | 3×3 | `assembling-machine` |
 | `er-cooling-tower` | 鼓风冷却塔 | 3×3 | `assembling-machine` |
 | `er-effluent-evaporator` | 余热废液蒸发池 | 3×3 | `assembling-machine` |
-| `er-fusion-reactor` | 磁约束低温聚变反应堆 | 5×5 | `assembling-machine` *(10 MW + brine + water + ≤ −20 °C cryo → 500 °C steam + 320 °C return, safe quench)* |
+| `er-fusion-reactor` | 磁约束低温聚变反应堆 | 5×5 | `assembling-machine` *(Wave 1 core refactored in `fusion_tokamak.lua`: 10 MW + brine + water + ≤ −20 °C cryo floor → optional 20 T SC + optical/particle ignition up to 5.50× total power & T5 blanket heat export, `#35` safe quench)* |
 
 ### Optics
 
@@ -184,6 +184,20 @@ The first 50 footprints come from [`ENTITY_SPECS`](../../mod/prototypes/sounds_a
 | `er-propellant-umbilical` | 推进剂加注脐带塔 | 3×3 | `assembling-machine` |
 | `er-launch-control-station` | 发射测控与遥测中心 | 3×3 | `assembling-machine` |
 | `er-launch-pad` | 模块化重型发射台 | 9×9 | `rocket-silo` |
+
+### Megastructure cores (Wave 1)
+
+[Prototypes](../../mod/prototypes/megacores/) · [Framework](../../mod/scripts/megastructure_cores.lua) · [Design](MEGASTRUCTURE_CORES.md)
+
+| ID | 中文 | Tiles | Type |
+| --- | --- | --- | --- |
+| `er-bucket-wheel-excavator` | 斗轮采掘枢纽 | 7×7 | `mining-drill` *(electric 0.15× floor → shaft + open airflow + lubricant up to 2.50×, `#35` dust-clog trip)* |
+| `er-deep-crust-borehole` | 深地壳钻探井架 | 7×7 | `assembling-machine` *(barren-ground deep extraction + 350 °C steam co-product; dual shaft + cryo + optical spalling up to 3.00×, `#35` BOP trip)* |
+| `er-forging-press` | 等温重型锻压机 | 5×7 | `assembling-machine` *(T4 750 °C floor → T5 ≥ 1100 °C +40% prod & −35% torque + shaft + flywheel + airflow, `#35` die-overheat trip)* |
+| `er-mass-driver-launcher` | 电磁质量弹射塔 | 5×5 | `container` *(ch 1..99 ballistic logistics, 350..1600 tile range via 0..20 T SC field, `#35` rail-overheat trip)* |
+| `er-mass-driver-catcher` | 质量弹射接收井 | 5×5 | `container` *(matching ch 1..99 landing bay, 6 s / 3 s reset + ≤ 45% flywheel kinetic energy recovery)* |
+
+Refactored `er-fusion-reactor` (`5×5`, listed under Cryogenics above) is the fifth Wave 1 megastructure core.
 
 ### Defense
 
@@ -347,10 +361,11 @@ Construction, suits, grid items and ammo use their item IDs. The following group
 | Particle processing | `er-beam-enrich-steel`, `er-beam-enrich-uranium`, `er-beam-high-energy-matrix` |
 | Terrain engineering | `er-rock-embankment`, `er-canal-excavator-charge`, `er-canal-excavator-charge-explosive` |
 | Aerospace launch complex | `er-rocket-stage`, `er-rocket-stage-aluminum` (`2×`), `er-rocket-stage-titanium` (`3×`), `er-condition-propellant`, `er-condition-propellant-cryo` (`2×`), `er-orbital-payload`, `er-decode-orbital-telemetry`, `er-telemetry-hardware-recovery`, plus hidden fixed `er-launch-pad-integration` |
+| Megastructure cores (Wave 1) | `er-deep-drill-ferrous-core`, `er-deep-drill-cuprous-core`, `er-deep-drill-lithic-core`, `er-deep-drill-refractory-core`, `er-forge-steel-plate`, `er-forge-precision-frame`, `er-forge-low-density-structure`, `er-forge-titanium-billet` |
 
 ## Research
 
-[tech_catalog.lua](../../mod/prototypes/tech_catalog.lua) and [technologies.lua](../../mod/prototypes/technologies.lua) define the **59-node cycle-free cross-disciplinary technology DAG** (`Rank 1..12`), while [vanilla_overhaul.lua](../../mod/prototypes/vanilla_overhaul.lua) and [data-updates.lua](../../mod/data-updates.lua) reconcile kept vanilla and DLC (`? quality`, `? elevated-rails`, `? space-age`) technologies after DLC `data-updates.lua` runs. Engineering research consumes cards from the relevant disciplines (`M, T, A, F, H, E, O, C`). Expansion research retains its off-world science packs.
+[tech_catalog.lua](../../mod/prototypes/tech_catalog.lua) and [technologies.lua](../../mod/prototypes/technologies.lua) define the **63-node cycle-free cross-disciplinary technology DAG** (`Rank 1..12`, including 4 optional Rank 10–11 Wave 1 megastructure core technologies `er-megacore-excavation`, `er-megacore-isothermal-forging`, `er-megacore-deep-drilling` and `er-megacore-mass-driver`), while [vanilla_overhaul.lua](../../mod/prototypes/vanilla_overhaul.lua) and [data-updates.lua](../../mod/data-updates.lua) reconcile kept vanilla and DLC (`? quality`, `? elevated-rails`, `? space-age`) technologies after DLC `data-updates.lua` runs. Engineering research consumes cards from the relevant disciplines (`M, T, A, F, H, E, O, C`). Expansion research retains its off-world science packs.
 
 <a id="ground-route"></a>
 

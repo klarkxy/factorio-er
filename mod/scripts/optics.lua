@@ -63,9 +63,18 @@ local UG_COUPLERS = {
 }
 
 local RECEIVERS = {
-  ["er-optical-absorber"]  = true,
-  ["er-optical-pv"]        = true,
-  ["er-optical-processor"] = true
+  ["er-optical-absorber"]   = true,
+  ["er-optical-pv"]         = true,
+  ["er-optical-processor"]  = true,
+  ["er-deep-crust-borehole"] = true,
+  ["er-fusion-reactor"]     = true
+}
+
+-- Externally managed optical receivers (owned by megastructure_cores.lua):
+-- receive beam telemetry (watts/focus/irradiance) without touching local_effect or hazard damage.
+local EXTERNAL_MANAGED_RECEIVERS = {
+  ["er-deep-crust-borehole"] = true,
+  ["er-fusion-reactor"]      = true
 }
 
 local EIGHT_WAY_VARIATION_ENTITIES = {
@@ -97,8 +106,10 @@ local ALL_OPTICAL_ENTITIES = {
   ["er-underground-optics"] = true,
   ["er-optical-absorber"]   = true,
   ["er-optical-pv"]         = true,
-  ["er-optical-processor"]  = true,
-  ["er-prism-tower"]        = true
+  ["er-optical-processor"]   = true,
+  ["er-prism-tower"]         = true,
+  ["er-deep-crust-borehole"] = true,
+  ["er-fusion-reactor"]      = true
 }
 
 -- Low-profile ground lines & non-blocking entity types (beams at table height Z ~ 0.8 m pass cleanly above)
@@ -113,6 +124,8 @@ local LOW_PROFILE_NAMES = {
   ["er-quality-hopper"]        = true,
   ["er-quality-hopper-2"]      = true,
   ["er-quality-hopper-4"]      = true,
+  ["er-mass-driver-power"]     = true,
+  ["er-heavy-artillery-power"] = true,
   ["small-lamp"]               = true
 }
 
@@ -1439,7 +1452,9 @@ local function apply_receivers(opt, tick, dt_ticks)
       local focus = rec.focus or 1.0
       local irradiance = rec.irradiance or (watts * focus)
 
-      if rec.name == "er-optical-absorber" then
+      if EXTERNAL_MANAGED_RECEIVERS[rec.name] then
+        -- Managed externally by megastructure_cores.lua; keep watts/focus/irradiance telemetry only
+      elseif rec.name == "er-optical-absorber" then
         local heat_w = watts * energy.OPTICAL_ABSORBER_EFFICIENCY
         local t_max = M.compute_absorber_tmax(irradiance)
         rec.thermal_watts = heat_w
@@ -2099,11 +2114,40 @@ function M.on_init()
   opt.dirty = true
 end
 
+function M.ensure_receiver(entity)
+  if not (entity and entity.valid and entity.unit_number and RECEIVERS[entity.name]) then
+    return false
+  end
+  local opt = get_opt()
+  local unit = entity.unit_number
+  if opt.receivers[unit] then
+    opt.receivers[unit].entity = entity
+    return false
+  end
+  opt.receivers[unit] = {
+    entity = entity,
+    name = entity.name,
+    watts = 0,
+    focus = 1.0,
+    irradiance = 0,
+    t_max = 15.0
+  }
+  opt.dirty = true
+  return true
+end
+
 function M.on_configuration_changed()
   local opt = get_opt()
   for _, rec in pairs(opt.heliostats) do sync_8way_visual(rec.entity, rec) end
   for _, rec in pairs(opt.nodes) do sync_8way_visual(rec.entity, rec) end
   for _, rec in pairs(opt.ug_couplers) do sync_8way_visual(rec.entity, rec) end
+  local er = bus and bus.storage and bus.storage.get()
+  for _, erec in pairs((er and er.entities) or {}) do
+    local ent = erec and erec.entity
+    if ent and ent.valid and RECEIVERS[ent.name] then
+      M.ensure_receiver(ent)
+    end
+  end
   opt.dirty = true
 end
 
@@ -2764,6 +2808,9 @@ function M.get_inspector_data(unit_number, localised)
 
   local recv = opt.receivers[unit_number]
   if recv and recv.entity and recv.entity.valid then
+    if EXTERNAL_MANAGED_RECEIVERS[recv.name] then
+      return nil
+    end
     local watts = recv.watts or 0
     local focus = recv.focus or 1.0
     local irradiance = recv.irradiance or (watts * focus)

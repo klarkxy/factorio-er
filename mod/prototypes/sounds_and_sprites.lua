@@ -21,6 +21,7 @@ M.DOMAIN_COLORS = {
   control          = { r = 0.86, g = 0.68, b = 0.34, a = 1.0 },
   transport        = { r = 0.42, g = 0.78, b = 0.90, a = 1.0 },
   endgame          = { r = 1.00, g = 0.85, b = 0.30, a = 1.0 },
+  megacore         = { r = 0.96, g = 0.72, b = 0.24, a = 1.0 },
   intermediates    = { r = 0.80, g = 0.84, b = 0.88, a = 1.0 },
   fluids           = { r = 0.90, g = 0.60, b = 0.30, a = 1.0 }
 }
@@ -163,6 +164,15 @@ M.NUCLEAR_SPECS = {
   ["er-fission-reactor"] = { w = 5, h = 5, domain = "thermal",    rot4 = false },
   ["er-fusion-reactor"]  = { w = 5, h = 5, domain = "cryogenics", rot4 = false },
   ["er-bioreactor"]      = { w = 3, h = 3, domain = "chemistry",  rot4 = false }
+}
+
+-- Wave 1 Flagship Megastructure Cores (#59)
+M.MEGACORE_SPECS = {
+  ["er-bucket-wheel-excavator"] = { w = 7, h = 7, domain = "megacore", rot4 = true  },
+  ["er-deep-crust-borehole"]    = { w = 7, h = 7, domain = "megacore", rot4 = false },
+  ["er-forging-press"]          = { w = 5, h = 5, domain = "megacore", rot4 = false },
+  ["er-mass-driver-launcher"]   = { w = 5, h = 7, domain = "megacore", rot4 = false },
+  ["er-mass-driver-catcher"]    = { w = 5, h = 5, domain = "megacore", rot4 = false }
 }
 
 -- 8 Flat Tierless Discipline Science Card Palette & Codes (#24)
@@ -321,6 +331,27 @@ M.CUSTOM_ICONS = {
   ["er-bioreactor"] = {
     { icon = "__base__/graphics/icons/chemical-plant.png", icon_size = 64, tint = { r = 0.36, g = 0.88, b = 0.48, a = 1.0 } },
     { icon = "__base__/graphics/icons/wood.png", icon_size = 64, scale = 0.25, shift = { 8, 8 }, tint = { r = 0.62, g = 0.96, b = 0.50, a = 1.0 } }
+  },
+  -- Wave 1 Megastructure Cores fallback icons (superseded automatically by works_data.lua & industry_art.lua)
+  ["er-bucket-wheel-excavator"] = {
+    { icon = "__base__/graphics/icons/electric-mining-drill.png", icon_size = 64, tint = { r = 0.96, g = 0.72, b = 0.24, a = 1.0 } },
+    { icon = "__base__/graphics/icons/iron-gear-wheel.png", icon_size = 64, scale = 0.25, shift = { 8, 8 } }
+  },
+  ["er-deep-crust-borehole"] = {
+    { icon = "__base__/graphics/icons/pumpjack.png", icon_size = 64, tint = { r = 0.88, g = 0.58, b = 0.26, a = 1.0 } },
+    { icon = "__engineering-revolution__/graphics/icons/er-laser-emitter.png", icon_size = 64, scale = 0.25, shift = { 8, 8 } }
+  },
+  ["er-forging-press"] = {
+    { icon = "__base__/graphics/icons/steel-furnace.png", icon_size = 64, tint = { r = 1.00, g = 0.54, b = 0.20, a = 1.0 } },
+    { icon = "__base__/graphics/icons/steel-plate.png", icon_size = 64, scale = 0.25, shift = { 8, 8 } }
+  },
+  ["er-mass-driver-launcher"] = {
+    { icon = "__base__/graphics/icons/artillery-turret.png", icon_size = 64, tint = { r = 0.42, g = 0.78, b = 1.00, a = 1.0 } },
+    { icon = "__engineering-revolution__/graphics/icons/er-superconducting-coil.png", icon_size = 64, scale = 0.25, shift = { 8, 8 } }
+  },
+  ["er-mass-driver-catcher"] = {
+    { icon = "__base__/graphics/icons/steel-chest.png", icon_size = 64, tint = { r = 0.48, g = 0.80, b = 0.96, a = 1.0 } },
+    { icon = "__engineering-revolution__/graphics/icons/er-flywheel.png", icon_size = 64, scale = 0.25, shift = { 8, 8 } }
   }
 }
 
@@ -343,6 +374,7 @@ local FALLBACK_ICONS = {
   highenergy       = "__base__/graphics/icons/centrifuge.png",
   control          = "__base__/graphics/icons/decider-combinator.png",
   endgame          = "__base__/graphics/icons/lab.png",
+  megacore         = "__base__/graphics/icons/nuclear-reactor.png",
   intermediates    = "__base__/graphics/icons/iron-gear-wheel.png",
   fluids           = "__base__/graphics/icons/fluid/steam.png"
 }
@@ -350,7 +382,7 @@ local FALLBACK_ICONS = {
 local FALLBACK_TECH_ICON = "__base__/graphics/technology/automation-1.png"
 
 local function resolve_spec(id, tile_w, tile_h, opts)
-  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id] or M.MAT_BYPROD_SPECS[id] or (M.DEFENSE_SPECS and M.DEFENSE_SPECS[id]) or (M.AEROSPACE_SPECS and M.AEROSPACE_SPECS[id]) or (M.NUCLEAR_SPECS and M.NUCLEAR_SPECS[id])
+  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id] or M.MAT_BYPROD_SPECS[id] or (M.DEFENSE_SPECS and M.DEFENSE_SPECS[id]) or (M.AEROSPACE_SPECS and M.AEROSPACE_SPECS[id]) or (M.NUCLEAR_SPECS and M.NUCLEAR_SPECS[id]) or (M.MEGACORE_SPECS and M.MEGACORE_SPECS[id])
   local w = tile_w or (spec and spec.w) or 1
   local h = tile_h or (spec and spec.h) or 1
   local domain = (opts and opts.domain) or (spec and spec.domain) or "mechanical"
@@ -365,7 +397,7 @@ function M.icons(id, domain)
   if M.CUSTOM_ICONS and M.CUSTOM_ICONS[id] then
     return table.deepcopy(M.CUSTOM_ICONS[id])
   end
-  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id] or M.MAT_BYPROD_SPECS[id] or (M.DEFENSE_SPECS and M.DEFENSE_SPECS[id]) or (M.AEROSPACE_SPECS and M.AEROSPACE_SPECS[id]) or (M.NUCLEAR_SPECS and M.NUCLEAR_SPECS[id])
+  local spec = M.ENTITY_SPECS[id] or M.TECH_PROD_SPECS[id] or M.MECH_V2_SPECS[id] or M.MAT_BYPROD_SPECS[id] or (M.DEFENSE_SPECS and M.DEFENSE_SPECS[id]) or (M.AEROSPACE_SPECS and M.AEROSPACE_SPECS[id]) or (M.NUCLEAR_SPECS and M.NUCLEAR_SPECS[id]) or (M.MEGACORE_SPECS and M.MEGACORE_SPECS[id])
   local dom = domain or (spec and spec.domain) or "mechanical"
   if M.USE_CUSTOM_SPRITES then
     return {
@@ -616,7 +648,8 @@ function M.working_sound(kind)
     electromagnetism = { filename = "__base__/sound/beacon-1.ogg", volume = 0.45 },
     highenergy       = { filename = "__base__/sound/centrifuge-1.ogg", volume = 0.50 },
     control          = { filename = "__base__/sound/combinator.ogg", volume = 0.35 },
-    endgame          = { filename = "__base__/sound/lab.ogg", volume = 0.50 }
+    endgame          = { filename = "__base__/sound/lab.ogg", volume = 0.50 },
+    megacore         = { filename = "__base__/sound/electric-furnace.ogg", volume = 0.55 }
   }
   local entry = map[kind] or map.mechanical
   return {

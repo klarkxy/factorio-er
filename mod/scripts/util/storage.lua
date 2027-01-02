@@ -178,6 +178,13 @@ function M.ensure()
   ensure_table(qh, "pending_quality")
   ensure_table(er, "facility_modules")
 
+  -- Megastructure Cores framework (Wave 1+)
+  local mc = ensure_table(er, "megacores")
+  ensure_table(mc, "units")
+  ensure_table(mc, "by_name")
+  ensure_table(mc, "in_flight_pods")
+  if mc.next_pod_id == nil then mc.next_pod_id = 1 end
+
   return er
 end
 

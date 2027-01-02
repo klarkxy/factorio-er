@@ -56,6 +56,14 @@ function M.read(er, entity)
       output_signals = ap.output_signals ~= false
     }
   end
+  local mc_unit = er.megacores and er.megacores.units and er.megacores.units[id]
+  if mc_unit and mc_unit.custom and (mc_unit.custom.channel ~= nil or mc_unit.custom.manual_hold ~= nil) then
+    return {
+      name = entity.name,
+      channel = mc_unit.custom.channel,
+      manual_hold = (mc_unit.custom.manual_hold == true)
+    }
+  end
   if control_elements.CONTROL_ENTITIES[entity.name] then
     return control_elements.read_controls(er, entity)
   end
@@ -130,6 +138,18 @@ function M.apply(er, entity, prefs)
       ap.priority = math.max(0, math.min(255, math.floor(prefs.priority)))
     end
     if type(prefs.output_signals) == "boolean" then ap.output_signals = prefs.output_signals end
+  elseif er.megacores and er.megacores.units and er.megacores.units[id] then
+    local mc_unit = er.megacores.units[id]
+    mc_unit.custom = mc_unit.custom or {}
+    if type(prefs.channel) == "number" then
+      local ch = math.floor(prefs.channel)
+      if ch >= 1 and ch <= 16 then
+        mc_unit.custom.channel = ch
+      end
+    end
+    if type(prefs.manual_hold) == "boolean" then
+      mc_unit.custom.manual_hold = prefs.manual_hold
+    end
   elseif control_elements.CONTROL_ENTITIES[entity.name] then
     control_elements.apply_controls(er, entity, prefs)
   end

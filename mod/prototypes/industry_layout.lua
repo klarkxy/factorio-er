@@ -138,6 +138,15 @@ function M.apply()
   processes("er-particle-treatment", {
     "er-beam-enrich-steel", "er-beam-enrich-uranium", "er-beam-high-energy-matrix"
   })
+  arrange("er-megacores", {
+    "er-bucket-wheel-excavator", "er-deep-crust-borehole", "er-forging-press",
+    "er-mass-driver-launcher", "er-mass-driver-catcher"
+  })
+  processes("er-megacore-processes", {
+    "er-deep-drill-ferrous-core", "er-deep-drill-cupro-polymetal", "er-deep-drill-rare-crust",
+    "er-forge-lds-isothermal", "er-forge-precision-frame-bulk", "er-forge-rail-bulk",
+    "er-forge-rocket-stage-isothermal", "er-forge-heavy-drivetrain"
+  })
 
   -- Keep the standard card and component rows usable as alternate routes
   -- unlock. In particular, card items stay in the eight-discipline subgroup.

@@ -738,6 +738,70 @@ local NODES = {
   },
 
   -- ==========================================================================
+  -- Wave 1 Megastructure Cores (#59) — Optional Rank 10–11 Cross-Disciplinary Hubs
+  --   100% Optional (`is_core = false`), zero impact on 22-node [CORE] victory!
+  -- ==========================================================================
+  {
+    name = "er-megacore-excavation",
+    rank = 10, is_core = false,
+    icon_art = "er-tech-mechanical", domain = "mechanical",
+    prerequisites = { "er-industrial-electronics", "er-continuous-metallurgy" },
+    cards = "MATF", count = 600, time = 40,
+    recipes = {
+      "er-bucket-wheel-excavator"
+    }
+  },
+  {
+    name = "er-megacore-isothermal-forging",
+    rank = 10, is_core = false,
+    icon_art = "er-tech-metallurgy", domain = "metallurgy",
+    prerequisites = { "er-vacuum-metallurgy", "er-industrial-optics" },
+    cards = "MATEO", count = 750, time = 45,
+    recipes = {
+      "er-forging-press",
+      "er-forge-lds-isothermal",
+      "er-forge-precision-frame-bulk",
+      "er-forge-rail-bulk",
+      "er-forge-rocket-stage-isothermal",
+      "er-forge-heavy-drivetrain"
+    }
+  },
+  {
+    name = "er-megacore-deep-drilling",
+    rank = 11, is_core = false,
+    icon_art = "er-tech-thermal", domain = "thermal",
+    prerequisites = {
+      "er-cryogenic-engineering",
+      "er-industrial-optics",
+      "er-vacuum-metallurgy",
+      "er-industrial-electronics"
+    },
+    cards = "MATFEO", count = 900, time = 45,
+    recipes = {
+      "er-deep-crust-borehole",
+      "er-deep-drill-ferrous-core",
+      "er-deep-drill-cupro-polymetal",
+      "er-deep-drill-rare-crust"
+    }
+  },
+  {
+    name = "er-megacore-mass-driver",
+    rank = 11, is_core = false,
+    icon_art = "er-tech-em", domain = "electromagnetism",
+    prerequisites = {
+      "er-superconductivity",
+      "er-aviation-logistics",
+      "er-vacuum-metallurgy",
+      "er-flywheel-storage"
+    },
+    cards = "MAFHE", count = 950, time = 50,
+    recipes = {
+      "er-mass-driver-launcher",
+      "er-mass-driver-catcher"
+    }
+  },
+
+  -- ==========================================================================
   -- Optional sustained production after launch technology
   -- ==========================================================================
   {

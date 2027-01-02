@@ -8,7 +8,7 @@ local protection = require("scripts.util.protection")
 local MODULE_NAMES = {
   "quality_hopper", "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy",
   "chemistry", "cryogenics", "electromagnetism", "optics", "highenergy",
-  "control_elements", "endgame", "terrain", "transport", "milestones",
+  "megastructure_cores", "control_elements", "endgame", "terrain", "transport", "milestones",
   "commissions", "equipment", "research", "motion", "gui"
 }
 
@@ -115,8 +115,9 @@ end
 local processes = {
   {2, modules.thermal}, {3, modules.metallurgy}, {6, modules.chemistry},
   {9, modules.cryogenics}, {12, modules.electromagnetism}, {15, modules.control_elements},
-  {18, modules.optics}, {21, modules.highenergy}, {23, modules.endgame},
-  {25, modules.motion}, {27, modules.transport}, {29, modules.control_elements}
+  {18, modules.optics}, {21, modules.highenergy}, {22, modules.megastructure_cores},
+  {23, modules.endgame}, {25, modules.motion}, {27, modules.transport},
+  {29, modules.control_elements}
 }
 local scheduled = {}
 for _, entry in ipairs(processes) do scheduled[entry[1]] = entry[2].update end
@@ -166,6 +167,9 @@ remote.add_interface("engineering_revolution", {
     if modules.research and modules.research.get_inspector_data then
       info = modules.research.get_inspector_data(unit_number)
     end
+    if not info and modules.megastructure_cores and modules.megastructure_cores.get_inspector_data then
+      info = modules.megastructure_cores.get_inspector_data(unit_number)
+    end
     if not info then
       for _, entry in ipairs(module_list) do
         if entry.mod.get_inspector_data then
@@ -192,6 +196,24 @@ remote.add_interface("engineering_revolution", {
   get_aerospace_state = function(unit_or_force)
     if modules.endgame and modules.endgame.get_aerospace_state then
       return modules.endgame.get_aerospace_state(unit_or_force)
+    end
+    return nil
+  end,
+  get_megacore_state = function(unit_number)
+    if modules.megastructure_cores and modules.megastructure_cores.get_megacore_state then
+      return modules.megastructure_cores.get_megacore_state(unit_number)
+    end
+    return nil
+  end,
+  megacore_action = function(unit_number, action_id, value)
+    if modules.megastructure_cores and modules.megastructure_cores.on_gui_action then
+      return modules.megastructure_cores.on_gui_action(unit_number, action_id, nil, value)
+    end
+    return false
+  end,
+  set_megacore_channel = function(unit_number, channel)
+    if modules.megastructure_cores and modules.megastructure_cores.set_channel then
+      return modules.megastructure_cores.set_channel(unit_number, channel)
     end
     return nil
   end,

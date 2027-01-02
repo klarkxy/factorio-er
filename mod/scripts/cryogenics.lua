@@ -538,6 +538,8 @@ end
 
 function M.on_configuration_changed()
   FLUID_PROP_CACHE = {}
+  -- Note: legacy cryo.fusion_reactors entries are migrated (preserving was_running)
+  -- and cleared by megastructure_cores.lua so pre-Wave-1 saves keep quench protection.
 end
 
 function M.on_built(entity)
@@ -569,14 +571,6 @@ function M.on_built(entity)
       entity = entity,
       airflow = 0,
       boost = 0,
-      had_effect = false
-    }
-  elseif entity.name == "er-fusion-reactor" then
-    cryo.fusion_reactors[unit] = {
-      entity = entity,
-      was_running = false,
-      cryo_temp = 15.0,
-      hot_amt = 0.0,
       had_effect = false
     }
   end
@@ -884,70 +878,6 @@ function M.update(tick, dt_ticks)
       end
     end
   end
-
-  -- 4. Cryogenic Fusion Reactors (#36): deterministic #35 confinement protection on cryo loss,
-  --    hot-coolant return blockage, or electric confinement brownout (0 HP loss, auto-recovers).
-  for unit, rec in pairs(cryo.fusion_reactors) do
-    local entity = rec.entity
-    if not (entity and entity.valid) then
-      cryo.fusion_reactors[unit] = nil
-    else
-      local recipe = entity.get_recipe()
-      local fc = entity.fluids_count or 0
-      local cryo_in = (fc >= 3) and entity.get_fluid(3) or nil
-      local hot_out = (fc >= 5) and entity.get_fluid(5) or nil
-      local cryo_ok = (cryo_in ~= nil and (cryo_in.amount or 0) >= 5.0 and (cryo_in.temperature or 15.0) <= -20.0)
-      local hot_amt = (hot_out and hot_out.amount) or 0.0
-      rec.cryo_temp = (cryo_in and cryo_in.temperature) or 15.0
-      rec.hot_amt = hot_amt
-
-      local buf = entity.electric_buffer_size or 0
-      local eratio = (buf > 0) and math.max(0.0, math.min(1.0, (entity.energy or 0) / buf)) or 1.0
-      local hot_blocked = (entity.status == defines.entity_status.full_output and hot_amt >= 19.5) or (hot_amt >= 36.0)
-      if entity.status == defines.entity_status.working or entity.is_crafting() then
-        rec.was_running = true
-      elseif not recipe then
-        rec.was_running = false
-      end
-
-      local prev_p = protection.get_state(unit)
-      local engaged = rec.was_running or (prev_p and ((prev_p.u or 0) > 0.001 or prev_p.tripped))
-      local deficit = -1.0
-      local reason_arg = nil
-      if recipe and engaged then
-        if hot_blocked then
-          deficit = 1.0
-          reason_arg = string.format("hot %.0f/40", hot_amt)
-        elseif not cryo_ok then
-          deficit = 1.0
-          reason_arg = cryo_in and string.format("cryo %.0f °C", cryo_in.temperature or 15.0) or "no cryo"
-        elseif eratio < 0.85 then
-          deficit = math.min(1.0, math.max(0.65, (0.95 - eratio) / 0.50))
-          reason_arg = string.format("%.0f%% MW", eratio * 100.0)
-        elseif prev_p and prev_p.tripped and (hot_amt >= 28.0 or eratio < 0.95) then
-          deficit = 0.20
-        end
-      end
-
-      local p_state, derate_mult, p_rec = protection.step_unit(entity, {
-        deficit = deficit,
-        k_up = 1.0 / 15.0,    -- 15 s sustained confinement fault to safe quench trip
-        k_down = 0.75 / 12.0, -- 12 s deterministic recovery once cryo <= -20 °C & return cleared
-        reason_key = "fusion-quench",
-        recovery_key = "fusion-restore-cryo",
-        reason_arg = reason_arg,
-        manage_disable = true
-      })
-
-      if p_state == "derated" and not (p_rec and p_rec.tripped) then
-        entity.local_effect = { speed = math.max(energy.MIN_SPEED_BONUS, derate_mult - 1.0) }
-        rec.had_effect = true
-      elseif rec.had_effect then
-        entity.local_effect = nil
-        rec.had_effect = false
-      end
-    end
-  end
 end
 
 -- ============================================================================
@@ -1230,50 +1160,6 @@ function M.get_inspector_data(unit_number, localised)
       },
       bottlenecks = bottlenecks
     }
-  end
-
-  -- Cryogenic Fusion Reactor (#36)
-  local fr = cryo.fusion_reactors and cryo.fusion_reactors[unit_number]
-  if fr and fr.entity and fr.entity.valid then
-    local e = fr.entity
-    local fc = e.fluids_count or 0
-    local cryo_in = (fc >= 3) and e.get_fluid(3) or nil
-    local cryo_temp = (cryo_in and cryo_in.temperature) or fr.cryo_temp or 15.0
-    local cryo_ok = (cryo_in ~= nil and (cryo_in.amount or 0) >= 5.0 and cryo_temp <= -20.0)
-    local st_text, level = T("paused", "Paused"), "warn"
-    local bottlenecks = {}
-    if e.status == S.working then
-      st_text, level = T("cr-fusion-active", "Plasma Confined (500 °C Steam)"), "ok"
-    elseif e.status == S.no_recipe then
-      st_text = T("select-recipe", "Select recipe")
-      bottlenecks[1] = T("cr-fusion-recipe", "Select the Cryogenic Fusion Confinement Cycle recipe.")
-    elseif e.status == S.no_power or e.status == S.low_power then
-      st_text, level = T("cr-fusion-power", "Low / No Power (10 MW)"), "error"
-      bottlenecks[1] = T("cr-fusion-grid", "Supply 10 MW stable electric confinement power.")
-    elseif e.status == S.full_output then
-      st_text, level = T("cr-stalled", "STALLED — Output Blocked!"), "error"
-      bottlenecks[1] = T("cr-fusion-drain", "Export 500 °C steam to turbines and cool 320 °C return coolant via Heat Exchanger / Cooling Tower.")
-    elseif e.status == S.fluid_ingredient_shortage or e.status == S.no_ingredients or e.status == S.input_fluid_too_hot then
-      st_text, level = T("fluid-shortage", "Missing / Warm Input Fluid"), "error"
-      bottlenecks[1] = T("cr-fusion-feed", "Supply brine (W), water (S), and <= -20 °C chilled coolant from a Heat Pump (NW).")
-    elseif e.status == S.disabled_by_control_behavior then
-      st_text = T("circuit-off", "Disabled by circuit")
-    end
-
-    return protection.augment_inspector_data(unit_number, {
-      title = { "entity-name.er-fusion-reactor" },
-      domain = "cryogenics",
-      status_text = st_text,
-      status_level = level,
-      metrics = {
-        { label = T("cr-fusion-cryo", "Confinement Coolant"), value = cryo_ok
-          and T("cr-cooled", "ACTIVE (%s)", energy.format_temp(cryo_temp))
-          or T("cr-fusion-cryo-miss", "Need <= -20 °C (%s)", cryo_in and energy.format_temp(cryo_temp) or "0") },
-        { label = T("cr-fusion-steam", "Steam Blanket Output"), value = "58.2 MW (600/s @ 500 °C)" },
-        { label = T("cr-fusion-draw", "Confinement Power"), value = "10.0 MW" }
-      },
-      bottlenecks = bottlenecks
-    }, localised)
   end
 
   return nil

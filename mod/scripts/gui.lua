@@ -8,7 +8,7 @@ local M = {}
 local bus
 
 local INSPECTOR_MODULE_ORDER = {
-  "research", "defense", -- active scrubbing and other shared prototypes take precedence
+  "research", "defense", "megastructure_cores", -- active scrubbing, megacores and shared prototypes take precedence
   "thermal", "pneumatic", "power", "mechanical", "metallurgy", "chemistry",
   "cryogenics", "optics", "electromagnetism", "highenergy", "control_elements",
   "endgame", "terrain", "transport"

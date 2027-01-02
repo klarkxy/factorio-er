@@ -32,6 +32,7 @@ import research_ordnance
 import research_upgrades
 import research_yields
 import research_equipment
+import research_megacores
 
 
 def fit_subject(camera, azimuth, elevation, roll):

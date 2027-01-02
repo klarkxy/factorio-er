@@ -52,9 +52,12 @@ for name in pairs(gfx.MECH_V2_SPECS or {}) do tracked[name] = true end
 for name in pairs(gfx.MAT_BYPROD_SPECS or {}) do tracked[name] = true end
 for name in pairs(gfx.DEFENSE_SPECS or {}) do tracked[name] = true end
 for name in pairs(gfx.AEROSPACE_SPECS or {}) do tracked[name] = true end
+for name in pairs(gfx.NUCLEAR_SPECS or {}) do tracked[name] = true end
+for name in pairs(gfx.MEGACORE_SPECS or {}) do tracked[name] = true end
 for name, proto in pairs(prototypes.entity) do
   if name:sub(1, 3) == "er-"
     and name ~= "er-heavy-artillery-power"
+    and name ~= "er-mass-driver-power"
     and not name:match("^er%-quality%-hopper")
     and not NON_TRACKED_TYPES[proto.type]
   then
@@ -115,6 +118,9 @@ return function(bus, dispatch)
       end
       if bus.modules.control_elements and bus.modules.control_elements.CONTROL_ENTITIES[entity.name] then
         bus.modules.control_elements.on_controls_changed(entity)
+      end
+      if bus.modules.megastructure_cores and bus.modules.megastructure_cores.on_controls_changed then
+        bus.modules.megastructure_cores.on_controls_changed(entity)
       end
     end
   end

@@ -49,7 +49,10 @@ ALL_ENTITIES = {
   "er-fire-control-center", "er-heavy-artillery", "er-rock-embankment",
   -- Macro-Transport (6)
   "er-port", "er-cargo-ship", "er-cargo-barge", "er-tanker-barge",
-  "er-airport", "er-cargo-aircraft"
+  "er-airport", "er-cargo-aircraft",
+  -- Wave 1 Megastructure Cores (#59; er-fusion-reactor listed under Cryogenics above) (5)
+  "er-bucket-wheel-excavator", "er-deep-crust-borehole", "er-forging-press",
+  "er-mass-driver-launcher", "er-mass-driver-catcher"
 }
 
 ALL_ITEMS = {
@@ -123,7 +126,7 @@ local function audit(assert_true, tlog)
   for _, name in ipairs(loaded) do modules[name] = true end
   for _, name in ipairs({
     "quality_hopper", "defense", "pneumatic", "thermal", "power", "mechanical", "metallurgy", "chemistry", "cryogenics",
-    "electromagnetism", "optics", "highenergy", "control_elements", "endgame", "terrain", "transport",
+    "electromagnetism", "optics", "highenergy", "megastructure_cores", "control_elements", "endgame", "terrain", "transport",
     "milestones", "commissions", "equipment", "motion", "research", "gui"
   }) do
     assert_true(modules[name], "Active module: " .. name)

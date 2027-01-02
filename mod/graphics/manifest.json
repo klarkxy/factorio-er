@@ -6014,6 +6014,13 @@
       "height": 64,
       "is_shadow": false
     },
+    "industry-er-bucket-wheel-excavator": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-bucket-wheel-excavator.png",
+      "rel_path": "graphics/industry-art/er-bucket-wheel-excavator.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
     "industry-er-cargo-aircraft": {
       "filename": "__engineering-revolution__/graphics/industry-art/er-cargo-aircraft.png",
       "rel_path": "graphics/industry-art/er-cargo-aircraft.png",
@@ -6098,6 +6105,13 @@
       "height": 64,
       "is_shadow": false
     },
+    "industry-er-deep-crust-borehole": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-deep-crust-borehole.png",
+      "rel_path": "graphics/industry-art/er-deep-crust-borehole.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
     "industry-er-distillation-stage": {
       "filename": "__engineering-revolution__/graphics/industry-art/er-distillation-stage.png",
       "rel_path": "graphics/industry-art/er-distillation-stage.png",
@@ -6171,6 +6185,13 @@
     "industry-er-focusing-lens": {
       "filename": "__engineering-revolution__/graphics/industry-art/er-focusing-lens.png",
       "rel_path": "graphics/industry-art/er-focusing-lens.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-forging-press": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-forging-press.png",
+      "rel_path": "graphics/industry-art/er-forging-press.png",
       "width": 64,
       "height": 64,
       "is_shadow": false
@@ -6311,6 +6332,20 @@
     "industry-er-magnetic-sorter": {
       "filename": "__engineering-revolution__/graphics/industry-art/er-magnetic-sorter.png",
       "rel_path": "graphics/industry-art/er-magnetic-sorter.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-mass-driver-catcher": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-mass-driver-catcher.png",
+      "rel_path": "graphics/industry-art/er-mass-driver-catcher.png",
+      "width": 64,
+      "height": 64,
+      "is_shadow": false
+    },
+    "industry-er-mass-driver-launcher": {
+      "filename": "__engineering-revolution__/graphics/industry-art/er-mass-driver-launcher.png",
+      "rel_path": "graphics/industry-art/er-mass-driver-launcher.png",
       "width": 64,
       "height": 64,
       "is_shadow": false
@@ -7396,6 +7431,34 @@
     "research-er-mechanical-transmission": {
       "filename": "__engineering-revolution__/graphics/research-art/er-mechanical-transmission.png",
       "rel_path": "graphics/research-art/er-mechanical-transmission.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-megacore-deep-drilling": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-megacore-deep-drilling.png",
+      "rel_path": "graphics/research-art/er-megacore-deep-drilling.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-megacore-excavation": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-megacore-excavation.png",
+      "rel_path": "graphics/research-art/er-megacore-excavation.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-megacore-isothermal-forging": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-megacore-isothermal-forging.png",
+      "rel_path": "graphics/research-art/er-megacore-isothermal-forging.png",
+      "width": 256,
+      "height": 256,
+      "is_shadow": false
+    },
+    "research-er-megacore-mass-driver": {
+      "filename": "__engineering-revolution__/graphics/research-art/er-megacore-mass-driver.png",
+      "rel_path": "graphics/research-art/er-megacore-mass-driver.png",
       "width": 256,
       "height": 256,
       "is_shadow": false

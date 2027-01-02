@@ -21,7 +21,7 @@ The data stage requires every domain. It loads categories and graphics, then ite
 
 ## Runtime lifecycle
 
-The **22 modules** below follow `MODULE_NAMES` order. The dispatcher requires all of them before it calls `bind(bus)`. The bus contains `modules` by name, `module_list`, [`storage`](../../mod/scripts/util/storage.lua) and [`grid`](../../mod/scripts/util/grid.lua). Module references are rebuilt when the code loads. Persistent world state lives in `storage.er`.
+The **23 modules** below follow `MODULE_NAMES` order. The dispatcher requires all of them before it calls `bind(bus)`. The bus contains `modules` by name, `module_list`, [`storage`](../../mod/scripts/util/storage.lua) and [`grid`](../../mod/scripts/util/grid.lua). Module references are rebuilt when the code loads. Persistent world state lives in `storage.er`.
 
 | # | Module | Responsibility |
 | ---: | --- | --- |
@@ -33,20 +33,21 @@ The **22 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | 5 | [mechanical](../../mod/scripts/mechanical.lua) | 2-stage dirty-flag BFS rigid-shaft RPM × torque solver, 16-mask auto-connecting `er-shaft`, underground spans, gearboxes, flywheels and pass-through inserter segments |
 | 6 | [metallurgy](../../mod/scripts/metallurgy.lua) | Blast furnace boost, melt handling and rolling |
 | 7 | [chemistry](../../mod/scripts/chemistry.lua) | Directed distillation links, reflux bias, chilled condensation, and `er-bioreactor` `25–75 °C` warm window (`2.0×` / `+25%`), cooling moderation & `> 80 °C` `#35` sterilization protection |
-| 8 | [cryogenics](../../mod/scripts/cryogenics.lua) | Counterflow exchange, heat pumps, cooling towers, cooling coverage, and `er-fusion-reactor` cryogenic confinement (`≤ −20 °C`, `10 MW`) & `#35` quench protection |
+| 8 | [cryogenics](../../mod/scripts/cryogenics.lua) | Counterflow exchange, heat pumps, cooling towers, cooling coverage and legacy `er-fusion-reactor` state handoff |
 | 9 | [electromagnetism](../../mod/scripts/electromagnetism.lua) | Magnetic fields and superconducting contributions |
 | 10 | [optics](../../mod/scripts/optics.lua) | 8-way beam paths, focus, processing, `#37` cooled lithography (`+15%` speed when focused + cooled), heat and photovoltaic conversion |
 | 11 | [highenergy](../../mod/scripts/highenergy.lua) | Beamlines, ring detection, extraction and targets |
-| 12 | [control_elements](../../mod/scripts/control_elements.lua) | Physics sensor taps (`signal-R/T/C/A/W/S`), 16-angle analog dial gauges and 8 ONI-style zero-code signal relays/sequencers |
-| 13 | [endgame](../../mod/scripts/endgame.lua) | Launch links, per-force flights and telemetry |
-| 14 | [terrain](../../mod/scripts/terrain.lua) | Engineered rock embankments, cliff-explosives blasting and canal excavation with safety refunds |
-| 15 | [transport](../../mod/scripts/transport.lua) | Waterway shipping shoreline guards, generic ports and landing-pad airports, free-flight aircraft state machine and unified schedule/interrupt controller |
-| 16 | [milestones](../../mod/scripts/milestones.lua) | First occurrences by force and the handbook |
-| 17 | [commissions](../../mod/scripts/commissions.lua) | Optional force jobs, production checks, records and player gauges |
-| 18 | [equipment](../../mod/scripts/equipment.lua) | Freeplay starter suit + personal bot loadout, 1 Hz portable radar survey and conserved field auto-repair/fault alerts across personal armors and mobile vehicles |
-| 19 | [research](../../mod/scripts/research.lua) | Unified `er-research-center` shaft-RPM inspector telemetry & on-demand 8-card laboratory flow statistics |
-| 20 | [motion](../../mod/scripts/motion.lua) | Working indicators driven by sampled machine state |
-| 21 | [gui](../../mod/scripts/gui.lua) | Native hover fields, on-demand diagnostics, pinning, actions and local overlays |
+| 12 | [megastructure_cores](../../mod/scripts/megastructure_cores.lua) | Unified multi-physics synergy, `#35` protection and inspector framework for Wave 1 megastructure cores (`er-bucket-wheel-excavator`, `er-deep-crust-borehole`, refactored `er-fusion-reactor`, `er-forging-press`, `er-mass-driver-launcher`, `er-mass-driver-catcher`); see [MEGASTRUCTURE_CORES.md](MEGASTRUCTURE_CORES.md) |
+| 13 | [control_elements](../../mod/scripts/control_elements.lua) | Physics sensor taps (`signal-R/T/C/A/W/S`), 16-angle analog dial gauges and 8 ONI-style zero-code signal relays/sequencers |
+| 14 | [endgame](../../mod/scripts/endgame.lua) | Launch links, per-force flights and telemetry |
+| 15 | [terrain](../../mod/scripts/terrain.lua) | Engineered rock embankments, cliff-explosives blasting and canal excavation with safety refunds |
+| 16 | [transport](../../mod/scripts/transport.lua) | Waterway shipping shoreline guards, generic ports and landing-pad airports, free-flight aircraft state machine and unified schedule/interrupt controller |
+| 17 | [milestones](../../mod/scripts/milestones.lua) | First occurrences by force and the handbook |
+| 18 | [commissions](../../mod/scripts/commissions.lua) | Optional force jobs, production checks, records and player gauges |
+| 19 | [equipment](../../mod/scripts/equipment.lua) | Freeplay starter suit + personal bot loadout, 1 Hz portable radar survey and conserved field auto-repair/fault alerts across personal armors and mobile vehicles |
+| 20 | [research](../../mod/scripts/research.lua) | Unified `er-research-center` shaft-RPM inspector telemetry & on-demand 8-card laboratory flow statistics |
+| 21 | [motion](../../mod/scripts/motion.lua) | Working indicators driven by sampled machine state |
+| 22 | [gui](../../mod/scripts/gui.lua) | Native hover fields, on-demand diagnostics, pinning, actions and local overlays |
 
 [Campaign setup](../../mod/scripts/campaign.lua), the registry, UI helpers and scenario scripts are outside this list. Most field equipment runs directly inside Factorio's native C++ equipment grid (`er-engineering-grid` / `er-vehicle-grid`), while `equipment.lua` executes once per 60 ticks only over active carriers equipped with `er-portable-radar-scanner` or `er-auto-repair-monitor`.
 
@@ -107,6 +108,7 @@ The **22 modules** below follow `MODULE_NAMES` order. The dispatcher requires al
 | 15, 29 | `control_elements` | Physics sensor taps and 16-angle analog dial gauges (plus 5-tick gate & cam-sequencer evaluation when active gates exist) |
 | 18 | `optics` | Optical receivers and beam paths |
 | 21 | `highenergy` | Accelerator rings and targets |
+| 22 | `megastructure_cores` | Multi-physics synergy, `#35` protection and fusion blanket heat export for Wave 1 cores (ballistic pods and flywheel recovery step in `on_tick` only when active) |
 | 23 | `endgame` | Update local launch links and pad diagnostics |
 | 25 | `motion` | Alt-mode lamps, standalone fans and tracking dishes |
 | 27 | `transport` | Parked aircraft wait/interrupt evaluation and airport circuit telemetry (`active_flights` steps every tick only while >= 1 aircraft is airborne) |
@@ -213,7 +215,7 @@ The [details panel](../../mod/scripts/ui/panel.lua) retains fault causes, contro
 
 The GUI asks `get_inspector_data(unit, true)` for localized text, checking research and defense first. Remote inspection calls `get_inspector_data(unit)` in module order. Preserve the English labels and machine-readable values used by scenarios. A record includes `title`, `domain`, `status_level` (`ok`, `warn` or `error`), `status_text`, `metrics` with label/value pairs and optional `bottlenecks` and `actions`. A title may be a LocalisedString. A domain returns `nil` for unhandled units.
 
-[control.lua](../../mod/control.lua) registers thirty-eight methods on `engineering_revolution`.
+[control.lua](../../mod/control.lua) registers **48** methods on `engineering_revolution`.
 
 | Method | Contract |
 | --- | --- |
@@ -221,6 +223,9 @@ The GUI asks `get_inspector_data(unit, true)` for localized text, checking resea
 | `get_entity_info(unit)` | Returns the first matching inspector record or `nil`. |
 | `get_storage_summary()` | Tracked machines, active networks, launches and ground victory. |
 | `get_aerospace_state(unit_or_force)` | Inspect an individual pad or station by unit number, or a launch record by force name. |
+| `get_megacore_state(unit)` | Returns a plain snapshot of multi-physics synergy, protection state and domain custom fields for a Wave 1 megastructure core, or `nil`. |
+| `megacore_action(unit, action_id, value?)` | Invokes a megastructure core operator action (e.g., mass driver channel step or manual hold toggle) on tracked unit `unit`. |
+| `set_megacore_channel(unit, channel)` | Sets the ballistic logistics channel (`1..99`) on a tracked `er-mass-driver-launcher` or `er-mass-driver-catcher` and returns the clamped channel. |
 | `focus_inspector(player_index, unit)` | Focuses a tracked unit for a connected player on the same force and surface, subject to inspector mode. Returns a boolean. Pass `nil` to clear the old target. |
 | `open_guide(player_index, page_id)` | Opens the handbook for a valid player. A missing or unknown page resolves to `home`. Returns a boolean. |
 | `force_sync()` | Samples the mechanical step, unique scheduled modules, defense and endgame at the current tick. It can change state. Repeated calls at the same tick cannot create more mechanical work. |
@@ -287,7 +292,7 @@ Normal batches allow 60 seconds. Rush allows 30 and restarts from the first batc
 
 [Workshop models](../../mod/prototypes/works.lua) separate fixed frames and moving assemblies. Native crafting, mining, lab and burner animations follow actual operation. The [shaft controller](../../mod/scripts/util/shaft_motion.lua) updates the rotor phase when the shaft speed changes. A new network synchronizes all units on the first sample. At steady speed it checks independent drives and a rotating subset of handles. The engine advances frames between updates.
 
-[Motion](../../mod/scripts/motion.lua) samples Alt-mode lamps, the separate electric fan and antenna, and the 3 powered EEI rotors (`er-particle-injector`, `er-accelerator-cavity`, `er-laser-emitter`). Speed zero retains the previous angle. All **93** Blender 5.2 works models (81 ER + 12 active vanilla industrial remodels) share one lighting/material pipeline. See the [art workflow](../../tools/art/README.md) for build commands.
+[Motion](../../mod/scripts/motion.lua) samples Alt-mode lamps, the separate electric fan and antenna, and the 3 powered EEI rotors (`er-particle-injector`, `er-accelerator-cavity`, `er-laser-emitter`). Speed zero retains the previous angle. All **98** Blender 5.2 works models (86 ER + 12 active vanilla industrial remodels) share one lighting/material pipeline. See the [art workflow](../../tools/art/README.md) for build commands.
 
 ## Scenario boundary
 
