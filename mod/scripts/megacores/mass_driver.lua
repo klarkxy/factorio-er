@@ -415,7 +415,126 @@ local function is_clutch_live_engaged(node)
   return true
 end
 
--- Live local BFS across valid mechanical nodes when `mech.dirty == true` (zero stale-network false positives)
+local NORTH = defines.direction.north
+local EAST  = defines.direction.east
+local SOUTH = defines.direction.south
+local WEST  = defines.direction.west
+
+local PORTS_4WAY_1X1 = {
+  { dx = 0, dy = 0, dir = NORTH },
+  { dx = 0, dy = 0, dir = EAST  },
+  { dx = 0, dy = 0, dir = SOUTH },
+  { dx = 0, dy = 0, dir = WEST  }
+}
+local PORTS_WE_1X1 = {
+  { dx = 0, dy = 0, dir = WEST },
+  { dx = 0, dy = 0, dir = EAST }
+}
+local PORTS_WE_2X2 = {
+  { dx = -0.5, dy = -0.5, dir = WEST }, { dx = -0.5, dy = 0.5, dir = WEST },
+  { dx =  0.5, dy = -0.5, dir = EAST }, { dx =  0.5, dy = 0.5, dir = EAST }
+}
+local PORTS_BLOWER_2X2 = {
+  { dx = -0.5, dy = -0.5, dir = WEST  }, { dx = -0.5, dy = 0.5, dir = WEST  },
+  { dx =  0.5, dy = -0.5, dir = EAST  }, { dx =  0.5, dy = 0.5, dir = EAST  },
+  { dx = -0.5, dy =  0.5, dir = SOUTH }, { dx =  0.5, dy = 0.5, dir = SOUTH }
+}
+local PORTS_WE_3X3 = {
+  { dx = -1, dy = 0, dir = WEST },
+  { dx =  1, dy = 0, dir = EAST }
+}
+local PORTS_3WAY_3X3 = {
+  { dx = -1, dy = 0, dir = WEST  },
+  { dx =  1, dy = 0, dir = EAST  },
+  { dx =  0, dy = 1, dir = SOUTH }
+}
+local PORTS_WE_5X5 = {
+  { dx = -2, dy = 0, dir = WEST },
+  { dx =  2, dy = 0, dir = EAST }
+}
+local PORTS_3WAY_5X5 = {
+  { dx = -2, dy = 0, dir = WEST  },
+  { dx =  2, dy = 0, dir = EAST  },
+  { dx =  0, dy = 2, dir = SOUTH }
+}
+local PORTS_WE_7X7 = {
+  { dx = -3, dy = 0, dir = WEST },
+  { dx =  3, dy = 0, dir = EAST }
+}
+local PORTS_DUAL_7X7 = {
+  { dx = -3, dy = -1, dir = WEST }, { dx = -3, dy = 1, dir = WEST },
+  { dx =  3, dy = -1, dir = EAST }, { dx =  3, dy = 1, dir = EAST }
+}
+
+local MECH_NODE_PORTS = {
+  ["er-shaft"]                    = PORTS_4WAY_1X1,
+  ["er-clutch"]                   = PORTS_4WAY_1X1,
+  ["er-underground-shaft"]        = { { dx = 0, dy = 0, dir = NORTH } },
+  ["er-gearbox"]                  = { { dx = 0, dy = 0, dir = NORTH }, { dx = 0, dy = 0, dir = SOUTH } },
+  ["er-mechanical-inserter"]      = PORTS_WE_1X1,
+  ["er-long-mechanical-inserter"] = PORTS_WE_1X1,
+  ["er-hand-crank"]               = PORTS_WE_2X2,
+  ["er-mechanical-turret"]        = PORTS_WE_2X2,
+  ["er-blower"]                   = PORTS_BLOWER_2X2,
+  ["er-windmill"]                 = PORTS_3WAY_3X3,
+  ["er-waterwheel"]               = PORTS_3WAY_3X3,
+  ["er-large-windmill"]           = PORTS_3WAY_5X5,
+  ["er-flywheel"]                 = PORTS_WE_3X3,
+  ["er-combustion-engine"]        = PORTS_WE_3X3,
+  ["er-steam-engine"]             = PORTS_WE_3X3,
+  ["er-high-pressure-turbine"]    = PORTS_WE_3X3,
+  ["er-electric-motor"]           = PORTS_WE_3X3,
+  ["er-generator"]                = PORTS_WE_3X3,
+  ["er-mechanical-drill"]         = PORTS_WE_3X3,
+  ["er-mechanical-assembler"]     = PORTS_WE_3X3,
+  ["er-research-center"]          = PORTS_WE_3X3,
+  ["er-crusher-screener"]         = PORTS_WE_3X3,
+  ["er-precision-lathe"]          = PORTS_WE_3X3,
+  ["er-scrap-recycler"]           = PORTS_WE_3X3,
+  ["er-rolling-mill"]             = PORTS_WE_3X3,
+  ["er-forging-press"]            = PORTS_WE_5X5,
+  ["er-mass-driver-catcher"]      = PORTS_WE_5X5,
+  ["er-bucket-wheel-excavator"]   = PORTS_WE_7X7,
+  ["er-deep-crust-borehole"]      = PORTS_DUAL_7X7
+}
+
+local function get_node_world_ports(node, grid)
+  local ent = node and node.entity
+  if not (ent and ent.valid) then return nil end
+  if node.name == "er-clutch" and not is_clutch_live_engaged(node) then
+    return nil
+  end
+  local local_ports = MECH_NODE_PORTS[node.name]
+  if not local_ports then return nil end
+  local dir = grid.snap_cardinal(ent.direction)
+  local pos = ent.position
+  local out = {}
+  for i = 1, #local_ports do
+    local p = local_ports[i]
+    local rx, ry = grid.rotate_offset(p.dx, p.dy, dir)
+    out[#out + 1] = {
+      tx = math.floor(pos.x + rx),
+      ty = math.floor(pos.y + ry),
+      dir = (p.dir + dir) % 16
+    }
+  end
+  return out
+end
+
+local function node_has_matching_port(node, tx, ty, expected_dir, grid)
+  local ports = get_node_world_ports(node, grid)
+  if not ports then return false end
+  for i = 1, #ports do
+    local p = ports[i]
+    if p.tx == tx and p.ty == ty and p.dir == expected_dir then
+      return true
+    end
+  end
+  return false
+end
+
+-- Live port-matched BFS across valid mechanical nodes when `mech.dirty == true`
+-- (zero stale-network false positives and zero non-port side-adjacency leaks!)
 local function scan_live_flywheel_connection(catcher_unit, mech_data, bus)
   local nodes = mech_data and mech_data.nodes
   local cnode = nodes and nodes[catcher_unit]
@@ -423,39 +542,18 @@ local function scan_live_flywheel_connection(catcher_unit, mech_data, bus)
   if not (cent and cent.valid) then return false, 0 end
 
   local grid = bus and bus.grid
-  if not (grid and grid.get_units_at_tile and grid.entity_tile_bounds) then
+  if not (grid and grid.get_units_at_tile and grid.step_tile and grid.opposite and grid.rotate_offset) then
     return false, 0
   end
 
   local sidx = cent.surface_index
   local fidx = cent.force_index
   local visited = { [catcher_unit] = true }
-  local queue = {}
+  local queue = { catcher_unit }
   local qh = 1
-
-  -- Seed strictly from catcher's W (-2, 0) and E (+2, 0) shaft ports (neighbor tiles at dx = -3, +3)
-  local cx = math.floor(cent.position.x)
-  local cy = math.floor(cent.position.y)
-  for _, sx in ipairs({ cx - 3, cx + 3 }) do
-    local cell = grid.get_units_at_tile(sidx, sx, cy)
-    if cell then
-      for u in pairs(cell) do
-        if not visited[u] then
-          local n = nodes[u]
-          if n and n.entity and n.entity.valid and n.entity.force_index == fidx then
-            if n.name ~= "er-clutch" or is_clutch_live_engaged(n) then
-              visited[u] = true
-              queue[#queue + 1] = u
-            end
-          end
-        end
-      end
-    end
-  end
 
   local found_fw = false
   local total_cap_j = 0
-  local er_entities = bus.storage.get().entities
 
   while qh <= #queue do
     local u = queue[qh]
@@ -477,37 +575,28 @@ local function scan_live_flywheel_connection(catcher_unit, mech_data, bus)
         end
       end
 
-      -- Expand orthogonal perimeter tiles of this mechanical node
-      local erec = er_entities and er_entities[u]
-      local b = erec and erec.bounds
-      local x1, y1, x2, y2
-      if b then
-        x1, y1, x2, y2 = b.x1, b.y1, b.x2, b.y2
-      else
-        x1, y1, x2, y2 = grid.entity_tile_bounds(ent)
-      end
-      local function probe_tile(tx, ty)
-        local cell = grid.get_units_at_tile(sidx, tx, ty)
-        if not cell then return end
-        for nu in pairs(cell) do
-          if not visited[nu] then
-            local nn = nodes[nu]
-            if nn and nn.entity and nn.entity.valid and nn.entity.force_index == fidx then
-              if nn.name ~= "er-clutch" or is_clutch_live_engaged(nn) then
-                visited[nu] = true
-                queue[#queue + 1] = nu
+      -- Traverse strictly across matching opposite-facing mechanical ports
+      local wports = get_node_world_ports(n, grid)
+      if wports then
+        for i = 1, #wports do
+          local wp = wports[i]
+          local ntx, nty = grid.step_tile(wp.tx, wp.ty, wp.dir, 1)
+          local opp = grid.opposite(wp.dir)
+          local cell = grid.get_units_at_tile(sidx, ntx, nty)
+          if cell then
+            for nu in pairs(cell) do
+              if not visited[nu] then
+                local nn = nodes[nu]
+                if nn and nn.entity and nn.entity.valid and nn.entity.force_index == fidx then
+                  if node_has_matching_port(nn, ntx, nty, opp, grid) then
+                    visited[nu] = true
+                    queue[#queue + 1] = nu
+                  end
+                end
               end
             end
           end
         end
-      end
-      for tx = x1, x2 do
-        probe_tile(tx, y1 - 1)
-        probe_tile(tx, y2 + 1)
-      end
-      for ty = y1, y2 do
-        probe_tile(x1 - 1, ty)
-        probe_tile(x2 + 1, ty)
       end
     end
   end
@@ -1120,12 +1209,15 @@ local function spill_entries_losslessly(surface, pos, force, entries)
   end
 end
 
--- Backup catcher search strictly enforces all handshake invariants (force, channel, range, free/reserved slots,
--- circuit hold, and reset readiness) so backup delivery never steals another pod's slots or bypasses holds!
+-- Backup catcher search strictly enforces all handshake invariants (force, channel, impact radius,
+-- launcher max_range, free/reserved slots, circuit hold, and reset readiness)!
 local function find_nearby_backup_catcher(mc, pod, tick)
   local catcher_units = mc.by_name and mc.by_name[CATCHER_NAME]
   if not catcher_units then return nil end
   local tx, ty = pod.to_pos.x, pod.to_pos.y
+  local fx, fy = pod.from_pos and pod.from_pos.x or tx, pod.from_pos and pod.from_pos.y or ty
+  local max_range = pod.max_range or ((pod.dist or BASE_RANGE) + 16.0)
+  local max_r2 = max_range * max_range
   local needed_slots = pod.stacks and #pod.stacks or 1
   local best_rec, best_d2, best_u = nil, 256.0, math.huge -- <= 16 tiles
 
@@ -1141,7 +1233,10 @@ local function find_nearby_backup_catcher(mc, pod, tick)
       local dx = cent.position.x - tx
       local dy = cent.position.y - ty
       local d2 = dx * dx + dy * dy
-      if d2 <= best_d2 then
+      local ldx = cent.position.x - fx
+      local ldy = cent.position.y - fy
+      local ld2 = ldx * ldx + ldy * ldy
+      if d2 <= best_d2 and ld2 <= max_r2 and ld2 >= 1.0 then
         local cinv = cent.get_inventory(defines.inventory.chest)
         local free_slots = count_free_chest_slots(cinv)
         local reserved = count_reserved_slots_direct(mc, cunit)
@@ -1285,10 +1380,25 @@ local function evaluate_launcher(rec, tick, _dt_ticks, bus)
 
   local manual_hold = (c.manual_hold == true)
   local circuit_hold = is_circuit_held(entity)
+  local next_fire = c.next_fire_tick or 0
+  local cooldown_rem = math.max(0, next_fire - tick)
+  local cache = get_frame_cache(tick, mc, bus)
+
+  -- Peek target handshake once if all O(1) preconditions pass so full/missing catcher halts
+  -- are recognized immediately as `firing_stopped` (preventing stale 2-shot overheat trips!).
+  local target_meta, dist, flight_ticks, handshake_reason, nearest_dist = nil, nil, nil, nil, nil
+  local ready_for_handshake = (not manual_hold) and (not circuit_hold)
+    and pod_stack_count > 0 and cooldown_rem == 0 and cur_j >= e_shot_j
+  if ready_for_handshake then
+    target_meta, dist, flight_ticks, handshake_reason, nearest_dist =
+      find_matching_catcher(rec, max_range, pod_stack_count, tick, cache)
+  end
+  local blocked_by_target = ready_for_handshake and (target_meta == nil)
+    and (handshake_reason == "catcher_full" or handshake_reason == "no_catcher" or handshake_reason == "out_of_range")
 
   -- 1. Step `#35` non-destructive rail overheat protection BEFORE the launch gate!
   --    Eliminates the 1-cycle extra shot on the exact tick `u` crosses 1.00 AND
-  --    ensures stopping rapid fire (manual/circuit hold or empty cargo) immediately cools down.
+  --    ensures stopping rapid fire (hold, empty cargo, or full/missing receiver) immediately cools down.
   local recent_shots, pruned_history = prune_and_count_recent_shots(c.shot_ticks, tick)
   c.shot_ticks = pruned_history
   local last_shot_tick = (#pruned_history > 0) and pruned_history[#pruned_history] or -999999
@@ -1296,8 +1406,9 @@ local function evaluate_launcher(rec, tick, _dt_ticks, bus)
   local prev_u = (prev_pstate and prev_pstate.u) or 0.0
   local prev_tripped = (prev_pstate and prev_pstate.tripped == true) or false
 
-  local firing_stopped = manual_hold or circuit_hold
+  local firing_stopped = manual_hold or circuit_hold or blocked_by_target
     or (pod_stack_count == 0 and (tick - last_shot_tick) > math.max(base_salvo_ticks, 300))
+    or (cur_j < e_shot_j and (tick - last_shot_tick) > math.max(base_salvo_ticks, 300))
 
   local deficit = -1.0
   local reason_arg = nil
@@ -1336,18 +1447,13 @@ local function evaluate_launcher(rec, tick, _dt_ticks, bus)
     salvo_ticks = math.floor(salvo_ticks / (0.65 + 0.35 * clamp(derate_mult, 0.5, 1.0)) + 0.5)
   end
 
-  local next_fire = c.next_fire_tick or 0
-  local cooldown_rem = math.max(0, next_fire - tick)
-  local cache = get_frame_cache(tick, mc, bus)
-
   local status_key = "md-status-no-cargo"
   local status_args = { tostring(channel) }
   local status_level = "warn"
   local bottlenecks = {}
   local linked_catcher_unit = nil
-  local nearest_dist = nil
 
-  -- 2. Fast-path O(1) gates BEFORE searching channel catchers!
+  -- 2. Fast-path O(1) gates BEFORE executing the launch transaction!
   if tripped then
     status_level = "error"
   elseif manual_hold then
@@ -1372,14 +1478,10 @@ local function evaluate_launcher(rec, tick, _dt_ticks, bus)
     status_level = "warn"
     bottlenecks[#bottlenecks + 1] = { "er-megacore.hint-md-power" }
   else
-    -- 3. Indexed O(C_channel) handshake check with arrival-window booking
-    local target_meta, dist, flight_ticks, reason, any_dist =
-      find_matching_catcher(rec, max_range, pod_stack_count, tick, cache)
-    nearest_dist = any_dist
-
+    -- 3. Execute atomic launch using the pre-checked O(C_channel) handshake result
+    local reason = handshake_reason
     if target_meta then
       linked_catcher_unit = target_meta.unit
-      -- Atomic Lossless Launch Transaction!
       local extracted, total_items = extract_selected_slots(inv, cand_slots)
       if #extracted > 0 and total_items > 0 then
         local actual_e_shot = BASE_SHOT_J + PER_STACK_J * #extracted
@@ -1406,6 +1508,7 @@ local function evaluate_launcher(rec, tick, _dt_ticks, bus)
           depart_tick = tick,
           arrive_tick = arrive_tick,
           dist = dist,
+          max_range = max_range,
           e_shot_j = actual_e_shot,
           stacks = extracted,
           total_items = total_items
@@ -1534,10 +1637,22 @@ local function evaluate_launcher(rec, tick, _dt_ticks, bus)
   }
 
   local extra_metrics = {
-    { label = { "er-megacore.metric-md-channel" }, value = string.format("Ch.%d", channel) },
-    { label = { "er-megacore.metric-md-range" }, value = string.format("%.0f tiles · %d stacks", max_range, max_stacks) },
-    { label = { "er-megacore.metric-md-salvo" }, value = string.format("%.1f s (%d / 30s)", salvo_ticks / 60.0, recent_shots) },
-    { label = { "er-megacore.metric-md-inflight" }, value = string.format("%d pods · %d sent", inflight_from_me, c.total_shots or 0) }
+    {
+      label = { "er-megacore.metric-md-channel" },
+      value = { "er-megacore.val-md-channel", tostring(channel) }
+    },
+    {
+      label = { "er-megacore.metric-md-range" },
+      value = { "er-megacore.val-md-range", string.format("%.0f", max_range), tostring(max_stacks) }
+    },
+    {
+      label = { "er-megacore.metric-md-salvo" },
+      value = string.format("%.1f s (%d / 30s)", salvo_ticks / 60.0, recent_shots)
+    },
+    {
+      label = { "er-megacore.metric-md-inflight" },
+      value = { "er-megacore.val-md-inflight", tostring(inflight_from_me), tostring(c.total_shots or 0) }
+    }
   }
 
   return {
@@ -1651,8 +1766,8 @@ local function evaluate_catcher(rec, tick, _dt_ticks, bus)
       norm = d_fw,
       raw_value = has_fw and 1 or 0,
       value_text = has_fw
-        and string.format("%.1f / %.1f MJ (3.0 s)", fw_mj, fw_cap_mj)
-        or "Hydraulic Fallback (6.0 s)",
+        and { "er-megacore.val-md-flywheel", string.format("%.1f", fw_mj), string.format("%.1f", fw_cap_mj) }
+        or  { "er-megacore.val-md-hydraulic" },
       status = has_fw and "ok" or "warn"
     },
     {
@@ -1662,22 +1777,33 @@ local function evaluate_catcher(rec, tick, _dt_ticks, bus)
       weight = 0.40,
       norm = d_buffer,
       raw_value = avail_slots,
-      value_text = string.format("%d / %d free (%d in-flight)", avail_slots, slot_limit, reserved),
+      value_text = { "er-megacore.val-md-buffer", tostring(avail_slots), tostring(slot_limit), tostring(reserved) },
       status = (avail_slots >= 8 and "ok") or (avail_slots > 0 and "warn") or "low"
     }
   }
 
   local extra_metrics = {
-    { label = { "er-megacore.metric-md-channel" }, value = string.format("Ch.%d", channel) },
+    {
+      label = { "er-megacore.metric-md-channel" },
+      value = { "er-megacore.val-md-channel", tostring(channel) }
+    },
     {
       label = { "er-megacore.metric-md-recovery" },
       value = recovering
-        and string.format("%.2f MW · %.1f s (%.1f MJ total)", pulse_mw, pulse_rem_sec, (c.total_recovered_j or 0) / 1e6)
-        or string.format("Standby (%.1f MJ total)", (c.total_recovered_j or 0) / 1e6)
+        and {
+          "er-megacore.val-md-recovery-active",
+          string.format("%.2f", pulse_mw),
+          string.format("%.1f", pulse_rem_sec),
+          string.format("%.1f", (c.total_recovered_j or 0) / 1e6)
+        }
+        or {
+          "er-megacore.val-md-recovery-standby",
+          string.format("%.1f", (c.total_recovered_j or 0) / 1e6)
+        }
     },
     {
       label = { "er-megacore.metric-md-catcher-state" },
-      value = string.format("%d pods · %d items", c.total_pods_received or 0, c.total_items_received or 0)
+      value = { "er-megacore.val-md-catcher-stats", tostring(c.total_pods_received or 0), tostring(c.total_items_received or 0) }
     }
   }
 

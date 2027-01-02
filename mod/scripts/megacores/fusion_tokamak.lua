@@ -125,7 +125,13 @@ local function scan_perimeter_heat_pipes(entity, bus)
         local erec = er.entities[nu]
         local ent = erec and erec.entity
         if ent and ent.valid and HEAT_EXPORT_TARGETS[erec.name] then
-          pipes[#pipes + 1] = ent
+          local pos = ent.position
+          pipes[#pipes + 1] = {
+            entity = ent,
+            x = pos.x,
+            y = pos.y,
+            surface_index = ent.surface_index
+          }
         end
       end
     end
@@ -147,12 +153,26 @@ local function get_cached_adjacent_pipes(rec, entity, tick, bus)
   local custom = rec.custom
   local cached = custom.cached_pipes
   local scan_tick = custom.pipe_scan_tick
-  local need_scan = (cached == nil) or (scan_tick == nil) or ((tick - scan_tick) >= PIPE_CACHE_TTL_TICKS)
+  local rpos = entity.position
+  local rsidx = entity.surface_index
+  local need_scan = (cached == nil)
+    or (scan_tick == nil)
+    or ((tick - scan_tick) >= PIPE_CACHE_TTL_TICKS)
+    or (custom.pipe_scan_surface ~= rsidx)
+    or (custom.pipe_scan_x == nil)
+    or (custom.pipe_scan_y == nil)
+    or (math.abs(rpos.x - custom.pipe_scan_x) > 0.05)
+    or (math.abs(rpos.y - custom.pipe_scan_y) > 0.05)
 
   if not need_scan then
     for i = 1, #cached do
-      local p = cached[i]
-      if not (p and p.valid) then
+      local entry = cached[i]
+      local p = entry and entry.entity
+      if not (p and p.valid)
+        or p.surface_index ~= entry.surface_index
+        or math.abs(p.position.x - entry.x) > 0.05
+        or math.abs(p.position.y - entry.y) > 0.05
+      then
         need_scan = true
         break
       end
@@ -163,6 +183,9 @@ local function get_cached_adjacent_pipes(rec, entity, tick, bus)
     cached = scan_perimeter_heat_pipes(entity, bus)
     custom.cached_pipes = cached
     custom.pipe_scan_tick = tick
+    custom.pipe_scan_x = rpos.x
+    custom.pipe_scan_y = rpos.y
+    custom.pipe_scan_surface = rsidx
   end
   return cached
 end
@@ -181,7 +204,8 @@ local function export_t5_blanket_heat(pipes, budget_j, bus)
     if remaining <= 1.0 then break end
     local eligible = {}
     for i = 1, #pipes do
-      local p = pipes[i]
+      local entry = pipes[i]
+      local p = entry and entry.entity
       if p and p.valid and (p.temperature or 15.0) < T5_TEMP_CAP_C - 0.05 then
         eligible[#eligible + 1] = p
       end

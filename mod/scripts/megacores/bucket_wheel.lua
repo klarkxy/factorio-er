@@ -198,34 +198,80 @@ local function sample_and_consume_bearing_fluid(entity, dt_sec, consume, bus)
   return 0.0, "none", 0.0
 end
 
--- True when the excavator's shaft network still has an active or standby prime mover
--- (e.g. a dedicated steam/combustion/motor source that idled only because tripping paused this sole load).
-local function has_potential_shaft_drive(unit, bus)
+local SOURCE_BASE_RPM0 = {
+  hand_crank     = 60.0,
+  windmill       = 90.0,
+  large_windmill = 60.0,
+  waterwheel     = 60.0,
+  combustion     = 90.0,
+  steam          = 120.0,
+  hp_turbine     = 180.0,
+  motor          = 120.0,
+  megacore_source = 120.0
+}
+
+-- Estimate the mechanical synergy d_mech this excavator would receive if unpaused on its
+-- current shaft network (accounting for standby metered prime movers like steam/combustion/motor
+-- that idled solely because tripping unloaded this sole consumer, while immediately reflecting
+-- any swap to a lower-speed/lower-torque drive, gear step-down, or disconnected clutch).
+local function estimate_potential_d_mech(unit, bus)
   local mechanical = bus and bus.modules and bus.modules.mechanical
-  if not (mechanical and mechanical.get_network_info) then return false end
+  if not (mechanical and mechanical.get_network_info) then return 0.0 end
   local net = mechanical.get_network_info(unit)
-  if not net or net.gear_conflict then return false end
-  if (net.root_rpm or 0) > 0.5 or (net.tau_avail or 0) > 0.5 or (net.potential_steam_rpm or 0) > 0.5 then
-    return true
-  end
+  if not net or net.gear_conflict then return 0.0 end
+
+  local mech = bus.storage and bus.storage.get().mechanical
+  local mech_nodes = mech and mech.nodes
+  local subshafts = mech and mech.subshafts
+  if not (mech_nodes and subshafts) then return 0.0 end
+
+  local my_node = mech_nodes[unit]
+  local my_sub = my_node and my_node.sub_id and subshafts[my_node.sub_id]
+  local my_rho = (my_sub and my_sub.rho) or 1.0
+
+  local pot_tau_raw_ref = 0.0
+  local rated_torque_ref = 0.0
+  local weighted_rpm_num = 0.0
   local sources = net.sources
-  if type(sources) == "table" and #sources > 0 then
-    local mech = bus.storage and bus.storage.get().mechanical
-    local mech_nodes = mech and mech.nodes
-    if mech_nodes then
-      for i = 1, #sources do
-        local sn = mech_nodes[sources[i]]
-        if sn and (
-          (sn.potential_tau or 0) > 0.5
-          or (sn.last_tau_out or 0) > 0.5
-          or (sn.kind == "motor" and sn.entity and sn.entity.valid and (sn.entity.energy or 0) > 1000.0)
-        ) then
-          return true
+  if type(sources) == "table" then
+    for i = 1, #sources do
+      local sn = mech_nodes[sources[i]]
+      if sn then
+        local s_sub = sn.sub_id and subshafts[sn.sub_id]
+        local s_rho = (s_sub and s_sub.rho) or 1.0
+        local s_eff = (s_sub and s_sub.mesh_eff) or 1.0
+        local kind = sn.kind
+        local src_rpm0 = ((kind == "motor" or kind == "megacore_source") and sn.ext_rpm0 and sn.ext_rpm0 > 0)
+          and sn.ext_rpm0 or (SOURCE_BASE_RPM0[kind] or 60.0)
+        local src_tau = 0.0
+        if kind == "steam" or kind == "hp_turbine" or kind == "combustion" then
+          src_tau = math.max(sn.last_tau_out or 0.0, sn.potential_tau or 0.0)
+        elseif kind == "motor" then
+          local ent = sn.entity
+          if ent and ent.valid and not ent.disabled_by_control_behavior and (ent.energy or 0.0) > 1000.0 then
+            src_tau = math.max(sn.last_tau_out or 0.0, sn.ext_tau or 85.0)
+          end
+        else
+          src_tau = math.max(0.0, sn.last_tau_out or 0.0)
+        end
+        if src_tau > 0.01 then
+          local t_ideal = src_tau * s_rho
+          pot_tau_raw_ref = pot_tau_raw_ref + t_ideal * s_eff
+          rated_torque_ref = rated_torque_ref + t_ideal
+          weighted_rpm_num = weighted_rpm_num + src_tau * src_rpm0
         end
       end
     end
   end
-  return false
+
+  if rated_torque_ref <= 0.01 then return 0.0 end
+  local nom_root_rpm = weighted_rpm_num / rated_torque_ref
+  local pot_tau_avail_ref = math.max(0.0, pot_tau_raw_ref - (net.tau_loss or 0.0))
+  local my_load_ref = BASE_TAU_NM * my_rho
+  local pot_tau_demand_ref = math.max(my_load_ref, (net.tau_demand or 0.0) + my_load_ref)
+  local pot_alpha = clamp(pot_tau_avail_ref / math.max(1e-3, pot_tau_demand_ref), 0.0, 1.0)
+  local pot_local_rpm = nom_root_rpm * my_rho * pot_alpha
+  return clamp((pot_local_rpm / TARGET_RPM) * pot_alpha, 0.0, 1.0)
 end
 
 return {
@@ -242,7 +288,6 @@ return {
     rec.custom.target_tau = BASE_TAU_NM
     rec.custom.lube_mode = "none"
     rec.custom.last_d_lube = nil
-    rec.custom.trip_d_mech = 0.0
     rec.custom.was_mining = false
   end,
 
@@ -323,10 +368,6 @@ return {
     local d_mech = clamp((rpm / TARGET_RPM) * alpha, 0.0, 1.0)
     local d_air  = clamp(airflow / TARGET_AIRFLOW, 0.0, 1.0)
 
-    if not is_tripped then
-      custom.trip_d_mech = d_mech
-    end
-
     local score = clamp(0.45 * d_mech + 0.30 * d_air + 0.25 * d_lube, 0.0, 1.0)
 
     custom.hard_rock = is_hard_rock
@@ -340,13 +381,10 @@ return {
     -- #35 Deterministic Dust-Clog Protection (0 HP loss, auto-recovery)
     local deficit = -1.0
     if is_tripped then
-      -- If a dedicated prime mover (e.g. steam/combustion/motor without flywheel) idled only because
-      -- tripping unloaded it, retain pre-trip shaft drive credit so the core does not oscillate back on
-      -- without restoring airflow >= 0.50 or actually disconnecting/powering down the shaft drive.
-      local effective_d_mech = d_mech
-      if has_potential_shaft_drive(unit, bus) then
-        effective_d_mech = math.max(d_mech, custom.trip_d_mech or 0.0)
-      end
+      -- Evaluate live potential shaft drive so a dedicated standby prime mover keeps the trip
+      -- latched (preventing oscillation without airflow), while swapping to a weaker/lower-speed
+      -- prime mover or stepping down gears (< 0.45 potential score) cleanly unlocks recovery.
+      local effective_d_mech = math.max(d_mech, estimate_potential_d_mech(unit, bus))
       local trip_hold_score = clamp(0.45 * effective_d_mech + 0.30 * d_air + 0.25 * d_lube, 0.0, 1.0)
       if trip_hold_score >= DUST_TRIP_SCORE_MIN - 1e-6 and airflow < DUST_RECOVER_AIRFLOW then
         deficit = 0.25
