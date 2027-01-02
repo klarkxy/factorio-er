@@ -422,7 +422,7 @@ function M.get_inspector_data(unit_number, localised)
         level = "warn"
         hint = T("incinerator-fuel", "Insert wood, coal, peat, or solid fuel to incinerate solid byproducts.")
       elseif st == S.no_recipe then
-        hint = T("incinerator-recipe", "Select a solid disposal recipe (slag, tailings, ash, bio-waste, or surplus ore).")
+        hint = T("incinerator-recipe", "Select a solid disposal recipe (slag, tailings, ash, bio-waste, or surplus stone, coal, or wood).")
       end
       return {
         title = { "entity-name.er-solid-incinerator" },

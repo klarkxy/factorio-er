@@ -38,14 +38,18 @@ data:extend({
         return s.create_entity{ name = name, position = {x, y}, direction = dir or defines.direction.north, force = "player", raise_built = true }
       end
       put("er-windmill", -5.5, 0.5)
-      for x = -3.5, 1.5 do put("er-shaft", x, 0.5) end
+      for x = -3.5, 1.5 do
+        if x ~= -0.5 then put("er-shaft", x, 0.5) end
+      end
       local clutch = put("er-clutch", -0.5, 0.5)
       local asm = put("er-mechanical-assembler", 3.5, 0.5)
       asm.set_recipe("iron-gear-wheel")
       local src = put("infinity-chest", 3.5, -2.5)
       src.set_infinity_container_filter(1, { name = "iron-plate", count = 20, mode = "at-least" })
+      put("er-shaft", 1.5, -0.5)
       put("er-shaft", 1.5, -1.5); put("er-shaft", 2.5, -1.5)
       put("er-mechanical-inserter", 3.5, -1.5, defines.direction.north)
+      put("er-shaft", 1.5, 1.5)
       put("er-shaft", 1.5, 2.5); put("er-shaft", 2.5, 2.5)
       put("er-mechanical-inserter", 3.5, 2.5, defines.direction.north)
       local dst = put("infinity-chest", 3.5, 3.5)

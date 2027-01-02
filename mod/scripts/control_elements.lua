@@ -1688,9 +1688,9 @@ local function fmt_secs(ticks)
   return string.format("%.1f s", (ticks or 0) / 60.0)
 end
 
-local function fmt_vsig(sig)
+local function fmt_vsig(sig, localised)
   if not sig or sig == "any" then return sig or "any" end
-  if sig:sub(1, 7) == "signal-" then
+  if localised and sig:sub(1, 7) == "signal-" then
     return "[virtual-signal=" .. sig .. "]"
   end
   return sig
@@ -1819,7 +1819,7 @@ function M.get_inspector_data(unit_number, localised)
         metrics = {
           { label = T("green-on", "Green ON Window"), value = fmt_secs(on_t) },
           { label = T("red-off", "Red OFF Window"), value = fmt_secs(off_t) },
-          { label = T("reset-input", "External Reset"), value = "[virtual-signal=signal-R] > 0" }
+          { label = T("reset-input", "External Reset"), value = fmt_vsig("signal-R", localised) .. " > 0" }
         },
         actions = {
           { id = "cycle_on_time", caption = T("btn-on-time", "Green ON: %s", fmt_secs(on_t)) },
@@ -1844,7 +1844,7 @@ function M.get_inspector_data(unit_number, localised)
         metrics = {
           { label = T("gate-mode", "Operating Mode"), value = mode },
           { label = T("count-progress", "Count / Modulo N"), value = string.format("%d / %d", cnt, mod_n) },
-          { label = T("reset-input", "Reset Signal"), value = "[virtual-signal=signal-R] > 0" }
+          { label = T("reset-input", "Reset Signal"), value = fmt_vsig("signal-R", localised) .. " > 0" }
         },
         actions = {
           { id = "cycle_counter_mode", caption = T("btn-counter-mode", "Mode: %s", mode) },
@@ -1864,7 +1864,7 @@ function M.get_inspector_data(unit_number, localised)
         metrics = {
           { label = T("input-wiring", "Set / Reset Rule"), value = mode_lbl },
           { label = T("tie-rule", "Simultaneous Tie"), value = T("reset-dominates", "Reset Dominates (Safe Off)") },
-          { label = T("state-q", "Latched Output Q"), value = gate.active and "1 ([virtual-signal=signal-green])" or "0" }
+          { label = T("state-q", "Latched Output Q"), value = gate.active and ("1 (" .. fmt_vsig("signal-green", localised) .. ")") or "0" }
         },
         actions = {
           { id = "toggle_latch_mode", caption = T("btn-latch-mode", "Trigger: %s", mode_lbl) },
@@ -1885,14 +1885,14 @@ function M.get_inspector_data(unit_number, localised)
           or T("hyst-off", "Standby OFF (Input %s · %s)", tostring(gate.last_in_val or 0), band_str),
         status_level = gate.active and "ok" or "warn",
         metrics = {
-          { label = T("watched-sig", "Watched Signal"), value = fmt_vsig(gate.watch_signal or "signal-C") },
+          { label = T("watched-sig", "Watched Signal"), value = fmt_vsig(gate.watch_signal or "signal-C", localised) },
           { label = T("deadband", "Deadband [Low, High]"), value = band_str },
           { label = T("polarity", "Switching Rule"), value = pol_lbl },
           { label = T("live-input", "Current Input"), value = tostring(gate.last_in_val or 0) }
         },
         actions = {
           { id = "toggle_polarity", caption = T("btn-polarity", "Rule: %s", pol_lbl) },
-          { id = "cycle_watch_signal", caption = T("btn-watch-sig", "Watch: %s", fmt_vsig(gate.watch_signal or "signal-C")) },
+          { id = "cycle_watch_signal", caption = T("btn-watch-sig", "Watch: %s", fmt_vsig(gate.watch_signal or "signal-C", localised)) },
           { id = "cycle_band_preset", caption = T("btn-band", "Deadband Preset: %s", band_str) }
         }
       }
@@ -1908,7 +1908,7 @@ function M.get_inspector_data(unit_number, localised)
         metrics = {
           { label = T("selector-mode", "Selector Mode"), value = mode },
           { label = T("active-channel", "Active Input"), value = (ch == "A") and "Channel A (Red Wire)" or "Channel B (Green Wire)" },
-          { label = T("control-sig", "Control Signal"), value = (mode == "control") and fmt_vsig(gate.control_signal or "signal-S") or "—" }
+          { label = T("control-sig", "Control Signal"), value = (mode == "control") and fmt_vsig(gate.control_signal or "signal-S", localised) or "—" }
         },
         actions = {
           { id = "cycle_selector_mode", caption = T("btn-selector-mode", "Mode: %s", mode) }
@@ -1930,10 +1930,10 @@ function M.get_inspector_data(unit_number, localised)
         or T("seq-stage", "Stage S%s / S%s (signal-%s = 1)", tostring(s), tostring(k), tostring(s)),
       status_level = "ok",
       metrics = {
-        { label = T("active-stage", "Active Cam Stage"), value = string.format("S%d / S%d → [virtual-signal=signal-%d]", s, k, s) },
+        { label = T("active-stage", "Active Cam Stage"), value = string.format("S%d / S%d → %s", s, k, fmt_vsig("signal-" .. tostring(s), localised)) },
         { label = T("stage-timer", "Stage Timer"), value = (st_t > 0) and string.format("%s / %s", fmt_secs(el_t), fmt_secs(st_t)) or T("handshake-only", "Handshake Edge Only") },
         { label = T("handshake", "Process Handshake"), value = seq.require_handshake
-          and string.format("%s (%s)", fmt_vsig(seq.handshake_signal or "signal-H"), seq.last_hs and "Ready" or "Waiting")
+          and string.format("%s (%s)", fmt_vsig(seq.handshake_signal or "signal-H", localised), seq.last_hs and "Ready" or "Waiting")
           or T("not-required", "Off (Pure Timed Cam)") }
       },
       actions = {
