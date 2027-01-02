@@ -46,6 +46,7 @@ local METRICS = {
     "er-advanced.pad-metric-stages", "er-advanced.pad-metric-propellant",
     "er-advanced.bay-metric-lube", "er-advanced.bay-metric-built", "er-advanced.ctrl-metric-pads"
   },
+  megacore = { "er-megacore.metric-synergy", "er-megacore.metric-limiter" },
   terrain = { "er-terrain.metric-reversible" },
   transport = { "er-transport-ui.metric-speed", "er-transport-ui.metric-inbound", "er-transport-ui.metric-cargo-slots" },
   research = { "er-drive.shaft-rpm" }

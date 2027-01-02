@@ -105,6 +105,11 @@ local buildings = {
   ["er-tanker-barge"] = "fluid-wagon",
   ["er-airport"] = "constant-combinator",
   ["er-cargo-aircraft"] = "car",
+  ["er-bucket-wheel-excavator"] = "mining-drill",
+  ["er-deep-crust-borehole"] = "assembling-machine",
+  ["er-forging-press"] = "assembling-machine",
+  ["er-mass-driver-launcher"] = "container",
+  ["er-mass-driver-catcher"] = "container",
 
   -- Retained industrial buildings. Missing optional entities are skipped.
   ["accumulator"] = "accumulator",

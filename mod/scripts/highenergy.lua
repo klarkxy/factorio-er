@@ -27,7 +27,14 @@ local ACCEL_NAMES = {
   ["er-accelerator-cavity"] = "cavity",
   ["er-bending-magnet"]     = "magnet",
   ["er-beam-extractor"]     = "extractor",
-  ["er-particle-target"]    = "target"
+  ["er-particle-target"]    = "target",
+  ["er-fusion-reactor"]     = "target"
+}
+
+-- Externally managed particle beam targets (owned by megastructure_cores.lua):
+-- receive beam_mev/current/ring_id telemetry without modifying local_effect or disabled_by_script.
+local EXTERNAL_MANAGED_TARGETS = {
+  ["er-fusion-reactor"] = true
 }
 
 local function get_he()
@@ -324,6 +331,12 @@ local function rebuild_beamlines(he)
       return
     end
     local trec = he.targets[tunit]
+    if trec and EXTERNAL_MANAGED_TARGETS[trec.name] then
+      if mev > prev.mev or (mev == prev.mev and current > prev.current) then
+        target_beams[tunit] = { mev = mev, current = current, ring_id = ring_id }
+      end
+      return
+    end
     local req = (trec and trec.entity and trec.entity.valid) and (select(1, get_recipe_req_mev(trec.entity))) or LOW_ENERGY_REQ_MEV
     local cand_meets = (mev >= req and current > 0)
     local prev_meets = (prev.mev >= req and prev.current > 0)
@@ -655,6 +668,8 @@ local function apply_targets(he)
     local ent = rec.entity
     if not (ent and ent.valid) then
       he.targets[unit] = nil
+    elseif EXTERNAL_MANAGED_TARGETS[rec.name] then
+      -- Managed externally by megastructure_cores.lua; keep beam_mev/current/ring_id telemetry only
     else
       local mev = rec.beam_mev or 0
       local current = rec.current or 0
@@ -780,11 +795,13 @@ function M.on_built(entity)
     he.extractors[unit] = rec
   elseif kind == "target" then
     he.targets[unit] = rec
-    entity.disabled_by_script = true
-    entity.custom_status = {
-      diode = defines.entity_status_diode.red,
-      label = { "er-advanced.he-no-beam" }
-    }
+    if not EXTERNAL_MANAGED_TARGETS[entity.name] then
+      entity.disabled_by_script = true
+      entity.custom_status = {
+        diode = defines.entity_status_diode.red,
+        label = { "er-advanced.he-no-beam" }
+      }
+    end
   end
   he.dirty = true
 end
@@ -894,6 +911,9 @@ function M.get_inspector_data(unit_number, localised)
   local he = get_he()
   local kind, rec = lookup_accel_entity(he, unit_number)
   if not (kind and rec and rec.entity and rec.entity.valid) then
+    return nil
+  end
+  if EXTERNAL_MANAGED_TARGETS[rec.name] then
     return nil
   end
 

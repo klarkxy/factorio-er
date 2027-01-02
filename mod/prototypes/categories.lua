@@ -84,8 +84,10 @@ data:extend({
   row("er-highenergy",              "production", "f-f"),
   row("er-endgame",                 "production", "f-g"),
   row("er-flight-hardware",         "production", "f-h"),
+  row("er-megacores",               "production", "f-i"),
   row("er-precision-processing",    "production", "h-a"),
   row("er-particle-treatment",      "production", "h-b"),
+  row("er-megacore-processes",      "production", "h-c"),
 
   -- Show the eight standard card recipes together, ahead of alternatives.
   row("er-intermediates",           "intermediate-products", "g-a"),
@@ -134,5 +136,7 @@ data:extend({
   { type = "recipe-category", name = "er-rocket-assembly" },
   { type = "recipe-category", name = "er-propellant-conditioning" },
   { type = "recipe-category", name = "er-launch-telemetry" },
-  { type = "recipe-category", name = "er-rocket-integration" }
+  { type = "recipe-category", name = "er-rocket-integration" },
+  { type = "recipe-category", name = "er-deep-drilling" },
+  { type = "recipe-category", name = "er-isothermal-forging" }
 })

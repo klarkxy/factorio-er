@@ -91,6 +91,11 @@ local FORBIDDEN_IN_CORE = {
   "er-semiconductor-lithography",
   "er-particle-acceleration",
   "er-nuclear-fusion",
+  -- Optional Wave 1 Megastructure Cores (#59)
+  "er-megacore-excavation",
+  "er-megacore-deep-drilling",
+  "er-megacore-isothermal-forging",
+  "er-megacore-mass-driver",
   -- Optional transport/modules/gear/defense
   "er-railway-transport",
   "er-maritime-shipping",
@@ -290,8 +295,8 @@ function M.run_static_audit(assert_true, tlog)
     assert_true(#unhidden_packs == 0, "Vanilla sequential color science pack recipes safely hidden in non-SA mode")
   end
 
-  -- 1D. 59-Node Cross-Disciplinary Tech Catalog, Triggers, Infinite Sinks & [CORE] Rocket Subgraph
-  assert_true(#catalog.NODES == 59, string.format("Canonical tech catalog has 59 nodes (actual=%d)", #catalog.NODES))
+  -- 1D. 63-Node Cross-Disciplinary Tech Catalog, Triggers, Infinite Sinks & [CORE] Rocket Subgraph
+  assert_true(#catalog.NODES == 63, string.format("Canonical tech catalog has 63 nodes (actual=%d)", #catalog.NODES))
 
   local bad_cards, bad_ancestors, infinite_count, trigger_count = {}, {}, 0, 0
   for _, spec in ipairs(catalog.NODES) do
@@ -331,7 +336,7 @@ function M.run_static_audit(assert_true, tlog)
   end
   assert_true(trigger_count == 7, string.format("All 7 non-starter discipline cards use native research_trigger unlocks (%d/7)", trigger_count))
   assert_true(infinite_count == 5, string.format("All 5 multi-discipline infinite SPM sinks registered (%d/5)", infinite_count))
-  assert_true(#bad_cards == 0, "All 59 canonical technologies match exact discipline science card sets (" .. table.concat(bad_cards, ", ") .. ")")
+  assert_true(#bad_cards == 0, "All 63 canonical technologies match exact discipline science card sets (" .. table.concat(bad_cards, ", ") .. ")")
   assert_true(#bad_ancestors == 0, "Every technology unlocks all required discipline cards in its strict ancestors (" .. table.concat(bad_ancestors, ", ") .. ")")
 
   -- Base technologies use discipline cards in the absence of Space Age.

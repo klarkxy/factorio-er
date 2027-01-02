@@ -128,4 +128,17 @@ MODELS = {
     "van-roboport": Model("vanilla", "roboport", 4, 1),
     "van-radar": Model("vanilla", "radar", 3, 1),
     "van-electric-mining-drill": Model("vanilla", "electric_mining_drill", 3, 4),
+    # Wave 1 Megastructure Cores (#59)
+    "bucket-wheel-excavator": Model("megacores", "bucket_wheel_excavator", width=7, variants=4, ports=(
+        (1, 0, "shaft"), (3, 0, "shaft"), (2, 0, "water"), (0, 0, "chute")), frames=24, moving_shadow=True),
+    "deep-crust-borehole": Model("megacores", "deep_crust_borehole", width=7, variants=4, ports=(
+        (3, -1, "shaft"), (3, 1, "shaft"), (1, -1, "shaft"), (1, 1, "shaft"),
+        (3, 0, "water"), (2, 0, "water"), (1, 0, "out"), (0, -1, "out"), (0, 1, "out")), frames=24),
+    "forging-press": Model("megacores", "forging_press", width=5, variants=2, ports=(
+        (3, 0, "shaft"), (1, 0, "shaft"),
+        (0, -1, "heat"), (0, 1, "heat"), (2, -1, "heat"), (2, 1, "heat"),
+        (3, -1, "in"), (1, -1, "in"), (3, 1, "in"), (1, 1, "in")), frames=24),
+    "mass-driver-launcher": Model("megacores", "mass_driver_launcher", width=5, height=7, variants=1, frames=0),
+    "mass-driver-catcher": Model("megacores", "mass_driver_catcher", width=5, variants=1, ports=(
+        (3, 0, "shaft"), (1, 0, "shaft")), frames=0),
 }

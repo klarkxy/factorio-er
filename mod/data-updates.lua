@@ -217,7 +217,12 @@ do
     ["er-induction-heater"]     = { "er-mod-cat-thermal", "er-mod-cat-metrology" },
     ["er-particle-target"]      = { "er-mod-cat-thermal", "er-mod-cat-metrology" },
     ["centrifuge"]              = { "er-mod-cat-bearing", "er-mod-cat-metrology" },
-    ["er-rocket-assembly-bay"]  = { "er-mod-cat-bearing", "er-mod-cat-tooling", "er-mod-cat-metrology" }
+    ["er-rocket-assembly-bay"]  = { "er-mod-cat-bearing", "er-mod-cat-tooling", "er-mod-cat-metrology" },
+    -- Wave 1 Megastructure Cores (#59)
+    ["er-bucket-wheel-excavator"] = { "er-mod-cat-bearing", "er-mod-cat-tooling" },
+    ["er-deep-crust-borehole"]    = { "er-mod-cat-bearing", "er-mod-cat-tooling", "er-mod-cat-thermal" },
+    ["er-fusion-reactor"]         = { "er-mod-cat-thermal", "er-mod-cat-metrology" },
+    ["er-forging-press"]          = { "er-mod-cat-bearing", "er-mod-cat-tooling", "er-mod-cat-thermal", "er-mod-cat-metrology" }
   }
 
   local function find_mod_holder(ename)

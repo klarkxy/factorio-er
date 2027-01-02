@@ -76,6 +76,23 @@ local THREE_WAY_5X5_PORTS = {
   { dx =  0, dy = 2, dir = SOUTH }
 }
 
+local THROUGH_5X5_PORTS = {
+  { dx = -2, dy = 0, dir = WEST },
+  { dx =  2, dy = 0, dir = EAST }
+}
+
+local THROUGH_7X7_PORTS = {
+  { dx = -3, dy = 0, dir = WEST },
+  { dx =  3, dy = 0, dir = EAST }
+}
+
+local DUAL_7X7_PORTS = {
+  { dx = -3, dy = -1, dir = WEST },
+  { dx = -3, dy =  1, dir = WEST },
+  { dx =  3, dy = -1, dir = EAST },
+  { dx =  3, dy =  1, dir = EAST }
+}
+
 local THROUGH_2X2_PORTS = {
   { dx = -0.5, dy = -0.5, dir = WEST },
   { dx = -0.5, dy =  0.5, dir = WEST },
@@ -207,6 +224,21 @@ local ENTITY_SPECS = {
   },
   ["er-mechanical-turret"] = {
     role = "turret", kind = "turret", tau = 12.0, ports = THROUGH_2X2_PORTS
+  },
+
+  -- Wave 1 Megastructure Cores (single-writer: speed/disable owned by megastructure_cores.lua)
+  ["er-bucket-wheel-excavator"] = {
+    role = "consumer", kind = "megacore", tau = 160.0, ports = THROUGH_7X7_PORTS
+  },
+  ["er-deep-crust-borehole"] = {
+    role = "consumer", kind = "megacore", tau = 280.0, ports = DUAL_7X7_PORTS
+  },
+  ["er-forging-press"] = {
+    role = "consumer", kind = "megacore", tau = 180.0, ports = THROUGH_5X5_PORTS
+  },
+  ["er-mass-driver-catcher"] = {
+    role = "source", kind = "megacore_source", rpm0 = 120.0, tau = 0.0, continuous = true,
+    ports = THROUGH_5X5_PORTS
   }
 }
 
@@ -591,6 +623,16 @@ local function check_consumer_ready(entity, kind)
           end
         end
       end
+    end
+    return true, "Ready"
+  end
+
+  if kind == "megacore" then
+    if entity.disabled_by_script then return false, "Protected pause" end
+    if entity.type == "mining-drill" then
+      return check_consumer_ready(entity, "drill")
+    elseif entity.type == "assembling-machine" or entity.type == "furnace" then
+      return check_consumer_ready(entity, "crafter")
     end
     return true, "Ready"
   end
@@ -1366,7 +1408,11 @@ function M.update(tick, dt_ticks)
                 m_tau = math.max(0.2, 1.0 + er_cons)
               end
             end
-            sub.work_ideal = sub.work_ideal + (sp.tau or 15.0) * m_tau * sub.rho
+            local base_tau = sp.tau or 15.0
+            if sp.kind == "megacore" and n.dynamic_tau ~= nil then
+              base_tau = n.dynamic_tau
+            end
+            sub.work_ideal = sub.work_ideal + base_tau * m_tau * sub.rho
           end
         end
       end
@@ -1583,6 +1629,12 @@ function M.update(tick, dt_ticks)
             end
             src_tau = base_tau + air_tau
             n.last_rpm_out = src_rpm0
+            n.last_tau_out = src_tau
+
+          elseif sp.kind == "megacore_source" then
+            src_rpm0 = (n.ext_rpm0 and n.ext_rpm0 > 0) and n.ext_rpm0 or sp.rpm0
+            src_tau = math.max(0, n.ext_tau or 0)
+            n.last_rpm_out = (src_tau > 0) and src_rpm0 or 0
             n.last_tau_out = src_tau
 
           elseif sp.kind == "motor" then
@@ -2022,7 +2074,13 @@ function M.update(tick, dt_ticks)
           local ms = mech.machine_state[u]
           local local_rpm = energy.clamp_rpm(subshafts[n.sub_id].rpm, rpm_cap)
           ms.active = ms.ready and local_rpm > 0
-          ms.rpm = ms.active and local_rpm or 0
+          if sp.kind == "megacore" then
+            -- Megacore speed & local_effect are exclusively owned by megastructure_cores.lua.
+            -- Report live shaft RPM continuously so synergy scoring never flickers between crafts.
+            ms.rpm = local_rpm
+          else
+            ms.rpm = ms.active and local_rpm or 0
+          end
           if ms.active then
             active_machines = active_machines + 1
           end
@@ -2255,12 +2313,15 @@ end
 
 function M.get_machine_rpm(unit_number)
   local mech = get_mech()
+  local nid = mech.node_to_net[unit_number]
+  local net = nid and mech.networks[nid]
+  local alpha = (net and net.speed_alpha) or 1.0
   local st = mech.machine_state[unit_number]
   if st and st.rpm then
-    return st.rpm, (mech.node_to_net[unit_number] and mech.networks[mech.node_to_net[unit_number]] and mech.networks[mech.node_to_net[unit_number]].speed_alpha) or 1.0
+    return st.rpm, alpha
   end
   local node = mech.nodes[unit_number]
-  return (node and node.sub_rpm) or 0, 1.0
+  return (node and node.sub_rpm) or 0, alpha
 end
 
 function M.get_shaft_state(unit_number)
@@ -2306,7 +2367,11 @@ function M.set_dynamic_load(unit_number, tau_demand)
   local mech = get_mech()
   local node = mech.nodes[unit_number]
   if not node then return 0 end
-  node.gen_demand_tau_override = math.max(0, tau_demand or 0)
+  local clamped = math.max(0, tau_demand or 0)
+  node.gen_demand_tau_override = clamped
+  if node.kind == "megacore" then
+    node.dynamic_tau = clamped
+  end
   return node.sub_rpm or 0
 end
 
@@ -2462,7 +2527,8 @@ function M.get_inspector_data(unit_number, localised)
 
   if node.name == "er-blower" or node.name == "er-generator"
     or node.name == "er-electric-motor" or node.name == "er-rolling-mill"
-    or node.name == "er-mechanical-turret" then
+    or node.name == "er-mechanical-turret"
+    or node.kind == "megacore" or node.kind == "megacore_source" then
     return nil
   end
 

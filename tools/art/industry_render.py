@@ -30,6 +30,7 @@ import industry_controls
 import industry_physics
 import industry_tabs
 import industry_plant
+import industry_megacores
 
 
 def frame(scene, az, el, roll):

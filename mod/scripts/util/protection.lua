@@ -24,22 +24,45 @@ M.TRIP_THRESHOLD   = 1.00
 M.RESUME_THRESHOLD = 0.25
 
 local ENGLISH_REASONS = {
-  ["chamber-overtemp"]    = "Combustion Core Over-Temperature (> 835 °C Dead-Headed)",
-  ["heat-pump-saturated"] = "Hot-Side Rejection Outlet Saturated (> 90% Full)",
-  ["distill-overdrive"]   = "Column Thermal Cracking / Reflux Starvation",
-  ["induction-overload"]  = "Vacuum Induction Cooling / Power Envelope Breach",
-  ["hep-target-overload"] = "High-Current 500 MeV Beam-Dump Thermal Overload",
-  ["hep-cavity-brownout"] = "RF Cavity Power Phase-Lock Brownout (< 85%)"
+  ["chamber-overtemp"]           = "Combustion Core Over-Temperature (> 835 °C Dead-Headed)",
+  ["heat-pump-saturated"]        = "Hot-Side Rejection Outlet Saturated (> 90% Full)",
+  ["distill-overdrive"]          = "Column Thermal Cracking / Reflux Starvation",
+  ["induction-overload"]         = "Vacuum Induction Cooling / Power Envelope Breach",
+  ["hep-target-overload"]        = "High-Current 500 MeV Beam-Dump Thermal Overload",
+  ["hep-cavity-brownout"]        = "RF Cavity Power Phase-Lock Brownout (< 85%)",
+  ["fusion-quench"]              = "Cryogenic Magnetic Confinement Quench",
+  ["excavator-dust-clog"]        = "Bucket-Wheel Dust Curtain Failure / Drive Clogging",
+  ["borehole-blowout-preventer"] = "Deep Borehole Blowout Preventer Triggered (Backpressure / Wellhead Overheat)",
+  ["forging-die-overheat"]       = "Isothermal Forging Die Thermal Fatigue (Insufficient Cooling Draft)",
+  ["mass-driver-rail-overheat"]  = "Electromagnetic Accelerator Rail Joule Overheat"
 }
 
 local ENGLISH_RECOVERIES = {
-  ["chamber-export-heat"]   = "Connect heat pipes, boilers, smelters, or cooling fins to draw core <= 810 °C (or reduce forced draft).",
-  ["heat-pump-drain-hot"]   = "Route the hot rejection outlet to an active Cooling Tower or industrial heat consumer (< 75% fill).",
-  ["distill-restore-reflux"] = "Connect overhead Reflux Vapor from a running Reflux Condenser or lower heat supply <= 450 °C.",
-  ["induction-cool-power"]  = "Restore >= 95% electric power and place a Cooling Fin, Blower airflow (A >= 0.25), or cryo cooling.",
-  ["hep-target-cool-power"] = "Cool high-current 500 MeV targets with Blower airflow (A >= 0.25), Cooling Fins, or cryogenic cooling.",
-  ["hep-cavity-restore-mw"] = "Restore full 3.0 MW electric grid satisfaction (>= 95% buffer) to re-lock RF cavity phase."
+  ["chamber-export-heat"]        = "Connect heat pipes, boilers, smelters, or cooling fins to draw core <= 810 °C (or reduce forced draft).",
+  ["heat-pump-drain-hot"]        = "Route the hot rejection outlet to an active Cooling Tower or industrial heat consumer (< 75% fill).",
+  ["distill-restore-reflux"]     = "Connect overhead Reflux Vapor from a running Reflux Condenser or lower heat supply <= 450 °C.",
+  ["induction-cool-power"]       = "Restore >= 95% electric power and place a Cooling Fin, Blower airflow (A >= 0.25), or cryo cooling.",
+  ["hep-target-cool-power"]      = "Cool high-current 500 MeV targets with Blower airflow (A >= 0.25), Cooling Fins, or cryogenic cooling.",
+  ["hep-cavity-restore-mw"]      = "Restore full 3.0 MW electric grid satisfaction (>= 95% buffer) to re-lock RF cavity phase.",
+  ["fusion-restore-cryo"]        = "Restore <= -20 °C chilled coolant, drain 320 °C return coolant, and maintain >= 95% electric confinement power.",
+  ["excavator-restore-air-lube"] = "Restore dust-suppression airflow (A >= 0.50) across the excavator hub or step down load.",
+  ["borehole-clear-return-cool"] = "Drain acidic drilling slurry / hot return coolant (< 70%) and restore <= 5 °C cryogenic wellhead coolant.",
+  ["forging-restore-airflow"]    = "Supply open airflow (A >= 0.40) across the forging press frame to anneal and cool the die.",
+  ["mass-driver-cool-rails"]     = "Supply open airflow (A >= 0.45) along the accelerator rails or pause rapid volley firing."
 }
+
+function M.register_messages(reasons, recoveries)
+  if type(reasons) == "table" then
+    for k, v in pairs(reasons) do
+      ENGLISH_REASONS[k] = v
+    end
+  end
+  if type(recoveries) == "table" then
+    for k, v in pairs(recoveries) do
+      ENGLISH_RECOVERIES[k] = v
+    end
+  end
+end
 
 local function states_table()
   local er = er_storage.ensure()

@@ -98,6 +98,7 @@ local protection_test = require("__engineering-revolution__/scenarios/er-tests/p
 local nuclear_cryo_test = require("__engineering-revolution__/scenarios/er-tests/nuclear_cryo_test")
 local advanced_industry_test = require("__engineering-revolution__/scenarios/er-tests/advanced_industry_test")
 local handbook_menu_test = require("__engineering-revolution__/scenarios/er-tests/handbook_menu_test")
+local megacores_wave1_test = require("__engineering-revolution__/scenarios/er-tests/megacores_wave1_test")
 
 -- Arena Builder (flat grass + long shoreline water strip at y in [-25, -20])
 -- ============================================================================
@@ -623,6 +624,11 @@ local function setup_all_rigs(surface)
 
   -- 6F: GUI Inspector Smoke Test — cover all other placeable ER entities.
   local placed_by_name = {}
+  for name, ent in pairs(megacores_wave1_test.get_inspectable_entities()) do
+    if ent and ent.valid then
+      placed_by_name[name] = ent
+    end
+  end
   for _, e in ipairs(surface.find_entities({ { -160, -150 }, { 365, 160 } })) do
     if e.valid and e.unit_number and e.name:sub(1, 3) == "er-" then
       placed_by_name[e.name] = e
@@ -1038,6 +1044,23 @@ script.on_event(defines.events.on_tick, function(event)
     return
   end
 
+  if mode == "megacores_wave1" then
+    if tick == 1 then
+      local surface = game.surfaces[1]
+      unlock_all_er_techs()
+      megacores_wave1_test.setup(surface, assert_true, tlog)
+    elseif megacores_wave1_test.step(tick, assert_true, tlog) then
+      tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
+      if state.failed then
+        for i, f in ipairs(state.failures) do
+          tlog(string.format("  FAILURE #%d: %s", i, f))
+        end
+      end
+      script.finish_test(not state.failed)
+    end
+    return
+  end
+
   if mode == "stress100" or mode == "stress1000" then
     if tick == 1 then
       local target = (mode == "stress1000") and 1000 or 100
@@ -1064,6 +1087,7 @@ script.on_event(defines.events.on_tick, function(event)
     optics_suite.run_instant_checks(surface, assert_true, assert_near, tlog)
     build_arena(surface, 7, -100, 192, -28, 76)
     unlock_all_er_techs()
+    megacores_wave1_test.setup(surface, assert_true, tlog)
     tech_prod_test.setup_live_rigs(surface, assert_true)
     mat_byprod_test.setup_live_rigs(surface, assert_true)
     setup_all_rigs(surface)
@@ -1092,6 +1116,7 @@ script.on_event(defines.events.on_tick, function(event)
   nuclear_cryo_test.step(tick, assert_true, tlog)
   advanced_industry_test.step(tick, assert_true, tlog)
   handbook_menu_test.step(tick, assert_true, tlog)
+  megacores_wave1_test.step(tick, assert_true, tlog)
   quality_mod_test.step(tick, game.surfaces[1], assert_true, assert_near, tlog)
   if tick > 1 then
     transport_test.observe_tick(tick, assert_true, tlog)
@@ -1423,7 +1448,10 @@ script.on_event(defines.events.on_tick, function(event)
     local he = state.rigs.he
     assert_true(he.tgt1.products_finished >= 1,
       string.format("HE Superconducting Ring: crafted er-high-energy-matrix (count=%d)", he.tgt1.products_finished))
+    return
+  end
 
+  if tick == 2370 then
     tlog(string.format("SUMMARY: %d PASSED, %d FAILED", state.passed_count, state.failed_count))
     if state.failed then
       for i, f in ipairs(state.failures) do

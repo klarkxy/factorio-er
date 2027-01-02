@@ -95,7 +95,10 @@ local POROUS_NAMES = {
   ["er-induction-heater"] = true,
   ["er-particle-target"] = true,
   ["flamethrower-turret"] = true,
-  ["er-steam-turret"] = true
+  ["er-steam-turret"] = true,
+  ["er-bucket-wheel-excavator"] = true,
+  ["er-forging-press"] = true,
+  ["er-mass-driver-launcher"] = true
 }
 
 local WINDMILL_NAMES = {
@@ -190,7 +193,9 @@ local function classify_entity_occlusion(entity, emitter_unit)
   if IGNORED_TYPES[etype] then return nil end
 
   local ename = entity.name
-  if ename:sub(1, 17) == "er-quality-hopper" then
+  if ename:sub(1, 17) == "er-quality-hopper"
+    or ename == "er-mass-driver-power"
+    or ename == "er-heavy-artillery-power" then
     return nil
   end
   if POROUS_NAMES[ename] then
@@ -616,7 +621,10 @@ end
 
 function M.on_spatial_entity_changed(entity)
   if not (entity and entity.valid) then return end
-  if IGNORED_TYPES[entity.type] or entity.name:sub(1, 17) == "er-quality-hopper" then return end
+  if IGNORED_TYPES[entity.type]
+    or entity.name:sub(1, 17) == "er-quality-hopper"
+    or entity.name == "er-mass-driver-power"
+    or entity.name == "er-heavy-artillery-power" then return end
   local pneu = get_pneu()
   if pneu.dirty then return end
   local swatched = pneu.watched_tiles[entity.surface_index]
